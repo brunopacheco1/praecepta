@@ -12,6 +12,7 @@ import static io.github.brunopacheco1.praecepta.engine.dmn.XmlText.idAndName;
 import static io.github.brunopacheco1.praecepta.engine.dmn.XmlText.identifier;
 
 import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,9 +134,11 @@ public final class DmnWriter {
      * @throws InvalidDecisionTableException if an element requires a decision, an input data or a business knowledge
      *                                       model the model does not have,
      *                                       which DMN cannot refer to; if a type is a list of lists, which an item
-     *                                       definition cannot hold; or if a table's cell is not valid for its column type
+     *                                       definition cannot hold; if a table's cell is not valid for its column type;
+     *                                       or if a boxed expression nests more than 300 levels, which the reader refuses
      */
     public static String write(DecisionModel model) {
+        checkLevels(model);
         var id = identifier(model.name());
         var xml = new StringBuilder(XML_DECLARATION);
         xml.append("<definitions").append(attribute("xmlns", xmlNamespace(model))).append(idAndName("definitions_" + id, model.name()))
@@ -170,6 +173,44 @@ public final class DmnWriter {
         }
         xml.append("</definitions>\n");
         return xml.toString();
+    }
+
+    /**
+     * Refuses a model whose decision or business knowledge model has a boxed expression that nests more levels than the
+     * reader reads ({@link ExpressionReader#MAX_LEVELS}), counted as it counts them: the element's logic is the first, each
+     * boxed expression within adds one, a literal expression or a decision table none. Found with a stack of its own,
+     * before the rest of the writer walks the logic by recursion, which such a model overflowed (#178).
+     */
+    private static void checkLevels(DecisionModel model) {
+        for (var decision : model.decisions()) {
+            checkLevels(decision.logic(), "decision '%s'".formatted(decision.name()));
+        }
+        for (var knowledgeModel : model.knowledgeModels()) {
+            checkLevels(knowledgeModel.logic(), "business knowledge model '%s'".formatted(knowledgeModel.name()));
+        }
+    }
+
+    private static void checkLevels(DecisionLogic logic, String where) {
+        var parts = new ArrayDeque<DecisionLogic>();
+        var levels = new ArrayDeque<Integer>();
+        parts.push(logic);
+        levels.push(0);
+        while (!parts.isEmpty()) {
+            var part = parts.pop();
+            int level = levels.pop();
+            var within = ExpressionWriter.partsOf(part);
+            if (within == null) {
+                continue; // a literal expression, a decision table, no logic
+            }
+            if (++level > ExpressionReader.MAX_LEVELS) {
+                throw new InvalidDecisionTableException("%s: the boxed expression nests more than %d levels".formatted(where,
+                        ExpressionReader.MAX_LEVELS));
+            }
+            for (var inner : within) {
+                parts.push(inner);
+                levels.push(level);
+            }
+        }
     }
 
     /** DMN 1.5's namespace for a model with a conditional, an iterator or a filter, which DMN 1.3 does not have; else DMN 1.3's. */

@@ -45,6 +45,11 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   context in a context 50,000 levels deep, threw `StackOverflowError`. It is now reported as an invalid
   expression that nests more than 300 levels, as a FEEL expression is. A DMN file could not do this: the reader
   stops at 32 levels.
+- **A DMN file whose boxed expression nests thousands of levels no longer overflows the stack**
+  ([#178](https://github.com/brunopacheco1/praecepta/issues/178)). `DmnReader.readModel` threw `StackOverflowError`
+  on contexts nested 5,000 levels deep; it now refuses a boxed expression that nests more than 300 levels before
+  reading into it, with the message a graph gives for one too deep. `DmnWriter.write(model)` refuses such a model
+  too, which no reader could read back, and no longer overflows the stack on one built in code.
 - **The reasons a decision graph gives for what it cannot evaluate are consistent**
   ([#154](https://github.com/brunopacheco1/praecepta/issues/154)). A decision without logic that also requires
   what the model does not have now gives that reason, the first one found, not "it has no decision logic". An

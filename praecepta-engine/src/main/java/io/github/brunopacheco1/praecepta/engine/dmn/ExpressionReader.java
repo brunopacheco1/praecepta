@@ -40,6 +40,13 @@ final class ExpressionReader {
     private static final Set<String> BOXED_EXPRESSIONS =
             Set.of("context", "invocation", "functionDefinition", "relation", "list", "conditional", "for", "every", "some", "filter");
 
+    /**
+     * The most levels a boxed expression nests, itself the first: FEEL's own limit on an expression's tree
+     * ({@code FeelParser.MAX_DEPTH}), which each level adds to, so that a deeper one, which no graph accepts, is refused
+     * before it is read, and before its levels overflow the stack (#178). The writer refuses what it would read so.
+     */
+    static final int MAX_LEVELS = 300;
+
     private ExpressionReader() {
     }
 
@@ -47,19 +54,35 @@ final class ExpressionReader {
      * Where a part of a boxed expression is read: the model's item definitions and the types of its elements, the names
      * its enclosing constructs bind, with their declared types (a context's entries, a function's parameters, an
      * iterator's variable), which a decision table within reads and types its columns by, and the name such a table takes.
+     *
+     * @param element the element whose logic it is, as messages name it ({@code Decision 'D'})
+     * @param levels  how many boxed expressions hold the part, from the element's logic, itself included
      */
-    record Site(ItemDefinitions types, ModelTypes model, Map<String, FeelType> locals, String name) {
+    record Site(ItemDefinitions types, ModelTypes model, Map<String, FeelType> locals, String name, String element, int levels) {
+
+        /** The site of an element's logic, a boxed expression. */
+        Site(ItemDefinitions types, ModelTypes model, String name, String element) {
+            this(types, model, Map.of(), name, element, 1);
+        }
 
         /** The site within a construct that binds {@code local}, of {@code type}. */
         Site with(String local, FeelType type) {
             var inner = new LinkedHashMap<>(locals);
             inner.put(local, type);
-            return new Site(types, model, inner, name);
+            return new Site(types, model, inner, name, element, levels);
         }
 
         /** The site where a table takes {@code tableName}. */
         Site named(String tableName) {
-            return new Site(types, model, locals, tableName);
+            return new Site(types, model, locals, tableName, element, levels);
+        }
+
+        /** The site of a boxed expression within this one, unless that is more than {@link #MAX_LEVELS} levels. */
+        Site deeper() {
+            if (levels == MAX_LEVELS) {
+                throw new InvalidDecisionTableException("%s: the boxed expression nests more than %d levels".formatted(element, MAX_LEVELS));
+            }
+            return new Site(types, model, locals, name, element, levels + 1);
         }
     }
 
@@ -120,7 +143,7 @@ final class ExpressionReader {
                     site.model().with(site.locals()), site.locals().keySet());
             return new DecisionLogic.Table(table, type);
         }
-        return boxed(element, site, type, where);
+        return boxed(element, site.deeper(), type, where);
     }
 
     /** The expression a child element of a boxed expression holds ({@code <if>}, {@code <in>}...), which it must have. */
