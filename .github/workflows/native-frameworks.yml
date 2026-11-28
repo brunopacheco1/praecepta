@@ -73,11 +73,14 @@ jobs:
             java: '25'
           - app: quarkus4-app
             java: '25'
+            # Quarkus 4.0 refuses a GraalVM older than 25.0.4, and GraalVM Community for JDK 25 installs 25.0.2;
+            # Mandrel, the distribution Quarkus recommends, is up to date
+            distribution: mandrel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1.6.10
         with:
-          distribution: graalvm-community
+          distribution: ${{ matrix.distribution || 'graalvm-community' }}
           java-version: ${{ matrix.java }}
       - id: maven-cache
         # one cache per application: each resolves its framework into the invoker's repository
