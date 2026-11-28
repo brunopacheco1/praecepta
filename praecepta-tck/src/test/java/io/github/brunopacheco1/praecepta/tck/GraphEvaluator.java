@@ -76,16 +76,17 @@ final class GraphEvaluator {
         if (read.rejected() != null) {
             return read.rejected();
         }
-        var name = check.decision();
+        var name = graphName(check.decision(), read.graph());
+        var node = check.named(name);
         return switch (check.kind()) {
-            case DECISION_SERVICE -> service(check, read.graph(), check.invocable(), name);
-            case KNOWLEDGE_MODEL -> knowledgeModel(check, read.graph(), check.invocable());
+            case DECISION_SERVICE -> service(node, read.graph(), check.invocable(), name);
+            case KNOWLEDGE_MODEL -> knowledgeModel(node, read.graph(), check.invocable());
             case DECISION -> {
-                if (read.model().decision(name).isPresent()) {
-                    yield decision(check, read);
+                if (read.graph().decisions().contains(name)) {
+                    yield decision(node, read);
                 }
                 // a result node named after a decision service, without the test case's type, is the service's value
-                yield read.graph().decisionServices().contains(name) ? service(check, read.graph(), name, null)
+                yield read.graph().decisionServices().contains(name) ? service(node, read.graph(), name, null)
                         : new Evaluation.Failure("the model has no decision or decision service named '" + name + "'");
             }
         };
@@ -110,7 +111,8 @@ final class GraphEvaluator {
         } catch (HitPolicyViolationException | InvalidInputException e) {
             return new Evaluation.Error(e.getMessage());
         }
-        var logic = graph.model().decision(decision).orElseThrow().logic();
+        // a decision of an imported model is not among the model's own: its values compare in order
+        var logic = graph.model().decision(decision).map(DecisionModel.Decision::logic).orElse(null);
         boolean ordered = !(logic instanceof DecisionLogic.Table(var table, var type) && table.hitPolicy() == HitPolicy.COLLECT);
         return evaluation(check, outcome, ordered);
     }
@@ -201,11 +203,25 @@ final class GraphEvaluator {
         });
     }
 
-    /** The graph a node is evaluated with: the model's, with the decisions the test case gives made input data. */
+    /**
+     * The name in the graph of a decision or an input of the test case: its own, or, for one of an imported model
+     * ({@link TckSuite#imported}), the name the graph gives it.
+     */
+    private static String graphName(String key, DecisionGraph graph) {
+        if (key.startsWith("{") && key.indexOf('}') > 0) {
+            return graph.nameOf(key.substring(1, key.indexOf('}')), key.substring(key.indexOf('}') + 1));
+        }
+        return key;
+    }
+
+    /**
+     * The graph a node is evaluated with: the model's, with the decisions the test case gives made input data, those of
+     * the models it imports too.
+     */
     private DecisionGraph graph(Check check, Read read) {
         var given = new TreeSet<String>();
-        check.inputs().keySet().stream()
-                .filter(name -> !name.equals(check.decision()) && read.model().decision(name).isPresent())
+        check.inputs().keySet().stream().map(key -> graphName(key, read.graph()))
+                .filter(name -> !name.equals(check.decision()) && read.graph().decisions().contains(name))
                 .forEach(given::add);
         if (given.isEmpty()) {
             return read.graph();
@@ -219,24 +235,32 @@ final class GraphEvaluator {
 
     /**
      * The model with the decisions the test case gives as input data of their types, which the decisions that require
-     * them require instead.
+     * them require instead: the model's own, and those of the models it imports, each named in the graph by the path of
+     * imports to its model ({@code b.A}), as {@link DecisionGraph#nameOf} names it.
      */
     private static DecisionModel given(Read read, SequencedSet<String> given) {
-        var inputData = new ArrayList<>(read.model().inputData());
-        given.forEach(name -> inputData.add(new DecisionModel.InputData(name, read.graph().type(name))));
+        return given(read.model(), "", given, read.graph());
+    }
+
+    private static DecisionModel given(DecisionModel model, String prefix, SequencedSet<String> given, DecisionGraph graph) {
+        var inputData = new ArrayList<>(model.inputData());
         var decisions = new ArrayList<DecisionModel.Decision>();
-        for (var decision : read.model().decisions()) {
-            if (given.contains(decision.name())) {
+        for (var decision : model.decisions()) {
+            if (given.contains(prefix + decision.name())) {
+                inputData.add(new DecisionModel.InputData(decision.name(), graph.type(prefix + decision.name())));
                 continue;
             }
-            var requiredDecisions = decision.requiredDecisions().stream().filter(name -> !given.contains(name)).toList();
+            var requiredDecisions = decision.requiredDecisions().stream().filter(name -> !given.contains(prefix + name)).toList();
             var requiredInputs = new ArrayList<>(decision.requiredInputs());
-            decision.requiredDecisions().stream().filter(given::contains).forEach(requiredInputs::add);
+            decision.requiredDecisions().stream().filter(name -> given.contains(prefix + name)).forEach(requiredInputs::add);
             decisions.add(new DecisionModel.Decision(decision.name(), requiredDecisions, requiredInputs, decision.requiredKnowledge(),
                     decision.logic()));
         }
-        return new DecisionModel(read.model().name(), inputData, decisions, read.model().knowledgeModels(), read.model().decisionServices(),
-                read.model().types());
+        var imports = model.imports().stream()
+                .map(imported -> new DecisionModel.Import(imported.name(), given(imported.model(), prefix + imported.name() + ".", given, graph)))
+                .toList();
+        return new DecisionModel(model.name(), inputData, decisions, model.knowledgeModels(), model.decisionServices(), model.types(),
+                model.namespace(), imports);
     }
 
     /**
@@ -245,13 +269,7 @@ final class GraphEvaluator {
      */
     private static Map<String, Object> inputs(Check check, DecisionGraph graph) {
         var given = new HashMap<String, TckValue>();
-        check.inputs().forEach((key, value) -> {
-            if (key.startsWith("{") && key.indexOf('}') > 0) {
-                given.put(graph.nameOf(key.substring(1, key.indexOf('}')), key.substring(key.indexOf('}') + 1)), value);
-            } else {
-                given.put(key, value);
-            }
-        });
+        check.inputs().forEach((key, value) -> given.put(graphName(key, graph), value));
         var values = new HashMap<String, Object>();
         graph.inputData().forEach((name, type) -> {
             var value = given.get(name);

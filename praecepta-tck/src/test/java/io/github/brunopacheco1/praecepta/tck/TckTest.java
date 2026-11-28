@@ -101,11 +101,11 @@ class TckTest {
 
     @Test
     void the_kit_has_every_model_and_result_node_of_levels_2_and_3() {
-        // at 5cd912f, without the result nodes the test files have commented out
+        // at 22f109c, without the result nodes the test files have commented out
         assertThat(RUN.keySet().stream().filter(testCase -> testCase.startsWith("compliance-level-2/"))).hasSize(28);
-        assertThat(RUN.keySet().stream().filter(testCase -> testCase.startsWith("compliance-level-3/"))).hasSize(120);
+        assertThat(RUN.keySet().stream().filter(testCase -> testCase.startsWith("compliance-level-3/"))).hasSize(122);
         assertThat(results().stream().filter(result -> result.check().level() == 2)).hasSize(126);
-        assertThat(results().stream().filter(result -> result.check().level() == 3)).hasSize(3_385);
+        assertThat(results().stream().filter(result -> result.check().level() == 3)).hasSize(3_415);
     }
 
     @Test

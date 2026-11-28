@@ -28,6 +28,11 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   Java 25, the latest long-term-support release, which builds the release, and Java 21, the baseline. Java 27
   is no longer tested. Each native application is built once, on GraalVM for the higher of Java 21 and its
   framework's baseline.
+- **The DMN TCK runs at upstream `22f109c`** ([#148](https://github.com/brunopacheco1/praecepta/issues/148)),
+  with two more test cases: `1159-prefix-imports` and `1162-import-same-name`, 30 result nodes. 3,509 of 3,541
+  pass (99.1 %). Three fail: models that import one another in a cycle, which Praecepta refuses, now a
+  [known deviation](docs/DMN-CONFORMANCE.md#known-deviations). The kit's runner gives a test case's value to a
+  decision of an imported model, and evaluates a result node of one.
 - **A failed download no longer fails a CI build** ([#161](https://github.com/brunopacheco1/praecepta/issues/161)):
   Maven retries failed requests (`.mvn/maven.config`, local builds included); CI runs a build that failed on
   an unresolved artifact once more, and restores the Maven repositories, the test projects' included, from a
