@@ -151,7 +151,8 @@ final class GraphRequirements {
 
     /**
      * The slots of a decision service's parameters, its input data then its input decisions; -1 for one the model does
-     * not have. One that is not what the service takes it for is reported.
+     * not have, or that is not what the service takes it for, which is reported: the service is not evaluated then, and
+     * nothing reads the parameter's type from an element of another kind (#154).
      */
     private int[] parameterSlots(DecisionService service, int invocable, String where) {
         var parameters = new ArrayList<Integer>();
@@ -161,7 +162,7 @@ final class GraphRequirements {
                 graph.reportKnowledge(invocable, Kind.MISSING_REQUIREMENT, "%s takes input data '%s', which is %s"
                         .formatted(where, name, fault(slot, "input data")));
             }
-            parameters.add(slot == null ? -1 : slot);
+            parameters.add(slots.isInputData(slot) ? slot : -1);
         }
         for (var name : service.inputDecisions()) {
             var slot = slots.of(name);
@@ -169,7 +170,7 @@ final class GraphRequirements {
                 graph.reportKnowledge(invocable, Kind.MISSING_REQUIREMENT, "%s takes decision '%s', which is %s"
                         .formatted(where, name, fault(slot, "a decision")));
             }
-            parameters.add(slot == null ? -1 : slot);
+            parameters.add(slots.isDecision(slot) ? slot : -1);
         }
         return GraphAnalysis.ints(parameters);
     }
@@ -241,7 +242,7 @@ final class GraphRequirements {
                         .formatted(who, name, fault(slot, "a business knowledge model")));
             } else if (graph.knowledgeBlocked[slots.invocableAt(slot)] != null) {
                 graph.block(d, "%s requires %s '%s', which cannot be evaluated: %s"
-                        .formatted(who, slots.kindOf(slot), name, graph.knowledgeBlocked[slots.invocableAt(slot)]));
+                        .formatted(who, slots.invocableKind(slot), name, graph.knowledgeBlocked[slots.invocableAt(slot)]));
             }
         }
         graph.requiredDecisions[d] = GraphAnalysis.ints(decisionsAmong(decision.requiredDecisions()));
@@ -289,7 +290,8 @@ final class GraphRequirements {
             case DecisionLogic.NoLogic none -> {
                 // a decision a person makes: no issue of the model, but nothing the graph evaluates (DMN 1.5, 6.3.7)
                 graph.tableReads[d] = TableReads.NONE;
-                graph.blocked[d] = "it has no decision logic; its value is given only to a decision service that takes it as an input decision";
+                // unless a reason is noted already, such as a requirement the model does not have (#154)
+                graph.block(d, "it has no decision logic; its value is given only to a decision service that takes it as an input decision");
                 return Set.of();
             }
             default -> {

@@ -97,6 +97,14 @@ final class GraphSlots {
         return slot - inputCount - decisionCount - knowledgeCount;
     }
 
+    /**
+     * The kind of an invocable, as a reason names one it requires: "it requires business knowledge model 'X'", as
+     * "decision 'X'" and "input data 'X'" are named (#154).
+     */
+    String invocableKind(int slot) {
+        return isService(slot) ? "decision service" : "business knowledge model";
+    }
+
     /** What kind of element is at a slot, as messages name it. */
     String kindOf(int slot) {
         if (isInputData(slot)) {

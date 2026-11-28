@@ -167,12 +167,12 @@ class DecisionServicesTest {
                 .hasMessage("Decision service 'Grade' cannot be evaluated: it evaluates decision 'Evaluation', which cannot be evaluated: "
                         + "it has no decision logic; its value is given only to a decision service that takes it as an input decision");
         assertThatThrownBy(() -> graph.evaluate("Uses", Map.of())).isInstanceOf(InvalidDecisionTableException.class)
-                .hasMessage("Decision 'Uses' cannot be evaluated: it requires a decision service 'Grade', which cannot be evaluated");
+                .hasMessage("Decision 'Uses' cannot be evaluated: it requires decision service 'Grade', which cannot be evaluated");
         assertThatThrownBy(() -> graph.evaluate("After", Map.of())).isInstanceOf(InvalidDecisionTableException.class)
                 .hasMessage("Decision 'After' cannot be evaluated: it requires decision 'Uses', which cannot be evaluated: "
-                        + "it requires a decision service 'Grade', which cannot be evaluated");
+                        + "it requires decision service 'Grade', which cannot be evaluated");
         assertThatThrownBy(() -> graph.invokeKnowledgeModel("viaService", Map.of())).isInstanceOf(InvalidDecisionTableException.class)
-                .hasMessage("Business knowledge model 'viaService' cannot be evaluated: it requires a decision service 'Grade', "
+                .hasMessage("Business knowledge model 'viaService' cannot be evaluated: it requires decision service 'Grade', "
                         + "which cannot be evaluated");
         assertThat(graph.evaluate("Uses Sound", Map.of())).as("a service that can be evaluated, and what requires it").isEqualTo(new BigDecimal("1"));
         assertThat(graph.evaluateService("Sound", Map.of()).value()).isEqualTo(Map.of("Constant", new BigDecimal("1")));
