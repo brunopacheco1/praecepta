@@ -18,6 +18,8 @@ import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
@@ -547,5 +549,63 @@ class DecisionModelDmnTest {
         assertThatThrownBy(() -> types.prefix(e)).isInstanceOf(IllegalStateException.class);
         assertThat(types.prefix(dTable)).isEqualTo("decision_0_table_0_");
         assertThatThrownBy(() -> types.prefix(dTable)).as("each occurrence is written once").isInstanceOf(IllegalStateException.class);
+    }
+
+    /** A thread stack of 448 KiB, as {@code FeelExpressionStackTest} takes: 512 KiB, half the default on Linux, less an eighth. */
+    private static final int STACK = 448 * 1024;
+
+    /** What a task gives on a thread of a small stack, its exception's message, or {@code stack overflow}. */
+    private static String onSmallStack(Callable<String> task) throws InterruptedException {
+        var result = new AtomicReference<String>();
+        var thread = new Thread(null, () -> {
+            try {
+                result.set(task.call());
+            } catch (StackOverflowError e) {
+                result.set("stack overflow");
+            } catch (Exception e) {
+                result.set(e.getMessage());
+            }
+        }, "small stack", STACK);
+        thread.start();
+        thread.join();
+        return result.get();
+    }
+
+    /** A decision's boxed expression of n contexts, each in an entry {@code a} of the one before, the innermost {@code a: 1}. */
+    private static String nestedContexts(int n) {
+        return dmn("<decision id=\"d\" name=\"D\">" + "<context><contextEntry><variable name=\"a\"/>".repeat(n)
+                + "<literalExpression><text>1</text></literalExpression>" + "</contextEntry></context>".repeat(n) + "</decision>");
+    }
+
+    /** The same, built in code. */
+    private static DecisionModel nestedContextsModel(int n) {
+        DecisionLogic logic = new DecisionLogic.LiteralExpression("1");
+        for (int i = 0; i < n; i++) {
+            logic = new DecisionLogic.Context(List.of(new DecisionLogic.ContextEntry("a", logic)), null, FeelType.ANY);
+        }
+        return new DecisionModel("M", List.of(), List.of(new DecisionModel.Decision("D", List.of(), List.of(), logic)));
+    }
+
+    /**
+     * A DMN file's elements nest at most 100 levels, on every JDK, as Java 24 and later parse it: a boxed expression
+     * nested more deeply in a file is refused by the parser, before anything reads into it, and the writer refuses such
+     * a model, which no reader reads back. Java 21 read one by recursion until the stack overflowed, and the writer
+     * overflowed on one built in code (#178). Contexts nest two elements a level, below the definitions and the decision,
+     * so a file holds 48 of them.
+     */
+    @Test
+    void a_boxed_expression_nested_beyond_100_levels_is_neither_read_nor_written() throws Exception {
+        assertThat(onSmallStack(() -> read(nestedContexts(48)).decisions().getFirst().name())).isEqualTo("D");
+        for (int deep : List.of(49, 50_000)) {
+            assertThat(onSmallStack(() -> read(nestedContexts(deep)).name())).as("%d levels", deep).startsWith("Cannot read DMN model: ")
+                    .contains("JAXP00010006").contains("\"100\"");
+        }
+
+        assertThat(onSmallStack(() -> read(DmnWriter.write(nestedContextsModel(48))).name())).isEqualTo("M");
+        assertThat(onSmallStack(() -> DmnWriter.write(nestedContextsModel(100)))).contains("<context>");
+        for (int deep : List.of(101, 50_000)) {
+            assertThat(onSmallStack(() -> DmnWriter.write(nestedContextsModel(deep)))).as("%d levels", deep)
+                    .isEqualTo("decision 'D': the boxed expression nests more than 100 levels, more than a DMN file is read with");
+        }
     }
 }

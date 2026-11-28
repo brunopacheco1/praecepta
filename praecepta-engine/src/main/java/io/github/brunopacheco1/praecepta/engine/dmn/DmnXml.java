@@ -38,13 +38,21 @@ final class DmnXml {
     /** The aggregation that counts the outputs, which says nothing of their type. */
     static final String COUNT = "COUNT";
 
+    /**
+     * The deepest a DMN file's elements nest: the limit the JDK's parser sets under secure processing from Java 24
+     * ({@code jdk.xml.maxElementDepth}), set here on every JDK, so that a file reads the same on each. Without it, Java
+     * 21 read a boxed expression of any depth, by recursion, until the stack overflowed (#178).
+     */
+    static final int MAX_ELEMENT_DEPTH = 100;
+
     private DmnXml() {
     }
 
     /**
-     * The model's {@code definitions} element, parsed with DTDs and external entities disabled. The parser is
-     * the JDK's own ({@code newDefaultInstance}), which these settings are written for, never one JAXP would
-     * look up on the class path or through the {@code javax.xml.parsers.DocumentBuilderFactory} property.
+     * The model's {@code definitions} element, parsed with DTDs and external entities disabled, and elements nested at
+     * most {@link #MAX_ELEMENT_DEPTH} levels. The parser is the JDK's own ({@code newDefaultInstance}), which these
+     * settings are written for, never one JAXP would look up on the class path or through the
+     * {@code javax.xml.parsers.DocumentBuilderFactory} property.
      */
     static Element parseModel(InputStream dmn) {
         try {
@@ -56,6 +64,7 @@ final class DmnXml {
             factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
             factory.setXIncludeAware(false);
             factory.setExpandEntityReferences(false);
+            factory.setAttribute("jdk.xml.maxElementDepth", String.valueOf(MAX_ELEMENT_DEPTH));
             var root = factory.newDocumentBuilder().parse(dmn).getDocumentElement();
             if (!root.getLocalName().equals("definitions")) {
                 throw new InvalidDecisionTableException("Not a DMN model: root element is <%s>".formatted(root.getTagName()));

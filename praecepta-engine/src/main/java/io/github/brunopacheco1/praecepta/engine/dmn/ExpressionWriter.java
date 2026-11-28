@@ -8,8 +8,11 @@ package io.github.brunopacheco1.praecepta.engine.dmn;
 import static io.github.brunopacheco1.praecepta.engine.dmn.XmlText.attribute;
 import static io.github.brunopacheco1.praecepta.engine.dmn.XmlText.escapeText;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 
@@ -22,21 +25,46 @@ final class ExpressionWriter {
     private ExpressionWriter() {
     }
 
-    /** Whether a decision's logic holds a boxed expression that DMN 1.3 does not have: a conditional, an iterator or a filter. */
+    /**
+     * Whether a decision's logic holds a boxed expression that DMN 1.3 does not have: a conditional, an iterator or a
+     * filter. Found with a stack of its own, as a deeply nested one overflowed the thread's (#178).
+     */
     static boolean needsDmn15(DecisionLogic logic) {
+        var pending = new ArrayDeque<DecisionLogic>();
+        pending.push(logic);
+        while (!pending.isEmpty()) {
+            var part = pending.pop();
+            if (part instanceof DecisionLogic.Conditional || part instanceof DecisionLogic.Iteration || part instanceof DecisionLogic.Filter) {
+                return true;
+            }
+            var within = partsOf(part);
+            if (within != null) {
+                within.forEach(pending::push);
+            }
+        }
+        return false;
+    }
+
+    /** The parts of a boxed expression; null for logic that is not one: a literal expression, a decision table, no logic. */
+    static List<DecisionLogic> partsOf(DecisionLogic logic) {
         return switch (logic) {
-            case DecisionLogic.Conditional c -> true;
-            case DecisionLogic.Iteration i -> true;
-            case DecisionLogic.Filter f -> true;
-            case DecisionLogic.Context(var entries, var result, var type) ->
-                    entries.stream().anyMatch(entry -> needsDmn15(entry.value())) || result != null && needsDmn15(result);
+            case DecisionLogic.Context(var entries, var result, var type) -> {
+                var parts = new ArrayList<DecisionLogic>();
+                entries.forEach(entry -> parts.add(entry.value()));
+                if (result != null) {
+                    parts.add(result);
+                }
+                yield parts;
+            }
             case DecisionLogic.Invocation(var function, var bindings, var type) ->
-                    bindings.stream().anyMatch(binding -> binding.value() != null && needsDmn15(binding.value()));
-            case DecisionLogic.FunctionDefinition(var parameters, var body, var type) -> needsDmn15(body);
-            case DecisionLogic.Relation(var columns, var rows, var type) ->
-                    rows.stream().flatMap(List::stream).anyMatch(ExpressionWriter::needsDmn15);
-            case DecisionLogic.BoxedList(var elements, var type) -> elements.stream().anyMatch(ExpressionWriter::needsDmn15);
-            default -> false;
+                    bindings.stream().map(DecisionLogic.Binding::value).filter(Objects::nonNull).toList();
+            case DecisionLogic.FunctionDefinition(var parameters, var body, var type) -> List.of(body);
+            case DecisionLogic.Relation(var columns, var rows, var type) -> rows.stream().flatMap(List::stream).toList();
+            case DecisionLogic.BoxedList(var elements, var type) -> elements;
+            case DecisionLogic.Conditional(var condition, var then, var otherwise, var type) -> List.of(condition, then, otherwise);
+            case DecisionLogic.Iteration(var kind, var variable, var domain, var body, var type) -> List.of(domain, body);
+            case DecisionLogic.Filter(var list, var match, var type) -> List.of(list, match);
+            default -> null;
         };
     }
 
