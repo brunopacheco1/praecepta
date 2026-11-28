@@ -135,7 +135,7 @@ public final class DmnWriter {
      *                                       model the model does not have,
      *                                       which DMN cannot refer to; if a type is a list of lists, which an item
      *                                       definition cannot hold; if a table's cell is not valid for its column type;
-     *                                       or if a boxed expression nests more than 300 levels, which the reader refuses
+     *                                       or if a boxed expression nests more than 100 levels, which no reader reads back
      */
     public static String write(DecisionModel model) {
         checkLevels(model);
@@ -176,10 +176,11 @@ public final class DmnWriter {
     }
 
     /**
-     * Refuses a model whose decision or business knowledge model has a boxed expression that nests more levels than the
-     * reader reads ({@link ExpressionReader#MAX_LEVELS}), counted as it counts them: the element's logic is the first, each
-     * boxed expression within adds one, a literal expression or a decision table none. Found with a stack of its own,
-     * before the rest of the writer walks the logic by recursion, which such a model overflowed (#178).
+     * Refuses a model whose decision or business knowledge model has a boxed expression that nests more than
+     * {@link DmnXml#MAX_ELEMENT_DEPTH} levels: the element's logic is the first, each boxed expression within adds one, a
+     * literal expression or a decision table none. Each level is an element of the file at least, so no reader reads
+     * such a model back. Found with a stack of its own, before the rest of the writer walks the logic by recursion,
+     * which such a model overflowed (#178).
      */
     private static void checkLevels(DecisionModel model) {
         for (var decision : model.decisions()) {
@@ -202,9 +203,9 @@ public final class DmnWriter {
             if (within == null) {
                 continue; // a literal expression, a decision table, no logic
             }
-            if (++level > ExpressionReader.MAX_LEVELS) {
-                throw new InvalidDecisionTableException("%s: the boxed expression nests more than %d levels".formatted(where,
-                        ExpressionReader.MAX_LEVELS));
+            if (++level > DmnXml.MAX_ELEMENT_DEPTH) {
+                throw new InvalidDecisionTableException("%s: the boxed expression nests more than %d levels, more than a DMN file is read with"
+                        .formatted(where, DmnXml.MAX_ELEMENT_DEPTH));
             }
             for (var inner : within) {
                 parts.push(inner);

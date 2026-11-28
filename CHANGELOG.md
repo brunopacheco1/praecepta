@@ -46,10 +46,12 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   expression that nests more than 300 levels, as a FEEL expression is. A DMN file could not do this: the reader
   stops at 32 levels.
 - **A DMN file whose boxed expression nests thousands of levels no longer overflows the stack**
-  ([#178](https://github.com/brunopacheco1/praecepta/issues/178)). `DmnReader.readModel` threw `StackOverflowError`
-  on contexts nested 5,000 levels deep; it now refuses a boxed expression that nests more than 300 levels before
-  reading into it, with the message a graph gives for one too deep. `DmnWriter.write(model)` refuses such a model
-  too, which no reader could read back, and no longer overflows the stack on one built in code.
+  ([#178](https://github.com/brunopacheco1/praecepta/issues/178)). On Java 21, `DmnReader.readModel` read contexts
+  nested 5,000 levels deep by recursion until it threw `StackOverflowError`. The reader now sets the XML parser's
+  element depth limit (`jdk.xml.maxElementDepth`) to 100 on every JDK, the limit Java 24 and later set by
+  themselves, so a file reads the same on each and a deeper one is refused before anything reads into it.
+  `DmnWriter.write(model)` refuses a model whose boxed expression nests more than 100 levels, which no reader could
+  read back, and no longer overflows the stack on one built in code.
 - **The reasons a decision graph gives for what it cannot evaluate are consistent**
   ([#154](https://github.com/brunopacheco1/praecepta/issues/154)). A decision without logic that also requires
   what the model does not have now gives that reason, the first one found, not "it has no decision logic". An

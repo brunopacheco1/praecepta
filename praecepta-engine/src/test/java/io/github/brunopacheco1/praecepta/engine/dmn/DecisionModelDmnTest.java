@@ -587,22 +587,25 @@ class DecisionModelDmnTest {
     }
 
     /**
-     * A boxed expression nests at most 300 levels, FEEL's limit on a tree, which each level adds to: the reader refuses a
-     * file nested more deeply before it recurses into it, and the writer such a model, which no reader reads back. Both
-     * overflowed the stack (#178). Contexts add two levels each to the tree, so the reader takes 149 of them, as a graph
-     * does: the composed expression nests more than 300 levels from 150.
+     * A DMN file's elements nest at most 100 levels, on every JDK, as Java 24 and later parse it: a boxed expression
+     * nested more deeply in a file is refused by the parser, before anything reads into it, and the writer refuses such
+     * a model, which no reader reads back. Java 21 read one by recursion until the stack overflowed, and the writer
+     * overflowed on one built in code (#178). Contexts nest two elements a level, below the definitions and the decision,
+     * so a file holds 48 of them.
      */
     @Test
-    void a_boxed_expression_nested_beyond_300_levels_is_neither_read_nor_written() throws Exception {
-        var tooDeep = "the boxed expression nests more than 300 levels";
+    void a_boxed_expression_nested_beyond_100_levels_is_neither_read_nor_written() throws Exception {
+        assertThat(onSmallStack(() -> read(nestedContexts(48)).decisions().getFirst().name())).isEqualTo("D");
+        for (int deep : List.of(49, 50_000)) {
+            assertThat(onSmallStack(() -> read(nestedContexts(deep)).name())).as("%d levels", deep).startsWith("Cannot read DMN model: ")
+                    .contains("JAXP00010006").contains("\"100\"");
+        }
 
-        assertThat(onSmallStack(() -> read(nestedContexts(149)).decisions().getFirst().name())).isEqualTo("D");
-        assertThat(onSmallStack(() -> read(nestedContexts(150)).name())).isEqualTo("Decision 'D': " + tooDeep);
-        assertThat(onSmallStack(() -> read(nestedContexts(50_000)).name())).isEqualTo("Decision 'D': " + tooDeep);
-
-        assertThat(onSmallStack(() -> read(DmnWriter.write(nestedContextsModel(149))).name())).isEqualTo("M");
-        assertThat(onSmallStack(() -> DmnWriter.write(nestedContextsModel(300)))).contains("<context>");
-        assertThat(onSmallStack(() -> DmnWriter.write(nestedContextsModel(301)))).isEqualTo("decision 'D': " + tooDeep);
-        assertThat(onSmallStack(() -> DmnWriter.write(nestedContextsModel(50_000)))).isEqualTo("decision 'D': " + tooDeep);
+        assertThat(onSmallStack(() -> read(DmnWriter.write(nestedContextsModel(48))).name())).isEqualTo("M");
+        assertThat(onSmallStack(() -> DmnWriter.write(nestedContextsModel(100)))).contains("<context>");
+        for (int deep : List.of(101, 50_000)) {
+            assertThat(onSmallStack(() -> DmnWriter.write(nestedContextsModel(deep)))).as("%d levels", deep)
+                    .isEqualTo("decision 'D': the boxed expression nests more than 100 levels, more than a DMN file is read with");
+        }
     }
 }

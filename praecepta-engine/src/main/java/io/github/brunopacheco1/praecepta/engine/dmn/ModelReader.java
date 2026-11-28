@@ -257,7 +257,7 @@ final class ModelReader {
         if (logic == null) {
             throw new InvalidDecisionTableException(where + " has no encapsulated logic");
         }
-        var site = new Site(types, model, name, where);
+        var site = new Site(types, model, Map.of(), name);
         var type = ExpressionReader.typeOf(variableTypeRef(knowledgeModel), logic, types, where);
         var function = (DecisionLogic.FunctionDefinition) ExpressionReader.functionDefinition(logic, site, type, where);
         return new DecisionModel.BusinessKnowledgeModel(name, required, function);
@@ -345,7 +345,7 @@ final class ModelReader {
             if (ExpressionReader.isBoxed(kind)) {
                 // the value is bound to the decision's variable (DMN 1.5, 10.3.2.9.4), whose typeRef 7.3.1 requires the
                 // expression's to equal; the expression's own is read only where the variable has none
-                var site = new Site(types, model, nameOr(decision, "id"), where);
+                var site = new Site(types, model, Map.of(), nameOr(decision, "id"));
                 var type = ExpressionReader.typeOf(variableTypeRef(decision), element, types, where);
                 return ExpressionReader.boxed(element, site, type, where);
             }
