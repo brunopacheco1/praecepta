@@ -64,14 +64,14 @@ flowchart TB
     subgraph buildtime["Build time"]
         maven["<b>praecepta-maven-plugin</b><br/>[Maven plugin]<br/>The generate goal"]
         gradle["<b>praecepta-gradle-plugin</b><br/>[Gradle plugin]<br/>The generatePraecepta task"]
-        qdeploy["<b>praecepta-quarkus3-deployment</b><br/>[Quarkus build steps]<br/>Finds, compiles and validates tables"]
+        qdeploy["<b>praecepta-quarkus3-deployment</b><br/>praecepta-quarkus4-deployment<br/>[Quarkus build steps]<br/>Finds, compiles and validates tables"]
         compiler["<b>praecepta-compiler</b><br/>[Java library]<br/>Validates tables, writes DMN,<br/>generates typed classes"]
         loader["<b>praecepta-loader</b><br/>[Java library, Apache POI]<br/>Reads Excel and CSV rules"]
     end
     subgraph runtime["Run time"]
         spring["<b>praecepta-spring-boot4-starter</b><br/>[Spring Boot auto-configuration]"]
         micronaut["<b>praecepta-micronaut4</b><br/>[Micronaut module]"]
-        quarkus["<b>praecepta-quarkus3</b><br/>[Quarkus extension, runtime]"]
+        quarkus["<b>praecepta-quarkus3</b><br/>praecepta-quarkus4<br/>[Quarkus extensions, runtime]"]
         integration["<b>praecepta-integration</b><br/>[Java library]<br/>Finds DMN files, builds named engines"]
         engine["<b>praecepta-engine</b><br/>[Java library, JPMS module, JDK only]<br/>Tables, FEEL, decision graphs,<br/>DMN reading and writing"]
     end
@@ -107,6 +107,8 @@ An arrow means "depends on".
 | `praecepta-micronaut4` | integration, Micronaut 4 | The same, for Micronaut. |
 | `praecepta-quarkus3` | integration, Quarkus ArC | Builds the beans at run time from the DMN the build validated. |
 | `praecepta-quarkus3-deployment` | quarkus, compiler | Finds, compiles and validates the tables while Quarkus builds the application. |
+| `praecepta-quarkus4` | integration, Quarkus 4 ArC | The same as `praecepta-quarkus3`, for Quarkus 4, through its services (`ServiceRegistrar`). |
+| `praecepta-quarkus4-deployment` | quarkus4, compiler | The same as `praecepta-quarkus3-deployment`, for Quarkus 4. |
 
 Three more modules are never published: `praecepta-benchmarks` (JMH comparisons with Camunda and
 Drools), `praecepta-tck` (runs the DMN TCK) and `praecepta-native-tests` (builds an application per

@@ -16,6 +16,7 @@ same everywhere, and an invalid table fails the same way.
 | Spring Boot 4 | [`praecepta-spring-boot4-starter`](#spring-boot) | when the application starts |
 | Micronaut 4 | [`praecepta-micronaut4`](#micronaut) | when the application starts |
 | Quarkus 3.40+ | [`praecepta-quarkus3`](#quarkus) | when Quarkus builds the application |
+| Quarkus 4 | [`praecepta-quarkus4`](#quarkus) | when Quarkus builds the application |
 | Another framework, or none | [`praecepta-integration`](#without-a-framework) | when you call it |
 | GraalVM | nothing | see [native images](#native-images) |
 
@@ -30,6 +31,7 @@ its own. [GOVERNANCE.md](../GOVERNANCE.md#what-is-supported) has the support pol
 | `praecepta-spring-boot4-starter` | Spring Boot 4 | 21 or later |
 | `praecepta-micronaut4` | Micronaut 4 | 21 or later |
 | `praecepta-quarkus3` (and `praecepta-quarkus3-deployment`, which Quarkus adds to its build) | Quarkus 3, from 3.40 | 21 or later |
+| `praecepta-quarkus4` (and `praecepta-quarkus4-deployment`) | Quarkus 4 | 21 or later |
 
 There are two ways to use tables, and you can mix them:
 - **Build plugins** compile Excel, CSV and DMN tables into typed Java classes. Your application ships
@@ -265,10 +267,14 @@ class Pricing {
 ```xml
 <dependency>
   <groupId>io.github.brunopacheco1</groupId>
-  <artifactId>praecepta-quarkus3</artifactId>
+  <artifactId>praecepta-quarkus3</artifactId> <!-- or praecepta-quarkus4, for Quarkus 4 -->
   <version>0.12.0</version>
 </dependency>
 ```
+
+The two extensions do the same, with the same configuration and beans: use the one of your Quarkus
+major. `praecepta-quarkus4` is new in 0.13.0, and builds its beans with Quarkus 4's services
+(`ServiceRegistrar`), which replace the bytecode recorders `praecepta-quarkus3` uses.
 
 ```java
 @ApplicationScoped

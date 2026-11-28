@@ -15,6 +15,10 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "org.apache.maven:maven-core"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # each Quarkus major has its module (praecepta-quarkus3, praecepta-quarkus4; GOVERNANCE.md, "What is
+      # supported"): a new major is a new module, not a bump of an existing one's version (#167)
+      - dependency-name: "io.quarkus:*"
+        update-types: ["version-update:semver-major"]
     groups:
       # one PR per week for build and test tooling; runtime dependencies stay separate
       build-and-test:

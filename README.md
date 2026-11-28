@@ -75,6 +75,7 @@ Or let your build or framework do it:
 | Spring Boot 4 | [`praecepta-spring-boot4-starter`](docs/INTEGRATIONS.md#spring-boot) | Loads the DMN files under `rules/` at startup and injects one engine per decision. |
 | Micronaut 4 | [`praecepta-micronaut4`](docs/INTEGRATIONS.md#micronaut) | The same, for Micronaut. |
 | Quarkus 3.40+ | [`praecepta-quarkus3`](docs/INTEGRATIONS.md#quarkus) | Validates the tables while Quarkus builds the application, and injects one engine per decision. |
+| Quarkus 4 | [`praecepta-quarkus4`](docs/INTEGRATIONS.md#quarkus) | The same, for Quarkus 4. |
 | Another framework, or none | [`praecepta-integration`](docs/INTEGRATIONS.md#without-a-framework) | Loads DMN files into named engines. |
 
 Every module is on Maven Central under the same version. Every release is signed and has an SBOM, SLSA
