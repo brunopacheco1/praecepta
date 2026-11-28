@@ -439,4 +439,26 @@ final class GraphNodes {
             return new ValidationReport(List.of());
         }
     }
+
+    // ---- decisions that cannot be evaluated ----------------------------------------------------------
+
+    /**
+     * The logic of a decision that has no expression to evaluate: none, or one that is not valid. The decision cannot be
+     * evaluated, so the graph never evaluates it; this fails loudly if it does.
+     *
+     * @param decision the decision's name
+     * @param reason   why the decision cannot be evaluated
+     */
+    record Unevaluable(String decision, String reason) implements Node {
+
+        @Override
+        public Object evaluate(Object[] values, Consumer<String> errors) {
+            throw new IllegalStateException("decision '%s' cannot be evaluated: %s".formatted(decision, reason));
+        }
+
+        @Override
+        public ValidationReport report() {
+            return new ValidationReport(List.of());
+        }
+    }
 }

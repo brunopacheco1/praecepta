@@ -45,9 +45,7 @@ final class GraphBlocking {
                 for (var required : knowledgeModels.get(k).requiredKnowledge()) {
                     var slot = slots.of(required);
                     if (slots.isInvocable(slot) && graph.knowledgeBlocked[slots.invocableAt(slot)] != null) {
-                        // a decision service as blockedInvocable names it, so that either pass gives it the same reason
-                        graph.knowledgeBlocked[k] = "it requires %s '%s', which cannot be evaluated"
-                                .formatted(slots.isService(slot) ? slots.kindOf(slot) : "business knowledge model", required);
+                        graph.knowledgeBlocked[k] = requiresBlocked(slot, required);
                         changed = true;
                         break;
                     }
@@ -122,10 +120,15 @@ final class GraphBlocking {
         for (var name : required) {
             var slot = slots.of(name);
             if (slots.isInvocable(slot) && graph.knowledgeBlocked[slots.invocableAt(slot)] != null) {
-                return "it requires %s '%s', which cannot be evaluated".formatted(slots.kindOf(slot), name);
+                return requiresBlocked(slot, name);
             }
         }
         return null;
+    }
+
+    /** Why what requires an invocable that cannot be evaluated cannot be either, in the same words in both passes (#154). */
+    private String requiresBlocked(int slot, String name) {
+        return "it requires %s '%s', which cannot be evaluated".formatted(slots.invocableKind(slot), name);
     }
 
     /** Blocks a decision that can be evaluated but for a decision it requires, which cannot; says whether it did. */

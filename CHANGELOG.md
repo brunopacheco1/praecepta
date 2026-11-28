@@ -45,6 +45,12 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   context in a context 50,000 levels deep, threw `StackOverflowError`. It is now reported as an invalid
   expression that nests more than 300 levels, as a FEEL expression is. A DMN file could not do this: the reader
   stops at 32 levels.
+- **The reasons a decision graph gives for what it cannot evaluate are consistent**
+  ([#154](https://github.com/brunopacheco1/praecepta/issues/154)). A decision without logic that also requires
+  what the model does not have now gives that reason, the first one found, not "it has no decision logic". An
+  invocable that cannot be evaluated is named one way in every reason: "requires business knowledge model 'X'" and
+  "requires decision service 'X'", where some said "a business knowledge model" or "a decision service". No decision
+  gives another value: the other fixes of the issue remove traps in the analysis that no model reached.
 
 ## [0.12.0] - 2026-11-27
 

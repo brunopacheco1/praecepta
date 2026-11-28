@@ -270,7 +270,9 @@ public final class DecisionGraph {
         var reads = analysis.reads.get(d);
         return switch (decision.logic()) {
             case DecisionLogic.Table(var table, var type) -> new GraphNodes.TableNode(table, analysis, d, type, log);
-            default -> new GraphNodes.LiteralNode(analysis.expressions[d], reads, analysis.bindings[d], decision.logic().type());
+            // no logic, or an expression that is not valid: the decision cannot be evaluated, for the reason noted (#154)
+            default -> analysis.expressions[d] == null ? new GraphNodes.Unevaluable(decision.name(), analysis.blocked[d])
+                    : new GraphNodes.LiteralNode(analysis.expressions[d], reads, analysis.bindings[d], decision.logic().type());
         };
     }
 
@@ -298,9 +300,15 @@ public final class DecisionGraph {
         return FeelExpression.function(service.declared(), new ServiceBody(service), service.declaredResult());
     }
 
-    /** Each decision's position in the order; a decision that cannot be ordered, which is never evaluated, is at 0. */
-    private static int[] rank(int[] order, int decisionCount) {
+    /**
+     * Each decision's position in the order; those that cannot be ordered, which are never evaluated, after them all, by
+     * index. No two decisions share a rank, which the sets that order a plan's decisions by rank need (#154).
+     */
+    static int[] rank(int[] order, int decisionCount) {
         var rank = new int[decisionCount];
+        for (int d = 0; d < decisionCount; d++) {
+            rank[d] = order.length + d;
+        }
         for (int i = 0; i < order.length; i++) {
             rank[order[i]] = i;
         }
