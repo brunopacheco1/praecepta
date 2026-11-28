@@ -23,6 +23,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport;
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
+
 /**
  * Parsing, typing and evaluating take a bounded amount of the thread's stack, whatever the input: an expression's tree
  * nests at most {@link FeelParser#MAX_DEPTH} levels and its text at most {@link FeelParser#MAX_CALLS} of the parser's
@@ -200,6 +205,46 @@ class FeelExpressionStackTest {
         }
         // many tests are a loop, not recursion
         assertThat(testsOnSmallStack(String.join(", ", Collections.nCopies(100_000, "2")) + ", 1")).isEqualTo("true");
+    }
+
+    /** A boxed context nested n levels in code, each holding the next in its entry {@code a}, the innermost {@code a: 1}. */
+    private static DecisionLogic boxedContexts(int n) {
+        DecisionLogic logic = new DecisionLogic.LiteralExpression("1");
+        for (int i = 0; i < n; i++) {
+            logic = new DecisionLogic.Context(List.of(new DecisionLogic.ContextEntry("a", logic)), null, FeelType.ANY);
+        }
+        return logic;
+    }
+
+    /**
+     * What a graph of one decision of that logic gives on a small stack: {@code value}, or {@code invalid: } and the
+     * first error of the validation report; {@code stack overflow} if building or evaluating it overflows the stack.
+     */
+    private static String graphOnSmallStack(DecisionLogic logic) throws Exception {
+        var model = new DecisionModel("M", List.of(), List.of(new DecisionModel.Decision("D", List.of(), List.of(), List.of(), logic)));
+        return onStack(STACK, () -> {
+            try {
+                var graph = DecisionGraph.builder().model(model).logValidationReport(false).build();
+                var invalid = graph.validationReport().issues(ValidationReport.Kind.INVALID_EXPRESSION);
+                if (!invalid.isEmpty()) {
+                    return "invalid: " + invalid.getFirst().detail();
+                }
+                return graph.evaluate("D", Map.of()) == null ? "null" : "value";
+            } catch (StackOverflowError e) {
+                return "stack overflow";
+            }
+        });
+    }
+
+    /**
+     * A boxed expression built in code may nest more deeply than a DMN file may (its reader stops at 32 levels): it is
+     * composed into a FEEL tree as deep as an expression may be, and no deeper, however deep it is (#153).
+     */
+    @Test
+    void a_boxed_expression_nested_in_code_takes_a_bounded_stack() throws Exception {
+        assertThat(graphOnSmallStack(boxedContexts(149))).isEqualTo("value");
+        assertThat(graphOnSmallStack(boxedContexts(150))).startsWith("invalid: ").endsWith("nests more than 300 levels");
+        assertThat(graphOnSmallStack(boxedContexts(50_000))).startsWith("invalid: ").endsWith("nests more than 300 levels");
     }
 
     @Test

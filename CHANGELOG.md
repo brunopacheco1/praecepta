@@ -40,6 +40,11 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   `DecisionTable` instance twice in boxed expressions (two elements of a list, or two decisions) was written by
   `DmnWriter.write(model)` with the same ids twice, which is not valid DMN. Models read from a file were not
   affected: the reader makes one instance per table.
+- **A boxed expression nested deeply in code no longer overflows the stack when a graph is built**
+  ([#153](https://github.com/brunopacheco1/praecepta/issues/153)). A `DecisionLogic` built in code, such as a
+  context in a context 50,000 levels deep, threw `StackOverflowError`. It is now reported as an invalid
+  expression that nests more than 300 levels, as a FEEL expression is. A DMN file could not do this: the reader
+  stops at 32 levels.
 
 ## [0.12.0] - 2026-11-27
 
