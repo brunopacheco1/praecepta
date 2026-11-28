@@ -22,7 +22,7 @@ import org.w3c.dom.Element;
 final class TckSuite {
 
     /** The dmn-tck/tck commit the files were copied from. */
-    static final String TCK_COMMIT = "5cd912f281831bc535e710aba435e16de198028a";
+    static final String TCK_COMMIT = "22f109c37cb55d5ac9bc84feaa1bb51b156f76ba";
 
     /** What a test case invokes, from its {@code type}. */
     enum Invocable {
@@ -58,6 +58,11 @@ final class TckSuite {
             return testFile + " #" + id + " " + decision;
         }
 
+        /** The same check, of the node under the name the graph gives it. */
+        Check named(String name) {
+            return new Check(testCase, testFile, id, kind, invocable, name, model, inputs, expected, expectsError);
+        }
+
         /** The node's key in the baseline: unique in the kit, and stable while the kit's files are. */
         String key() {
             return testCase + "/" + label();
@@ -72,7 +77,10 @@ final class TckSuite {
     private TckSuite() {
     }
 
-    /** The key of an input of an imported model among a test case's inputs: its namespace and its name. */
+    /**
+     * The key of an input of an imported model among a test case's inputs, or the name of a result node of one: its
+     * namespace and its name.
+     */
     static String imported(String namespace, String name) {
         return "{" + namespace + "}" + name;
     }
@@ -124,8 +132,10 @@ final class TckSuite {
     private static Check check(String testCase, String testFile, Element test, Invocable kind, Element result, Path model,
                                Map<String, TckValue> inputs) {
         var expected = TckXml.children(result, "expected");
-        return new Check(testCase, testFile, test.getAttribute("id"), kind, test.getAttribute("invocableName"),
-                result.getAttribute("name"), model, inputs,
+        // a result node of a model the test file's model imports names that model's namespace, as an input does
+        var namespace = result.getAttribute("namespace").strip();
+        var name = namespace.isEmpty() ? result.getAttribute("name") : imported(namespace, result.getAttribute("name"));
+        return new Check(testCase, testFile, test.getAttribute("id"), kind, test.getAttribute("invocableName"), name, model, inputs,
                 expected.isEmpty() ? TckValue.NIL : TckValue.read(expected.getFirst()),
                 "true".equals(result.getAttribute("errorResult")));
     }

@@ -9,12 +9,13 @@ SPDX-License-Identifier: Apache-2.0
 Two sources alone judge Praecepta's semantics: the
 [DMN 1.5 specification](https://www.omg.org/spec/DMN/1.5/) and the
 [DMN Technology Compatibility Kit](https://github.com/dmn-tck/tck) (TCK), at the commit
-[`5cd912f`](https://github.com/dmn-tck/tck/tree/5cd912f281831bc535e710aba435e16de198028a) that
+[`22f109c`](https://github.com/dmn-tck/tck/tree/22f109c37cb55d5ac9bc84feaa1bb51b156f76ba) that
 `praecepta-tck` runs. No other engine is a reference.
 
-Of the kit's 3,511 result nodes, 3,482 pass. Eleven fail: nine loan payments that the kit states as a
-double computes them ([case 33](#33-real-numbers-the-tck-states-to-some-digits)), and two times in a zone
-with one fixed offset, a [known deviation](#known-deviations). Eighteen are not supported: all are in the
+Of the kit's 3,541 result nodes, 3,509 pass. Fourteen fail: nine loan payments that the kit states as a
+double computes them ([case 33](#33-real-numbers-the-tck-states-to-some-digits)), two times in a zone
+with one fixed offset, and three models that import one another in a cycle, both
+[known deviations](#known-deviations). Eighteen are not supported: all are in the
 kit's model of external functions (`0076-feel-external-java`), which Praecepta rejects by design.
 [praecepta-tck/RESULTS.md](../praecepta-tck/RESULTS.md) lists every model.
 
@@ -657,6 +658,13 @@ Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports
   `is(@"23:00:50@Etc/GMT", @"23:00:50Z")` be false (`0103-feel-is-function`), which keep the zone id apart from the
   offset. Praecepta gives `"00:01:00Z"` and true, so these two result nodes fail. Keeping the zone id would change
   how Praecepta reads every time, in decision tables' cells, their bitset index and generated code too.
+- **A cycle of imports is refused.** A model that imports itself, directly or through the models it imports, is
+  rejected when it is read (an `InvalidDecisionTableException` that says so). DMN 1.5 does not forbid such a cycle,
+  and the TCK's `1159-prefix-imports` (tests 16 to 18) has a model import itself, two models import each other, and
+  a nested import close a cycle, each evaluating a decision that does not depend on the cycle. Praecepta holds each
+  imported model inside the model that imports it (`DecisionModel.Import`), as a tree, which a cycle cannot be, so
+  these three result nodes fail. Reading a cycle would need imported models held apart and shared, a change to the
+  model's API.
 - **A literal expression's own `typeRef`.** A literal expression's value is bound to the type its decision's variable
   declares (10.3.2.9.4). Praecepta reads the literal expression's own `typeRef` only where the variable has none,
   and does not report one that differs from the variable's, though 7.3.1 says that "the referenced type SHALL be the

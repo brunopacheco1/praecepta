@@ -16,7 +16,7 @@ mvn -pl praecepta-tck -am test
 
 The kit's files are in `src/test/resources/tck`, at the commit `TckSuite.TCK_COMMIT` names. A *result node* is one
 expected result in a test file: a decision, a decision service or a business knowledge model evaluated with one
-test case's inputs. The pinned commit has 3,511 result nodes: 126 in the 28 models of level 2 and 3,385 in the 120
+test case's inputs. The pinned commit has 3,541 result nodes: 126 in the 28 models of level 2 and 3,415 in the 122
 models of level 3. Result nodes that a test file has commented out are not counted.
 
 `TckTest` makes one check of each result node:
@@ -49,7 +49,10 @@ Three more tests use the kit's models outside the run:
 - A model that imports others is read with them. An imported model is found among the DMN files of the same
   directory, by its `locationURI`, else by its namespace.
 - A decision is evaluated from the test case's input data. The graph computes the decisions it requires.
-- A decision whose value the test case gives is not computed: it becomes input data of its type.
+- A decision whose value the test case gives is not computed: it becomes input data of its type. That holds for a
+  decision of an imported model too, which the test file names with that model's namespace.
+- A result node with a `namespace`, a decision of an imported model, is evaluated under the name the graph gives it
+  (`DecisionGraph.nameOf`).
 - A test case of `type="decisionService"`, or a result node named after a decision service, invokes the service
   with the test case's values as its arguments.
 - A test case of `type="bkm"` invokes the business knowledge model with the test case's values, by parameter name.
@@ -96,7 +99,7 @@ say why in the pull request.
 
 ## Known failures
 
-Eleven result nodes fail.
+Fourteen result nodes fail.
 
 Nine are loan payments. The kit states them as a double computes them. FEEL has 34 digits, so Praecepta's result
 differs beyond the digits a double holds ([DMN conformance](../docs/DMN-CONFORMANCE.md), case 33):
@@ -113,6 +116,11 @@ offset is read as the time at that offset, so it keeps no zone id.
 
 - `1116-feel-time-function`: `string(time("00:01:00@Etc/UTC"))` gives `"00:01:00Z"`.
 - `0103-feel-is-function`: `is(@"23:00:50@Etc/GMT", @"23:00:50Z")` gives true.
+
+Three come from another [known deviation](../docs/DMN-CONFORMANCE.md#known-deviations): Praecepta refuses a model
+that imports itself, directly or through the models it imports. In `1159-prefix-imports`, test 16 has two models
+import each other, test 17 a model import itself, and test 18 a nested import close a cycle. The reader rejects each
+model, so its node fails.
 
 ## The TCK files
 
@@ -135,7 +143,7 @@ writes both to the directory `tck.results` names (`TckExport`). A relative direc
 `praecepta-tck`.
 
 The site counts test cases, and RESULTS.md counts result nodes, so the two totals differ. A test case can have
-several result nodes: the pinned commit has 3,407 test cases and 3,511 result nodes. `tck_results.csv` has one
+several result nodes: the pinned commit has 3,437 test cases and 3,541 result nodes. `tck_results.csv` has one
 line per test case:
 
 - `SUCCESS`: every result node of the test case passes.
@@ -145,9 +153,8 @@ line per test case:
 
 To publish a release:
 
-1. Update the vendored kit to the upstream commit you publish against (see *The TCK files*). The pinned commit is
-   behind upstream `master`, which has test cases this module does not have: more `1159-prefix-imports` files
-   and `1162-import-same-name`, for example. Regenerate, and fix or record what changes.
+1. Update the vendored kit to the upstream commit you publish against, if upstream `master` has moved on since
+   the pinned commit (see *The TCK files*). Regenerate, and fix or record what changes.
 2. Check out the release and run `mvn -pl praecepta-tck -am test -Dtck.results=<dir>`.
    `tck_results.properties` states the version of the build and the day of the run.
 3. Copy the two files to `TestResults/Praecepta/<version>/` in a fork of `dmn-tck/tck`, and open a pull request.

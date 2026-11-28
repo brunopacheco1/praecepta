@@ -23,8 +23,8 @@ the decision requirement graphs around them. Write tables in a DMN modeller, Exc
 them when you build. Evaluate them with an engine that has no dependencies, on its own or as beans in
 Spring Boot, Quarkus or Micronaut.
 
-> **Status: 0.x.** The API may change between minor versions until 1.0. Praecepta passes 3,482 of the
-> 3,511 checks of the DMN TCK (99.2 %) and rejects external functions by design. A formal claim of
+> **Status: 0.x.** The API may change between minor versions until 1.0. Praecepta passes 3,509 of the
+> 3,541 checks of the DMN TCK (99.1 %) and rejects external functions by design. A formal claim of
 > DMN 1.5 conformance is planned for 1.0; see [DMN conformance](#dmn-conformance).
 
 # Features
@@ -180,14 +180,15 @@ If you need one of these, use an engine that has it, such as Camunda or Drools.
 
 | | Result nodes | Share |
 |---|---:|---:|
-| Pass | 3,482 | 99.2 % |
-| Fail | 11 | 0.3 % |
+| Pass | 3,509 | 99.1 % |
+| Fail | 14 | 0.4 % |
 | Not supported (external functions) | 18 | 0.5 % |
-| **Total** | **3,511** | |
+| **Total** | **3,541** | |
 
-- The 11 failures are [known](praecepta-tck/README.md#known-failures): nine loan payments that the kit
-  states as a `double` computes them, where FEEL has 34 decimal digits, and two that follow from one
-  [known deviation](docs/DMN-CONFORMANCE.md#known-deviations).
+- The 14 failures are [known](praecepta-tck/README.md#known-failures): nine loan payments that the kit
+  states as a `double` computes them, where FEEL has 34 decimal digits, and five that follow from two
+  [known deviations](docs/DMN-CONFORMANCE.md#known-deviations): two times in a zone with one fixed offset,
+  and three models that import one another in a cycle.
 - [praecepta-tck/RESULTS.md](praecepta-tck/RESULTS.md) has the results per model.
 - The build fails when a check that passed stops passing.
 - Praecepta judges semantics by DMN 1.5 and the TCK alone. Where both leave a case open,
