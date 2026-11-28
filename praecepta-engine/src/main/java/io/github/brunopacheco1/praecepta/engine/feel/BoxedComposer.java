@@ -32,6 +32,8 @@ final class BoxedComposer {
     private final Set<String> free = new LinkedHashSet<>();
     private final Set<FeelExpression.Unsupported> unsupported = new LinkedHashSet<>();
     private final Set<String> uninvocable = new LinkedHashSet<>();
+    /** How many parts enclose the part being composed, the root included. */
+    private int levels;
 
     private BoxedComposer(FeelExpression.Scope scope, Function<FeelExpression.TableSite, FeelExpression.Embedded> tables) {
         this.scope = scope;
@@ -50,7 +52,7 @@ final class BoxedComposer {
         var root = composer.node(logic, List.of(), false, "");
         int depth = FeelParser.depthOf(root);
         if (depth > FeelParser.MAX_DEPTH) {
-            throw new ExpressionSyntaxException("the boxed expression nests more than %d levels".formatted(FeelParser.MAX_DEPTH));
+            throw tooDeep();
         }
         return new FeelParser.Parsed(root, List.copyOf(composer.free), List.copyOf(composer.unsupported), depth,
                 List.copyOf(composer.uninvocable));
@@ -64,7 +66,24 @@ final class BoxedComposer {
      * @param where  where it is, for messages: empty for the root, else {@code " in ..."}
      */
     private Node node(DecisionLogic logic, List<String> locals, boolean filter, String where) {
-        var node = unbound(logic, locals, filter, where);
+        // each part adds a level or more to the tree, so one nested beyond the deepest a tree may be is too deep to
+        // compose: stopped here, before the recursion, as a boxed expression built in code may nest without end (#153)
+        if (levels == FeelParser.MAX_DEPTH) {
+            throw tooDeep();
+        }
+        levels++;
+        var node = bound(logic, unbound(logic, locals, filter, where), where);
+        levels--;
+        return node;
+    }
+
+    /** The error of a boxed expression whose tree nests more deeply than {@link FeelParser#MAX_DEPTH} levels. */
+    private static ExpressionSyntaxException tooDeep() {
+        return new ExpressionSyntaxException("the boxed expression nests more than %d levels".formatted(FeelParser.MAX_DEPTH));
+    }
+
+    /** A part's tree, its value bound to the type its model declares for it, unless it is the root or a function. */
+    private static Node bound(DecisionLogic logic, Node node, String where) {
         var type = logic.type();
         if (where.isEmpty() || type instanceof FeelType.Any || logic instanceof DecisionLogic.FunctionDefinition
                 || type instanceof FeelType.FunctionOf) {
