@@ -41,6 +41,9 @@ There are two ways to use tables, and you can mix them:
 - **Framework integrations** load DMN files when the application starts and give you one engine per
   decision, which takes and returns maps of text.
 
+In a Spring Boot, Micronaut or Quarkus application you can use the generated classes too, with or without the
+framework module: see [typed decisions in a framework application](#typed-decisions-in-a-framework-application).
+
 ## Build plugins
 
 ### Maven plugin
@@ -216,6 +219,65 @@ decisions.evaluate("Payment", Map.of("Loan.principal", "600000", "Loan.rate", "0
 **Excel and CSV.** The frameworks read DMN only. Compile spreadsheets with a build plugin, and add the
 package of the DMN resources it writes to `praecepta.locations`
 (`classpath*:com/acme/pricing/*.dmn`). The Quarkus extension can also compile them itself.
+
+### Typed decisions in a framework application
+The framework modules' engines take and return maps of text. For typed inputs and outputs, compile the tables
+with the [Maven](#maven-plugin) or [Gradle](#gradle-plugin) plugin and call the generated classes from any bean.
+They need no framework module, only `praecepta-engine`:
+
+```java
+Optional<DiscountOutput> discount = Discount.evaluate(new DiscountInput(DiscountInput.Country.PT, new BigDecimal(30)));
+BigDecimal monthly = MonthlyLimit.evaluate(new MonthlyLimitInput(new BigDecimal(30), new BigDecimal(1200)));
+```
+
+To inject a table's typed engine instead, declare it as a bean. The application then injects
+`PraeceptaEngine<DiscountInput, DiscountOutput>` by its type, beside any map engine of the same decision:
+
+```java
+// Spring Boot
+@Configuration
+class PricingConfiguration {
+    @Bean
+    PraeceptaEngine<DiscountInput, DiscountOutput> discount() {
+        return Discount.engine();
+    }
+}
+
+// Micronaut
+@Factory
+class PricingFactory {
+    @Singleton
+    PraeceptaEngine<DiscountInput, DiscountOutput> discount() {
+        return Discount.engine();
+    }
+}
+
+// Quarkus: @Singleton (jakarta.inject), as PraeceptaEngine is a final class that no client proxy can wrap
+@ApplicationScoped
+class PricingProducers {
+    @Produces
+    @Singleton
+    PraeceptaEngine<DiscountInput, DiscountOutput> discount() {
+        return Discount.engine();
+    }
+}
+```
+
+`Discount.engine()` builds the engine once and returns the same one every time, so each of these beans is that
+engine. A decision of a [graph](#decision-graphs-in-generated-code) has no engine: call its static `evaluate`.
+
+Which to choose:
+
+| | Generated classes (build plugins) | Map engines (framework modules) |
+|---|---|---|
+| Inputs and outputs | records and enums, checked by the compiler | maps of text, checked when evaluated |
+| The tables are validated | when the project builds | when the application starts (Quarkus: when it builds) |
+| Sources | Excel, CSV and DMN | DMN found on the class path or the file system |
+| Changing a table | needs a rebuild | needs a restart; no rebuild for a file outside the jar (`file:`), and dev mode reloads it on Quarkus |
+| A framework module | not needed | needed, and gives the report endpoint and `Decisions` |
+
+Both can serve the same application, and the same decision: compile `rules/discount.dmn` with a plugin for the
+code that knows its types, and let the framework module load it for code that evaluates decisions by name.
 
 ### What each module adds to its framework
 Beyond what they share, each module fits its framework's own way of working:

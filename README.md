@@ -80,6 +80,9 @@ Or let your build or framework do it:
 | Another framework, or none | [`praecepta-integration`](docs/INTEGRATIONS.md#without-a-framework) | Loads DMN files into named engines. |
 
 [What each framework module adds](docs/INTEGRATIONS.md#what-each-module-adds-to-its-framework) compares the three side by side.
+The framework modules' engines take maps of text; for typed inputs and outputs in a framework application, use the
+build plugins' generated classes, with or without a module
+([typed decisions in a framework application](docs/INTEGRATIONS.md#typed-decisions-in-a-framework-application)).
 
 Every module is on Maven Central under the same version. Every release is signed and has an SBOM, SLSA
 Build Level 2 provenance (`gh attestation verify`) and third-party notices on its

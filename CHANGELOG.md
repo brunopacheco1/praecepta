@@ -11,6 +11,15 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+### Added
+- **Typed decisions in a framework application**, documented
+  ([#191](https://github.com/brunopacheco1/praecepta/issues/191), first part). A new section of
+  [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md#typed-decisions-in-a-framework-application) shows how a Spring Boot,
+  Micronaut or Quarkus application uses the classes the build plugins generate: called directly, or declared as a
+  typed engine bean (a Spring `@Bean`, a Micronaut `@Factory`, a Quarkus `@Produces`), which is injected by its type
+  beside the framework module's map engines. It says when to choose the generated classes and when the map engines.
+  Each framework module has a test that injects such a bean, and the README and the website point to the section.
+
 ## [0.13.0] - 2026-11-29
 
 Firmer builds and the next framework majors: modules for Quarkus 4 and Micronaut 5, the framework modules named

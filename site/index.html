@@ -236,6 +236,9 @@ engine.validationReport();  // overlaps, unreachable rules, gaps</code></pre>
 <pre><code>PraeceptaEngine&lt;Map&lt;String, String&gt;, Map&lt;String, String&gt;&gt; discount; // injected
 discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</code></pre>
           </figure>
+          <p>These engines take maps of text. For typed inputs and outputs in the same application, use the
+            classes a build plugin generates, as beans of your own
+            (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#typed-decisions-in-a-framework-application">typed decisions in a framework application</a>).</p>
         </li>
       </ol>
       <p class="more">The <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/GUIDE.md">user guide</a> covers cells,
