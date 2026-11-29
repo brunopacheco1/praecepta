@@ -27,6 +27,13 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) has them with the vendors' support dates. The weekly run also
   opens an issue for a framework major that no module supports, and Dependabot no longer proposes a Spring Boot
   major as a version bump.
+- **Typed decisions in a framework application**, documented
+  ([#191](https://github.com/brunopacheco1/praecepta/issues/191), first part). A new section of
+  [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md#typed-decisions-in-a-framework-application) shows how a Spring Boot,
+  Micronaut or Quarkus application uses the classes the build plugins generate: called directly, or declared as a
+  typed engine bean (a Spring `@Bean`, a Micronaut `@Factory`, a Quarkus `@Produces`), which is injected by its type
+  beside the framework module's map engines. It says when to choose the generated classes and when the map engines.
+  Each framework module has a test that injects such a bean, and the README and the website point to the section.
 
 ### Changed
 - **Upgrade note: `praecepta-micronaut4` needs Micronaut 4.6 or later, and `praecepta-micronaut5` Micronaut 5.1 or

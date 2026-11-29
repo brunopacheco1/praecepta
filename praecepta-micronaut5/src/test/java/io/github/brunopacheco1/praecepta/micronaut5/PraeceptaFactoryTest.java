@@ -152,6 +152,17 @@ class PraeceptaFactoryTest {
         }
     }
 
+    /** A typed engine the application declares is injected by its type beside the map engines, none of which matches it (#191). */
+    @Test
+    void a_typed_engine_the_application_declares_is_injected_by_its_type_beside_the_map_engines() {
+        try (var context = ApplicationContext.run(Map.of("praecepta-test.typed", true))) {
+            var pricing = context.getBean(TypedPricing.class);
+            Assertions.assertThat(pricing.zone()).isSameAs(TypedPricing.ZONE);
+            Assertions.assertThat(pricing.zone().evaluate("PT")).contains("EU");
+            Assertions.assertThat(pricing.discount().evaluate(Map.of("country", "PT", "customer.age", "30", "since", "2019-01-01"))).hasSize(2);
+        }
+    }
+
     @Test
     void application_beans_inject_the_engines_by_name() {
         try (var context = ApplicationContext.run(Map.of("praecepta-test.pricing", true))) {

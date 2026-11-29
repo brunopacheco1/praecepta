@@ -40,6 +40,10 @@ import org.springframework.core.io.ClassPathResource;
 import com.jayway.jsonpath.JsonPath;
 
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
+import io.github.brunopacheco1.praecepta.engine.beans.HitPolicy;
+import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaInput;
+import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
+import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.github.brunopacheco1.praecepta.integration.DecisionsException;
 import io.github.brunopacheco1.praecepta.integration.TableLocations;
@@ -80,6 +84,23 @@ class PraeceptaAutoConfigurationTest {
             Assertions.assertThat(pricing.carrier().evaluate(Map.of("weight", "30"))).containsExactly(Map.of("Carrier", "freight"));
             // an engine of other types matches none of them
             Assertions.assertThat(pricing.typed().getIfAvailable()).isNull();
+        });
+    }
+
+    /**
+     * An engine of other types that the application declares, such as a build plugin's typed engine
+     * ({@code Discount.engine()}), is injected by its type beside the map engines, none of which matches it
+     * (docs/INTEGRATIONS.md, "Typed decisions in a framework application", #191).
+     */
+    @Test
+    void a_typed_engine_the_application_declares_is_injected_by_its_type_beside_the_map_engines() {
+        runner.withUserConfiguration(TypedPricingConfiguration.class).run(context -> {
+            Assertions.assertThat(context).hasNotFailed();
+            var pricing = context.getBean(TypedPricing.class);
+            Assertions.assertThat(pricing.zone()).isSameAs(TypedPricingConfiguration.ZONE);
+            Assertions.assertThat(pricing.zone().evaluate("PT")).contains("EU");
+            Assertions.assertThat(pricing.discount().evaluate(Map.of("country", "PT", "customer.age", "30", "since", "2019-01-01")))
+                    .hasSize(2);
         });
     }
 
@@ -319,6 +340,31 @@ class PraeceptaAutoConfigurationTest {
     /** An application's bean that has engines injected. */
     record Pricing(PraeceptaEngine<Map<String, String>, Map<String, String>> discount,
             PraeceptaEngine<Map<String, String>, Map<String, String>> carrier, ObjectProvider<PraeceptaEngine<String, String>> typed) {
+    }
+
+    record TypedPricing(PraeceptaEngine<String, String> zone, PraeceptaEngine<Map<String, String>, Map<String, String>> discount) {
+    }
+
+    /** A typed engine declared as a bean, as docs/INTEGRATIONS.md shows for a build plugin's {@code Discount.engine()}. */
+    @Configuration(proxyBeanMethods = false)
+    static class TypedPricingConfiguration {
+        static final PraeceptaEngine<String, String> ZONE = PraeceptaEngine.<String, String>builder()
+                .hitPolicy(HitPolicy.FIRST)
+                .input("country", country -> country)
+                .output(output -> output.values().get("zone"))
+                .rules(List.of(new Praeceptum(1, new PraeceptaInput(Map.of("country", "PT")), new PraeceptaOutput(Map.of("zone", "EU")))))
+                .build();
+
+        @Bean
+        PraeceptaEngine<String, String> zone() {
+            return ZONE;
+        }
+
+        @Bean
+        TypedPricing typedPricing(PraeceptaEngine<String, String> zone,
+                @Qualifier("Discount") PraeceptaEngine<Map<String, String>, Map<String, String>> discount) {
+            return new TypedPricing(zone, discount);
+        }
     }
 
     @Configuration(proxyBeanMethods = false)
