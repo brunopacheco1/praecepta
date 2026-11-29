@@ -272,7 +272,8 @@ public final class DecisionGraph {
             case DecisionLogic.Table(var table, var type) -> new GraphNodes.TableNode(table, analysis, d, type, log);
             // no logic, or an expression that is not valid: the decision cannot be evaluated, for the reason noted (#154)
             default -> analysis.expressions[d] == null ? new GraphNodes.Unevaluable(decision.name(), analysis.blocked[d])
-                    : new GraphNodes.LiteralNode(analysis.expressions[d], reads, analysis.bindings[d], decision.logic().type());
+                    : new GraphNodes.LiteralNode(analysis.expressions[d], reads, analysis.propertyColumns.get(d), analysis.bindings[d],
+                            decision.logic().type());
         };
     }
 
