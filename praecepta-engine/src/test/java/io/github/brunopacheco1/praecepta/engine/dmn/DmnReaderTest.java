@@ -535,6 +535,29 @@ class DmnReaderTest {
     }
 
     /** A DMN 1.3 model holding these elements: item definitions and decisions. */
+    /**
+     * A table read alone from a model's file types a column that computes its value, and declares no type, from the
+     * types the file declares for its input data, an input data of a type Praecepta cannot hold being of any type (#151).
+     */
+    @Test
+    void a_table_read_alone_types_a_computed_column_from_the_files_input_data() {
+        var table = DmnReader.read(stream(model("""
+                <inputData id="age" name="Age"><variable name="Age" typeRef="number"/></inputData>
+                <inputData id="odd" name="Odd"><variable name="Odd" typeRef="tNowhere"/></inputData>
+                <decision id="d" name="Months">
+                  <informationRequirement><requiredInput href="#age"/></informationRequirement>
+                  <decisionTable hitPolicy="FIRST">
+                    <input><inputExpression><text>Age * 12</text></inputExpression></input>
+                    <output name="band" typeRef="string"/>
+                    <rule><inputEntry><text>&lt; 240</text></inputEntry><outputEntry><text>"young"</text></outputEntry></rule>
+                    <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"older"</text></outputEntry></rule>
+                  </decisionTable>
+                </decision>""")));
+
+        Assertions.assertThat(table.inputs()).extracting(InputColumn::name, InputColumn::type)
+                .containsExactly(Assertions.tuple("Age * 12", ColumnType.NUMBER));
+    }
+
     private static String model(String elements) {
         return """
                 <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="d" name="d" namespace="n">
