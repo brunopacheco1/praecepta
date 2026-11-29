@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # The framework integrations as GraalVM native executables (#99): builds the test applications of
-# praecepta-native-tests (a Spring Boot, a Micronaut and a Quarkus application, each with the framework's own
+# praecepta-native-tests (a Spring Boot, a Micronaut and a Quarkus 3 and 4 application, each with the framework's own
 # native build), runs each executable, and checks the answers it gets from the injected engines. A native
 # build takes minutes, so this runs on pull requests only when a framework module, the integration core, what
 # the Quarkus build compiles its CSV table with (the compiler and the loader), the engine's native-image
@@ -23,6 +23,8 @@ on:
       - 'praecepta-micronaut4/src/main/**'
       - 'praecepta-quarkus3/src/main/**'
       - 'praecepta-quarkus3-deployment/src/main/**'
+      - 'praecepta-quarkus4/src/main/**'
+      - 'praecepta-quarkus4-deployment/src/main/**'
       - 'praecepta-engine/pom.xml'
       - 'praecepta-compiler/pom.xml'
       - 'praecepta-loader/pom.xml'
@@ -31,6 +33,8 @@ on:
       - 'praecepta-micronaut4/pom.xml'
       - 'praecepta-quarkus3/pom.xml'
       - 'praecepta-quarkus3-deployment/pom.xml'
+      - 'praecepta-quarkus4/pom.xml'
+      - 'praecepta-quarkus4-deployment/pom.xml'
       - 'praecepta-native-tests/**'
       # the framework versions
       - 'pom.xml'
@@ -54,7 +58,7 @@ concurrency:
 jobs:
   native:
     # Each application once (#164), on GraalVM for the higher of Java 21 and its framework's own baseline
-    # (GOVERNANCE.md, "What is supported"): Micronaut 4 on 21; Spring Boot 4 and Quarkus 3.40 need 25
+    # (GOVERNANCE.md, "What is supported"): Micronaut 4 on 21; Spring Boot 4, Quarkus 3.40 and Quarkus 4 need 25
     name: ${{ matrix.app }} (GraalVM for JDK ${{ matrix.java }})
     runs-on: ubuntu-latest
     strategy:
@@ -67,11 +71,16 @@ jobs:
             java: '21'
           - app: quarkus-app
             java: '25'
+          - app: quarkus4-app
+            java: '25'
+            # Quarkus 4.0 refuses a GraalVM older than 25.0.4, and GraalVM Community for JDK 25 installs 25.0.2;
+            # Mandrel, the distribution Quarkus recommends, is up to date
+            distribution: mandrel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1.6.10
         with:
-          distribution: graalvm-community
+          distribution: ${{ matrix.distribution || 'graalvm-community' }}
           java-version: ${{ matrix.java }}
       - id: maven-cache
         # one cache per application: each resolves its framework into the invoker's repository

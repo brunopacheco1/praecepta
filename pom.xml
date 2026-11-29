@@ -59,6 +59,10 @@
         <sonar.exclusions>**/praecepta/benchmarks/**/*,**/praecepta/tck/**/*</sonar.exclusions>
         <!-- CI tooling under .github is analysed for bugs and security, but has no coverage target -->
         <sonar.coverage.exclusions>.github/**/*</sonar.coverage.exclusions>
+        <!-- each framework major has a module of its own (GOVERNANCE.md, "What is supported"), the newer a near copy
+             of the older, against another major's API that no shared code can serve: the Quarkus 4 extension's
+             duplication of the Quarkus 3 one is by design, and goes with the older module (#167) -->
+        <sonar.cpd.exclusions>**/praecepta/quarkus4/**/*</sonar.cpd.exclusions>
 
         <!-- test libraries -->
         <junit.version>6.1.3</junit.version>
@@ -105,6 +109,8 @@
         <!-- Quarkus extension (#76): the BOM, imported by praecepta-quarkus3 and praecepta-quarkus3-deployment
              only, and the extension's build plugin and annotation processor, released with it -->
         <quarkus.version>3.40.1.2</quarkus.version>
+        <!-- the Quarkus 4 extension (#167): the same, for praecepta-quarkus4 and praecepta-quarkus4-deployment -->
+        <quarkus4.version>4.0.1</quarkus4.version>
 
         <!-- Gradle plugin (#18) -->
         <!-- the Gradle API the plugin compiles against, redistributed on Maven Central by gradleplugins.dev
@@ -128,6 +134,8 @@
         <module>praecepta-micronaut4</module>
         <module>praecepta-quarkus3</module>
         <module>praecepta-quarkus3-deployment</module>
+        <module>praecepta-quarkus4</module>
+        <module>praecepta-quarkus4-deployment</module>
         <module>praecepta-benchmarks</module>
         <module>praecepta-tck</module>
     </modules>

@@ -11,6 +11,14 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+### Added
+- **`praecepta-quarkus4`, the Quarkus extension for Quarkus 4** ([#167](https://github.com/brunopacheco1/praecepta/issues/167)),
+  with `praecepta-quarkus4-deployment`, beside `praecepta-quarkus3`, as the
+  [support policy](GOVERNANCE.md#what-is-supported) has a new framework major get a module of its own. It does
+  what `praecepta-quarkus3` does, with the same configuration and beans, and builds the beans with Quarkus 4's
+  services (`ServiceRegistrar`), which replace the bytecode recorders Quarkus 4 deprecates. Its classes are in
+  `io.github.brunopacheco1.praecepta.quarkus4`. CI builds a Quarkus 4 application with it as a native executable.
+
 ### Changed
 - **The framework modules are named after the framework major they support**
   ([#163](https://github.com/brunopacheco1/praecepta/issues/163)), as the

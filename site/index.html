@@ -217,8 +217,8 @@ engine.validationReport();  // overlaps, unreachable rules, gaps</code></pre>
           <ul class="plain">
             <li>Spring Boot 4: <code>praecepta-spring-boot4-starter</code>, inject with
               <code>@Qualifier("Discount")</code> (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#spring-boot">guide</a>)</li>
-            <li>Quarkus 3.40+: <code>praecepta-quarkus3</code>, inject with <code>@Identifier("Discount")</code>
-              (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#quarkus">guide</a>)</li>
+            <li>Quarkus 3.40+: <code>praecepta-quarkus3</code>, or Quarkus 4: <code>praecepta-quarkus4</code>, inject with
+              <code>@Identifier("Discount")</code> (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#quarkus">guide</a>)</li>
             <li>Micronaut 4: <code>praecepta-micronaut4</code>, inject with <code>@Named("Discount")</code>
               (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#micronaut">guide</a>)</li>
             <li>Another framework, or none: <code>praecepta-integration</code>
@@ -236,7 +236,7 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
         framework and <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#native-images">native images</a>. The API documentation covers the
         <a href="api/engine/">engine</a>, the <a href="api/loader/">loader</a>, the
         <a href="api/gradle-plugin/">Gradle plugin</a>, the <a href="api/spring-boot4-starter/">Spring Boot starter</a>,
-        the <a href="api/micronaut4/">Micronaut module</a>, the <a href="api/quarkus3/">Quarkus extension</a>, and
+        the <a href="api/micronaut4/">Micronaut module</a>, the Quarkus extensions (<a href="api/quarkus3/">3</a>, <a href="api/quarkus4/">4</a>), and
         their cores, <a href="api/compiler/">praecepta-compiler</a> and
         <a href="api/integration/">praecepta-integration</a>.</p>
     </section>
