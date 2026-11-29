@@ -104,9 +104,9 @@
         <spring-boot.version>4.1.2</spring-boot.version>
 
         <!-- Micronaut module (#77): the Micronaut 4 platform BOM, imported by praecepta-micronaut4 alone -->
-        <micronaut-platform.version>4.10.24</micronaut-platform.version>
+        <micronaut-platform.version>4.10.25</micronaut-platform.version>
         <!-- the Micronaut 5 module (#94): the same, imported by praecepta-micronaut5 alone, which needs Java 25 -->
-        <micronaut5-platform.version>5.2.8</micronaut5-platform.version>
+        <micronaut5-platform.version>4.10.25</micronaut5-platform.version>
         <!-- annotations on Micronaut 5's classes (@Contract), which its POMs do not declare: without them javac warns -->
         <jetbrains-annotations.version>26.1.0</jetbrains-annotations.version>
 
