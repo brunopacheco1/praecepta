@@ -21,6 +21,7 @@ on:
       - 'praecepta-integration/src/main/**'
       - 'praecepta-spring-boot4-starter/src/main/**'
       - 'praecepta-micronaut4/src/main/**'
+      - 'praecepta-micronaut5/src/main/**'
       - 'praecepta-quarkus3/src/main/**'
       - 'praecepta-quarkus3-deployment/src/main/**'
       - 'praecepta-quarkus4/src/main/**'
@@ -31,6 +32,7 @@ on:
       - 'praecepta-integration/pom.xml'
       - 'praecepta-spring-boot4-starter/pom.xml'
       - 'praecepta-micronaut4/pom.xml'
+      - 'praecepta-micronaut5/pom.xml'
       - 'praecepta-quarkus3/pom.xml'
       - 'praecepta-quarkus3-deployment/pom.xml'
       - 'praecepta-quarkus4/pom.xml'
@@ -58,7 +60,8 @@ concurrency:
 jobs:
   native:
     # Each application once (#164), on GraalVM for the higher of Java 21 and its framework's own baseline
-    # (GOVERNANCE.md, "What is supported"): Micronaut 4 on 21; Spring Boot 4, Quarkus 3.40 and Quarkus 4 need 25
+    # (GOVERNANCE.md, "What is supported"): Micronaut 4 on 21; Spring Boot 4, Micronaut 5, Quarkus 3.40 and Quarkus 4
+    # need 25
     name: ${{ matrix.app }} (GraalVM for JDK ${{ matrix.java }})
     runs-on: ubuntu-latest
     strategy:
@@ -69,6 +72,8 @@ jobs:
             java: '25'
           - app: micronaut-app
             java: '21'
+          - app: micronaut5-app
+            java: '25'
           - app: quarkus-app
             java: '25'
           - app: quarkus4-app

@@ -12,6 +12,12 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 ## [Unreleased]
 
 ### Added
+- **`praecepta-micronaut5`, the module for Micronaut 5** ([#94](https://github.com/brunopacheco1/praecepta/issues/94)),
+  beside `praecepta-micronaut4`, as the [support policy](GOVERNANCE.md#what-is-supported) has a new framework major
+  get a module of its own. It does what `praecepta-micronaut4` does, with the same settings, beans and endpoint.
+  Micronaut 5 needs Java 25, so this module alone does: it is compiled for Java 25 and built on JDK 25, and the
+  project's baseline stays Java 21. Its classes are in `io.github.brunopacheco1.praecepta.micronaut5`. CI builds a
+  Micronaut 5 application with it as a native executable.
 - **`praecepta-quarkus4`, the Quarkus extension for Quarkus 4** ([#167](https://github.com/brunopacheco1/praecepta/issues/167)),
   with `praecepta-quarkus4-deployment`, beside `praecepta-quarkus3`, as the
   [support policy](GOVERNANCE.md#what-is-supported) has a new framework major get a module of its own. It does

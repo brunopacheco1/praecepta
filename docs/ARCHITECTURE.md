@@ -70,7 +70,7 @@ flowchart TB
     end
     subgraph runtime["Run time"]
         spring["<b>praecepta-spring-boot4-starter</b><br/>[Spring Boot auto-configuration]"]
-        micronaut["<b>praecepta-micronaut4</b><br/>[Micronaut module]"]
+        micronaut["<b>praecepta-micronaut4</b><br/>praecepta-micronaut5<br/>[Micronaut modules]"]
         quarkus["<b>praecepta-quarkus3</b><br/>praecepta-quarkus4<br/>[Quarkus extensions, runtime]"]
         integration["<b>praecepta-integration</b><br/>[Java library]<br/>Finds DMN files, builds named engines"]
         engine["<b>praecepta-engine</b><br/>[Java library, JPMS module, JDK only]<br/>Tables, FEEL, decision graphs,<br/>DMN reading and writing"]
@@ -105,6 +105,7 @@ An arrow means "depends on".
 | `praecepta-gradle-plugin-marker` | gradle plugin | The marker POM through which Gradle finds the plugin by id on Maven Central. |
 | `praecepta-spring-boot4-starter` | integration, Spring Boot | Registers a `Decisions` bean and an engine bean per decision at startup. |
 | `praecepta-micronaut4` | integration, Micronaut 4 | The same, for Micronaut. |
+| `praecepta-micronaut5` | integration, Micronaut 5 | The same, for Micronaut 5. Compiled for Java 25, and built on JDK 25 only (the `java25` profile). |
 | `praecepta-quarkus3` | integration, Quarkus ArC | Builds the beans at run time from the DMN the build validated. |
 | `praecepta-quarkus3-deployment` | quarkus, compiler | Finds, compiles and validates the tables while Quarkus builds the application. |
 | `praecepta-quarkus4` | integration, Quarkus 4 ArC | The same as `praecepta-quarkus3`, for Quarkus 4, through its services (`ServiceRegistrar`). |

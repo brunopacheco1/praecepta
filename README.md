@@ -74,6 +74,7 @@ Or let your build or framework do it:
 | Gradle | [plugin `io.github.brunopacheco1.praecepta`](docs/INTEGRATIONS.md#gradle-plugin) | The same, for Gradle 8.5 and later. |
 | Spring Boot 4 | [`praecepta-spring-boot4-starter`](docs/INTEGRATIONS.md#spring-boot) | Loads the DMN files under `rules/` at startup and injects one engine per decision. Adds an Actuator endpoint that reports each decision. |
 | Micronaut 4 | [`praecepta-micronaut4`](docs/INTEGRATIONS.md#micronaut) | The same, for Micronaut, with a management endpoint. |
+| Micronaut 5 | [`praecepta-micronaut5`](docs/INTEGRATIONS.md#micronaut) | The same, for Micronaut 5, on Java 25 or later. |
 | Quarkus 3.40+ | [`praecepta-quarkus3`](docs/INTEGRATIONS.md#quarkus) | Validates the tables while Quarkus builds the application, and injects one engine per decision. Compiles the Excel and CSV tables you declare, and reloads tables in dev mode. |
 | Quarkus 4 | [`praecepta-quarkus4`](docs/INTEGRATIONS.md#quarkus) | The same, for Quarkus 4. |
 | Another framework, or none | [`praecepta-integration`](docs/INTEGRATIONS.md#without-a-framework) | Loads DMN files into named engines. |
