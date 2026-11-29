@@ -5,6 +5,7 @@
  */
 package io.github.brunopacheco1.praecepta.spring;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.actuate.autoconfigure.endpoint.condition.ConditionalOnAvailableEndpoint;
 import org.springframework.boot.actuate.endpoint.annotation.Endpoint;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -16,6 +17,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 
+import io.github.brunopacheco1.praecepta.engine.TypedDecision;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 
 /**
@@ -46,6 +48,12 @@ public class PraeceptaAutoConfiguration {
     /** What an engine bean's name starts with; the decision's name follows. */
     public static final String ENGINE_BEAN_PREFIX = "praecepta.";
 
+    /** The prefix of the name of a typed decision's bean ({@code praecepta.typed.Discount}), compiled by a build plugin (#191). */
+    public static final String TYPED_BEAN_PREFIX = "praecepta.typed.";
+
+    /** The prefix of the name of a compiled decision table's typed engine bean ({@code praecepta.typed-engine.Discount}). */
+    public static final String TYPED_ENGINE_BEAN_PREFIX = "praecepta.typed-engine.";
+
     /** Spring creates it; it only holds the names above and imports the beans. */
     PraeceptaAutoConfiguration() {
         // the beans come from DecisionsRegistrar and ActuatorConfiguration
@@ -59,8 +67,8 @@ public class PraeceptaAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean
         @ConditionalOnAvailableEndpoint
-        PraeceptaEndpoint praeceptaEndpoint(Decisions decisions) {
-            return new PraeceptaEndpoint(decisions);
+        PraeceptaEndpoint praeceptaEndpoint(Decisions decisions, ObjectProvider<TypedDecision<?, ?>> typed) {
+            return new PraeceptaEndpoint(decisions, typed.orderedStream().toList());
         }
     }
 }

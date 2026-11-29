@@ -23,28 +23,43 @@ import org.springframework.javapoet.CodeBlock;
 /**
  * Lets Spring AOT generate the beans {@link DecisionsRegistrar} registers, which it could not otherwise: their
  * instances come from the tables the registrar loaded, so their definitions have instance suppliers, which AOT
- * cannot write as code. The generated definitions create them with {@link DecisionsRegistrar#decisions} and
- * {@link DecisionsRegistrar#engine} instead, and keep everything else (names, types, both qualifiers, eager creation).
+ * cannot write as code. The generated definitions create them with {@link DecisionsRegistrar#decisions},
+ * {@link DecisionsRegistrar#engine}, and for the typed decisions the build plugins compiled
+ * {@link DecisionsRegistrar#typedDecision} and {@link DecisionsRegistrar#typedEngine}, instead, and keep everything
+ * else (names, types, both qualifiers, eager creation).
  * Registered in {@code META-INF/spring/aot.factories}.
  */
 final class DecisionsAotProcessor implements BeanRegistrationAotProcessor {
 
     @Override
     public BeanRegistrationAotContribution processAheadOfTime(RegisteredBean bean) {
-        if (!(bean.getMergedBeanDefinition().getAttribute(DecisionsRegistrar.DECISION_ATTRIBUTE) instanceof String decision)) {
-            return null;
-        }
-        return BeanRegistrationAotContribution.withCustomCodeFragments(fragments -> new Fragments(fragments, decision));
+        var supplier = instanceSupplier(bean.getMergedBeanDefinition());
+        return supplier == null ? null : BeanRegistrationAotContribution.withCustomCodeFragments(fragments -> new Fragments(fragments, supplier));
     }
 
-    /** @param decision the engine bean's decision, or the empty string for the {@code Decisions} bean */
+    /** The code that creates the bean when the application starts; null for a bean the registrar did not add. */
+    private static CodeBlock instanceSupplier(RootBeanDefinition definition) {
+        if (definition.getAttribute(DecisionsRegistrar.DECISION_ATTRIBUTE) instanceof String decision) {
+            return decision.isEmpty() ? CodeBlock.of("$T.of($T::decisions)", InstanceSupplier.class, DecisionsRegistrar.class)
+                    : CodeBlock.of("$T.of(bean -> $T.engine(bean, $S))", InstanceSupplier.class, DecisionsRegistrar.class, decision);
+        }
+        if (definition.getAttribute(DecisionsRegistrar.TYPED_ATTRIBUTE) instanceof String typed) {
+            var engine = typed.startsWith(DecisionsRegistrar.TYPED_ENGINE);
+            var name = typed.substring((engine ? DecisionsRegistrar.TYPED_ENGINE : DecisionsRegistrar.TYPED_DECISION).length());
+            return CodeBlock.of("$T.of(bean -> $T.$L(bean, $S))", InstanceSupplier.class, DecisionsRegistrar.class,
+                    engine ? "typedEngine" : "typedDecision", name);
+        }
+        return null;
+    }
+
+    /** @param supplier the code that creates the bean */
     private static final class Fragments extends BeanRegistrationCodeFragmentsDecorator {
 
-        private final String decision;
+        private final CodeBlock supplier;
 
-        Fragments(BeanRegistrationCodeFragments delegate, String decision) {
+        Fragments(BeanRegistrationCodeFragments delegate, CodeBlock supplier) {
             super(delegate);
-            this.decision = decision;
+            this.supplier = supplier;
         }
 
         /** The generated code goes beside the registrar, whose methods it calls. */
@@ -77,10 +92,7 @@ final class DecisionsAotProcessor implements BeanRegistrationAotProcessor {
 
         @Override
         public CodeBlock generateInstanceSupplierCode(GenerationContext context, BeanRegistrationCode code, boolean allowDirectSupplierShortcut) {
-            if (decision.isEmpty()) {
-                return CodeBlock.of("$T.of($T::decisions)", InstanceSupplier.class, DecisionsRegistrar.class);
-            }
-            return CodeBlock.of("$T.of(bean -> $T.engine(bean, $S))", InstanceSupplier.class, DecisionsRegistrar.class, decision);
+            return supplier;
         }
     }
 }
