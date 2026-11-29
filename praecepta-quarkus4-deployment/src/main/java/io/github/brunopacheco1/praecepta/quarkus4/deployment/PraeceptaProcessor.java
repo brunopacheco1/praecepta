@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
+import io.github.brunopacheco1.praecepta.engine.TypedDecision;
+import io.github.brunopacheco1.praecepta.engine.TypedDecisions;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.github.brunopacheco1.praecepta.integration.DecisionsException;
 import io.github.brunopacheco1.praecepta.integration.DecisionsLoader;
@@ -30,6 +32,8 @@ import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.GeneratedResourceBuildItem;
 import io.quarkus.deployment.builditem.HotDeploymentWatchedFileBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
+import io.quarkus.deployment.builditem.nativeimage.NativeImageResourcePatternsBuildItem;
+import io.quarkus.deployment.builditem.nativeimage.ServiceProviderBuildItem;
 import io.quarkus.deployment.pkg.builditem.CurateOutcomeBuildItem;
 import io.quarkus.paths.PathTree;
 import io.smallrye.common.annotation.Identifier;
@@ -71,6 +75,8 @@ public class PraeceptaProcessor {
     private static final String DECISIONS_SERVICE = "io.github.brunopacheco1.praecepta.decisions";
     /** The prefix of the name of the service whose value is a decision's engine, followed by its position. */
     private static final String ENGINE_SERVICE = "io.github.brunopacheco1.praecepta.engine.";
+    /** The name of the service whose value is the typed decisions by name; each one's is this followed by its position (#191). */
+    private static final String TYPED_SERVICE = "io.github.brunopacheco1.praecepta.typed";
 
     @BuildStep
     FeatureBuildItem registerFeature() {
@@ -138,7 +144,8 @@ public class PraeceptaProcessor {
      */
     @BuildStep
     void beans(PraeceptaTablesBuildItem validated, ServiceRegistrar services, BuildProducer<GeneratedResourceBuildItem> resources,
-            BuildProducer<NativeImageResourceBuildItem> nativeResources, BuildProducer<SyntheticBeanBuildItem> beans) {
+            BuildProducer<NativeImageResourceBuildItem> nativeResources, BuildProducer<SyntheticBeanBuildItem> beans,
+            BuildProducer<ServiceProviderBuildItem> providers, BuildProducer<NativeImageResourcePatternsBuildItem> resourcePatterns) {
         var locations = new ArrayList<String>();
         var names = new ArrayList<String>();
         var tables = validated.tables();
@@ -180,6 +187,40 @@ public class PraeceptaProcessor {
                     .unremovable()
                     .serviceValue(Object.class, service)
                     .done());
+        }
+        typedBeans(services, beans, providers, resourcePatterns);
+    }
+
+    /**
+     * The typed decisions the build plugins compiled, listed in {@code META-INF/services} ({@link TypedDecisions}),
+     * found with the application's class loader while it is built: each a bean of its generic type, and a decision
+     * table's typed engine too, qualified by the decision's name (#191). Their values are loaded again at static init,
+     * by a service as the map engines are; for a native image, the services file and the DMN resources the generated
+     * classes read are included.
+     */
+    private static void typedBeans(ServiceRegistrar services, BuildProducer<SyntheticBeanBuildItem> beans,
+            BuildProducer<ServiceProviderBuildItem> providers, BuildProducer<NativeImageResourcePatternsBuildItem> resourcePatterns) {
+        var typed = TypedDecisions.load(Thread.currentThread().getContextClassLoader());
+        if (typed.isEmpty()) {
+            return;
+        }
+        providers.produce(ServiceProviderBuildItem.allProvidersFromClassPath(TypedDecisions.class.getName()));
+        resourcePatterns.produce(NativeImageResourcePatternsBuildItem.builder().includeGlobs(TypedBeans.resourceGlobs(typed)).build());
+        services.forService(Object.class, TYPED_SERVICE).atPhase(Phase.STATIC_INIT).onStart(context -> PraeceptaDecisions.typed());
+        int i = 0;
+        for (var decision : typed) {
+            var name = decision.name();
+            var service = TYPED_SERVICE + "." + i++;
+            services.forService(Object.class, service).atPhase(Phase.STATIC_INIT).require(Object.class, TYPED_SERVICE)
+                    .onStart((context, all) -> PraeceptaDecisions.typedDecision(all, name));
+            beans.produce(TypedBeans.bean(TypedDecision.class, decision.type(), name).serviceValue(Object.class, service).done());
+            if (decision.engineType().isPresent()) {
+                var engineService = service + ".engine";
+                services.forService(Object.class, engineService).atPhase(Phase.STATIC_INIT).require(Object.class, TYPED_SERVICE)
+                        .onStart((context, all) -> PraeceptaDecisions.typedEngine(all, name));
+                beans.produce(TypedBeans.bean(PraeceptaEngine.class, decision.engineType().get(), name)
+                        .serviceValue(Object.class, engineService).done());
+            }
         }
     }
 

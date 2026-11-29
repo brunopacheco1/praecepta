@@ -7,11 +7,15 @@ package io.github.brunopacheco1.praecepta.quarkus;
 
 import java.io.FileNotFoundException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
+import io.github.brunopacheco1.praecepta.engine.TypedDecision;
+import io.github.brunopacheco1.praecepta.engine.TypedDecisions;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.github.brunopacheco1.praecepta.integration.TableSource;
 import io.quarkus.runtime.RuntimeValue;
@@ -66,5 +70,31 @@ public class PraeceptaRecorder {
      */
     public Supplier<PraeceptaEngine<Map<String, String>, Map<String, String>>> engine(RuntimeValue<Decisions> decisions, String name) {
         return () -> decisions.getValue().engine(name);
+    }
+
+    /** The typed decisions the build plugins compiled, by name, as the build step found them (#191). */
+    public RuntimeValue<Map<String, TypedDecision<?, ?>>> typedDecisions() {
+        var byName = new LinkedHashMap<String, TypedDecision<?, ?>>();
+        TypedDecisions.load(Thread.currentThread().getContextClassLoader()).forEach(decision -> byName.put(decision.name(), decision));
+        return new RuntimeValue<>(Collections.unmodifiableMap(byName));
+    }
+
+    /** One typed decision, for its bean. */
+    public Supplier<TypedDecision<?, ?>> typedDecision(RuntimeValue<Map<String, TypedDecision<?, ?>>> typed, String name) {
+        return () -> found(typed, name);
+    }
+
+    /** The typed engine of a compiled decision table, for its bean. */
+    public Supplier<PraeceptaEngine<?, ?>> typedEngine(RuntimeValue<Map<String, TypedDecision<?, ?>>> typed, String name) {
+        return () -> found(typed, name).engine().orElseThrow(() -> new IllegalStateException("Typed decision '" + name + "' has no engine"));
+    }
+
+    private static TypedDecision<?, ?> found(RuntimeValue<Map<String, TypedDecision<?, ?>>> typed, String name) {
+        var decision = typed.getValue().get(name);
+        if (decision == null) {
+            throw new IllegalStateException("Typed decision '%s' was found when the application was built, but not when it started; there are %s"
+                    .formatted(name, typed.getValue().keySet()));
+        }
+        return decision;
     }
 }
