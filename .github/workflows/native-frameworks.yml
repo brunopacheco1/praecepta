@@ -3,12 +3,13 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # The framework integrations as GraalVM native executables (#99): builds the test applications of
-# praecepta-native-tests (a Spring Boot, a Micronaut and a Quarkus 3 and 4 application, each with the framework's own
-# native build), runs each executable, and checks the answers it gets from the injected engines. A native
-# build takes minutes, so this runs on pull requests only when a framework module, the integration core, what
-# the Quarkus build compiles its CSV table with (the compiler and the loader), the engine's native-image
-# metadata or the test applications change; on main, where any change to the engine reaches it; weekly so new
-# GraalVM and framework releases are noticed; and on demand.
+# praecepta-native-tests (one per framework major: Spring Boot 4, Micronaut 4 and 5, Quarkus 3 and 4, each with the
+# framework's own native build), runs each executable, and checks the answers it gets from the injected engines. A
+# native build takes minutes, so this runs on pull requests only when a framework module, the integration core, what
+# the Quarkus build compiles its CSV table with (the compiler and the loader), the engine's native-image metadata or
+# the test applications change, and then builds only the applications the changes concern
+# (.github/scripts/native_apps.py); on main, where any change to the engine reaches it; weekly so new GraalVM and
+# framework releases are noticed; and on demand, with every application.
 name: Native frameworks
 on:
   push:
@@ -45,6 +46,7 @@ on:
       - '.mvn/maven.config'
       - '.github/actions/maven-cache/**'
       - '.github/scripts/retry_downloads.py'
+      - '.github/scripts/native_apps.py'
   schedule:
     - cron: '17 4 * * 1'
   workflow_dispatch:
@@ -58,34 +60,49 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  apps:
+    # which applications to build, each with its JDK and GraalVM distribution: on a pull request, those its changed
+    # files concern; otherwise all of them (native_apps.py, which lists the applications)
+    name: Applications to build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # the pull request's changed files
+    outputs:
+      matrix: ${{ steps.apps.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}/files" --jq '.[].filename' \
+              | python3 .github/scripts/native_apps.py changed > apps.json
+          else
+            python3 .github/scripts/native_apps.py all > apps.json
+          fi
+          cat apps.json
+          echo "matrix=$(cat apps.json)" >> "$GITHUB_OUTPUT"
+
   native:
     # Each application once (#164), on GraalVM for the higher of Java 21 and its framework's own baseline
-    # (GOVERNANCE.md, "What is supported"): Micronaut 4 on 21; Spring Boot 4, Micronaut 5, Quarkus 3.40 and Quarkus 4
-    # need 25
+    # (GOVERNANCE.md, "What is supported"), as native_apps.py lists them; none when a pull request concerns none
+    needs: apps
+    if: needs.apps.outputs.matrix != '[]'
     name: ${{ matrix.app }} (GraalVM for JDK ${{ matrix.java }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - app: spring-boot4-app
-            java: '25'
-          - app: micronaut4-app
-            java: '21'
-          - app: micronaut5-app
-            java: '25'
-          - app: quarkus3-app
-            java: '25'
-          - app: quarkus4-app
-            java: '25'
-            # Quarkus 4.0 refuses a GraalVM older than 25.0.4, and GraalVM Community for JDK 25 installs 25.0.2;
-            # Mandrel, the distribution Quarkus recommends, is up to date
-            distribution: mandrel
+        include: ${{ fromJSON(needs.apps.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1.6.10
         with:
-          distribution: ${{ matrix.distribution || 'graalvm-community' }}
+          distribution: ${{ matrix.distribution }}
           java-version: ${{ matrix.java }}
       - id: maven-cache
         # one cache per application: each resolves its framework into the invoker's repository
