@@ -7,9 +7,11 @@ package io.github.brunopacheco1.praecepta.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -153,5 +155,62 @@ class GraphAnalysisTest {
         assertThat(graph.validationReport().issues(Kind.TYPE_MISMATCH)).extracting(ValidationReport.Issue::detail)
                 .containsExactly("decision 'D' reads 'Name.first', but 'Name' is a string, which has no component 'first'");
         assertThat(graph.canEvaluate("D")).isFalse();
+    }
+
+    /** A decision whose context holds a decision table, over {@code Birth} (a date), whose one column reads {@code %s}. */
+    private static final String EMBEDDED_DATE_TABLE = """
+            <inputData id="b" name="Birth"><variable name="Birth" typeRef="date"/></inputData>
+            <decision id="d" name="D"><variable name="D" typeRef="string"/>
+              <informationRequirement><requiredInput href="#b"/></informationRequirement>
+              <context>
+                <contextEntry><variable name="t"/>
+                  <decisionTable hitPolicy="FIRST">
+                    <input><inputExpression typeRef="number"><text>%s</text></inputExpression></input>
+                    <output typeRef="string"/>
+                    <rule><inputEntry><text>&gt;= 2000</text></inputEntry><outputEntry><text>"21st"</text></outputEntry></rule>
+                    <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"20th"</text></outputEntry></rule>
+                  </decisionTable>
+                </contextEntry>
+                <contextEntry><literalExpression><text>t</text></literalExpression></contextEntry>
+              </context>
+            </decision>""";
+
+    /**
+     * A decision table within a boxed expression reads a property of a date ({@code Birth.year}, DMN 1.5, Table 65) as
+     * FEEL does, as a decision's own table does (#179).
+     */
+    @Test
+    void a_table_within_a_boxed_expression_may_read_a_property_of_a_date() {
+        var graph = graph(read(EMBEDDED_DATE_TABLE.formatted("Birth.year", "Birth.year")));
+
+        assertThat(graph.validationReport().issues()).isEmpty();
+        assertThat(graph.evaluate("D", Map.of("Birth", LocalDate.of(2001, 5, 1)))).isEqualTo("21st");
+        assertThat(graph.evaluate("D", Map.of("Birth", LocalDate.of(1999, 5, 1)))).isEqualTo("20th");
+    }
+
+    /**
+     * A path to a property FEEL does not give a date ({@code hour}) is a type mismatch, whose message says so, within a
+     * boxed expression as in a decision's own table (#179).
+     */
+    @Test
+    void a_property_a_date_does_not_have_is_a_type_mismatch_wherever_a_table_reads_it() {
+        var embedded = graph(read(EMBEDDED_DATE_TABLE.formatted("Birth.hour", "Birth.hour")));
+        var topLevel = graph(read("""
+                <inputData id="b" name="Birth"><variable name="Birth" typeRef="date"/></inputData>
+                <decision id="d" name="D"><variable name="D" typeRef="string"/>
+                  <informationRequirement><requiredInput href="#b"/></informationRequirement>
+                  <decisionTable hitPolicy="FIRST">
+                    <input><inputExpression typeRef="number"><text>Birth.hour</text></inputExpression></input>
+                    <output/>
+                    <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"any"</text></outputEntry></rule>
+                  </decisionTable>
+                </decision>"""));
+
+        for (var graph : List.of(embedded, topLevel)) {
+            assertThat(graph.validationReport().issues()).extracting(ValidationReport.Issue::kind, ValidationReport.Issue::detail)
+                    .containsExactly(tuple(Kind.TYPE_MISMATCH,
+                            "decision 'D' reads 'Birth.hour', but 'Birth' is a date, which has no property 'hour' (DMN 1.5, Table 65)"));
+            assertThat(graph.canEvaluate("D")).isFalse();
+        }
     }
 }

@@ -45,10 +45,11 @@ final class GraphAnalysis {
     /**
      * A name a decision's logic reads, resolved: the slot of the requirement that provides it, the path into that
      * requirement's value, and the type of the value there ({@link FeelType#ANY} when unknown); {@code error} says why
-     * the path does not exist in the requirement's type, else it is null, and {@code unsupported} whether the path
-     * exists in FEEL but a decision table's column does not read it (a property of a date, {@code Birth.year}).
+     * the path does not exist in the requirement's type, else it is null, and {@code property} whether its last
+     * component may be a property of a date, time or duration ({@code Birth.year}, DMN 1.5, Table 65), which the decision
+     * then reads as FEEL does ({@link GraphAnalysis#readProperty}).
      */
-    record Resolution(int slot, String[] path, FeelType type, String error, boolean unsupported) {
+    record Resolution(int slot, String[] path, FeelType type, String error, boolean property) {
 
         Resolution(int slot, String[] path, FeelType type) {
             this(slot, path, type, null, false);
@@ -70,24 +71,40 @@ final class GraphAnalysis {
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof Resolution(int otherSlot, String[] otherPath, var otherType, var otherError, boolean otherUnsupported)
+            return other instanceof Resolution(int otherSlot, String[] otherPath, var otherType, var otherError, boolean otherProperty)
                     && slot == otherSlot && Arrays.equals(path, otherPath) && Objects.equals(type, otherType)
-                    && Objects.equals(error, otherError) && unsupported == otherUnsupported;
+                    && Objects.equals(error, otherError) && property == otherProperty;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(slot, Arrays.hashCode(path), type, error, unsupported);
+            return Objects.hash(slot, Arrays.hashCode(path), type, error, property);
         }
 
         @Override
         public String toString() {
-            return "Resolution[" + slot + ", " + Arrays.toString(path) + ", " + type + ", " + error + ", " + unsupported + "]";
+            return "Resolution[" + slot + ", " + Arrays.toString(path) + ", " + type + ", " + error + ", " + property + "]";
         }
     }
 
     /** A column that reads a property of a date, time or duration: the FEEL expression of its name, and the requirement it reads. */
     record PropertyColumn(FeelExpression expression, String root, int slot) {
+    }
+
+    /**
+     * Notes that a decision reads a property of a date, time or duration by a name ({@code Birth.year}, DMN 1.5, Table
+     * 65), which it computes as FEEL does from the value of the requirement the name resolves to, and gives the
+     * property's type; null, noting nothing, if FEEL has no such property there.
+     */
+    FeelType readProperty(int d, String name, Resolution resolution) {
+        var root = resolution.root(name);
+        var expression = FeelExpression.parse(name, FeelExpression.scope(List.of(root), Map.of()));
+        var type = expression.type(read -> read.equals(root) ? types[resolution.slot()] : null);
+        if (type instanceof FeelType.Null) {
+            return null;
+        }
+        propertyColumns.get(d).put(name, new PropertyColumn(expression, root, resolution.slot()));
+        return type;
     }
 
     final DecisionModel model;
