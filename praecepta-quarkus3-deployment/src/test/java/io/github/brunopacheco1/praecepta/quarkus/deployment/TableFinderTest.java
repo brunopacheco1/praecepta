@@ -65,6 +65,35 @@ class TableFinderTest {
         Assertions.assertThat(finder.find(Location.parse("classpath:rules/missing.dmn"))).isEmpty();
     }
 
+    /** A directory whose name the pattern matches is not a table. */
+    @Test
+    void a_directory_named_as_a_table_is_not_one() throws IOException {
+        var classes = temp.resolve("classes");
+        write(classes.resolve("rules/discount.dmn"), "discount");
+        Files.createDirectories(classes.resolve("rules/archive.dmn"));
+        var finder = new TableFinder(List.of(PathTree.ofDirectoryOrArchive(classes)));
+
+        Assertions.assertThat(finder.find(Location.parse("classpath:rules/*.dmn")))
+                .extracting(Table::location).singleElement().asString().endsWith("/classes/rules/discount.dmn");
+    }
+
+    /** A table is a value: equal to another of the same location and DMN, whose bytes it keeps a copy of. */
+    @Test
+    void a_table_is_a_value_of_its_location_and_dmn() {
+        var bytes = "dmn".getBytes(StandardCharsets.UTF_8);
+        var table = new Table("file:/rules/a.dmn", bytes);
+        bytes[0] = 'x';
+
+        Assertions.assertThat(table).isEqualTo(new Table("file:/rules/a.dmn", "dmn".getBytes(StandardCharsets.UTF_8)))
+                .hasSameHashCodeAs(new Table("file:/rules/a.dmn", "dmn".getBytes(StandardCharsets.UTF_8)))
+                .isNotEqualTo(new Table("file:/rules/b.dmn", "dmn".getBytes(StandardCharsets.UTF_8)))
+                .isNotEqualTo(new Table("file:/rules/a.dmn", "other".getBytes(StandardCharsets.UTF_8)))
+                .isNotEqualTo("file:/rules/a.dmn")
+                .hasToString("Table[file:/rules/a.dmn]");
+        table.dmn()[0] = 'y';
+        Assertions.assertThat(new String(table.dmn(), StandardCharsets.UTF_8)).isEqualTo("dmn");
+    }
+
     @Test
     void a_resource_on_two_roots_is_found_on_both_but_the_same_root_twice_counts_once() throws IOException {
         var first = temp.resolve("first");
