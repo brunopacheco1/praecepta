@@ -116,6 +116,20 @@
                 </configuration>
             </plugin>
             <plugin>
+                <!-- PraeceptaAotTest runs in Spring's forked class loader (@CompileWithForkedClassLoader), which
+                     defines this module's classes without a code source; JaCoCo leaves such classes out unless told,
+                     so the AOT processor, exercised there alone, showed no coverage (#151). The JDK's own classes
+                     without a code source (reflection accessors) are not instrumented: that breaks them. -->
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <configuration>
+                    <inclNoLocationClasses>true</inclNoLocationClasses>
+                    <excludes>
+                        <exclude>jdk.internal.*</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <configuration>
