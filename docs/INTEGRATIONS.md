@@ -215,6 +215,23 @@ decisions.evaluate("Payment", Map.of("Loan.principal", "600000", "Loan.rate", "0
 package of the DMN resources it writes to `praecepta.locations`
 (`classpath*:com/acme/pricing/*.dmn`). The Quarkus extension can also compile them itself.
 
+### What each module adds to its framework
+Beyond what they share, each module fits its framework's own way of working:
+
+| | Spring Boot | Micronaut | Quarkus (3 and 4) |
+|---|---|---|---|
+| When the tables are validated | when the application starts | when the application starts | when Quarkus builds the application, in dev mode and in tests too |
+| How you inject an engine | `@Qualifier("Discount")` | `@Named("Discount")` | `@Identifier("Discount")` or `@Named("Discount")` |
+| A read-only report of the decisions | Actuator endpoint `/actuator/praecepta` | management endpoint `/praecepta`, sensitive by default | none: `decisions.describe()` gives it |
+| When a table is invalid | the startup fails, and a failure analyzer lists every problem in place of a stack trace | the startup fails, with every problem listed | the build fails, with every problem listed, on dev mode's error page too |
+| Excel and CSV tables | through a build plugin | through a build plugin | compiled in the Quarkus build, declared in `application.properties` |
+| Changing a table | read again when the application next starts | read again when the application next starts | dev mode restarts the application with it |
+| Settings | `praecepta.*`, with completion in the IDE | `praecepta.*`, bound without reflection | `quarkus.praecepta.*`, fixed at build time |
+| Native images and AOT | Spring AOT validates the tables at build time | compile-time beans, no reflection | the engines are built into the image |
+
+None of them evaluates a decision over HTTP, adds a health check or changes how your application serves
+requests: the decisions are beans your code calls. The sections below have the details.
+
 ### Spring Boot
 ```xml
 <dependency>

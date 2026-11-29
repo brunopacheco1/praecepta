@@ -105,6 +105,9 @@ engine.validationReport();  // overlaps, unreachable rules, gaps</code></pre>
 
     <section class="wrap section" aria-labelledby="features-title">
       <h2 id="features-title">What it does</h2>
+      <p>Praecepta is a DMN 1.5 engine: decision tables and the graphs of tables, literal and boxed
+        expressions, business knowledge models, decision services and imported models around them, in the full
+        FEEL language with its built-in functions.</p>
       <div class="cards">
         <article>
           <h3>Strict DMN hit policies</h3>
@@ -146,9 +149,14 @@ engine.validationReport();  // overlaps, unreachable rules, gaps</code></pre>
         </article>
         <article>
           <h3>Spring Boot, Quarkus, Micronaut</h3>
-          <p>Drop DMN files under <code>rules/</code> and inject one engine per decision table, or evaluate
-            any decision, a graph's too, by name. An invalid table or graph stops the application from
-            starting, or Quarkus from building it, with every problem listed.</p>
+          <p>Drop DMN files under <code>rules/</code>, and each module turns them into beans of its framework:
+            one engine per decision table, injected by the decision's name, and a <code>Decisions</code> bean
+            that evaluates any decision, a graph's too. Tables are validated before the application can
+            serve: at startup, or while Quarkus builds it, which fails with every problem listed. Spring Boot
+            and Micronaut add a read-only endpoint (Actuator, management) that reports each decision's columns
+            and validation issues. Quarkus compiles the Excel and CSV tables you declare in its build, and
+            reloads tables in dev mode
+            (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#what-each-module-adds-to-its-framework">what each adds</a>).</p>
         </article>
         <article>
           <h3>Native images</h3>
@@ -281,18 +289,20 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
 
     <section class="wrap section" aria-labelledby="not-title">
       <h2 id="not-title">What it is not</h2>
-      <p>Praecepta is a DMN 1.5 engine: decision tables and the graphs of tables, literal and boxed
-        expressions, business knowledge models, decision services and imported models around them, in the full
-        FEEL language with its built-in functions. It passes 3,482 of the 3,511 checks of the
-        <a href="https://github.com/brunopacheco1/praecepta/blob/main/praecepta-tck/RESULTS.md">DMN conformance kit</a>. It does not have these:</p>
+      <p>Praecepta is a library your application calls to make decisions. It is not:</p>
       <ul class="plain">
-        <li><strong>External functions</strong> (Java and PMML): it runs no code from outside the model, by
-          design. If you need them, use Camunda or Drools.</li>
-        <li><strong>A formal claim of DMN 1.5 conformance</strong>: planned for 1.0
-          (<a href="https://github.com/brunopacheco1/praecepta/issues/120">#120</a>).</li>
+        <li><strong>A process engine.</strong> It runs no BPMN processes or workflows: it evaluates a decision
+          when your code asks for one.</li>
+        <li><strong>A modeller.</strong> Write your tables in a DMN modeller such as Camunda Modeler, in Excel or
+          in CSV; Praecepta reads them.</li>
+        <li><strong>A decision server.</strong> It serves no API of its own. The framework modules make the
+          decisions beans of your application, with a read-only report endpoint at most.</li>
+        <li><strong>A runner of external functions.</strong> DMN lets a model call Java or PMML; Praecepta runs no
+          code from outside the model, by design. If you need them, use Camunda or Drools.</li>
+        <li><strong>Formally DMN 1.5 conformant, yet.</strong> It passes 3,509 of the 3,541 checks of the
+          <a href="https://github.com/brunopacheco1/praecepta/blob/main/praecepta-tck/RESULTS.md">DMN conformance kit</a>;
+          a formal claim is planned for 1.0 (<a href="https://github.com/brunopacheco1/praecepta/issues/120">#120</a>).</li>
       </ul>
-      <p>It is not a process engine, a modeller or a server around the decisions either: it is a library your
-        application calls.</p>
     </section>
 
     <section id="security" class="wrap section" aria-labelledby="security-title">
@@ -467,7 +477,7 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
           <h3>Today</h3>
           <ul class="plain">
             <li>All of DMN 1.5 but external functions, which Praecepta rejects by design</li>
-            <li>3,482 of the 3,511 result nodes of the DMN conformance kit pass; the 18 it does not evaluate
+            <li>3,509 of the 3,541 result nodes of the DMN conformance kit pass; the 18 it does not evaluate
               are all external functions
               (<a href="https://github.com/brunopacheco1/praecepta/blob/main/praecepta-tck/RESULTS.md">results</a>)</li>
           </ul>
