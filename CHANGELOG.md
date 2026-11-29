@@ -17,16 +17,17 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   [support policy](GOVERNANCE.md#what-is-supported) says. The new `Framework versions` workflow compiles each
   module as it is released, then runs its tests on the oldest framework version it supports and on the latest
   of the line, read from Maven Central. It runs weekly and on every change to a module. The oldest versions are
-  Spring Boot 4.0.0, Micronaut 4.6.0 and 5.0.0 (platform versions), and Quarkus 3.40.0 and 4.0.0;
+  Spring Boot 4.0.0, Micronaut 4.6.0 and 5.1.0 (platform versions), and Quarkus 3.40.0 and 4.0.0;
   [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) has them with the vendors' support dates. The weekly run also
   opens an issue for a framework major that no module supports, and Dependabot no longer proposes a Spring Boot
   major as a version bump.
 
 ### Changed
-- **Upgrade note: `praecepta-micronaut4` needs Micronaut 4.6 or later** (platform version). It was said to support
-  Micronaut 4 as a whole, but its bean definitions, written by Micronaut 4.10's compiler, are not read by older
-  runtimes: on Micronaut 4.5 its beans were missing. Nothing changed in the module; this states what it always
-  needed ([#165](https://github.com/brunopacheco1/praecepta/issues/165)).
+- **Upgrade note: `praecepta-micronaut4` needs Micronaut 4.6 or later, and `praecepta-micronaut5` Micronaut 5.1 or
+  later** (platform versions). They were said to support Micronaut 4 and 5 as a whole, but their bean definitions,
+  written by the compiler of Micronaut 4.10 and 5.2, are not read by older runtimes: on Micronaut 4.5 the beans were
+  missing, and on 5.0 the `Decisions` bean could not be created. Nothing changed in the modules; this states what
+  they always needed ([#165](https://github.com/brunopacheco1/praecepta/issues/165)).
 
 ## [0.13.0] - 2026-11-29
 
