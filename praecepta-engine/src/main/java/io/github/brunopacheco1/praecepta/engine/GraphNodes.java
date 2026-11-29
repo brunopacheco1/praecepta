@@ -54,20 +54,6 @@ final class GraphNodes {
         ValidationReport report();
     }
 
-    /**
-     * A value a reader reads from the slots: a property of a date, time or duration in a requirement's value, computed
-     * as FEEL does, or else the value at a path in a requirement's value.
-     */
-    private static Function<Object[], Object> reader(Resolution resolution, GraphAnalysis.PropertyColumn property) {
-        if (property == null) {
-            return reader(resolution);
-        }
-        int slot = property.slot();
-        var root = property.root();
-        var expression = property.expression();
-        return values -> expression.evaluate(name -> name.equals(root) ? values[slot] : null);
-    }
-
     /** A value a reader reads from the slots: the value at a path in a requirement's value. */
     private static Function<Object[], Object> reader(Resolution resolution) {
         int slot = resolution.slot();
@@ -431,6 +417,20 @@ final class GraphNodes {
             names.forEach((name, resolution) -> readers.put(name, reader(resolution, properties.get(name))));
             this.binding = binding;
             this.declared = declared;
+        }
+
+        /**
+         * What reads a name from the slots: a property of a date, time or duration in a requirement's value, computed
+         * as FEEL does from that value, the one name its expression reads; or else the value at a path in a
+         * requirement's value.
+         */
+        private static Function<Object[], Object> reader(Resolution resolution, GraphAnalysis.PropertyColumn property) {
+            if (property == null) {
+                return GraphNodes.reader(resolution);
+            }
+            int slot = property.slot();
+            var expression = property.expression();
+            return values -> expression.evaluate(root -> values[slot]);
         }
 
         @Override

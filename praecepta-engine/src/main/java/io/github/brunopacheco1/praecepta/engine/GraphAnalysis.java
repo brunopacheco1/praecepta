@@ -99,7 +99,7 @@ final class GraphAnalysis {
     FeelType readProperty(int d, String name, Resolution resolution) {
         var root = resolution.root(name);
         var expression = FeelExpression.parse(name, FeelExpression.scope(List.of(root), Map.of()));
-        var type = expression.type(read -> read.equals(root) ? types[resolution.slot()] : null);
+        var type = expression.type(read -> types[resolution.slot()]); // it reads the root alone
         if (type instanceof FeelType.Null) {
             return null;
         }

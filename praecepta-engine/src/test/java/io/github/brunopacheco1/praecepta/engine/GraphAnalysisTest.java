@@ -213,4 +213,19 @@ class GraphAnalysisTest {
             assertThat(graph.canEvaluate("D")).isFalse();
         }
     }
+
+    /** A resolution is a value: equal to another with the same slot, path, type, error and kind, though its path is an array. */
+    @Test
+    void a_resolution_is_equal_to_another_of_the_same_parts() {
+        var resolution = new GraphAnalysis.Resolution(1, new String[] {"year"}, NUMBER, "no", true);
+        var same = new GraphAnalysis.Resolution(1, new String[] {"year"}, NUMBER, "no", true);
+
+        assertThat(resolution).isEqualTo(same).hasSameHashCodeAs(same).isNotEqualTo("year")
+                .isNotEqualTo(new GraphAnalysis.Resolution(2, new String[] {"year"}, NUMBER, "no", true))
+                .isNotEqualTo(new GraphAnalysis.Resolution(1, new String[] {"month"}, NUMBER, "no", true))
+                .isNotEqualTo(new GraphAnalysis.Resolution(1, new String[] {"year"}, FeelType.ANY, "no", true))
+                .isNotEqualTo(new GraphAnalysis.Resolution(1, new String[] {"year"}, NUMBER, "other", true))
+                .isNotEqualTo(new GraphAnalysis.Resolution(1, new String[] {"year"}, NUMBER, "no", false));
+        assertThat(resolution.toString()).startsWith("Resolution[1, [year], ").endsWith(", no, true]");
+    }
 }
