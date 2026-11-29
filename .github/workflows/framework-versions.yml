@@ -157,3 +157,26 @@ jobs:
             fi
             gh issue create --title "$title" --label enhancement --body "$line is released on Maven Central. As the support policy says (GOVERNANCE.md, *What is supported*), a new framework major gets a module of its own, in the same release as the others, or waits. Opened by the *Framework versions* workflow."
           done
+
+  probe-micronaut5:
+    # TEMPORARY: finds the oldest Micronaut 5 the module runs on; removed before merging
+    name: Probe Micronaut 5 ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['5.0.6', '5.1.0', '5.1.5', '5.2.0', '5.2.4']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: ./.github/actions/maven-cache
+      - run: python3 .github/scripts/retry_downloads.py mvn -B -pl praecepta-micronaut5 -am test-compile -Dcheckstyle.skip -Dlicense.skip -Djacoco.skip
+      - run: >
+          python3 .github/scripts/retry_downloads.py mvn -B -pl praecepta-micronaut5 -am test
+          -Dmicronaut5-platform.version=${{ matrix.version }}
+          '-Dtest=io/github/brunopacheco1/praecepta/micronaut5/**/*Test' -Dsurefire.failIfNoSpecifiedTests=false
+          -Dmaven.main.skip -Dmaven.compiler.useIncrementalCompilation=false
+          -Denforcer.skip -Dcheckstyle.skip -Dlicense.skip -Djacoco.skip
