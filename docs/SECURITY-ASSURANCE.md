@@ -46,8 +46,9 @@ tables to load and how strictly to check them.
   its answer; who may change tables is the application's responsibility.
 - **Bounded build time for crafted FIRST or PRIORITY tables.** The unreachable-rule check is exact,
   so a table built to defeat it can still be slow to validate. Large realistic tables build in under a
-  second (1,000 rules and 9 columns: 0.7 s;
-  [#29](https://github.com/brunopacheco1/praecepta/issues/29)). Applications that build engines
+  second ([#29](https://github.com/brunopacheco1/praecepta/issues/29)): 1,000 rules on 9 columns read from DMN and
+  built, validation included, in 0.15 s as FIRST and 0.44 s as PRIORITY (`praecepta-benchmarks`, `LifecycleBenchmark`
+  on `mixed-1000-first` and `mixed-1000-priority`, on a desktop, November 2026). Applications that build engines
   from untrusted tables should limit the table size, or build them off the request path.
 - **Limits on the size of input documents** beyond the JDK's XML processing limits
   (`FEATURE_SECURE_PROCESSING`); applications should cap upload sizes.

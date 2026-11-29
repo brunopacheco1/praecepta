@@ -154,8 +154,9 @@ a rebuild does. The retries in `.mvn/maven.config` apply to it, and change nothi
 The release workflow builds with the Maven Wrapper (`./mvnw`), which pins the Maven version, checked by
 its SHA-256, in `.mvn/wrapper/maven-wrapper.properties`. A tag holds the wrapper its release was built
 with, so the rebuild above uses the same Maven. Releases before 0.4.0 have no wrapper: they used the
-runner's Maven (3.9.15 for 0.3.0). If you change the wrapper's Maven version, the next release's `.buildspec` needs
-`tool=mvn-<version>` to match.
+runner's Maven (3.9.15 for 0.3.0). The artifacts do not depend on Maven's version: Reproducible Central rebuilds every
+release with its buildspec's `tool=mvn-3.9.12`, though they were built with Maven 3.9.15 to 3.10.2, and gets the same
+files. So changing the wrapper's Maven version needs no change to the buildspec.
 
 [Reproducible Central](https://github.com/jvm-repo-rebuild/reproducible-central) rebuilds releases
 independently and compares them with Maven Central. Its `.buildspec` for a release uses the same
@@ -167,10 +168,9 @@ versions on Maven Central and copies the previous buildspec, changing only `vers
 the jars name another JDK). Nothing needs doing per release unless the rebuild command changes; a
 pull request adding `praecepta-X.Y.Z.buildspec` there is not wanted. When the command changes, a pull
 request there must change the `command=` of the latest release's buildspec, so that the next release copies
-it. The command last changed in 0.5.0, but Reproducible Central added 0.5.0 on its own by copying 0.4.0's
-buildspec, so it rebuilds only the engine, the loader, the Maven plugin and the modules they need (22
-artifacts); its `command=` needs the one above, which rebuilds all 44 of 0.5.0's artifacts identically. 0.2.0 is
-the exception: its workflow still stamped the time of the release run, so its `.buildspec` names 0.2.0
+it. The command last changed in 0.5.0: the buildspecs up to 0.4.0 rebuild the engine, the loader, the
+Maven plugin and the modules they need (14 artifacts), and those from 0.5.0 every published module (44 artifacts in
+0.12.0), each identically. 0.2.0 is the exception: its workflow still stamped the time of the release run, so its `.buildspec` names 0.2.0
 and also sets `project.build.outputTimestamp` to `2026-11-08T20:08:06Z`.
 
 ## If publishing fails
