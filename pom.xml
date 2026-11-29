@@ -112,7 +112,7 @@
 
         <!-- Quarkus extension (#76): the BOM, imported by praecepta-quarkus3 and praecepta-quarkus3-deployment
              only, and the extension's build plugin and annotation processor, released with it -->
-        <quarkus.version>3.40.1.2</quarkus.version>
+        <quarkus.version>3.40.2</quarkus.version>
         <!-- the Quarkus 4 extension (#167): the same, for praecepta-quarkus4 and praecepta-quarkus4-deployment -->
         <quarkus4.version>4.0.1</quarkus4.version>
 
