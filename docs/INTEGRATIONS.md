@@ -14,8 +14,8 @@ same everywhere, and an invalid table fails the same way.
 | Maven 3.9+ | [`praecepta-maven-plugin`](#maven-plugin) | when the project builds |
 | Gradle 8.5+ | [plugin `io.github.brunopacheco1.praecepta`](#gradle-plugin) | when the project builds |
 | Spring Boot 4 | [`praecepta-spring-boot4-starter`](#spring-boot) | when the application starts |
-| Micronaut 4 | [`praecepta-micronaut4`](#micronaut) | when the application starts |
-| Micronaut 5 | [`praecepta-micronaut5`](#micronaut) | when the application starts |
+| Micronaut 4.6+ | [`praecepta-micronaut4`](#micronaut) | when the application starts |
+| Micronaut 5.1+ | [`praecepta-micronaut5`](#micronaut) | when the application starts |
 | Quarkus 3.40+ | [`praecepta-quarkus3`](#quarkus) | when Quarkus builds the application |
 | Quarkus 4 | [`praecepta-quarkus4`](#quarkus) | when Quarkus builds the application |
 | Another framework, or none | [`praecepta-integration`](#without-a-framework) | when you call it |
@@ -25,15 +25,22 @@ Every module needs Java 21 or later. All are on Maven Central under the groupId
 `io.github.brunopacheco1`, with the same version. The Gradle plugin is on the Gradle Plugin Portal too.
 
 Each framework module is named after the framework major it supports, and a later major gets a module of
-its own. [GOVERNANCE.md](../GOVERNANCE.md#what-is-supported) has the support policy.
+its own. [GOVERNANCE.md](../GOVERNANCE.md#what-is-supported) has the support policy. CI tests each module at
+the oldest version it supports and at the latest of its line, every week and on every change to it
+(`framework-versions.yml`): the module as released, run on that version.
 
-| Module | Framework | Java |
-|---|---|---|
-| `praecepta-spring-boot4-starter` | Spring Boot 4 | 21 or later |
-| `praecepta-micronaut4` | Micronaut 4 | 21 or later |
-| `praecepta-micronaut5` | Micronaut 5 | 25 or later, as Micronaut 5 needs |
-| `praecepta-quarkus3` (and `praecepta-quarkus3-deployment`, which Quarkus adds to its build) | Quarkus 3, from 3.40 | 21 or later |
-| `praecepta-quarkus4` (and `praecepta-quarkus4-deployment`) | Quarkus 4 | 21 or later |
+| Module | Framework versions | Java | The vendor's support of that line |
+|---|---|---|---|
+| `praecepta-spring-boot4-starter` | Spring Boot 4.0.0 to the latest 4.x | 21 or later | open-source support of 4.0 until 31 December 2026, of 4.2 until 31 December 2027 |
+| `praecepta-micronaut4` | Micronaut 4.6.0 to the latest 4.x (platform versions) | 21 or later | active support ended on 13 May 2026, when Micronaut 5 came out |
+| `praecepta-micronaut5` | Micronaut 5.1.0 to the latest 5.x (platform versions) | 25 or later, as Micronaut 5 needs | supported |
+| `praecepta-quarkus3` (and `praecepta-quarkus3-deployment`, which Quarkus adds to its build) | Quarkus 3.40.0 to the latest 3.x | 21 or later | 3.40 is a long-term support release, until 30 September 2027 |
+| `praecepta-quarkus4` (and `praecepta-quarkus4-deployment`) | Quarkus 4.0.0 to the latest 4.x | 21 or later | each 4.x release until the next |
+
+The support dates are the vendors' as [endoflife.date](https://endoflife.date) gave them on 29 November
+2026. Micronaut 4 needs 4.6 or later, and Micronaut 5 needs 5.1 or later, because the modules' bean definitions
+are written by the compiler of Micronaut 4.10 and 5.2, which older runtimes do not read. Quarkus 3 needs 3.40 or later because the module's build steps use
+API that 3.40 added, so the 3.33 long-term support release is not supported.
 
 There are two ways to use tables, and you can mix them:
 - **Build plugins** compile Excel, CSV and DMN tables into typed Java classes. Your application ships

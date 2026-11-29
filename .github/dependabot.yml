@@ -15,8 +15,12 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "org.apache.maven:maven-core"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      # each Quarkus and Micronaut major has its module (praecepta-quarkus3 and 4, praecepta-micronaut4 and 5;
-      # GOVERNANCE.md, "What is supported"): a new major is a new module, not a bump of an existing one (#167, #94)
+      # each framework major has its module (praecepta-spring-boot4-starter, praecepta-quarkus3 and 4,
+      # praecepta-micronaut4 and 5; GOVERNANCE.md, "What is supported"): a new major is a new module, not a bump
+      # of an existing one (#167, #94). Updates within a major stay pull requests; for a new major, the
+      # Framework versions workflow opens an issue instead (#165)
+      - dependency-name: "org.springframework.boot:*"
+        update-types: ["version-update:semver-major"]
       - dependency-name: "io.quarkus:*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "io.micronaut.platform:*"

@@ -46,7 +46,8 @@ Praecepta promises its own API. It does not promise every version of the framewo
 - **Frameworks.** Each framework module supports one major line of its framework: Spring Boot 4,
   Micronaut 4, Micronaut 5, Quarkus 3 and Quarkus 4 today. The module's name says which (`praecepta-quarkus3`). CI tests the
   module at the oldest version of the line it supports and at the latest ([#165](https://github.com/brunopacheco1/praecepta/issues/165)), on the higher
-  of Java 21 and the framework's own baseline.
+  of Java 21 and the framework's own baseline; [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) states each module's
+  oldest version.
 - **The oldest framework version supported may rise in a minor release**, past versions the framework's
   vendor no longer supports. The changelog says so in an upgrade note.
 - **A new framework major gets a module of its own**, in the same release as the others. Where the
