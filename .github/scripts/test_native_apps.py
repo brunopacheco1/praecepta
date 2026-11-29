@@ -40,7 +40,8 @@ class NativeAppsTest(unittest.TestCase):
 
     def test_what_every_application_depends_on_builds_them_all(self):
         for path in ["pom.xml", "praecepta-integration/src/main/java/A.java", "praecepta-engine/src/main/resources/META-INF/x.json",
-                     "praecepta-compiler/pom.xml", "praecepta-loader/src/main/java/A.java", "praecepta-native-tests/pom.xml",
+                     "praecepta-compiler/pom.xml", "praecepta-loader/src/main/java/A.java", "praecepta-maven-plugin/src/main/java/A.java",
+                     "praecepta-native-tests/pom.xml",
                      "praecepta-native-tests/src/it/settings.xml", "praecepta-native-tests/src/it/new-app/pom.xml",
                      ".github/workflows/native-frameworks.yml", ".github/scripts/native_apps.py", ".mvn/maven.config",
                      ".github/actions/maven-cache/action.yml"]:
@@ -49,7 +50,7 @@ class NativeAppsTest(unittest.TestCase):
 
     def test_tests_documentation_and_other_modules_build_none(self):
         self.assertEqual([], built("praecepta-quarkus4/src/test/java/A.java", "README.md", "docs/INTEGRATIONS.md",
-                                   "praecepta-engine/src/main/java/A.java", "praecepta-maven-plugin/pom.xml",
+                                   "praecepta-engine/src/main/java/A.java", "praecepta-gradle-plugin/pom.xml",
                                    ".github/workflows/build.yml"))
 
     def test_a_list_github_may_have_cut_short_builds_them_all(self):
