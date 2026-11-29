@@ -283,14 +283,14 @@ final class GraphTypes {
     }
 
     /**
-     * A path that reads a component {@code at}'s type does not have: a property of a date, time or duration (DMN 1.5,
-     * Table 65), which a decision table's column reads as FEEL reads it ({@code Birth.year}), or else a component that
-     * does not exist.
+     * A path that reads a component {@code at}'s type does not have: perhaps a property of a date, time or duration
+     * ({@code Birth.year}, DMN 1.5, Table 65), which a decision table reads as FEEL does if FEEL has it there
+     * ({@link GraphAnalysis#readProperty}), or else a component that does not exist.
      */
     private static Resolution missingComponent(Resolution resolution, String at, FeelType type, String component) {
         if (type instanceof FeelType.Simple(var simple) && simple != ColumnType.STRING && simple != ColumnType.NUMBER
                 && simple != ColumnType.BOOLEAN && TEMPORAL_PROPERTIES.contains(component)) {
-            var error = "'%s' is a %s, whose property '%s' is read as FEEL reads it (DMN 1.5, Table 65)".formatted(at, type.feelName(),
+            var error = "'%s' is a %s, which has no property '%s' (DMN 1.5, Table 65)".formatted(at, type.feelName(),
                     component);
             return new Resolution(resolution.slot(), resolution.path(), FeelType.ANY, error, true);
         }
@@ -372,14 +372,24 @@ final class GraphTypes {
         return bind(d, decisionLogic.type(), type, logic);
     }
 
-    /** Reports each name a literal expression reads by a path into a requirement's value that its type does not have. */
+    /**
+     * Checks each name a boxed expression's decision tables read by a path into a requirement's value that its type does
+     * not have (FEEL resolves the paths of the expression itself): a property of a date, time or duration, which the
+     * table reads as FEEL does, as a decision's own table does ({@link GraphAnalysis#readProperty}, #179); else a type
+     * mismatch, which is reported.
+     */
     private void checkPaths(int d) {
         var decision = model.decisions().get(d).name();
         for (var read : graph.reads.get(d).entrySet()) {
             var resolution = read.getValue();
-            if (resolution.error() != null) {
-                graph.report(d, resolution.unsupported() ? Kind.UNSUPPORTED_FEATURE : Kind.TYPE_MISMATCH,
-                        "decision '%s' reads '%s', but %s".formatted(decision, read.getKey(), resolution.error()));
+            if (resolution.error() == null) {
+                continue;
+            }
+            var property = resolution.property() ? graph.readProperty(d, read.getKey(), resolution) : null;
+            if (property == null) {
+                graph.report(d, Kind.TYPE_MISMATCH, "decision '%s' reads '%s', but %s".formatted(decision, read.getKey(), resolution.error()));
+            } else {
+                read.setValue(new Resolution(resolution.slot(), resolution.path(), property));
             }
         }
     }

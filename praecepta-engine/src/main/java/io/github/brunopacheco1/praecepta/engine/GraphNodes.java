@@ -406,15 +406,31 @@ final class GraphNodes {
         private final FeelType declared;
 
         /**
-         * @param names    where each name it reads is, among the graph's slots
-         * @param binding  how its value is bound to its decision
-         * @param declared the type its decision declares
+         * @param names      where each name it reads is, among the graph's slots
+         * @param properties the names its decision tables read that are a property of a date, time or duration
+         * @param binding    how its value is bound to its decision
+         * @param declared   the type its decision declares
          */
-        LiteralNode(FeelExpression expression, Map<String, Resolution> names, GraphValues.Binding binding, FeelType declared) {
+        LiteralNode(FeelExpression expression, Map<String, Resolution> names, Map<String, GraphAnalysis.PropertyColumn> properties,
+                GraphValues.Binding binding, FeelType declared) {
             this.expression = expression;
-            names.forEach((name, resolution) -> readers.put(name, reader(resolution)));
+            names.forEach((name, resolution) -> readers.put(name, reader(resolution, properties.get(name))));
             this.binding = binding;
             this.declared = declared;
+        }
+
+        /**
+         * What reads a name from the slots: a property of a date, time or duration in a requirement's value, computed
+         * as FEEL does from that value, the one name its expression reads; or else the value at a path in a
+         * requirement's value.
+         */
+        private static Function<Object[], Object> reader(Resolution resolution, GraphAnalysis.PropertyColumn property) {
+            if (property == null) {
+                return GraphNodes.reader(resolution);
+            }
+            int slot = property.slot();
+            var expression = property.expression();
+            return values -> expression.evaluate(root -> values[slot]);
         }
 
         @Override

@@ -19,6 +19,14 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   the job summary and warns about incompatible ones, so that every API break is seen and noted here. From
   1.0 it will fail the build on an incompatible change outside a major version.
 
+### Fixed
+- **A decision table within a boxed expression may read a property of a date, time or duration**
+  ([#179](https://github.com/brunopacheco1/praecepta/issues/179)), as a decision's own table does: an input column
+  `Birth.year` in a context entry's table is computed as FEEL reads it (DMN 1.5, Table 65). It was an
+  `UNSUPPORTED_FEATURE` error that kept the decision from being evaluated. A property FEEL does not give the value
+  (`Birth.hour` of a date) is a `TYPE_MISMATCH` in both places, and its message now says that the value has no such
+  property, instead of that FEEL reads it.
+
 ## [0.13.0] - 2026-11-29
 
 Firmer builds and the next framework majors: modules for Quarkus 4 and Micronaut 5, the framework modules named

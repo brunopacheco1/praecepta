@@ -5,12 +5,8 @@
  */
 package io.github.brunopacheco1.praecepta.engine;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
-import io.github.brunopacheco1.praecepta.engine.GraphAnalysis.PropertyColumn;
 import io.github.brunopacheco1.praecepta.engine.GraphAnalysis.Resolution;
 import io.github.brunopacheco1.praecepta.engine.TableReads.ColumnRead;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
@@ -59,7 +55,7 @@ final class TableReadChecks {
      * @param column whether a column of the table reads it; else its cells compare with it
      */
     private void checkRead(int d, ColumnRead read, Resolution resolution, boolean column) {
-        var source = resolution.error() == null ? resolution.type() : pathType(d, read, resolution, column);
+        var source = resolution.error() == null ? resolution.type() : pathType(d, read, resolution);
         if (source == null) {
             return; // reported
         }
@@ -76,32 +72,16 @@ final class TableReadChecks {
     }
 
     /**
-     * The type of a column's path that its requirement's type does not have: a property of a date, time or duration,
-     * which the column reads as FEEL does ({@link #propertyType}); else null, the path reported as a type mismatch.
+     * The type of a path that the read's requirement's type does not have: a property of a date, time or duration,
+     * which the table reads as FEEL does ({@link GraphAnalysis#readProperty}); else null, the path reported as a type
+     * mismatch.
      */
-    private FeelType pathType(int d, ColumnRead read, Resolution resolution, boolean column) {
-        var property = resolution.unsupported() && column ? propertyType(d, read, resolution) : null;
+    private FeelType pathType(int d, ColumnRead read, Resolution resolution) {
+        var property = resolution.property() ? graph.readProperty(d, read.name(), resolution) : null;
         if (property == null) {
             graph.report(d, Kind.TYPE_MISMATCH, "decision '%s' reads '%s', but %s".formatted(name(d), read.name(), resolution.error()));
         }
         return property;
-    }
-
-    /**
-     * The type of a column that reads a property of a date, time or duration ({@code Birth.year}, DMN 1.5, Table 65),
-     * which the table reads as FEEL does, computing the column from its requirement's value; null if FEEL has no such
-     * property there.
-     */
-    private FeelType propertyType(int d, ColumnRead read, Resolution resolution) {
-        var root = resolution.root(read.name());
-        var reasons = new ArrayList<String>();
-        var expression = FeelExpression.parse(read.name(), FeelExpression.scope(List.of(root), Map.of()));
-        var type = expression.type(name -> name.equals(root) ? graph.types[resolution.slot()] : null, reasons::add);
-        if (type instanceof FeelType.Null) {
-            return null;
-        }
-        graph.propertyColumns.get(d).put(read.name(), new PropertyColumn(expression, root, resolution.slot()));
-        return type;
     }
 
     /**
