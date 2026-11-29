@@ -25,7 +25,11 @@ mvn verify
 
 This runs the unit tests and the property-based tests, runs the Maven plugin's integration tests
 (`praecepta-maven-plugin/src/it`, skip with `-Dinvoker.skip`), checks the SPDX header of every Java
-source and POM, and writes a CycloneDX SBOM per module (`target/bom.json`).
+source and POM, writes a CycloneDX SBOM per module (`target/bom.json`), and compares each published
+module's public API with the release that `praecepta.api.baseline` names in the parent POM
+([japicmp](https://siom79.github.io/japicmp/), report in `target/japicmp`). Until 1.0 the API check only
+reports: CI lists every module's changes in the job summary of *Build & test (Java 25)*, and warns about
+incompatible ones.
 
 Every build runs the checks of the native-image test project (`praecepta-maven-plugin/src/it/native-app`)
 on the JVM. To build it as a native executable and run that too, use GraalVM (for JDK 21 or later) as the
@@ -169,8 +173,9 @@ A new integration or other module needs these, and nothing else:
    and publishes every one that does not opt out; the GitHub release, provenance and third-party notices
    find the published jars themselves (`.github/scripts/published_modules.py`). A module that must never
    be published (test projects, samples) sets `skipPublishing`, `maven.deploy.skip`,
-   `maven.install.skip` and `cyclonedx.skip` to `true`, as `praecepta-tck` does; it is still built and
-   tested in the release.
+   `maven.install.skip`, `cyclonedx.skip` and `japicmp.skip` to `true`, as `praecepta-tck` does; it is
+   still built and tested in the release. A published module's API is checked from the first release
+   that has it.
 4. **SBOM and licences:** every published module writes `target/bom.json`, and CI checks all of them
    against the licence allowlist and scans them for known vulnerabilities, without being told about new
    modules. Framework dependencies the application always has (Spring Boot, Micronaut, the Gradle and Maven
@@ -203,7 +208,7 @@ A new integration or other module needs these, and nothing else:
 4. New dependencies must have a licence compatible with Apache-2.0; CI checks the SBOMs against an
    allowlist in `.github/scripts/check_sbom_licenses.py`.
 5. Describe what changed and why in the pull request, and add a line to `CHANGELOG.md` under
-   *Unreleased*.
+   *Unreleased*. A change the API check reports as incompatible gets an upgrade note there.
 6. `main` only changes through pull requests that pass the required checks, are up to date with
    `main`, and are approved by a code owner (`.github/CODEOWNERS`). Every commit on `main` is signed:
    pull requests are squash-merged, so the commit GitHub creates for the merge is the signed one, and

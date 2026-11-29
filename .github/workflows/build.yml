@@ -49,6 +49,13 @@ jobs:
         # out of date, so a pull request that changes what passes regenerates them (tck.strict).
         # retry_downloads.py runs the build once more if it failed on a download only.
         run: python3 .github/scripts/retry_downloads.py mvn -B verify -Dtck.strict=${{ env.PRIMARY }}
+      - name: Show the API changes
+        if: ${{ env.PRIMARY == 'true' }}
+        # each published module's API against the baseline release (#159): report only until 1.0; an
+        # incompatible change is a warning, to be noted in CHANGELOG.md. On the LTS, which builds every module.
+        run: |
+          python3 .github/scripts/api_changes.py summary >> "$GITHUB_STEP_SUMMARY"
+          python3 .github/scripts/api_changes.py annotations
       - name: Test the workflow scripts
         if: ${{ env.PRIMARY == 'true' }}
         # their release-only paths (published_modules.py jars) would otherwise first run on a release tag

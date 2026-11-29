@@ -12,6 +12,12 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 ## [Unreleased]
 
 ### Added
+- **An API compatibility check in the build** ([#159](https://github.com/brunopacheco1/praecepta/issues/159)).
+  `mvn verify` compares each published module's public API with the same module of the last release
+  (`praecepta.api.baseline` in the parent POM, 0.13.0 now) using [japicmp](https://siom79.github.io/japicmp/),
+  and writes the report to `target/japicmp`. Until 1.0 it only reports: CI lists each module's changes in
+  the job summary and warns about incompatible ones, so that every API break is seen and noted here. From
+  1.0 it will fail the build on an incompatible change outside a major version.
 - **Each framework module is tested at the oldest and the latest version of its line**
   ([#165](https://github.com/brunopacheco1/praecepta/issues/165)), as the
   [support policy](GOVERNANCE.md#what-is-supported) says. The new `Framework versions` workflow compiles each
@@ -28,6 +34,14 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   written by the compiler of Micronaut 4.10 and 5.2, are not read by older runtimes: on Micronaut 4.5 the beans were
   missing, and on 5.0 the `Decisions` bean could not be created. Nothing changed in the modules; this states what
   they always needed ([#165](https://github.com/brunopacheco1/praecepta/issues/165)).
+
+### Fixed
+- **A decision table within a boxed expression may read a property of a date, time or duration**
+  ([#179](https://github.com/brunopacheco1/praecepta/issues/179)), as a decision's own table does: an input column
+  `Birth.year` in a context entry's table is computed as FEEL reads it (DMN 1.5, Table 65). It was an
+  `UNSUPPORTED_FEATURE` error that kept the decision from being evaluated. A property FEEL does not give the value
+  (`Birth.hour` of a date) is a `TYPE_MISMATCH` in both places, and its message now says that the value has no such
+  property, instead of that FEEL reads it.
 
 ## [0.13.0] - 2026-11-29
 
