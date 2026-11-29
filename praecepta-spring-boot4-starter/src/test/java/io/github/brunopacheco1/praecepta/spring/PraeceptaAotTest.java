@@ -105,6 +105,25 @@ class PraeceptaAotTest {
         }
     }
 
+    /**
+     * A decision found when the application was processed ahead of time but not when it starts, its file gone or the
+     * locations set otherwise, stops the startup with a message that says so, rather than an engine bean of null.
+     */
+    @Test
+    void a_decision_found_ahead_of_time_but_not_when_the_application_starts_stops_it() {
+        var generationContext = new TestGenerationContext();
+        var initializer = new ApplicationContextAotGenerator().processAheadOfTime(context(new MockEnvironment()), generationContext);
+        generationContext.writeGeneratedContent();
+
+        TestCompiler.forSystem().with(generationContext).compile(compiled -> {
+            var fewer = new MockEnvironment().withProperty("praecepta.locations", "classpath:rules/discount.dmn");
+            Assertions.assertThatThrownBy(() -> start(compiled.getInstance(ApplicationContextInitializer.class, initializer.toString()), fewer))
+                    .rootCause().isInstanceOf(IllegalStateException.class)
+                    .hasMessage("Decision 'Carrier' was found when the application was processed ahead of time, but not when it started; "
+                            + "there are [Discount]");
+        });
+    }
+
     private static GenericApplicationContext context(MockEnvironment environment) {
         var context = new GenericApplicationContext();
         context.setEnvironment(environment);
