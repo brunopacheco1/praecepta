@@ -59,7 +59,7 @@ class GraphCompilerTest {
         Assertions.assertThat(result.resourcePath()).isEqualTo("com/acme/graph/CreditModel.dmn");
         Assertions.assertThat(result.summary()).isEqualTo("3 decisions");
         Assertions.assertThat(result.sources()).containsOnlyKeys("CreditModel", "RiskCategoryInput", "RiskCategory", "CreditLimitInput",
-                "CreditLimit", "MonthlyLimitInput", "MonthlyLimit");
+                "CreditLimit", "MonthlyLimitInput", "MonthlyLimit", "CreditModelDecisions");
         Assertions.assertThat(result.sources().get("MonthlyLimitInput"))
                 .contains("public record MonthlyLimitInput(java.math.BigDecimal applicantAge, java.math.BigDecimal income)");
         Assertions.assertThat(result.sources().get("RiskCategoryInput"))
@@ -90,6 +90,17 @@ class GraphCompilerTest {
             Assertions.assertThat(model.getMethod("graph").invoke(null).getClass().getName()).isEqualTo(DecisionGraph.class.getName());
             Assertions.assertThat(model.getMethod("validationReport").invoke(null)).hasToString("no issues");
             Assertions.assertThat(loader.loadClass(PACKAGE + ".MonthlyLimit").getField("DECISION").get(null)).isEqualTo("Monthly Limit");
+
+            // the typed decisions, as the framework integrations find them (#191)
+            Assertions.assertThat(result.providerClass()).isEqualTo(PACKAGE + ".CreditModelDecisions");
+            var typed = TypedCheck.provided(loader, result.providerClass());
+            Assertions.assertThat(typed).extracting(TypedCheck::name).containsExactly("Risk Category", "Credit Limit", "Monthly Limit");
+            for (var decision : typed) {
+                decision.typesMatchEvaluate();
+                Assertions.assertThat(decision.engineType()).isEmpty();
+            }
+            Assertions.assertThat(typed.get(2).evaluate(loader, PACKAGE + ".MonthlyLimitInput", new BigDecimal(30), new BigDecimal(1200)))
+                    .isEqualTo(new BigDecimal(200));
         }
     }
 
@@ -147,6 +158,10 @@ class GraphCompilerTest {
             Assertions.assertThat(decision(loader, "Checks").evaluate(new BigDecimal(20000))).asString()
                     .isEqualTo("[ChecksOutput[code=AML, weight=3], ChecksOutput[code=BASIC, weight=1]]");
             Assertions.assertThat(decision(loader, "DueDiligence").evaluate(new BigDecimal(20000))).isEqualTo("Enhanced");
+            // lists and contexts, as typed decisions: their full generic types (#191)
+            for (var decision : TypedCheck.provided(loader, lists.providerClass())) {
+                decision.typesMatchEvaluate();
+            }
         }
     }
 
@@ -219,10 +234,11 @@ class GraphCompilerTest {
     @Test
     void a_named_decision_compiles_alone_and_a_table_without_requirements_as_before() throws Exception {
         var monthly = compile(new TableDefinition(table("chain.dmn"), null, "Monthly Limit", null, null, List.of(), List.of()), Severity.ERROR);
-        Assertions.assertThat(monthly.sources()).containsOnlyKeys("MonthlyLimitModel", "MonthlyLimitInput", "MonthlyLimit");
+        Assertions.assertThat(monthly.sources())
+                .containsOnlyKeys("MonthlyLimitModel", "MonthlyLimitInput", "MonthlyLimit", "MonthlyLimitModelDecisions");
         Assertions.assertThat(monthly.reports()).containsOnlyKeys("MonthlyLimitModel", "MonthlyLimit");
         var named = compile(new TableDefinition(table("chain.dmn"), "Monthly", "Monthly Limit", null, null, List.of(), List.of()), Severity.ERROR);
-        Assertions.assertThat(named.sources()).containsOnlyKeys("MonthlyModel", "MonthlyInput", "Monthly");
+        Assertions.assertThat(named.sources()).containsOnlyKeys("MonthlyModel", "MonthlyInput", "Monthly", "MonthlyModelDecisions");
         try (var loader = compileAndLoad(named)) {
             Assertions.assertThat(decision(loader, "Monthly").evaluate(new BigDecimal(30), new BigDecimal(1200))).isEqualTo(new BigDecimal(200));
         }
@@ -232,7 +248,7 @@ class GraphCompilerTest {
         Assertions.assertThat(risk.table()).isNotNull();
         Assertions.assertThat(risk.model()).isNull();
         Assertions.assertThat(risk.summary()).isEqualTo("2 rules, UNIQUE");
-        Assertions.assertThat(risk.sources()).containsOnlyKeys("RiskCategoryInput", "RiskCategoryOutput", "RiskCategory");
+        Assertions.assertThat(risk.sources()).containsOnlyKeys("RiskCategoryInput", "RiskCategoryOutput", "RiskCategory", "RiskCategoryDecisions");
         Assertions.assertThat(risk.reports()).containsOnlyKeys("RiskCategory");
     }
 
@@ -277,7 +293,7 @@ class GraphCompilerTest {
                 .hasMessageContaining("decisions 'A' -> 'B' -> 'A' require one another in a cycle");
 
         var result = compile(cycle, null);
-        Assertions.assertThat(result.sources()).containsOnlyKeys("CycleModel", "DInput", "D");
+        Assertions.assertThat(result.sources()).containsOnlyKeys("CycleModel", "DInput", "D", "CycleModelDecisions");
         Assertions.assertThat(result.report().issues()).hasSize(2);
         try (var loader = compileAndLoad(result)) {
             Assertions.assertThat(decision(loader, "D").evaluate(new BigDecimal(1))).isEqualTo(new BigDecimal(2));
@@ -474,7 +490,7 @@ class GraphCompilerTest {
     void a_compiled_model_writes_its_dmn_and_sources_into_the_package_directories() throws Exception {
         var result = compile(TableDefinition.dmn(table("chain.dmn")), Severity.ERROR);
         var written = result.write(out.resolve("java"), out.resolve("resources"));
-        Assertions.assertThat(written).hasSize(8).contains(out.resolve("java/com/acme/graph/MonthlyLimit.java"))
+        Assertions.assertThat(written).hasSize(9).contains(out.resolve("java/com/acme/graph/MonthlyLimit.java"))
                 .first().isEqualTo(out.resolve("resources/com/acme/graph/CreditModel.dmn"));
         try (var dmn = Files.newInputStream(written.getFirst())) {
             Assertions.assertThat(DecisionGraph.read(dmn).model()).isEqualTo(result.model());

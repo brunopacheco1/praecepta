@@ -189,6 +189,32 @@ final class GraphSourceGenerator {
                 public static ${Report} validationReport() {
                     return ${Model}.graph().validationReport(DECISION);
                 }
+
+                /**
+                 * The decision with its Java types, as the Spring Boot, Micronaut and Quarkus integrations inject it by its
+                 * name ({@code ${Model}Decisions}).
+                 */
+                public static ${Typed}<${Input}, ${Value}> decision() {
+                    return TYPED;
+                }
+
+                private static final ${Typed}<${Input}, ${Value}> TYPED =
+                        new ${Typed}<>(DECISION, ${Input}.class) {
+                            @Override
+                            public java.lang.reflect.Type outputType() {
+                                return ${valueType};
+                            }
+
+                            @Override
+                            public ${Value} evaluate(${Input} input) {
+                                return ${Decision}.evaluate(input);
+                            }
+
+                            @Override
+                            public ${Report} validationReport() {
+                                return ${Decision}.validationReport();
+                            }
+                        };
             }
             """;
 
@@ -272,6 +298,8 @@ final class GraphSourceGenerator {
             }
             sources.put(className, header() + decisionClass(decision, className, value));
         });
+        var provider = modelClass + TypedSources.PROVIDER;
+        sources.put(provider, header() + TypedSources.provider(sourceFile, provider, List.copyOf(decisionClasses.values())));
         return sources;
     }
 
@@ -356,6 +384,8 @@ final class GraphSourceGenerator {
         slots.put("puts", puts.toString());
         slots.put("result", value.fromValue(modelClass + ".graph().evaluate(DECISION, inputData)", 0));
         slots.put("Report", REPORT_TYPE);
+        slots.put("Typed", TypedSources.TYPED_DECISION);
+        slots.put("valueType", TypedSources.typeExpression(value.javaType()));
         return fill(DECISION_CLASS, slots);
     }
 

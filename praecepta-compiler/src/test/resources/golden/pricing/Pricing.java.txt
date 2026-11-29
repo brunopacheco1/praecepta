@@ -29,4 +29,30 @@ public final class Pricing {
     public static io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
         return PricingModel.graph().validationReport(DECISION);
     }
+
+    /**
+     * The decision with its Java types, as the Spring Boot, Micronaut and Quarkus integrations inject it by its
+     * name ({@code PricingModelDecisions}).
+     */
+    public static io.github.brunopacheco1.praecepta.engine.TypedDecision<PricingInput, PricingOutput> decision() {
+        return TYPED;
+    }
+
+    private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<PricingInput, PricingOutput> TYPED =
+            new io.github.brunopacheco1.praecepta.engine.TypedDecision<>(DECISION, PricingInput.class) {
+                @Override
+                public java.lang.reflect.Type outputType() {
+                    return PricingOutput.class;
+                }
+
+                @Override
+                public PricingOutput evaluate(PricingInput input) {
+                    return Pricing.evaluate(input);
+                }
+
+                @Override
+                public io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
+                    return Pricing.validationReport();
+                }
+            };
 }
