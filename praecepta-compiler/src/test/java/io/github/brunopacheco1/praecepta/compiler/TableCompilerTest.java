@@ -925,6 +925,37 @@ class TableCompilerTest {
         var missing = new TableDefinition(Path.of("nope.xlsx"), null, null, HitPolicy.FIRST, null, List.of(), List.of());
         Assertions.assertThatThrownBy(() -> compile(missing, PACKAGE, Severity.ERROR))
                 .hasMessageContaining("does not exist");
+
+        var zone = List.of(new ColumnDefinition("zone", ColumnType.STRING, null, List.of()));
+        var fee = List.of(new ColumnDefinition("fee", ColumnType.NUMBER, null, List.of()));
+        var csvWithDecision = new TableDefinition(table("fees.csv"), null, "Fee", HitPolicy.FIRST, null, zone, fee);
+        Assertions.assertThatThrownBy(() -> compile(csvWithDecision, PACKAGE, Severity.ERROR))
+                .hasMessageEndingWith("fees.csv: <decision> only applies to DMN sources");
+
+        var csvWithoutOutputs = new TableDefinition(table("fees.csv"), null, null, HitPolicy.FIRST, null, zone, List.of());
+        Assertions.assertThatThrownBy(() -> compile(csvWithoutOutputs, PACKAGE, Severity.ERROR))
+                .hasMessageEndingWith("fees.csv: declare the <inputs> and <outputs> columns");
+
+        var unnamedColumn = new TableDefinition(table("fees.csv"), null, null, HitPolicy.FIRST, null,
+                List.of(new ColumnDefinition(" ", ColumnType.STRING, null, List.of())), fee);
+        Assertions.assertThatThrownBy(() -> compile(unnamedColumn, PACKAGE, Severity.ERROR))
+                .hasMessageEndingWith("fees.csv: every column needs a <name>");
+
+        var listOutput = new TableDefinition(table("fees.csv"), null, null, HitPolicy.FIRST, null, zone,
+                List.of(new ColumnDefinition("fee", ColumnType.NUMBER, null, List.of(), true)));
+        Assertions.assertThatThrownBy(() -> compile(listOutput, PACKAGE, Severity.ERROR))
+                .hasMessageEndingWith("fees.csv: <list> only applies to inputs");
+    }
+
+    @Test
+    void a_source_of_another_kind_is_refused_naming_the_kinds_compiled() throws IOException {
+        var text = Files.writeString(out.resolve("fees.txt"), "zone;fee");
+        var definition = new TableDefinition(text, null, null, HitPolicy.FIRST, null,
+                List.of(new ColumnDefinition("zone", ColumnType.STRING, null, List.of())),
+                List.of(new ColumnDefinition("fee", ColumnType.NUMBER, null, List.of())));
+        Assertions.assertThatThrownBy(() -> compile(definition, PACKAGE, Severity.ERROR))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Table source %s: expected a .xlsx, .csv or .dmn file".formatted(text));
     }
 
     // REUSE-IgnoreStart: the header below is test data, not this file's licence
