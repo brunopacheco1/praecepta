@@ -11,6 +11,13 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-11-29
+
+Firmer builds and the next framework majors: modules for Quarkus 4 and Micronaut 5, the framework modules named
+after the major they support, four fixes, of which two for models that could overflow the stack, the DMN TCK at its
+latest test cases (3,509 of its 3,541 result nodes pass), and CI that no longer fails on a download.
+**Upgrade note:** the framework modules have new artifactIds; see the first entry under *Changed*.
+
 ### Added
 - **`praecepta-micronaut5`, the module for Micronaut 5** ([#94](https://github.com/brunopacheco1/praecepta/issues/94)),
   beside `praecepta-micronaut4`, as the [support policy](GOVERNANCE.md#what-is-supported) has a new framework major
@@ -47,6 +54,19 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   pass (99.1 %). Three fail: models that import one another in a cycle, which Praecepta refuses, now a
   [known deviation](docs/DMN-CONFORMANCE.md#known-deviations). The kit's runner gives a test case's value to a
   decision of an imported model, and evaluates a result node of one.
+- **Built and tested with the frameworks' latest releases** ([#188](https://github.com/brunopacheco1/praecepta/pull/188)):
+  Spring Boot 4.2.0, Micronaut 4.10.25 and 5.2.8, Quarkus 3.40.2 and 4.0.1. The Gradle plugin's functional tests run
+  on Gradle 8.5 to 9.9.
+- **Native builds only for what a pull request concerns** ([#185](https://github.com/brunopacheco1/praecepta/pull/185)):
+  a pull request builds natively only the framework applications its changes concern (all of them on main, weekly
+  and on demand), and each test application is named after the framework major it tests (`quarkus3-app`,
+  `micronaut5-app`, ...).
+- **The documentation says what each framework module adds to its framework**
+  ([#182](https://github.com/brunopacheco1/praecepta/pull/182)): when it validates the tables, how an engine is
+  injected, its report endpoint, how an invalid table fails, Excel and CSV, dev mode and native images, side by side
+  in [INTEGRATIONS](docs/INTEGRATIONS.md#what-each-module-adds-to-its-framework). The statements the 0.12 review left
+  unverified are checked ([#158](https://github.com/brunopacheco1/praecepta/issues/158)): a corrected build time,
+  Reproducible Central's rebuilds, and four cases of [DMN conformance](docs/DMN-CONFORMANCE.md) made precise.
 - **A failed download no longer fails a CI build** ([#161](https://github.com/brunopacheco1/praecepta/issues/161)):
   Maven retries failed requests (`.mvn/maven.config`, local builds included); CI runs a build that failed on
   an unresolved artifact once more, and restores the Maven repositories, the test projects' included, from a
@@ -1781,7 +1801,8 @@ Code written against the prototype needs the changes listed under *Changed*.
 - **`MissingOutputException`** (no match now yields an empty result), **`InvalidPraeceptaException`**
   and the trie visitor API.
 
-[Unreleased]: https://github.com/brunopacheco1/praecepta/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/brunopacheco1/praecepta/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/brunopacheco1/praecepta/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/brunopacheco1/praecepta/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/brunopacheco1/praecepta/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/brunopacheco1/praecepta/compare/v0.9.0...v0.10.0
