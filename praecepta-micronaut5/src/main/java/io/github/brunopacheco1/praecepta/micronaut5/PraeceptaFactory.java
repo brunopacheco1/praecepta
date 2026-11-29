@@ -5,12 +5,16 @@
  */
 package io.github.brunopacheco1.praecepta.micronaut5;
 
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.util.Arrays;
 import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
+import io.github.brunopacheco1.praecepta.engine.TypedDecisions;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.github.brunopacheco1.praecepta.integration.DecisionsException;
 import io.github.brunopacheco1.praecepta.integration.DecisionsLoader;
@@ -33,7 +37,10 @@ import io.micronaut.core.util.StringUtils;
  * application's own context-scoped beans;</li>
  * <li>for each decision table, its engine, a singleton of type
  * {@code PraeceptaEngine<Map<String, String>, Map<String, String>>} ({@link #ENGINE}) named after the
- * decision, injected with {@code @Named("Discount")}.</li>
+ * decision, injected with {@code @Named("Discount")};</li>
+ * <li>for each typed decision the build plugins compiled ({@link TypedDecisions}), a singleton of its full generic
+ * type ({@code TypedDecision<DiscountInput, Optional<DiscountOutput>>}), and for a decision table its typed engine
+ * ({@code PraeceptaEngine<DiscountInput, DiscountOutput>}), both named after the decision (#191).</li>
  * </ul>
  *
  * The DMN files are those {@code praecepta.locations} finds with the application's class loader; every
@@ -73,7 +80,28 @@ public class PraeceptaFactory {
                     .singleton(true)
                     .build());
         }
+        for (var typed : TypedDecisions.load(context.getClassLoader())) {
+            register(context, argument(typed.type()), typed, typed.name());
+            if (typed.engine().isPresent()) {
+                register(context, argument(typed.engineType().orElseThrow()), typed.engine().get(), typed.name());
+            }
+        }
         return decisions;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void register(BeanContext context, Argument<?> type, Object bean, String name) {
+        context.registerBeanDefinition(RuntimeBeanDefinition.builder((Argument) type, () -> bean).named(name).singleton(true).build());
+    }
+
+    /** A type as Micronaut's {@link Argument}, its type arguments included. */
+    static Argument<?> argument(Type type) {
+        return switch (type) {
+            case Class<?> plain -> Argument.of(plain);
+            case ParameterizedType parameterized -> Argument.of((Class<?>) parameterized.getRawType(),
+                    Arrays.stream(parameterized.getActualTypeArguments()).map(PraeceptaFactory::argument).toArray(Argument[]::new));
+            default -> throw new IllegalArgumentException("A typed decision's type is a class or a parameterized type, not " + type);
+        };
     }
 
     /**
