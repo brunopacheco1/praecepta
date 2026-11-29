@@ -11,6 +11,23 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+### Added
+- **Each framework module is tested at the oldest and the latest version of its line**
+  ([#165](https://github.com/brunopacheco1/praecepta/issues/165)), as the
+  [support policy](GOVERNANCE.md#what-is-supported) says. The new `Framework versions` workflow compiles each
+  module as it is released, then runs its tests on the oldest framework version it supports and on the latest
+  of the line, read from Maven Central. It runs weekly and on every change to a module. The oldest versions are
+  Spring Boot 4.0.0, Micronaut 4.6.0 and 5.0.0 (platform versions), and Quarkus 3.40.0 and 4.0.0;
+  [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) has them with the vendors' support dates. The weekly run also
+  opens an issue for a framework major that no module supports, and Dependabot no longer proposes a Spring Boot
+  major as a version bump.
+
+### Changed
+- **Upgrade note: `praecepta-micronaut4` needs Micronaut 4.6 or later** (platform version). It was said to support
+  Micronaut 4 as a whole, but its bean definitions, written by Micronaut 4.10's compiler, are not read by older
+  runtimes: on Micronaut 4.5 its beans were missing. Nothing changed in the module; this states what it always
+  needed ([#165](https://github.com/brunopacheco1/praecepta/issues/165)).
+
 ## [0.13.0] - 2026-11-29
 
 Firmer builds and the next framework majors: modules for Quarkus 4 and Micronaut 5, the framework modules named
