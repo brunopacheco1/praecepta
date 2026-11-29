@@ -68,13 +68,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - app: spring-boot-app
+          - app: spring-boot4-app
             java: '25'
-          - app: micronaut-app
+          - app: micronaut4-app
             java: '21'
           - app: micronaut5-app
             java: '25'
-          - app: quarkus-app
+          - app: quarkus3-app
             java: '25'
           - app: quarkus4-app
             java: '25'

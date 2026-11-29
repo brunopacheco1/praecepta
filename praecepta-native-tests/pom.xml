@@ -156,7 +156,7 @@
             <plugin>
                 <!--
                     src/it/*-app are user projects, built with the Maven running this build, natively, and run
-                    (-Dinvoker.test=spring-boot-app builds one). Each needs GraalVM's native-image: on GraalVM for
+                    (-Dinvoker.test=spring-boot4-app builds one). Each needs GraalVM's native-image: on GraalVM for
                     JDK 21, the applications whose framework needs a later one are skipped (invoker.java.version).
                 -->
                 <groupId>org.apache.maven.plugins</groupId>

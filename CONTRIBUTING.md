@@ -42,7 +42,7 @@ Spring Boot 4 and Quarkus 3.40 need 25), and CI runs them in the `Native framewo
 `-Dinvoker.test` picks one:
 
 ```
-mvn -P native-frameworks -pl praecepta-native-tests -am verify -DskipTests -Dinvoker.test=quarkus-app
+mvn -P native-frameworks -pl praecepta-native-tests -am verify -DskipTests -Dinvoker.test=quarkus3-app
 ```
 
 The Gradle plugin's functional tests build small Gradle projects with Gradle TestKit, which downloads

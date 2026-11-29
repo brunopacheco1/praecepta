@@ -30,7 +30,7 @@
         <packaging>jar</packaging>
         <jdk.version>25</jdk.version>
         <release.version>25</release.version>
-        <exec.mainClass>it.micronautapp.MicronautApp</exec.mainClass>
+        <exec.mainClass>it.micronaut5app.MicronautApp</exec.mainClass>
         <!-- native-maven-plugin is the version Micronaut manages, as for its users: later ones read GraalVM's
              shared metadata repository in a format that GraalVM for JDK 21 does not -->
     </properties>
