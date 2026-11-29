@@ -27,7 +27,10 @@ be invited; the maintainer adds them to CODEOWNERS, gives them write access, and
 - **Larger decisions** (semantics, Java baseline, licence, dependencies, public API) start as an issue.
   The [architecture document](docs/ARCHITECTURE.md#design-decisions) records them with their reasons.
 - **Compatibility:** versions follow [Semantic Versioning](https://semver.org/). Until 1.0, minor
-  versions may change the API; every change is listed in [CHANGELOG.md](CHANGELOG.md).
+  versions may change the API; every change is listed in [CHANGELOG.md](CHANGELOG.md), and a check in
+  the build reports each change to a published module's public API against the last release
+  ([#159](https://github.com/brunopacheco1/praecepta/issues/159)). From 1.0 it will fail the build on an
+  incompatible change outside a major version.
   [What is supported](#what-is-supported) says what the promise covers.
 - **Scope:** a DMN 1.5 engine, judged by the specification and the DMN TCK alone. Praecepta is a
   library: it will not become a process engine, a modeller or a server around the decisions (see the
