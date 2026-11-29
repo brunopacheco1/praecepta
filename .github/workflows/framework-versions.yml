@@ -1,0 +1,161 @@
+# SPDX-FileCopyrightText: Bruno Pacheco
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Each framework module tested at the oldest version of its framework line it supports and at the latest
+# (#165; GOVERNANCE.md, "What is supported"). A module is compiled with the version its BOM names, as it is
+# released, and its tests then run against the other version: what an application gets that runs the
+# released module on its own framework version. The oldest versions are those stated in
+# docs/INTEGRATIONS.md; the latest is read from Maven Central at run time (.github/scripts/framework_versions.py),
+# so a framework release that breaks a module is noticed before Dependabot proposes it. On pull requests
+# only when a framework module, what it is built from, or a build file changes; always on main, and weekly.
+# The weekly run also opens an issue for a framework major no module supports: a new major gets a module of
+# its own, not a version bump (Dependabot ignores majors).
+name: Framework versions
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'praecepta-engine/src/main/**'
+      - 'praecepta-compiler/src/main/**'
+      - 'praecepta-loader/src/main/**'
+      - 'praecepta-integration/src/main/**'
+      - 'praecepta-spring-boot4-starter/**'
+      - 'praecepta-micronaut4/**'
+      - 'praecepta-micronaut5/**'
+      - 'praecepta-quarkus3/**'
+      - 'praecepta-quarkus3-deployment/**'
+      - 'praecepta-quarkus4/**'
+      - 'praecepta-quarkus4-deployment/**'
+      - '**/pom.xml'
+      - '.mvn/**'
+      - '.github/workflows/framework-versions.yml'
+      - '.github/actions/maven-cache/**'
+      - '.github/scripts/retry_downloads.py'
+      - '.github/scripts/framework_versions.py'
+  schedule:
+    - cron: '43 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# a newer push to the same pull request replaces the run in progress; pushes to main always finish
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  framework:
+    name: ${{ matrix.framework }} ${{ matrix.at }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        at: [oldest, latest]
+        framework: [Spring Boot 4, Micronaut 4, Micronaut 5, Quarkus 3, Quarkus 4]
+        include:
+          # oldest: the oldest version of the line the module supports, as docs/INTEGRATIONS.md states it
+          # java: the higher of Java 21 and the framework's own baseline
+          - framework: Spring Boot 4
+            modules: praecepta-spring-boot4-starter
+            tests: io/github/brunopacheco1/praecepta/spring
+            property: spring-boot.version
+            bom: org.springframework.boot:spring-boot-dependencies
+            major: 4
+            oldest: 4.0.0
+            java: '21'
+          - framework: Micronaut 4
+            modules: praecepta-micronaut4
+            tests: io/github/brunopacheco1/praecepta/micronaut
+            property: micronaut-platform.version
+            bom: io.micronaut.platform:micronaut-platform
+            major: 4
+            # the bean definitions the module's Micronaut 4.10 compiler writes need 4.6 or later
+            oldest: 4.6.0
+            java: '21'
+          - framework: Micronaut 5
+            modules: praecepta-micronaut5
+            tests: io/github/brunopacheco1/praecepta/micronaut5
+            property: micronaut5-platform.version
+            bom: io.micronaut.platform:micronaut-platform
+            major: 5
+            # as for Micronaut 4: the bean definitions its Micronaut 5.2 compiler writes need 5.1 or later
+            oldest: 5.1.0
+            java: '25'
+          - framework: Quarkus 3
+            modules: praecepta-quarkus3,praecepta-quarkus3-deployment
+            tests: io/github/brunopacheco1/praecepta/quarkus
+            property: quarkus.version
+            bom: io.quarkus:quarkus-bom
+            major: 3
+            # the build steps use API that Quarkus 3.40 added (ApplicationArchivesBuildItem.getAllArchives)
+            oldest: 3.40.0
+            java: '21'
+          - framework: Quarkus 4
+            modules: praecepta-quarkus4,praecepta-quarkus4-deployment
+            tests: io/github/brunopacheco1/praecepta/quarkus4
+            property: quarkus4.version
+            bom: io.quarkus:quarkus-bom
+            major: 4
+            oldest: 4.0.0
+            java: '21'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: ./.github/actions/maven-cache # restores the main build's cache; only main's builds save one
+      - name: Find the version
+        id: version
+        env:
+          AT: ${{ matrix.at }}
+          OLDEST: ${{ matrix.oldest }}
+          BOM: ${{ matrix.bom }}
+          MAJOR: ${{ matrix.major }}
+        run: |
+          if [ "$AT" = oldest ]; then version="$OLDEST"; else version=$(python3 .github/scripts/framework_versions.py latest "$BOM" "$MAJOR"); fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "### ${{ matrix.framework }} $AT: $version" >> "$GITHUB_STEP_SUMMARY"
+      - name: Compile the module as it is released
+        # with the framework version its BOM names; only what the module needs is built
+        run: >
+          python3 .github/scripts/retry_downloads.py mvn -B -pl ${{ matrix.modules }} -am test-compile
+          -Dcheckstyle.skip -Dlicense.skip -Djacoco.skip
+      - name: Test it on ${{ matrix.framework }} ${{ steps.version.outputs.version }}
+        # the classes compiled above, run against the other version: main sources are not compiled again
+        # (maven.main.skip) and the tests only if their sources changed, which they did not. Only the
+        # module's tests run (-Dtest), not those of the modules it is built from. The enforcer's dependency
+        # convergence is the build's rule, not the application's, which resolves the framework itself.
+        run: >
+          python3 .github/scripts/retry_downloads.py mvn -B -pl ${{ matrix.modules }} -am test
+          -D${{ matrix.property }}=${{ steps.version.outputs.version }}
+          '-Dtest=${{ matrix.tests }}/**/*Test' -Dsurefire.failIfNoSpecifiedTests=false
+          -Dmaven.main.skip -Dmaven.compiler.useIncrementalCompilation=false
+          -Denforcer.skip -Dcheckstyle.skip -Dlicense.skip -Djacoco.skip
+
+  new-majors:
+    # a framework major no module supports gets an issue (once): it needs a module of its own, or waits
+    name: New framework majors
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Open an issue for each new major
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/scripts/framework_versions.py new-majors | while read -r line; do
+            title="A module for $line"
+            if [ -n "$(gh issue list --state all --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
+              echo "$title: an issue exists already"
+              continue
+            fi
+            gh issue create --title "$title" --label enhancement --body "$line is released on Maven Central. As the support policy says (GOVERNANCE.md, *What is supported*), a new framework major gets a module of its own, in the same release as the others, or waits. Opened by the *Framework versions* workflow."
+          done
+

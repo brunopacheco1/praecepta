@@ -26,6 +26,8 @@
     <properties>
         <maven.install.skip>true</maven.install.skip>
         <maven.deploy.skip>true</maven.deploy.skip>
+        <!-- never published: no API to keep compatible (#159) -->
+        <japicmp.skip>true</japicmp.skip>
         <!-- left out of the Maven Central bundle (central-publishing-maven-plugin) -->
         <skipPublishing>true</skipPublishing>
         <jacoco.skip>true</jacoco.skip>

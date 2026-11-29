@@ -27,7 +27,10 @@ be invited; the maintainer adds them to CODEOWNERS, gives them write access, and
 - **Larger decisions** (semantics, Java baseline, licence, dependencies, public API) start as an issue.
   The [architecture document](docs/ARCHITECTURE.md#design-decisions) records them with their reasons.
 - **Compatibility:** versions follow [Semantic Versioning](https://semver.org/). Until 1.0, minor
-  versions may change the API; every change is listed in [CHANGELOG.md](CHANGELOG.md).
+  versions may change the API; every change is listed in [CHANGELOG.md](CHANGELOG.md), and a check in
+  the build reports each change to a published module's public API against the last release
+  ([#159](https://github.com/brunopacheco1/praecepta/issues/159)). From 1.0 it will fail the build on an
+  incompatible change outside a major version.
   [What is supported](#what-is-supported) says what the promise covers.
 - **Scope:** a DMN 1.5 engine, judged by the specification and the DMN TCK alone. Praecepta is a
   library: it will not become a process engine, a modeller or a server around the decisions (see the
@@ -43,7 +46,8 @@ Praecepta promises its own API. It does not promise every version of the framewo
 - **Frameworks.** Each framework module supports one major line of its framework: Spring Boot 4,
   Micronaut 4, Micronaut 5, Quarkus 3 and Quarkus 4 today. The module's name says which (`praecepta-quarkus3`). CI tests the
   module at the oldest version of the line it supports and at the latest ([#165](https://github.com/brunopacheco1/praecepta/issues/165)), on the higher
-  of Java 21 and the framework's own baseline.
+  of Java 21 and the framework's own baseline; [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) states each module's
+  oldest version.
 - **The oldest framework version supported may rise in a minor release**, past versions the framework's
   vendor no longer supports. The changelog says so in an upgrade note.
 - **A new framework major gets a module of its own**, in the same release as the others. Where the
