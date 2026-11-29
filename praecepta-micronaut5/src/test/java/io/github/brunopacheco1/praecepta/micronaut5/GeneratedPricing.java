@@ -22,5 +22,5 @@ import jakarta.inject.Singleton;
 @Requires(property = "praecepta-test.generated")
 record GeneratedPricing(TypedDecision<ZoneDecisions.Order, Optional<ZoneDecisions.Zone>> zone,
         @Named("Zone") PraeceptaEngine<ZoneDecisions.Order, ZoneDecisions.Zone> zoneEngine,
-        TypedDecision<ZoneDecisions.Order, BigDecimal> limit, @Named("Limit") TypedDecision<?, ?> namedLimit) {
+        TypedDecision<ZoneDecisions.Order, BigDecimal> limit, @Named("Limit") TypedDecision<ZoneDecisions.Order, BigDecimal> namedLimit) {
 }

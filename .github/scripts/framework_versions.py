@@ -16,6 +16,8 @@ Usage:
 """
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ElementTree
 
@@ -55,11 +57,21 @@ def new_majors(listed, supported):
     return sorted({key(version)[0] for version in stable(listed) if key(version)[0] > max(supported)})
 
 
-def metadata(coordinates):
+def metadata(coordinates, attempts=4, wait=time.sleep):
+    """The BOM's maven-metadata.xml, asked again after a 429 (Maven Central's rate limit) or a 5xx answer, waiting
+    as Retry-After says, or 10, 20 and 40 seconds."""
     group, artifact = coordinates.split(":")
     url = f"{CENTRAL}/{group.replace('.', '/')}/{artifact}/maven-metadata.xml"
-    with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 (a fixed https URL)
-        return response.read()
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 (a fixed https URL)
+                return response.read()
+        except urllib.error.HTTPError as e:
+            if attempt == attempts - 1 or not (e.code == 429 or e.code >= 500):
+                raise
+            retry_after = e.headers.get("Retry-After") if e.headers else None
+            wait(int(retry_after) if retry_after and retry_after.isdigit() else 10 * 2 ** attempt)
+    raise AssertionError("unreachable")
 
 
 def main(args, fetch=metadata):
