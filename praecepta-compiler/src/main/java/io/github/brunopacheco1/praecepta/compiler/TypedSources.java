@@ -20,7 +20,7 @@ final class TypedSources {
     static final String TYPED_DECISION = "io.github.brunopacheco1.praecepta.engine.TypedDecision";
     static final String TYPED_DECISIONS = "io.github.brunopacheco1.praecepta.engine.TypedDecisions";
     /** The suffix of the provider class's name: {@code DiscountDecisions}, {@code CreditModelDecisions}. */
-    static final String PROVIDER = "Decisions";
+    static final String PROVIDER_SUFFIX = "Decisions";
 
     private static final String PROVIDER_CLASS = """
             /**
@@ -71,18 +71,14 @@ final class TypedSources {
         int depth = 0;
         int start = 0;
         for (int i = 0; i < inside.length(); i++) {
-            switch (inside.charAt(i)) {
-                case '<' -> depth++;
-                case '>' -> depth--;
-                case ',' -> {
-                    if (depth == 0) {
-                        arguments.add(inside.substring(start, i));
-                        start = i + 1;
-                    }
-                }
-                default -> {
-                    // part of a name
-                }
+            char c = inside.charAt(i);
+            if (c == '<') {
+                depth++;
+            } else if (c == '>') {
+                depth--;
+            } else if (c == ',' && depth == 0) {
+                arguments.add(inside.substring(start, i));
+                start = i + 1;
             }
         }
         arguments.add(inside.substring(start));

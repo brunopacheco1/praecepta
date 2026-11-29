@@ -63,7 +63,7 @@ class TypedBeansTest {
     static class Producers {
 
         @Produces
-        @Singleton
+        @Singleton // not @ApplicationScoped: no client proxy can wrap the final PraeceptaEngine
         PraeceptaEngine<String, String> zone() {
             return ZONE;
         }

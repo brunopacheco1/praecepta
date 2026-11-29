@@ -298,7 +298,7 @@ final class GraphSourceGenerator {
             }
             sources.put(className, header() + decisionClass(decision, className, value));
         });
-        var provider = modelClass + TypedSources.PROVIDER;
+        var provider = modelClass + TypedSources.PROVIDER_SUFFIX;
         sources.put(provider, header() + TypedSources.provider(sourceFile, provider, List.copyOf(decisionClasses.values())));
         return sources;
     }

@@ -100,11 +100,11 @@ class TypedDecisionTest {
     @Test
     void a_typed_decision_gives_its_types_as_the_jdk_gives_them() throws ReflectiveOperationException {
         var zone = new ZoneDecision("Zone");
-        var limits = new LimitsDecision();
+        var limit = new LimitsDecision();
 
         assertThat(zone.outputType()).isEqualTo(field("optionalZone")).hasSameHashCodeAs(field("optionalZone"));
         assertThat(field("optionalZone")).isEqualTo(zone.outputType());
-        assertThat(limits.outputType()).isEqualTo(field("limits")).hasSameHashCodeAs(field("limits"));
+        assertThat(limit.outputType()).isEqualTo(field("limits")).hasSameHashCodeAs(field("limits"));
         assertThat(zone.type()).isEqualTo(field("zoneDecision"));
         assertThat(zone.type().getTypeName()).isEqualTo(field("zoneDecision").getTypeName());
         assertThat(zone).hasToString("TypedDecision[Zone, " + field("zoneDecision").getTypeName() + "]");
@@ -135,7 +135,8 @@ class TypedDecisionTest {
 
     @Test
     void two_typed_decisions_of_one_name_are_refused() {
-        assertThatThrownBy(() -> Collected.of(List.of(new Provider(), new Duplicate()))).isInstanceOf(IllegalStateException.class)
+        var providers = List.of(new Provider(), new Duplicate());
+        assertThatThrownBy(() -> Collected.of(providers)).isInstanceOf(IllegalStateException.class)
                 .hasMessageStartingWith("Two typed decisions have the same name: 'Zone' (" + Order.class.getName() + " and "
                         + Order.class.getName() + ")");
     }

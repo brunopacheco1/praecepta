@@ -295,7 +295,7 @@ final class SourceGenerator {
         sources.put(inputType, header() + inputRecord());
         sources.put(outputType, header() + outputRecord());
         sources.put(className, header() + decisionClass());
-        var provider = className + TypedSources.PROVIDER;
+        var provider = className + TypedSources.PROVIDER_SUFFIX;
         sources.put(provider, header() + TypedSources.provider(sourceFile, provider, List.of(className)));
         return sources;
     }

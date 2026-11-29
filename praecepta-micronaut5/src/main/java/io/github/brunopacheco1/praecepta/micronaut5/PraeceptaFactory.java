@@ -95,7 +95,8 @@ public class PraeceptaFactory {
     }
 
     /** A type as Micronaut's {@link Argument}, its type arguments included. */
-    static Argument<?> argument(Type type) {
+    @SuppressWarnings("java:S1452") // a type known only at run time, as Micronaut's own Argument.of gives it
+    private static Argument<?> argument(Type type) {
         return switch (type) {
             case Class<?> plain -> Argument.of(plain);
             case ParameterizedType parameterized -> Argument.of((Class<?>) parameterized.getRawType(),

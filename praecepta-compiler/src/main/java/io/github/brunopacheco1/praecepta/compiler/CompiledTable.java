@@ -84,7 +84,7 @@ public record CompiledTable(DecisionTable table, String packageName, String clas
      * which {@link TypedDecisionsServices} lists for the framework integrations (#191).
      */
     public String providerClass() {
-        return (packageName.isEmpty() ? "" : packageName + ".") + className + TypedSources.PROVIDER;
+        return (packageName.isEmpty() ? "" : packageName + ".") + className + TypedSources.PROVIDER_SUFFIX;
     }
 
     /**

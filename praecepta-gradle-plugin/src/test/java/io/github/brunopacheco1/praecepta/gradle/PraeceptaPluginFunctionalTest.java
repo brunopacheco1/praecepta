@@ -113,7 +113,7 @@ class PraeceptaPluginFunctionalTest {
         // the Maven plugin's golden files, but for the tool they name
         var generated = new TreeMap<String, String>();
         var sources = project.resolve("build/generated/sources/praecepta/java/main/com/acme/rules");
-        for (var name : List.of("Fees", "FeesInput", "FeesOutput")) {
+        for (var name : List.of("Fees", "FeesInput", "FeesOutput", "FeesDecisions")) {
             generated.put(name + ".java.txt", Files.readString(sources.resolve(name + ".java"))
                     .replace("praecepta-gradle-plugin", "praecepta-maven-plugin"));
         }

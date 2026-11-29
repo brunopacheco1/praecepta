@@ -141,7 +141,11 @@ final class DecisionsRegistrar implements ImportBeanDefinitionRegistrar {
      *
      * @throws IllegalStateException if the decision was found while the application was built, but not when it started
      */
-    static TypedDecision<?, ?> typedDecision(RegisteredBean bean, String name) {
+    static Object typedDecision(RegisteredBean bean, String name) {
+        return typed(bean, name);
+    }
+
+    private static TypedDecision<?, ?> typed(RegisteredBean bean, String name) {
         return TypedDecisions.load(bean.getBeanFactory().getBeanClassLoader()).stream()
                 .filter(typed -> typed.name().equals(name))
                 .findFirst()
@@ -150,8 +154,8 @@ final class DecisionsRegistrar implements ImportBeanDefinitionRegistrar {
     }
 
     /** The typed engine of a decision table of an application processed ahead of time ({@link #typedDecision}). */
-    static PraeceptaEngine<?, ?> typedEngine(RegisteredBean bean, String name) {
-        return typedDecision(bean, name).engine().orElseThrow(() -> new IllegalStateException(
+    static Object typedEngine(RegisteredBean bean, String name) {
+        return typed(bean, name).engine().orElseThrow(() -> new IllegalStateException(
                 "Typed decision '%s' had an engine when the application was processed ahead of time, but not when it started".formatted(name)));
     }
 

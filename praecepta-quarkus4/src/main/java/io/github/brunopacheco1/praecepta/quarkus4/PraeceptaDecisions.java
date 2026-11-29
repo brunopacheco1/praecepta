@@ -12,7 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
 import io.github.brunopacheco1.praecepta.engine.TypedDecision;
 import io.github.brunopacheco1.praecepta.engine.TypedDecisions;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
@@ -73,7 +72,7 @@ public final class PraeceptaDecisions {
      *
      * @param typed the value of {@link #typed()}, as a service passes it
      */
-    public static TypedDecision<?, ?> typedDecision(Object typed, String name) {
+    public static Object typedDecision(Object typed, String name) {
         @SuppressWarnings("unchecked")
         var byName = (Map<String, TypedDecision<?, ?>>) typed;
         var decision = byName.get(name);
@@ -85,7 +84,8 @@ public final class PraeceptaDecisions {
     }
 
     /** The typed engine of a compiled decision table, for its bean ({@link #typedDecision}). */
-    public static PraeceptaEngine<?, ?> typedEngine(Object typed, String name) {
-        return typedDecision(typed, name).engine().orElseThrow(() -> new IllegalStateException("Typed decision '" + name + "' has no engine"));
+    public static Object typedEngine(Object typed, String name) {
+        var decision = (TypedDecision<?, ?>) typedDecision(typed, name);
+        return decision.engine().orElseThrow(() -> new IllegalStateException("Typed decision '" + name + "' has no engine"));
     }
 }

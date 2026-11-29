@@ -44,6 +44,7 @@ record TypedCheck(Object decision, Class<?> owner) {
      * {@code evaluate} returns, {@code type()} what {@code decision()} returns, {@code engineType()} what
      * {@code engine()} returns; and {@code decision()} gives this very decision.
      */
+    @SuppressWarnings("unchecked")
     void typesMatchEvaluate() throws ReflectiveOperationException {
         var input = (Class<?>) call("inputType");
         Assertions.assertThat((Type) call("outputType")).as(name()).isEqualTo(owner.getMethod("evaluate", input).getGenericReturnType());
@@ -51,7 +52,7 @@ record TypedCheck(Object decision, Class<?> owner) {
         Assertions.assertThat(owner.getMethod("decision").invoke(null)).isSameAs(decision);
         if (engineType().isPresent()) {
             Assertions.assertThat(engineType().get()).as(name()).isEqualTo(owner.getMethod("engine").getGenericReturnType());
-            Assertions.assertThat(((Optional<?>) call("engine")).orElseThrow()).isSameAs(owner.getMethod("engine").invoke(null));
+            Assertions.assertThat((Optional<Object>) call("engine")).containsSame(owner.getMethod("engine").invoke(null));
         }
         Assertions.assertThat(call("validationReport")).isEqualTo(owner.getMethod("validationReport").invoke(null));
     }
