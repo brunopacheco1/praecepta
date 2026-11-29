@@ -8,8 +8,8 @@
 # https://services.gradle.org/distributions/gradle-<version>-bin.zip.sha256.
 set -euo pipefail
 
-GRADLE_VERSION=9.8.2
-GRADLE_SHA256=21bd5da2de49b642904077f38c0efdc7778e92b3ed0889392dca61b97e389607
+GRADLE_VERSION=9.9.3
+GRADLE_SHA256=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b
 
 dir="${RUNNER_TEMP:?}/gradle"
 mkdir -p "$dir"

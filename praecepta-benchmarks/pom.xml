@@ -24,7 +24,7 @@
     <properties>
         <jmh.version>1.37</jmh.version>
         <!-- Camunda 8's DMN engine (dmn-scala, embedded by Zeebe); Camunda 7 community ended at 7.24.0 -->
-        <camunda-dmn.version>1.12.6</camunda-dmn.version>
+        <camunda-dmn.version>1.12.7</camunda-dmn.version>
         <kie.version>10.2.0</kie.version>
         <!-- Camunda's feel-engine needs Jackson 2.22; Drools would otherwise resolve 2.19 first. -->
         <jackson.version>2.23.0</jackson.version>
