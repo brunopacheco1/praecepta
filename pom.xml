@@ -60,9 +60,10 @@
         <!-- CI tooling under .github is analysed for bugs and security, but has no coverage target -->
         <sonar.coverage.exclusions>.github/**/*</sonar.coverage.exclusions>
         <!-- each framework major has a module of its own (GOVERNANCE.md, "What is supported"), the newer a near copy
-             of the older, against another major's API that no shared code can serve: the Quarkus 4 extension's
-             duplication of the Quarkus 3 one is by design, and goes with the older module (#167) -->
-        <sonar.cpd.exclusions>**/praecepta/quarkus4/**/*</sonar.cpd.exclusions>
+             of the older, against another major's API that no shared code can serve: the Quarkus 4 and Micronaut 5
+             modules' duplication of the Quarkus 3 and Micronaut 4 ones is by design, and goes with the older module
+             (#167, #94) -->
+        <sonar.cpd.exclusions>**/praecepta/quarkus4/**/*,**/praecepta/micronaut5/**/*</sonar.cpd.exclusions>
 
         <!-- test libraries -->
         <junit.version>6.1.3</junit.version>
@@ -102,9 +103,12 @@
         <!-- Spring Boot starter (#20): its BOM is imported by praecepta-spring-boot4-starter only -->
         <spring-boot.version>4.1.2</spring-boot.version>
 
-        <!-- Micronaut module (#77): the Micronaut 4 platform BOM, imported by praecepta-micronaut4 alone
-             (Micronaut 5 needs Java 25, above the project's Java 21 baseline) -->
+        <!-- Micronaut module (#77): the Micronaut 4 platform BOM, imported by praecepta-micronaut4 alone -->
         <micronaut-platform.version>4.10.24</micronaut-platform.version>
+        <!-- the Micronaut 5 module (#94): the same, imported by praecepta-micronaut5 alone, which needs Java 25 -->
+        <micronaut5-platform.version>5.2.8</micronaut5-platform.version>
+        <!-- annotations on Micronaut 5's classes (@Contract), which its POMs do not declare: without them javac warns -->
+        <jetbrains-annotations.version>26.1.0</jetbrains-annotations.version>
 
         <!-- Quarkus extension (#76): the BOM, imported by praecepta-quarkus3 and praecepta-quarkus3-deployment
              only, and the extension's build plugin and annotation processor, released with it -->
@@ -488,6 +492,20 @@ SPDX-License-Identifier: Apache-2.0</inlineHeader>
     </build>
 
     <profiles>
+        <!--
+            The modules whose framework needs a newer Java than the baseline (GOVERNANCE.md, "What is supported"):
+            built on JDK 25 and later, as CI's Java 25 job and the release are, and left out on Java 21, which the
+            rest of the build targets. Micronaut 5 needs Java 25 (#94).
+        -->
+        <profile>
+            <id>java25</id>
+            <activation>
+                <jdk>[25,)</jdk>
+            </activation>
+            <modules>
+                <module>praecepta-micronaut5</module>
+            </modules>
+        </profile>
         <!--
             The framework integrations as GraalVM native executables (#99): praecepta-native-tests builds a Spring
             Boot, a Micronaut and a Quarkus application natively and runs them. Minutes per application and

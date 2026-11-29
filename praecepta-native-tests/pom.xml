@@ -156,7 +156,7 @@
             <plugin>
                 <!--
                     src/it/*-app are user projects, built with the Maven running this build, natively, and run
-                    (-Dinvoker.test=spring-boot-app builds one). Each needs GraalVM's native-image: on GraalVM for
+                    (-Dinvoker.test=spring-boot4-app builds one). Each needs GraalVM's native-image: on GraalVM for
                     JDK 21, the applications whose framework needs a later one are skipped (invoker.java.version).
                 -->
                 <groupId>org.apache.maven.plugins</groupId>
@@ -184,4 +184,27 @@
             </plugin>
         </plugins>
     </build>
+    <profiles>
+        <profile>
+            <!-- the Micronaut 5 module, built on JDK 25 and later only (the parent's java25 profile), as its
+                 application runs there only (invoker.java.version) -->
+            <id>java25</id>
+            <activation>
+                <jdk>[25,)</jdk>
+            </activation>
+            <dependencies>
+                <dependency>
+                    <groupId>io.github.brunopacheco1</groupId>
+                    <artifactId>praecepta-micronaut5</artifactId>
+                    <version>${project.version}</version>
+                    <exclusions>
+                        <exclusion>
+                            <groupId>*</groupId>
+                            <artifactId>*</artifactId>
+                        </exclusion>
+                    </exclusions>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 </project>

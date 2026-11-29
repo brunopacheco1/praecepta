@@ -42,7 +42,7 @@ Spring Boot 4 and Quarkus 3.40 need 25), and CI runs them in the `Native framewo
 `-Dinvoker.test` picks one:
 
 ```
-mvn -P native-frameworks -pl praecepta-native-tests -am verify -DskipTests -Dinvoker.test=quarkus-app
+mvn -P native-frameworks -pl praecepta-native-tests -am verify -DskipTests -Dinvoker.test=quarkus3-app
 ```
 
 The Gradle plugin's functional tests build small Gradle projects with Gradle TestKit, which downloads
@@ -63,10 +63,12 @@ Java 21, the baseline ([support policy](GOVERNANCE.md#what-is-supported)). It ru
 plugin's functional tests on Gradle 8.5, 8.14 and 9 and a check that the Plugin Portal build publishes
 Maven's files unchanged (on pull requests only when that plugin, the compiler, loader or engine changes),
 the native-image test project with GraalVM for JDK 21 (on pull requests only when what goes into
-the executable changes), and the framework applications natively, each once, on GraalVM for the higher of
-Java 21 and its framework's baseline (weekly, and on pull requests only when a framework module, the
-integration core or the applications change). A newer push to a pull request cancels the checks still
-running for the previous one.
+the executable changes), and the framework applications natively, one per framework major, each once, on
+GraalVM for the higher of Java 21 and its framework's baseline (on main, weekly, and on pull requests only when
+a framework module, the integration core or the applications change). A pull request builds only the
+applications its changes concern: a framework module's change builds that framework's application, and a
+change to what they all depend on builds them all (`.github/scripts/native_apps.py`, which lists the
+applications). A newer push to a pull request cancels the checks still running for the previous one.
 
 ### Dependency downloads
 A build downloads its dependencies from Maven Central, and so do the test projects the invoker builds, each

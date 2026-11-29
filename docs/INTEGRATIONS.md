@@ -15,6 +15,7 @@ same everywhere, and an invalid table fails the same way.
 | Gradle 8.5+ | [plugin `io.github.brunopacheco1.praecepta`](#gradle-plugin) | when the project builds |
 | Spring Boot 4 | [`praecepta-spring-boot4-starter`](#spring-boot) | when the application starts |
 | Micronaut 4 | [`praecepta-micronaut4`](#micronaut) | when the application starts |
+| Micronaut 5 | [`praecepta-micronaut5`](#micronaut) | when the application starts |
 | Quarkus 3.40+ | [`praecepta-quarkus3`](#quarkus) | when Quarkus builds the application |
 | Quarkus 4 | [`praecepta-quarkus4`](#quarkus) | when Quarkus builds the application |
 | Another framework, or none | [`praecepta-integration`](#without-a-framework) | when you call it |
@@ -30,6 +31,7 @@ its own. [GOVERNANCE.md](../GOVERNANCE.md#what-is-supported) has the support pol
 |---|---|---|
 | `praecepta-spring-boot4-starter` | Spring Boot 4 | 21 or later |
 | `praecepta-micronaut4` | Micronaut 4 | 21 or later |
+| `praecepta-micronaut5` | Micronaut 5 | 25 or later, as Micronaut 5 needs |
 | `praecepta-quarkus3` (and `praecepta-quarkus3-deployment`, which Quarkus adds to its build) | Quarkus 3, from 3.40 | 21 or later |
 | `praecepta-quarkus4` (and `praecepta-quarkus4-deployment`) | Quarkus 4 | 21 or later |
 
@@ -218,7 +220,7 @@ package of the DMN resources it writes to `praecepta.locations`
 ### What each module adds to its framework
 Beyond what they share, each module fits its framework's own way of working:
 
-| | Spring Boot | Micronaut | Quarkus (3 and 4) |
+| | Spring Boot | Micronaut (4 and 5) | Quarkus (3 and 4) |
 |---|---|---|---|
 | When the tables are validated | when the application starts | when the application starts | when Quarkus builds the application, in dev mode and in tests too |
 | How you inject an engine | `@Qualifier("Discount")` | `@Named("Discount")` | `@Identifier("Discount")` or `@Named("Discount")` |
@@ -269,10 +271,13 @@ class Pricing {
 ```xml
 <dependency>
   <groupId>io.github.brunopacheco1</groupId>
-  <artifactId>praecepta-micronaut4</artifactId>
+  <artifactId>praecepta-micronaut4</artifactId> <!-- or praecepta-micronaut5, for Micronaut 5 -->
   <version>0.12.0</version>
 </dependency>
 ```
+
+The two modules do the same, with the same settings, beans and endpoint: use the one of your Micronaut
+major. `praecepta-micronaut5` is new in 0.13.0, and needs Java 25, as Micronaut 5 does.
 
 - Inject an engine with `@Named("Discount")`.
 - With `micronaut-management`, the `praecepta` endpoint reports every decision (`GET /praecepta`,
