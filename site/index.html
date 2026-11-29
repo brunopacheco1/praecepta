@@ -312,7 +312,8 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
           <h3>What you can expect</h3>
           <ul class="plain">
             <li><strong>Nothing reaches outside:</strong> no network, no processes, no cryptography, no stored data.</li>
-            <li><strong>Untrusted DMN is safe to read:</strong> DTDs and external entities are disabled (no XXE).</li>
+            <li><strong>Untrusted DMN is safe to read:</strong> DTDs and external entities are disabled (no XXE), and a
+              file nested deeper than 100 levels is refused.</li>
             <li><strong>Bad input fails cleanly,</strong> with an error naming the decision, rule and column.</li>
             <li><strong>Declared input values are enforced:</strong> anything else is rejected, not matched.</li>
             <li><strong>Generated code is safe to compile:</strong> names and text from tables are sanitised.</li>
@@ -326,7 +327,7 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
             <li>A table decides what your application does: who may change tables is up to you.</li>
             <li>A table crafted to defeat validation can still be slow to build
               (<a href="https://github.com/brunopacheco1/praecepta/issues/29">#29</a>): build untrusted tables off the request path.</li>
-            <li>Input size is limited only by the JDK's XML limits: cap uploads yourself.</li>
+            <li>Input size is limited only by XML limits, deep nesting included: cap uploads yourself.</li>
             <li>The Spring Boot and Micronaut report endpoints show the rules' conditions: expose them as you
               would any configuration.</li>
           </ul>
