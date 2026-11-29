@@ -12,22 +12,13 @@ project decides. The [changelog](../CHANGELOG.md) lists what each release brough
 
 ## Where it stands
 Praecepta evaluates all of DMN 1.5 except external functions, which it rejects by design. It passes
-3,482 of the 3,511 checks of the DMN TCK ([results](../praecepta-tck/RESULTS.md)).
+3,509 of the 3,541 checks of the DMN TCK ([results](../praecepta-tck/RESULTS.md)). It has modules for Spring Boot 4,
+Micronaut 4 and 5, and Quarkus 3 and 4.
 
 ## Before 1.0
-Everything planned comes before 1.0, in three releases. The milestones list every issue. The project's
+Everything planned comes before 1.0, in two releases. The milestones list every issue. The project's
 baselines do not change before 1.0: Java 21, and the oldest framework and build-tool versions supported
 today.
-
-**[0.13](https://github.com/brunopacheco1/praecepta/milestone/11): fixes and firmer builds**
-- The smaller defects the 0.12 review found ([#153](https://github.com/brunopacheco1/praecepta/issues/153), [#154](https://github.com/brunopacheco1/praecepta/issues/154), [#155](https://github.com/brunopacheco1/praecepta/issues/155),
-  [#156](https://github.com/brunopacheco1/praecepta/issues/156)).
-- The DMN TCK updated to its latest test cases ([#148](https://github.com/brunopacheco1/praecepta/issues/148)).
-- CI that does not fail when a download does ([#161](https://github.com/brunopacheco1/praecepta/issues/161)), and that tests on the baseline JDK
-  ([#164](https://github.com/brunopacheco1/praecepta/issues/164)).
-- Modules for Micronaut 5 ([#94](https://github.com/brunopacheco1/praecepta/issues/94)), which needs Java 25 on its own, and Quarkus 4
-  ([#167](https://github.com/brunopacheco1/praecepta/issues/167)), beside the ones for Micronaut 4 and Quarkus 3, as the
-  [support policy](../GOVERNANCE.md#what-is-supported) says.
 
 **[0.14](https://github.com/brunopacheco1/praecepta/milestone/13): quality, speed and the TCK site**
 - A listing on the [DMN TCK results site](https://dmn-tck.github.io/tck/) ([#149](https://github.com/brunopacheco1/praecepta/issues/149);
