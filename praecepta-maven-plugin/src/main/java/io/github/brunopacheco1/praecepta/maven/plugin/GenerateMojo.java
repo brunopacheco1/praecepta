@@ -22,6 +22,7 @@ import org.apache.maven.project.MavenProject;
 import io.github.brunopacheco1.praecepta.compiler.CompiledTable;
 import io.github.brunopacheco1.praecepta.compiler.CompilerOptions;
 import io.github.brunopacheco1.praecepta.compiler.TableCompiler;
+import io.github.brunopacheco1.praecepta.compiler.TypedDecisionsServices;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 
@@ -119,6 +120,7 @@ public class GenerateMojo extends AbstractMojo {
                     }
                 });
         var classNames = new HashSet<String>();
+        var compiled = new ArrayList<CompiledTable>();
         try {
             for (var table : tables) {
                 resolveSource(table);
@@ -130,9 +132,12 @@ public class GenerateMojo extends AbstractMojo {
                 }
                 result.reports().forEach((className, report) -> report.issues().forEach(issue -> getLog().warn(className + ": " + issue)));
                 result.write(outputDirectory.toPath(), resourceDirectory.toPath());
+                compiled.add(result);
                 getLog().info("Compiled %s %s (%s) into %s.%s".formatted(result.table() != null ? "table" : "decision model",
                         table.source.getName(), result.summary(), packageName, result.className()));
             }
+            // the typed decisions, for the framework integrations (#191)
+            TypedDecisionsServices.write(resourceDirectory.toPath(), outputDirectory.toPath(), compiled);
         } catch (IOException e) {
             throw new MojoFailureException("Cannot write generated files: " + e.getMessage(), e);
         }

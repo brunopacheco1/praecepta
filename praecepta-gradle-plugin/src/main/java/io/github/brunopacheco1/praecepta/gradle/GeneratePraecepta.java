@@ -7,6 +7,7 @@ package io.github.brunopacheco1.praecepta.gradle;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -33,6 +34,7 @@ import io.github.brunopacheco1.praecepta.compiler.ColumnDefinition;
 import io.github.brunopacheco1.praecepta.compiler.CompiledTable;
 import io.github.brunopacheco1.praecepta.compiler.CompilerOptions;
 import io.github.brunopacheco1.praecepta.compiler.TableCompiler;
+import io.github.brunopacheco1.praecepta.compiler.TypedDecisionsServices;
 import io.github.brunopacheco1.praecepta.compiler.TableDefinition;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.beans.AggregationOperator;
@@ -171,8 +173,10 @@ public abstract class GeneratePraecepta extends DefaultTask {
                     }
                 });
         var classNames = new HashSet<String>();
+        var all = new ArrayList<CompiledTable>();
         for (var table : tables) {
             var compiled = compile(table, options);
+            all.add(compiled);
             for (var className : compiled.classNames()) {
                 if (!classNames.add(className)) {
                     throw new GradleException("Two tables generate the class %s; set %s on one".formatted(className, SETTING_NAMES.apply("name")));
@@ -181,6 +185,12 @@ public abstract class GeneratePraecepta extends DefaultTask {
             compiled.reports().forEach((className, report) -> report.issues().forEach(issue -> getLogger().warn(className + ": " + issue)));
             write(compiled, sourceRoot, resourceRoot);
             logCompiled(compiled, table, packageName);
+        }
+        // the typed decisions, for the framework integrations (#191)
+        try {
+            TypedDecisionsServices.write(resourceRoot, sourceRoot, all);
+        } catch (IOException e) {
+            throw new GradleException("Cannot write generated files: " + e.getMessage(), e);
         }
     }
 
