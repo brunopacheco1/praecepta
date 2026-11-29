@@ -101,10 +101,10 @@
         <exec-maven-plugin.version>3.6.4</exec-maven-plugin.version>
 
         <!-- Spring Boot starter (#20): its BOM is imported by praecepta-spring-boot4-starter only -->
-        <spring-boot.version>4.1.2</spring-boot.version>
+        <spring-boot.version>4.2.0</spring-boot.version>
 
         <!-- Micronaut module (#77): the Micronaut 4 platform BOM, imported by praecepta-micronaut4 alone -->
-        <micronaut-platform.version>4.10.24</micronaut-platform.version>
+        <micronaut-platform.version>4.10.25</micronaut-platform.version>
         <!-- the Micronaut 5 module (#94): the same, imported by praecepta-micronaut5 alone, which needs Java 25 -->
         <micronaut5-platform.version>5.2.8</micronaut5-platform.version>
         <!-- annotations on Micronaut 5's classes (@Contract), which its POMs do not declare: without them javac warns -->
@@ -112,7 +112,7 @@
 
         <!-- Quarkus extension (#76): the BOM, imported by praecepta-quarkus3 and praecepta-quarkus3-deployment
              only, and the extension's build plugin and annotation processor, released with it -->
-        <quarkus.version>3.40.1.2</quarkus.version>
+        <quarkus.version>3.40.2</quarkus.version>
         <!-- the Quarkus 4 extension (#167): the same, for praecepta-quarkus4 and praecepta-quarkus4-deployment -->
         <quarkus4.version>4.0.1</quarkus4.version>
 
