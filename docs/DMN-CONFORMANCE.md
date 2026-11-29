@@ -262,8 +262,9 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
     (10.3.2.10, step 3c): the entry `10` is the number 10, and `Base * 2` is a number. Where the entries give
     several types, a list or a context, the output gives each entry's own value. An output with an output value
     list or a default output keeps a type, a string where nothing else gives one, as both are written as text.
-  - **A table read alone** (`DmnReader.read`) types what reads a name as a string: untyped outputs, and untyped
-    input expressions that name what they read, even where the input data they read declares a type. An input
+  - **A table read alone** (`DmnReader.read`) types every untyped output as a string, whatever its entries give
+    (`10` and `Base * 2` alike), and every untyped input expression that names what it reads, even where the input
+    data it reads declares a type. An input
     expression that computes its value (`Age * 12`) is typed as FEEL types it from the file's input data, read
     alone or not.
 
@@ -397,8 +398,10 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   otherwise. A name in no scope is read as words separated by whitespace, up to a keyword (`and`, `or`, `in`,
   `between`, `instance`, `then`, `else`, `return`, `satisfies`) or anything that is not a word. Outside a filter,
   it is a name the decision reads, which no requirement provides (`MISSING_REQUIREMENT`). Inside one, it is an
-  entry of the element tested, null where the element has none. A built-in function's name is in scope only where
-  it is invoked, so an entry named `count` reads as the entry.
+  entry of the element tested, null where the element has none. There a built-in function's name is the function
+  only where it is invoked: `[{count: 1}][count > 0]` reads the entry `count`, and `[1, 2][count(item) = 0]` invokes
+  the function. Outside a filter, in a graph, a built-in function's name that no requirement provides is the function
+  as a value ([case 39](#39-a-built-in-function-as-a-value-of-a-function-type)).
 
 ## 23. Limits of one evaluation
 - **DMN 1.5.** FEEL defines no limit; a function may invoke itself (10.3.2.13), and `for` iterates any list.
@@ -639,6 +642,10 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 
 ## Known deviations
 Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports or documents each where it shows.
+One is deliberate and permanent: external functions are not evaluated, for security. The others are not choices of
+principle: each follows from how Praecepta works today, and could be lifted. The claim of DMN 1.5 conformance
+planned for 1.0 will name the deliberate one as its exception, and any other still standing then as a known
+deviation.
 
 - **External functions are not evaluated, by design.** DMN 1.5 lets a model define a function in Java or PMML. The
   model does so in FEEL

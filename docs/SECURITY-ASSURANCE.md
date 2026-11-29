@@ -46,11 +46,13 @@ tables to load and how strictly to check them.
   its answer; who may change tables is the application's responsibility.
 - **Bounded build time for crafted FIRST or PRIORITY tables.** The unreachable-rule check is exact,
   so a table built to defeat it can still be slow to validate. Large realistic tables build in under a
-  second (1,000 rules and 9 columns: 0.7 s;
-  [#29](https://github.com/brunopacheco1/praecepta/issues/29)). Applications that build engines
+  second ([#29](https://github.com/brunopacheco1/praecepta/issues/29)): 1,000 rules on 9 columns read from DMN and
+  built, validation included, in 0.15 s as FIRST and 0.44 s as PRIORITY (`praecepta-benchmarks`, `LifecycleBenchmark`
+  on `mixed-1000-first` and `mixed-1000-priority`, on a desktop, November 2026). Applications that build engines
   from untrusted tables should limit the table size, or build them off the request path.
-- **Limits on the size of input documents** beyond the JDK's XML processing limits
-  (`FEATURE_SECURE_PROCESSING`); applications should cap upload sizes.
+- **Limits on the size of input documents** beyond XML processing limits: the JDK's
+  (`FEATURE_SECURE_PROCESSING`), and elements nested at most 100 levels, which Praecepta sets on every JDK;
+  applications should cap upload sizes.
 - **Spreadsheet safety beyond Apache POI's.** Apache POI parses Excel files; Dependabot keeps it up to
   date.
 - **Confidential rules behind the report endpoints.** The Spring Boot Actuator endpoint and the
@@ -63,7 +65,7 @@ tables to load and how strictly to check them.
 | Asset | Threat | Countered by |
 |---|---|---|
 | The host application's files and network | A crafted DMN document using XXE or a DTD to read files or make requests | DTDs disallowed, external entities off, secure processing on, always with the JDK's own parser (`DmnReader`) |
-| The host application's availability | Documents, models or cells crafted to crash the parser or exhaust memory | Fuzzing of the cell parser, FEEL expressions, FEEL unary tests (cells beyond the simple ones) and the DMN reader, decision models and their graphs included. JDK XML limits. FEEL expressions and unary tests (literal expressions, and tables' input expressions, cells and output entries) nest at most 300 levels, or are a syntax error. An evaluation takes at most 1,000,000 steps and 800 levels of nested invocations, and its strings hold at most 10,000,000 characters in all; beyond these limits its value is null ([DMN conformance, case 23](DMN-CONFORMANCE.md#23-limits-of-one-evaluation)). An evaluation started within another (a decision table within a boxed expression or a business knowledge model) counts against the same limits. Item definitions nest at most 32 deep, so parsing and evaluation depth is bounded on a 512 KiB stack. No walk over a decision requirement graph recurses, so a long chain of decisions or a cycle cannot overflow the stack (Praecepta reports cycles and does not follow them) |
+| The host application's availability | Documents, models or cells crafted to crash the parser or exhaust memory | Fuzzing of the cell parser, FEEL expressions, FEEL unary tests (cells beyond the simple ones) and the DMN reader, decision models and their graphs included. JDK XML limits. A DMN document's elements nest at most 100 levels, on every JDK, and a boxed expression built in code at most 300, so reading, writing and composing one cannot overflow the stack ([#153](https://github.com/brunopacheco1/praecepta/issues/153), [#178](https://github.com/brunopacheco1/praecepta/issues/178)). FEEL expressions and unary tests (literal expressions, and tables' input expressions, cells and output entries) nest at most 300 levels, or are a syntax error. An evaluation takes at most 1,000,000 steps and 800 levels of nested invocations, and its strings hold at most 10,000,000 characters in all; beyond these limits its value is null ([DMN conformance, case 23](DMN-CONFORMANCE.md#23-limits-of-one-evaluation)). An evaluation started within another (a decision table within a boxed expression or a business knowledge model) counts against the same limits. Item definitions nest at most 32 deep, so parsing and evaluation depth is bounded on a 512 KiB stack. No walk over a decision requirement graph recurses, so a long chain of decisions or a cycle cannot overflow the stack (Praecepta reports cycles and does not follow them) |
 | Correct decisions | Ambiguous or overlapping rules giving different answers than intended | Strict DMN hit policies; validation of overlaps, unreachable rules and gaps; property-based tests that compare the engine with a naive reference implementation |
 | A build using the Maven or Gradle plugin | Table content injected into generated Java code | `JavaNames` sanitises identifiers (reserved words included); string literals are escaped; comments escape unicode escapes and comment terminators |
 | Users' supply chain | A tampered release or dependency | Signed releases with provenance; pinned CI actions; Dependabot, dependency review and OSV scans; a signed-commit, pull-request-only `main` |
