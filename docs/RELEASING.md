@@ -120,7 +120,9 @@ every release waits for a click.
    Central's files.
 4. Set the development version for the next release (`mvn versions:set -DnewVersion=X.(Y+1).0-SNAPSHOT
    -DgenerateBackupPoms=false -DprocessAllModules`) in a pull request. This also refreshes
-   `project.build.outputTimestamp`, which the next release keeps (see *Rebuilding a release*).
+   `project.build.outputTimestamp`, which the next release keeps (see *Rebuilding a release*). In the
+   same pull request, set `praecepta.api.baseline` in the root `pom.xml` to the version just released,
+   so that the API compatibility check compares the next release's API with it.
 
 ## Checking a release
 - Signatures: download a jar and its `.asc`, then `gpg --verify praecepta-engine-X.Y.Z.jar.asc`.

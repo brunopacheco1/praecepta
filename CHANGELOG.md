@@ -11,6 +11,14 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+### Added
+- **An API compatibility check in the build** ([#159](https://github.com/brunopacheco1/praecepta/issues/159)).
+  `mvn verify` compares each published module's public API with the same module of the last release
+  (`praecepta.api.baseline` in the parent POM, 0.13.0 now) using [japicmp](https://siom79.github.io/japicmp/),
+  and writes the report to `target/japicmp`. Until 1.0 it only reports: CI lists each module's changes in
+  the job summary and warns about incompatible ones, so that every API break is seen and noted here. From
+  1.0 it will fail the build on an incompatible change outside a major version.
+
 ### Fixed
 - **A decision table within a boxed expression may read a property of a date, time or duration**
   ([#179](https://github.com/brunopacheco1/praecepta/issues/179)), as a decision's own table does: an input column
