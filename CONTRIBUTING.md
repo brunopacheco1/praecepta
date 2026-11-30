@@ -102,7 +102,13 @@ them fails before the tests run:
   and lines of at most 150 characters (long string literals, imports and URLs excepted).
 - **Compiler warnings are errors** (`-Xlint:all -Werror`). Suppress a warning only where it cannot be
   fixed, as narrowly as possible, with a comment saying why.
-- **SonarCloud** reviews every pull request; its quality gate must pass.
+- **SonarCloud** reviews every pull request. Its quality gate must pass: on new code, A ratings for
+  reliability, security and maintainability, at least 80 % coverage, at most 3 % duplication, and every
+  security hotspot reviewed. Beyond the gate, a pull request must leave **no open SonarCloud issue**: CI
+  lists them at their lines and fails. Where a rule does not fit, a maintainer marks the issue "won't fix"
+  or "false positive" in SonarCloud, with the reason.
+- **CodeQL** runs GitHub's `security-and-quality` queries on the Java code and the workflows. Fix what it
+  reports, or dismiss the alert with the reason.
 - **Package layers** of the engine: `LayeringTest` fails if `feel`, `beans` or `dmn` use the engine's
   root package, or if `feel` or `beans` use `dmn` or `exceptions`.
 
