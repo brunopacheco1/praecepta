@@ -711,6 +711,15 @@ class BuiltInFunctionsTest {
         assertRefused("list replace([1, 2, 3], 4, 9)", "not 4");
     }
 
+    /** An empty list has no position: the functions that take one say so, as substring does of the empty string (#201). */
+    @Test
+    void the_position_functions_say_an_empty_list_has_no_position() {
+        assertRefused("sublist([], 1)", "takes no start position in the empty list, not 1");
+        assertRefused("insert before([], 1, 9)", "takes no position in the empty list, not 1");
+        assertRefused("remove([], -1)", "takes no position in the empty list, not -1");
+        assertRefused("list replace([], 1, 9)", "takes no position in the empty list, not 1");
+    }
+
     @Test
     void the_rounding_functions_round_each_way_and_keep_a_scale_within_decimal128s() {
         assertFeel("round half up(2.5, 0)", "3");

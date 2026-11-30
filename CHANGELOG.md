@@ -79,6 +79,8 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   `substring("abc", 4)` was `""`, though `substring("abc", -4)` was null with an error and the error said positions
   run from 1 to 3. It is now null with that error too, and `substring` of the empty string says that it takes no
   start position. Mutation testing found it; the DMN TCK has no such case, and its results are unchanged.
+  `sublist`, `insert before`, `remove` and `list replace` likewise say that the empty list has no position, where
+  they said it took one "from 1 to 0, or -1 to -0" ([#201](https://github.com/brunopacheco1/praecepta/issues/201)).
 - **A decision table within a boxed expression may read a property of a date, time or duration**
   ([#179](https://github.com/brunopacheco1/praecepta/issues/179)), as a decision's own table does: an input column
   `Birth.year` in a context entry's table is computed as FEEL reads it (DMN 1.5, Table 65). It was an
