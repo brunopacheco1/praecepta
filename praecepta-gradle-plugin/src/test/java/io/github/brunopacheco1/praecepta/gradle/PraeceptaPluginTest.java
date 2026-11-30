@@ -211,10 +211,6 @@ class PraeceptaPluginTest {
     }
 
     /**
-     * A source the engine rejects, or that uses what Praecepta does not evaluate with no table to compile alone, fails the
-     * build as a GradleException, with the engine's message and exception as its cause.
-     */
-    /**
      * A DMN file whose model uses what Praecepta does not evaluate compiles its decision table alone, once per table
      * that reads it; the line that says so is logged once per file (as the Maven plugin's test shows).
      */
@@ -245,6 +241,10 @@ class PraeceptaPluginTest {
         Assertions.assertThat(sources.resolve("OtherTier.java")).exists();
     }
 
+    /**
+     * A source the engine rejects, or that uses what Praecepta does not evaluate with no table to compile alone, fails the
+     * build as a GradleException, with the engine's message and exception as its cause.
+     */
     @Test
     void a_source_the_engine_rejects_fails_the_build() throws IOException {
         var later = projectDir.resolve("src/main/rules/bkm.dmn");

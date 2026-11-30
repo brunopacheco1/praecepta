@@ -534,7 +534,6 @@ class DmnReaderTest {
                 .hasMessageContaining("Decision 'Amount', rule 1, output 'Amount'");
     }
 
-    /** A DMN 1.3 model holding these elements: item definitions and decisions. */
     /**
      * A table read alone from a model's file types a column that computes its value, and declares no type, from the
      * types the file declares for its input data, an input data of a type Praecepta cannot hold being of any type (#151).
@@ -558,6 +557,7 @@ class DmnReaderTest {
                 .containsExactly(Assertions.tuple("Age * 12", ColumnType.NUMBER));
     }
 
+    /** A DMN 1.3 model holding these elements: item definitions and decisions. */
     private static String model(String elements) {
         return """
                 <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="d" name="d" namespace="n">
