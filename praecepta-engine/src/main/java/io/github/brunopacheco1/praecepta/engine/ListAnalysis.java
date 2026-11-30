@@ -112,18 +112,18 @@ final class ListAnalysis {
     long[] overlapping(int bit) {
         var result = new long[words];
         if (BitsetIndex.get(missingRules, bit)) {
-            BitsetIndex.or(result, missingRules);
+            BitsetIndex.orDense(result, missingRules);
         }
         if (BitsetIndex.get(anyRules, bit)) {
-            BitsetIndex.or(result, anyRules);
-            BitsetIndex.or(result, negatedRules); // the empty list
-            BitsetIndex.or(result, anyPasses);
+            BitsetIndex.orDense(result, anyRules);
+            BitsetIndex.orDense(result, negatedRules); // the empty list
+            BitsetIndex.orDense(result, anyPasses);
         } else if (BitsetIndex.get(negatedRules, bit)) {
-            BitsetIndex.or(result, anyRules);
-            BitsetIndex.or(result, negatedRules); // the empty list
+            BitsetIndex.orDense(result, anyRules);
+            BitsetIndex.orDense(result, negatedRules); // the empty list
             for (int i = 0; i < classes.length; i++) {
                 if (!BitsetIndex.get(rulesOut[i], bit)) {
-                    BitsetIndex.or(result, passes[i]); // a list of that one element
+                    BitsetIndex.orDense(result, passes[i]); // a list of that one element
                 }
             }
         } else {
@@ -144,12 +144,12 @@ final class ListAnalysis {
                 matches = true;
                 var negated = negatedRules.clone(); // a list of that one element
                 BitsetIndex.andNot(negated, rulesOut[i]);
-                BitsetIndex.or(result, negated);
+                BitsetIndex.orDense(result, negated);
             }
         }
         if (matches) { // one element for this rule, another for each other positive rule
-            BitsetIndex.or(result, anyRules);
-            BitsetIndex.or(result, anyPasses);
+            BitsetIndex.orDense(result, anyRules);
+            BitsetIndex.orDense(result, anyPasses);
         }
     }
 
@@ -309,7 +309,7 @@ final class ListAnalysis {
         boolean requiredNegated = required >= 0 && BitsetIndex.get(negatedRules, required);
         var outcomes = new ArrayList<Outcome>();
         var empty = anyRules.clone(); // the empty list
-        BitsetIndex.or(empty, negatedRules);
+        BitsetIndex.orDense(empty, negatedRules);
         BitsetIndex.and(empty, rules);
         outcomes.add(new Outcome(empty, List.of(), false));
         var seenTypes = new LinkedHashSet<List<Long>>();
@@ -359,7 +359,7 @@ final class ListAnalysis {
         }
         for (var outcome : List.copyOf(outcomes)) {
             var matches = outcome.matches().clone();
-            BitsetIndex.or(matches, adds);
+            BitsetIndex.orDense(matches, adds);
             BitsetIndex.andNot(matches, removes);
             var elementsHeld = new ArrayList<>(outcome.elements());
             elementsHeld.add(element);

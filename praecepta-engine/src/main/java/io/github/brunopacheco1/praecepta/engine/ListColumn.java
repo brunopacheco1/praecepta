@@ -92,7 +92,7 @@ final class ListColumn {
         }
         hasNegatedRules = !BitsetIndex.isEmpty(negatedRules);
         emptyMask = anyRules.clone();
-        BitsetIndex.or(emptyMask, negatedRules);
+        BitsetIndex.orDense(emptyMask, negatedRules);
     }
 
     /**
