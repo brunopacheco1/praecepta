@@ -66,6 +66,13 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   types a model gives untyped columns and outputs, and `TableAnalysis`'s column with no valid value, which had no
   test at all. It also found the `substring` bug below. The survivors left are equivalent (a faster path, a
   memo, a cap applied twice) or PIT's ([CONTRIBUTING.md](CONTRIBUTING.md#mutation-testing)).
+- **Tests that every built-in function counts its work against an evaluation's bound**
+  ([#202](https://github.com/brunopacheco1/praecepta/issues/202)). An evaluation stops at a million steps
+  ([SECURITY-ASSURANCE.md](docs/SECURITY-ASSURANCE.md)), and the functions that walk a list or a context count their
+  work, but for 19 of them (`append`, `concatenate`, `sort`, `flatten`, `split`, `string join`, the context
+  functions...) no test failed if one stopped counting. Each is now tested on a long value, once within the bound
+  and twelve times beyond it, and so is a regular expression that backtracks without end on a long string, which
+  stops at the bound instead of holding the thread.
 
 ### Changed
 - **Upgrade note: `praecepta-micronaut4` needs Micronaut 4.6 or later, and `praecepta-micronaut5` Micronaut 5.1 or

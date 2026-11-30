@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.Timeout;
 
 /**
@@ -63,6 +65,52 @@ class FeelLimitsTest {
         assertThat(outcome("{l: for i in 1..200000 return i, r: for k in 1..10 return l instance of list<number>}.r"))
                 .isEqualTo(TOO_MANY_STEPS);
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
+    }
+
+    /**
+     * Every built-in function that walks a list or a context counts its work: one call on a long value stays within
+     * the bound, but twelve take it beyond, though the long value is made once and twelve calls cost twelve steps
+     * themselves (#202). Without the count, a function could do unbounded work in an evaluation.
+     *
+     * @param value    the long value, {@code l}, made once
+     * @param function a call on {@code l}
+     */
+    @ParameterizedTest(name = "{1}")
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+        "for i in 1..200000 return i                                    | append(l, 1)",
+        "for i in 1..200000 return i                                    | concatenate(l, [1])",
+        "for i in 1..200000 return i                                    | insert before(l, 1, 0)",
+        "for i in 1..200000 return i                                    | remove(l, 1)",
+        "for i in 1..200000 return i                                    | reverse(l)",
+        "for i in 1..200000 return i                                    | sublist(l, 1)",
+        "for i in 1..200000 return i                                    | list replace(l, 1, 0)",
+        "for i in 1..200000 return i                                    | index of(l, 1)",
+        "for i in 1..200000 return i                                    | flatten(l)",
+        "for i in 1..200000 return i                                    | min(l)",
+        "for i in 1..200000 return i                                    | max(l)",
+        "for i in 1..200000 return i                                    | sum(l)",
+        "for i in 1..200000 return true                                 | all(l)",
+        "for i in 1..200000 return false                                | any(l)",
+        "for i in 1..20000 return 20001 - i                             | sort(l)",
+        "string join(for i in 1..200000 return \"a\", \",\")              | split(l, \",\")",
+        "for i in 1..200000 return \"a\"                                 | string join(l)",
+        "context(for i in 1..100000 return {key: string(i), value: i}) | get entries(l)",
+        "context(for i in 1..100000 return {key: string(i), value: i}) | context put(l, \"x\", 1)",
+        "context(for i in 1..100000 return {key: string(i), value: i}) | context merge([l, l])",
+        "for i in 1..100000 return {key: string(i), value: i}           | context(l)"
+    })
+    void every_function_on_a_long_value_counts_its_work_against_the_bound(String value, String function) {
+        assertThat(outcome("{l: %s, r: for k in 1..1 return %s}.r".formatted(value, function))).as("one call").isEqualTo("value");
+        assertThat(outcome("{l: %s, r: for k in 1..12 return %s}.r".formatted(value, function))).as("twelve calls").isEqualTo(TOO_MANY_STEPS);
+    }
+
+    /**
+     * A regular expression counts the characters it reads, a step a batch, so one that backtracks without end on a long
+     * string stops at the bound instead of holding the thread (#202).
+     */
+    @Test
+    void a_regular_expression_that_backtracks_counts_its_reads_against_the_bound() {
+        assertThat(outcome("matches(string join(for i in 1..200000 return \"a\"), \"(.*a){12}x\")")).isEqualTo(TOO_MANY_STEPS);
     }
 
     @Test
