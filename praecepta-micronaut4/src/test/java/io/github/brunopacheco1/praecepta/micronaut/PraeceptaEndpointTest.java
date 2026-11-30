@@ -13,6 +13,7 @@ import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 
 import io.github.brunopacheco1.praecepta.integration.Decisions;
+import io.github.brunopacheco1.praecepta.integration.TypedDescriptions;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.core.type.Argument;
 import io.micronaut.http.HttpRequest;
@@ -32,9 +33,14 @@ class PraeceptaEndpointTest {
             var http = client.toBlocking();
 
             var all = http.retrieve(HttpRequest.GET("/praecepta"), JSON);
-            Assertions.assertThat(all).containsOnlyKeys("decisions");
+            Assertions.assertThat(all).containsOnlyKeys("decisions", "typed");
             Assertions.assertThat(all.get("decisions")).asInstanceOf(InstanceOfAssertFactories.map(String.class, Object.class))
                     .containsOnlyKeys("Carrier", "Discount", "Fee");
+            // the typed decisions the build plugins compiled (#191)
+            Assertions.assertThat(all.get("typed")).asInstanceOf(InstanceOfAssertFactories.map(String.class, Object.class))
+                    .containsOnlyKeys("Zone", "Limit");
+            Assertions.assertThat(http.retrieve(HttpRequest.GET("/praecepta/Limit"), JSON))
+                    .containsEntry("name", "Limit").containsEntry("output", "java.math.BigDecimal");
 
             var fee = http.retrieve(HttpRequest.GET("/praecepta/Fee"), JSON);
             Assertions.assertThat(fee)
@@ -73,8 +79,12 @@ class PraeceptaEndpointTest {
             var endpoint = context.getBean(PraeceptaEndpoint.class);
             var decisions = context.getBean(Decisions.class);
 
-            Assertions.assertThat(endpoint.decisions()).isEqualTo(decisions.describe());
+            // and the typed decisions the build plugins compiled, under "typed" (#191)
+            Assertions.assertThat(endpoint.decisions()).containsEntry("decisions", decisions.describe().get("decisions"))
+                    .containsOnlyKeys("decisions", "typed");
+            Assertions.assertThat(endpoint.decisions().get("typed")).asInstanceOf(InstanceOfAssertFactories.MAP).containsOnlyKeys("Zone", "Limit");
             Assertions.assertThat(endpoint.decision("Discount")).isEqualTo(decisions.get("Discount").describe());
+            Assertions.assertThat(endpoint.decision("Zone")).isEqualTo(TypedDescriptions.describe(ZoneDecisions.ZONE));
             Assertions.assertThat(endpoint.decision("Nope")).isNull();
         }
     }

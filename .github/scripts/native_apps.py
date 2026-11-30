@@ -6,7 +6,7 @@
 
 A native build takes minutes. A pull request builds the applications its changes concern: a framework module's,
 or an application's own files, build that application; what every application depends on (the engine's native-image
-metadata, the compiler, the loader, the integration core, their POMs, the parent POM, the native tests' build, the
+metadata, the compiler, the loader, the Maven plugin, the integration core, their POMs, the parent POM, the native tests' build, the
 workflow's tooling) builds them all. Pushes to main, the weekly run and a manual run build them all.
 
 Each application is built once, on GraalVM for the higher of Java 21 and its framework's own baseline
@@ -43,6 +43,8 @@ SHARED = (
     "praecepta-compiler/pom.xml",
     "praecepta-loader/src/main/",
     "praecepta-loader/pom.xml",
+    "praecepta-maven-plugin/src/main/",  # what compiles each application's typed decisions (#191)
+    "praecepta-maven-plugin/pom.xml",
     "praecepta-integration/src/main/",
     "praecepta-integration/pom.xml",
     "pom.xml",  # the framework versions

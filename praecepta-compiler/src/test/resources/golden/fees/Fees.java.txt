@@ -40,6 +40,43 @@ public final class Fees {
         return ENGINE.validationReport();
     }
 
+    /**
+     * The decision {@code fees} with its Java types, as the Spring Boot, Micronaut and Quarkus
+     * integrations inject it, and this table's engine, by the decision's name ({@code FeesDecisions}).
+     */
+    public static io.github.brunopacheco1.praecepta.engine.TypedDecision<FeesInput, java.util.Optional<FeesOutput>> decision() {
+        return DECISION;
+    }
+
+    private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<FeesInput, java.util.Optional<FeesOutput>> DECISION =
+            new io.github.brunopacheco1.praecepta.engine.TypedDecision<>("fees", FeesInput.class) {
+                @Override
+                public java.lang.reflect.Type outputType() {
+                    return parameterized(java.util.Optional.class, FeesOutput.class);
+                }
+
+                @Override
+                public java.util.Optional<FeesOutput> evaluate(FeesInput input) {
+                    return Fees.evaluate(input);
+                }
+
+                @Override
+                public io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
+                    return ENGINE.validationReport();
+                }
+
+                @Override
+                public java.util.Optional<io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<FeesInput, ?>> engine() {
+                    return java.util.Optional.of(ENGINE);
+                }
+
+                @Override
+                public java.util.Optional<java.lang.reflect.Type> engineType() {
+                    return java.util.Optional.of(parameterized(io.github.brunopacheco1.praecepta.engine.PraeceptaEngine.class,
+                            FeesInput.class, FeesOutput.class));
+                }
+            };
+
     private static io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<FeesInput, FeesOutput> build() {
         try (var dmn = Fees.class.getResourceAsStream(RESOURCE)) {
             if (dmn == null) {

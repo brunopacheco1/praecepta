@@ -25,6 +25,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.brunopacheco1.praecepta.compiler.TypedDecisionsServices;
+
 /**
  * The plugin in an in-process Gradle project: the extension, the task and its wiring into the {@code main} source
  * set, and what the task writes and reports. Real builds (the plugin resolved by id, caching, the configuration
@@ -67,6 +69,10 @@ class PraeceptaPluginTest {
         Assertions.assertThat(sources.resolve("FeesInput.java")).exists();
         Assertions.assertThat(sources.resolve("FeesOutput.java")).exists();
         Assertions.assertThat(resources.resolve("Fees.dmn")).content().contains("aggregation=\"SUM\"");
+        // the typed decisions, for the framework integrations (#191)
+        Assertions.assertThat(sources.resolve("FeesDecisions.java")).exists();
+        Assertions.assertThat(projectDir.resolve("build/generated/resources/praecepta/main/" + TypedDecisionsServices.PATH)).content()
+                .isEqualTo("com.acme.rules.FeesDecisions\n");
 
         var main = project.getExtensions().getByType(SourceSetContainer.class).getByName("main");
         Assertions.assertThat(main.getJava().getSrcDirs())
@@ -189,6 +195,8 @@ class PraeceptaPluginTest {
         var sources = projectDir.resolve("build/generated/sources/praecepta/java/main/com/acme/rules");
         Assertions.assertThat(sources.resolve("Fees.java")).doesNotExist();
         Assertions.assertThat(sources.resolve("Discount.java")).exists();
+        Assertions.assertThat(projectDir.resolve("build/generated/resources/praecepta/main/" + TypedDecisionsServices.PATH)).content()
+                .isEqualTo("com.acme.rules.DiscountDecisions\n");
     }
 
     @Test
@@ -329,7 +337,7 @@ class PraeceptaPluginTest {
     private static Map<String, String> generated(Path generated, String packagePath, String className) throws IOException {
         var files = new TreeMap<String, String>();
         var sources = generated.resolve("sources/praecepta/java/main/" + packagePath);
-        for (var name : List.of(className, className + "Input", className + "Output")) {
+        for (var name : List.of(className, className + "Input", className + "Output", className + "Decisions")) {
             files.put(name + ".java.txt", Files.readString(sources.resolve(name + ".java"), StandardCharsets.UTF_8)
                     .replace("praecepta-gradle-plugin", "praecepta-maven-plugin"));
         }

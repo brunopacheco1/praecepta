@@ -42,6 +42,19 @@
     -->
     <dependencies>
         <dependency>
+            <!-- compiles a model of each application into typed classes, which its framework module makes beans (#191) -->
+            <groupId>io.github.brunopacheco1</groupId>
+            <artifactId>praecepta-maven-plugin</artifactId>
+            <version>${project.version}</version>
+            <type>maven-plugin</type>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
             <groupId>io.github.brunopacheco1</groupId>
             <artifactId>praecepta-engine</artifactId>
             <version>${project.version}</version>

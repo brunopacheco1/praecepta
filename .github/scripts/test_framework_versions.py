@@ -7,8 +7,11 @@
 Usage, from the repository root: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 """
 import contextlib
+import email.message
 import io
 import unittest
+import urllib.error
+from unittest import mock
 
 import framework_versions
 
@@ -53,6 +56,27 @@ class FrameworkVersionsTest(unittest.TestCase):
     def test_a_line_without_a_release_is_an_error(self):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(1, framework_versions.main(["latest", "io.quarkus:quarkus-bom", "9"], lambda coordinates: QUARKUS))
+
+    def test_maven_central_is_asked_again_after_a_rate_limit_or_a_server_error(self):
+        def failure(code, retry_after=None):
+            headers = email.message.Message()
+            if retry_after:
+                headers["Retry-After"] = retry_after
+            return urllib.error.HTTPError("https://repo.maven.apache.org", code, "no", headers, None)
+
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = QUARKUS
+        waits = []
+        with mock.patch("urllib.request.urlopen", side_effect=[failure(429, "3"), failure(503), response]):
+            self.assertEqual(QUARKUS, framework_versions.metadata("io.quarkus:quarkus-bom", wait=waits.append))
+        self.assertEqual([3, 20], waits)
+
+        with mock.patch("urllib.request.urlopen", side_effect=[failure(404)]):
+            with self.assertRaises(urllib.error.HTTPError):
+                framework_versions.metadata("io.quarkus:quarkus-bom", wait=waits.append)
+        with mock.patch("urllib.request.urlopen", side_effect=[failure(429)] * 4):
+            with self.assertRaises(urllib.error.HTTPError):
+                framework_versions.metadata("io.quarkus:quarkus-bom", wait=lambda seconds: None)
 
 
 if __name__ == "__main__":

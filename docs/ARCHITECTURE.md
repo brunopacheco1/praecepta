@@ -472,6 +472,7 @@ Praecepta does.
 | Tables inside FEEL | A decision table inside a boxed expression or a business knowledge model keeps its own index and report. | The index and the analysis are what set Praecepta apart. |
 | Gradle plugin build | Built by Maven against the Gradle 8.11.1 API. | One reactor builds and rebuilds every module the same way, which keeps releases reproducible. The functional tests run it on Gradle 8.5, the last 8.x and 9. |
 | Licence | Apache-2.0. | |
+| Typed decisions in the frameworks | The plugins generate a `TypedDecisions` provider per compiled file and list it in `META-INF/services`; the framework modules read it with `ServiceLoader` and register each decision under its full generic type ([#191](https://github.com/brunopacheco1/praecepta/issues/191)). | No class path scanning, no reflection, and it works in a native image; the types come from the generated code, so the beans are as typed as the classes. |
 
 Propose a new decision as an issue first ([GOVERNANCE.md](../GOVERNANCE.md)).
 

@@ -229,49 +229,37 @@ package of the DMN resources it writes to `praecepta.locations`
 
 ### Typed decisions in a framework application
 The framework modules' engines take and return maps of text. For typed inputs and outputs, compile the tables
-with the [Maven](#maven-plugin) or [Gradle](#gradle-plugin) plugin and call the generated classes from any bean.
-They need no framework module, only `praecepta-engine`:
+with the [Maven](#maven-plugin) or [Gradle](#gradle-plugin) plugin. With a framework module, every decision the
+plugin compiled is then a bean too, typed with the generated records, beside the map engines:
 
 ```java
-Optional<DiscountOutput> discount = Discount.evaluate(new DiscountInput(DiscountInput.Country.PT, new BigDecimal(30)));
-BigDecimal monthly = MonthlyLimit.evaluate(new MonthlyLimitInput(new BigDecimal(30), new BigDecimal(1200)));
+// a decision of a graph, injected by its type
+TypedDecision<MonthlyLimitInput, BigDecimal> monthlyLimit;
+BigDecimal limit = monthlyLimit.evaluate(new MonthlyLimitInput(new BigDecimal(30), new BigDecimal(1200)));   // 200
+
+// a decision table: its typed engine, here by its decision's name (Spring: @Qualifier or @Named; Quarkus: @Identifier)
+@Named("Discount") PraeceptaEngine<DiscountInput, DiscountOutput> discount;
 ```
 
-To inject a table's typed engine instead, declare it as a bean. The application then injects
-`PraeceptaEngine<DiscountInput, DiscountOutput>` by its type, beside any map engine of the same decision:
-
-```java
-// Spring Boot
-@Configuration
-class PricingConfiguration {
-    @Bean
-    PraeceptaEngine<DiscountInput, DiscountOutput> discount() {
-        return Discount.engine();
-    }
-}
-
-// Micronaut
-@Factory
-class PricingFactory {
-    @Singleton
-    PraeceptaEngine<DiscountInput, DiscountOutput> discount() {
-        return Discount.engine();
-    }
-}
-
-// Quarkus: @Singleton (jakarta.inject), as PraeceptaEngine is a final class that no client proxy can wrap
-@ApplicationScoped
-class PricingProducers {
-    @Produces
-    @Singleton
-    PraeceptaEngine<DiscountInput, DiscountOutput> discount() {
-        return Discount.engine();
-    }
-}
-```
-
-`Discount.engine()` builds the engine once and returns the same one every time, so each of these beans is that
-engine. A decision of a [graph](#decision-graphs-in-generated-code) has no engine: call its static `evaluate`.
+- **The beans.** Each compiled decision is a `TypedDecision<I, O>`: `I` its input record, `O` what the generated
+  class's `evaluate` returns (`Optional<DiscountOutput>` or `List<DiscountOutput>` for a table, the decision's value
+  for a decision of a graph). A decision table also gives its engine, `PraeceptaEngine<I, R>` with `R` its output
+  record. Both are qualified by the decision's name, as the map engines are, and can be injected by their type
+  alone. In Spring their bean names are `praecepta.typed.<name>` and `praecepta.typed-engine.<name>`.
+- **How they are found.** The plugins list the generated classes in
+  `META-INF/services/io.github.brunopacheco1.praecepta.engine.TypedDecisions`, which the modules read with
+  `ServiceLoader`: no class path scanning, and it works in a native image. Spring AOT and Quarkus register the beans
+  when the application is built.
+- **Names.** A decision's name is its DMN name, or the table's name for a spreadsheet, as in the DMN resource the
+  plugin writes. Two compiled decisions with one name stop the application from starting. A typed decision and a map
+  engine may share a name: their types differ.
+- **Reports.** The report endpoints list the typed decisions under `typed`, with their types and validation issues;
+  `/praecepta/<name>` gives one when no DMN file loaded has a decision of that name. `Decisions` evaluates only the
+  decisions of the DMN files it loaded.
+- **Without a framework module**, call the generated classes from any bean (`Discount.evaluate(...)`), or declare
+  `Discount.engine()` or `MonthlyLimit.decision()` as a bean yourself: a Spring `@Bean`, a Micronaut `@Factory` method,
+  or a Quarkus `@Produces @Singleton` method (`@Singleton`, as `PraeceptaEngine` is a final class that no client
+  proxy can wrap).
 
 Which to choose:
 
@@ -281,7 +269,7 @@ Which to choose:
 | The tables are validated | when the project builds | when the application starts (Quarkus: when it builds) |
 | Sources | Excel, CSV and DMN | DMN found on the class path or the file system |
 | Changing a table | needs a rebuild | needs a restart; no rebuild for a file outside the jar (`file:`), and dev mode reloads it on Quarkus |
-| A framework module | not needed | needed, and gives the report endpoint and `Decisions` |
+| A framework module | not needed; with one, each decision is a bean | needed, and gives the report endpoint and `Decisions` |
 
 Both can serve the same application, and the same decision: compile `rules/discount.dmn` with a plugin for the
 code that knows its types, and let the framework module load it for code that evaluates decisions by name.

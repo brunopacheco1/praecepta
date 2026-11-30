@@ -34,6 +34,18 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   typed engine bean (a Spring `@Bean`, a Micronaut `@Factory`, a Quarkus `@Produces`), which is injected by its type
   beside the framework module's map engines. It says when to choose the generated classes and when the map engines.
   Each framework module has a test that injects such a bean, and the README and the website point to the section.
+- **The framework modules make the build plugins' typed decisions beans**
+  ([#191](https://github.com/brunopacheco1/praecepta/issues/191)). Each decision a plugin compiles is now a
+  `TypedDecision<I, O>`, generated beside its classes (`Discount.decision()`, `MonthlyLimit.decision()`), and the
+  plugins list them in `META-INF/services` through a provider per compiled file (`DiscountDecisions`). The Spring
+  Boot, Micronaut and Quarkus modules read that list and register each as a bean of its full generic type, and a
+  decision table's typed engine (`PraeceptaEngine<DiscountInput, DiscountOutput>`) too, qualified by the decision's
+  name and injectable by type alone, beside the map engines. Spring AOT and Quarkus register them at build time, and
+  the native test applications inject them. The report endpoints list them under `typed`. New public API in the
+  engine: `TypedDecision` and `TypedDecisions`; in `praecepta-compiler`: `CompiledTable.providerClass()` and
+  `TypedDecisionsServices`; in `praecepta-integration`: `TypedDescriptions`; a constructor of each module's
+  `PraeceptaEndpoint` that takes the typed decisions. See
+  [typed decisions in a framework application](docs/INTEGRATIONS.md#typed-decisions-in-a-framework-application).
 
 ### Changed
 - **Upgrade note: `praecepta-micronaut4` needs Micronaut 4.6 or later, and `praecepta-micronaut5` Micronaut 5.1 or

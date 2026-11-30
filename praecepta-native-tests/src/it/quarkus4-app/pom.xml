@@ -47,6 +47,33 @@
     <build>
         <plugins>
             <plugin>
+                <!-- the typed decisions (#191): two decisions of rules/graph/credit.dmn compiled into typed classes,
+                     which the framework module makes beans; the DMN it writes is outside rules/, so it is not loaded twice -->
+                <groupId>io.github.brunopacheco1</groupId>
+                <artifactId>praecepta-maven-plugin</artifactId>
+                <version>@project.version@</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <packageName>it.quarkus4app.typed</packageName>
+                    <tables>
+                        <table>
+                            <source>src/main/resources/rules/graph/credit.dmn</source>
+                            <decision>Risk Category</decision>
+                        </table>
+                        <table>
+                            <source>src/main/resources/rules/graph/credit.dmn</source>
+                            <decision>Monthly Limit</decision>
+                        </table>
+                    </tables>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>@maven-compiler-plugin.version@</version>

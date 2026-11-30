@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -31,6 +32,8 @@ import org.springframework.core.io.support.ResourcePatternUtils;
 import org.springframework.core.type.AnnotationMetadata;
 
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
+import io.github.brunopacheco1.praecepta.engine.TypedDecision;
+import io.github.brunopacheco1.praecepta.engine.TypedDecisions;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.github.brunopacheco1.praecepta.integration.DecisionsException;
 import io.github.brunopacheco1.praecepta.integration.DecisionsLoader;
@@ -63,6 +66,15 @@ final class DecisionsRegistrar implements ImportBeanDefinitionRegistrar {
      * decision's name on an engine bean, and the empty string on the {@code Decisions} bean.
      */
     static final String DECISION_ATTRIBUTE = DecisionsRegistrar.class.getName() + ".decision";
+
+    /**
+     * The attribute that marks the beans of the typed decisions the build plugins compiled, for
+     * {@link DecisionsAotProcessor}: {@code decision:Discount} on a typed decision, {@code engine:Discount} on its
+     * table's typed engine (#191).
+     */
+    static final String TYPED_ATTRIBUTE = DecisionsRegistrar.class.getName() + ".typed";
+    static final String TYPED_DECISION = "decision:";
+    static final String TYPED_ENGINE = "engine:";
 
     /** JSR-330's {@code @Named}, by name, so that the starter does not need {@code jakarta.inject}. */
     private static final String NAMED = "jakarta.inject.Named";
@@ -100,6 +112,51 @@ final class DecisionsRegistrar implements ImportBeanDefinitionRegistrar {
             engineBean.setAttribute(DECISION_ATTRIBUTE, decision.name());
             registry.registerBeanDefinition(PraeceptaAutoConfiguration.ENGINE_BEAN_PREFIX + decision.name(), engineBean);
         }
+
+        // the typed decisions the build plugins compiled, and a table's typed engine, qualified by their names (#191)
+        for (var typed : TypedDecisions.load(resourceLoader.getClassLoader())) {
+            registerTyped(registry, PraeceptaAutoConfiguration.TYPED_BEAN_PREFIX + typed.name(), typed.name(), TypedDecision.class,
+                    ResolvableType.forType(typed.type()), () -> typed, TYPED_DECISION);
+            if (typed.engine().isPresent()) {
+                var engine = typed.engine().get();
+                registerTyped(registry, PraeceptaAutoConfiguration.TYPED_ENGINE_BEAN_PREFIX + typed.name(), typed.name(), PraeceptaEngine.class,
+                        ResolvableType.forType(typed.engineType().orElseThrow()), () -> engine, TYPED_ENGINE);
+            }
+        }
+    }
+
+    private static <T> void registerTyped(BeanDefinitionRegistry registry, String beanName, String decision, Class<T> beanClass,
+            ResolvableType type, Supplier<T> instance, String kind) {
+        var bean = new RootBeanDefinition(beanClass);
+        bean.setTargetType(type);
+        bean.setInstanceSupplier(instance);
+        QUALIFIER_TYPES.forEach(qualifier -> bean.addQualifier(new AutowireCandidateQualifier(qualifier, decision)));
+        bean.setAttribute(TYPED_ATTRIBUTE, kind + decision);
+        registry.registerBeanDefinition(beanName, bean);
+    }
+
+    /**
+     * A typed decision of an application processed ahead of time: the one of that name the plugins' providers list
+     * when it starts.
+     *
+     * @throws IllegalStateException if the decision was found while the application was built, but not when it started
+     */
+    static Object typedDecision(RegisteredBean bean, String name) {
+        return typed(bean, name);
+    }
+
+    private static TypedDecision<?, ?> typed(RegisteredBean bean, String name) {
+        return TypedDecisions.load(bean.getBeanFactory().getBeanClassLoader()).stream()
+                .filter(typed -> typed.name().equals(name))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "Typed decision '%s' was found when the application was processed ahead of time, but not when it started".formatted(name)));
+    }
+
+    /** The typed engine of a decision table of an application processed ahead of time ({@link #typedDecision}). */
+    static Object typedEngine(RegisteredBean bean, String name) {
+        return typed(bean, name).engine().orElseThrow(() -> new IllegalStateException(
+                "Typed decision '%s' had an engine when the application was processed ahead of time, but not when it started".formatted(name)));
     }
 
     /**

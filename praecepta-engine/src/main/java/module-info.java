@@ -18,4 +18,7 @@ module io.github.brunopacheco1.praecepta.engine {
     exports io.github.brunopacheco1.praecepta.engine.dmn;
     exports io.github.brunopacheco1.praecepta.engine.exceptions;
     exports io.github.brunopacheco1.praecepta.engine.feel;
+
+    // the typed decisions the build plugins generate, which the framework integrations find (#191)
+    uses io.github.brunopacheco1.praecepta.engine.TypedDecisions;
 }
