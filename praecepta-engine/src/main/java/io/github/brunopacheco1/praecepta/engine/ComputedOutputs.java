@@ -6,9 +6,12 @@
 package io.github.brunopacheco1.praecepta.engine;
 
 import java.math.BigDecimal;
+import java.util.AbstractMap;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -252,13 +255,22 @@ final class ComputedOutputs {
             return text;
         }
 
-        /** The values of the computed outputs, by output; null for one that is null. */
+        /**
+         * The values of the computed outputs, by output; null for one that is null. A view of this output's values, not
+         * a copy: a table computes few outputs, and its graph node looks each up once per evaluation (#157).
+         */
         Map<String, Object> values() {
-            var byOutput = new HashMap<String, Object>();
+            return new ValuesView(this);
+        }
+
+        /** The index of a computed output, or -1. */
+        private int indexOf(Object output) {
             for (int i = 0; i < values.length; i++) {
-                byOutput.put(outputs.computed[i].output(), values[i]);
+                if (outputs.computed[i].output().equals(output)) {
+                    return i;
+                }
             }
-            return byOutput;
+            return -1;
         }
 
         /** Whether an output is missing: null as written, or computed to null. */
@@ -269,6 +281,40 @@ final class ComputedOutputs {
                 }
             }
             return outputs.values.get(output) == null;
+        }
+    }
+
+    /** The values of an output's computed outputs, by output, read only. */
+    private static final class ValuesView extends AbstractMap<String, Object> {
+        private final Output output;
+
+        ValuesView(Output output) {
+            this.output = output;
+        }
+
+        @Override
+        public boolean containsKey(Object key) {
+            return output.indexOf(key) >= 0;
+        }
+
+        @Override
+        public Object get(Object key) {
+            int i = output.indexOf(key);
+            return i < 0 ? null : output.values[i];
+        }
+
+        @Override
+        public int size() {
+            return output.values.length;
+        }
+
+        @Override
+        public Set<Entry<String, Object>> entrySet() {
+            var entries = new LinkedHashSet<Entry<String, Object>>();
+            for (int i = 0; i < output.values.length; i++) {
+                entries.add(new SimpleImmutableEntry<>(output.outputs.computed[i].output(), output.values[i]));
+            }
+            return Collections.unmodifiableSet(entries);
         }
     }
 }
