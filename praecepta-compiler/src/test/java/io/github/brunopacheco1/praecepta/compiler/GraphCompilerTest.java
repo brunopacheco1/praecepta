@@ -464,6 +464,69 @@ class GraphCompilerTest {
                 .hasMessageContaining("imports the model 'https://example.com/people' at '../people.dmn', which cannot be found");
     }
 
+    /**
+     * An import without a location is found by its namespace among the DMN files beside the model, a file there that is
+     * not a DMN model being passed over (#151).
+     */
+    @Test
+    void an_import_without_a_location_is_found_by_namespace_beside_the_model() throws IOException {
+        var rules = Files.createDirectories(out.resolve("rules"));
+        Files.copy(table("imports/people.dmn"), rules.resolve("people.dmn"));
+        Files.writeString(rules.resolve("notes.dmn"), "not a model");
+        var main = rules.resolve("main.dmn");
+        Files.writeString(main, """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="m" name="M" namespace="https://example.com/m">
+                  <import name="people" namespace="https://example.com/people" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
+                  <decision id="d" name="D">
+                    <knowledgeRequirement><requiredKnowledge href="https://example.com/people#greet"/></knowledgeRequirement>
+                    <literalExpression><text>people.Greet("Ada")</text></literalExpression>
+                  </decision>
+                </definitions>""");
+
+        var result = compile(TableDefinition.dmn(main), Severity.ERROR);
+
+        Assertions.assertThat(result.imports()).containsOnlyKeys("MModel-0.dmn");
+        Assertions.assertThat(result.imports().get("MModel-0.dmn")).contains("https://example.com/people");
+    }
+
+    /** A decision table whose model imports one that cannot be found compiles alone, the table needing nothing of it (#151). */
+    @Test
+    void a_table_whose_model_imports_what_cannot_be_found_compiles_alone() throws IOException {
+        var main = out.resolve("orphan.dmn");
+        Files.writeString(main, """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="m" name="M" namespace="https://example.com/m">
+                  <import name="gone" namespace="https://example.com/gone" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"
+                          locationURI="gone.dmn"/>
+                  <decision id="tier" name="Tier"><decisionTable hitPolicy="FIRST">
+                    <input><inputExpression typeRef="number"><text>age</text></inputExpression></input>
+                    <output name="tier" typeRef="string"/>
+                    <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"any"</text></outputEntry></rule>
+                  </decisionTable></decision>
+                </definitions>""");
+
+        var result = compile(TableDefinition.dmn(main), Severity.ERROR);
+
+        Assertions.assertThat(result.table()).isNotNull();
+        Assertions.assertThat(result.className()).isEqualTo("Tier");
+    }
+
+    /** A model none of whose decisions can be evaluated is refused, with its validation report (#151). */
+    @Test
+    void a_model_none_of_whose_decisions_can_be_evaluated_is_refused() throws IOException {
+        var file = out.resolve("blocked.dmn");
+        Files.writeString(file, """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="d" name="Blocked" namespace="n">
+                  <decision id="a" name="A">
+                    <informationRequirement><requiredDecision href="#nowhere"/></informationRequirement>
+                    <literalExpression><text>B + 1</text></literalExpression>
+                  </decision>
+                </definitions>""", StandardCharsets.UTF_8);
+
+        Assertions.assertThatThrownBy(() -> compile(TableDefinition.dmn(file), null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("Decision model 'Blocked': none of its decisions can be evaluated:");
+    }
+
     private static DecisionGraph graph(Path file) {
         try (var dmn = Files.newInputStream(file)) {
             return DecisionGraph.read(dmn);

@@ -211,6 +211,37 @@ class PraeceptaPluginTest {
     }
 
     /**
+     * A DMN file whose model uses what Praecepta does not evaluate compiles its decision table alone, once per table
+     * that reads it; the line that says so is logged once per file (as the Maven plugin's test shows).
+     */
+    @Test
+    void two_tables_of_a_file_compiled_alone_both_compile() throws IOException {
+        var later = projectDir.resolve("src/main/rules/later.dmn");
+        Files.writeString(later, """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="d" name="d" namespace="n">
+                  <decision id="rate" name="Rate"><literalExpression>
+                    <text>function(x) external {java: {class: "java.lang.Math", method signature: "abs(double)"}}</text>
+                  </literalExpression></decision>
+                  <decision id="tier" name="Tier"><decisionTable hitPolicy="FIRST">
+                    <input><inputExpression typeRef="number"><text>age</text></inputExpression></input>
+                    <output name="tier" typeRef="string"/>
+                    <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"any"</text></outputEntry></rule>
+                  </decisionTable></decision>
+                </definitions>""");
+        extension.getTables().register("tier", table -> table.getSource().set(later.toFile()));
+        extension.getTables().register("otherTier", table -> {
+            table.getSource().set(later.toFile());
+            table.getClassName().set("OtherTier");
+        });
+
+        task().generate();
+
+        var sources = projectDir.resolve("build/generated/sources/praecepta/java/main/com/acme/rules");
+        Assertions.assertThat(sources.resolve("Tier.java")).exists();
+        Assertions.assertThat(sources.resolve("OtherTier.java")).exists();
+    }
+
+    /**
      * A source the engine rejects, or that uses what Praecepta does not evaluate with no table to compile alone, fails the
      * build as a GradleException, with the engine's message and exception as its cause.
      */

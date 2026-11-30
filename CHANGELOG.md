@@ -46,6 +46,15 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   `TypedDecisionsServices`; in `praecepta-integration`: `TypedDescriptions`; a constructor of each module's
   `PraeceptaEndpoint` that takes the typed decisions. See
   [typed decisions in a framework application](docs/INTEGRATIONS.md#typed-decisions-in-a-framework-application).
+- **Tests where coverage was thin** ([#151](https://github.com/brunopacheco1/praecepta/issues/151)). The Spring Boot
+  starter's AOT processor showed no coverage although a test exercises it: the test runs in Spring's forked class
+  loader, which JaCoCo left out; the starter now measures it, and a test covers a decision found ahead of time but
+  not at startup. New tests for the compiler's configuration mistakes, imports found by namespace, a table compiled
+  alone for a missing import and a model with nothing to evaluate (branch coverage of `TableCompiler` 76 % to 84 %,
+  of `GraphCompiler` 76 % to 90 %); the Gradle plugin compiling two tables of one file alone (72 % to 79 %); the
+  Quarkus build step's tables; and in the engine, FEEL tree comparison (`feel.Node`, 44 % to 79 %), the element each
+  decision logic names (`DecisionLogic`, 0 % to every kind), FEEL type components and conformance, and how a table
+  read alone types a computed column.
 
 ### Changed
 - **Upgrade note: `praecepta-micronaut4` needs Micronaut 4.6 or later, and `praecepta-micronaut5` Micronaut 5.1 or

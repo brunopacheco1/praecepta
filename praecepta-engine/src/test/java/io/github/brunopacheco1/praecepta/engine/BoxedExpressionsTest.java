@@ -62,6 +62,43 @@ class BoxedExpressionsTest {
             Map.of("principal", 1200, "rate", new BigDecimal("0.12"), "months", 12),
             Map.of("principal", 24000, "rate", new BigDecimal("0.06"), "months", 24)));
 
+    /** A decision's logic names the DMN element that holds it, as the report endpoints and messages name it (#151). */
+    @Test
+    void each_kind_of_decision_logic_names_the_dmn_element_that_holds_it() {
+        var boxed = model("boxed.dmn");
+        assertThat(boxed.decisions()).extracting(decision -> decision.name() + "=" + decision.logic().element())
+                .containsExactly("Payments=context", "Affordable=filter", "Verdict=conditional", "Bounds=list", "Rates=relation");
+
+        var others = read("""
+                <decision id="t" name="T"><decisionTable>
+                  <input><inputExpression typeRef="number"><text>1</text></inputExpression></input><output typeRef="string"/>
+                  <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"x"</text></outputEntry></rule>
+                </decisionTable></decision>
+                <decision id="l" name="L"><literalExpression><text>1</text></literalExpression></decision>
+                <decision id="i" name="I"><invocation>
+                  <literalExpression><text>abs</text></literalExpression>
+                  <binding><parameter name="n"/><literalExpression><text>-1</text></literalExpression></binding>
+                </invocation></decision>
+                <decision id="f" name="F"><functionDefinition><formalParameter name="x"/>
+                  <literalExpression><text>x</text></literalExpression></functionDefinition></decision>
+                <decision id="r" name="R"><for iteratorVariable="x">
+                  <in><literalExpression><text>[1, 2]</text></literalExpression></in>
+                  <return><literalExpression><text>x</text></literalExpression></return>
+                </for></decision>
+                <decision id="s" name="S"><some iteratorVariable="x">
+                  <in><literalExpression><text>[1, 2]</text></literalExpression></in>
+                  <satisfies><literalExpression><text>x > 1</text></literalExpression></satisfies>
+                </some></decision>
+                <decision id="e" name="E"><every iteratorVariable="x">
+                  <in><literalExpression><text>[1, 2]</text></literalExpression></in>
+                  <satisfies><literalExpression><text>x > 1</text></literalExpression></satisfies>
+                </every></decision>
+                <decision id="n" name="N"/>""");
+        assertThat(others.decisions()).extracting(decision -> decision.name() + "=" + decision.logic().element())
+                .containsExactly("T=decisionTable", "L=literalExpression", "I=invocation", "F=functionDefinition", "R=for", "S=some", "E=every",
+                        "N=");
+    }
+
     @Test
     void every_kind_of_boxed_expression_is_evaluated_as_the_feel_it_boxes() {
         var graph = graph(model("boxed.dmn"));
