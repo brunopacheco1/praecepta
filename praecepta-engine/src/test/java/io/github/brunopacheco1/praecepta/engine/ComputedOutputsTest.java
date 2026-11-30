@@ -6,13 +6,16 @@
 package io.github.brunopacheco1.praecepta.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -80,5 +83,23 @@ class ComputedOutputsTest {
         assertThat(errors).containsExactly("output 'total': high is not a number, the output's type (DMN 1.5, 10.3.2.9.4)",
                 "output 'total': [1.50, 1.50] is not a number, the output's type (DMN 1.5, 10.3.2.9.4)");
         assertThat(ComputedOutputs.bound("high", expression(OutputBinding.CONFORM, ColumnType.NUMBER), null)).as("with no one to tell").isNull();
+    }
+
+    /** The values of an output's computed outputs are a read-only map, by output, in their order. */
+    @Test
+    void the_computed_values_are_a_map_by_output() {
+        var total = expression(OutputBinding.AS_IS, null);
+        var rate = new Computed("rate", FeelExpression.parse("2"), -1, OutputBinding.AS_IS, FeelType.ANY);
+        var outputs = new ComputedOutputs(Map.of("tier", "\"gold\""), new Computed[] {total, rate});
+        var values = new ComputedOutputs.Output(outputs, new Object[] {SCALED, null}).values();
+
+        assertThat(values).hasSize(2).containsEntry("total", SCALED).containsEntry("rate", null).doesNotContainKey("tier");
+        assertThat(values.get("tier")).isNull();
+        assertThat(values.keySet()).containsExactly("total", "rate");
+        var same = new HashMap<String, Object>();
+        same.put("total", SCALED);
+        same.put("rate", null);
+        assertThat(values).as("equal to a map of the same entries, null included").isEqualTo(same);
+        assertThatThrownBy(() -> values.put("rate", SCALED)).isInstanceOf(UnsupportedOperationException.class);
     }
 }

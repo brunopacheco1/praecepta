@@ -75,6 +75,15 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   stops at the bound instead of holding the thread.
 
 ### Changed
+- **A decision graph allocates about a sixth of what it did, and evaluates about 2.5 times faster**
+  ([#157](https://github.com/brunopacheco1/praecepta/issues/157)). `GraphBenchmark` (a literal expression,
+  `CreditLimit / 12`, over two decision tables) went from about 3.9 KB and 1.2 µs to 680 bytes and 0.45 µs per
+  evaluation. Most of it was FEEL's division: the JDK divides to 34 digits through `BigInteger`s. A number of up to
+  18 digits divided by one of up to 9 is now divided with longs, to the same result, scale included; a property
+  test compares the two. A table's computed outputs are read without a map built for them, and each FEEL
+  evaluation allocates one object fewer. Single tables allocate as before. Also: a table with the ANY hit policy
+  compares its rules' outputs once, and `BitsetIndex`'s dense-only `or` and `isSubset` are renamed, as `Masks`
+  has methods of those names for masks of either form.
 - **Upgrade note: `praecepta-micronaut4` needs Micronaut 4.6 or later, and `praecepta-micronaut5` Micronaut 5.1 or
   later** (platform versions). They were said to support Micronaut 4 and 5 as a whole, but their bean definitions,
   written by the compiler of Micronaut 4.10 and 5.2, are not read by older runtimes: on Micronaut 4.5 the beans were

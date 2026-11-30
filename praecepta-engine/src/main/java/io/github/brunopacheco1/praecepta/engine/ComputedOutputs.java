@@ -43,7 +43,8 @@ final class ComputedOutputs {
     final PraeceptaOutput literals;
     final Computed[] computed;
 
-    private ComputedOutputs(Map<String, String> values, Computed[] computed) {
+    /** A rule's outputs: those that read no input, as text, and those that do; package-private for tests. */
+    ComputedOutputs(Map<String, String> values, Computed[] computed) {
         this.values = values;
         this.literals = new PraeceptaOutput(values);
         this.computed = computed;
