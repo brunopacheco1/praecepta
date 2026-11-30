@@ -6,6 +6,7 @@
 package io.github.brunopacheco1.praecepta.compiler;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -78,25 +79,41 @@ final class GraphCompiler {
             if (directory == null) {
                 return null;
             }
-            if (!location.isEmpty()) {
-                var file = directory.resolve(location).normalize();
-                if (file.startsWith(directory) && Files.isRegularFile(file)) {
-                    return Files.newInputStream(file);
-                }
+            var file = byLocation(directory, location);
+            if (file == null) {
+                file = byNamespace(directory, namespace);
             }
-            try (var files = Files.list(directory)) {
-                for (var file : files.filter(f -> f.toString().endsWith(".dmn")).sorted().toList()) {
-                    try (var dmn = Files.newInputStream(file)) {
-                        if (namespace.equals(DmnReader.namespace(dmn))) {
-                            return Files.newInputStream(file);
-                        }
-                    } catch (RuntimeException e) {
-                        // not a DMN model: not the one imported
-                    }
-                }
-            }
-            return null;
+            return file == null ? null : Files.newInputStream(file);
         };
+    }
+
+    /** The file an import's location names within the directory; null if it names none there, or a file outside it. */
+    private static Path byLocation(Path directory, String location) {
+        if (location.isEmpty()) {
+            return null;
+        }
+        var file = directory.resolve(location).normalize();
+        return file.startsWith(directory) && Files.isRegularFile(file) ? file : null;
+    }
+
+    /** The first DMN file of the directory, by name, whose model has the namespace; null if none has. */
+    private static Path byNamespace(Path directory, String namespace) throws IOException {
+        try (var files = Files.list(directory)) {
+            for (var file : files.filter(f -> f.toString().endsWith(".dmn")).sorted().toList()) {
+                if (hasNamespace(file, namespace)) {
+                    return file;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasNamespace(Path file, String namespace) throws IOException {
+        try (var dmn = Files.newInputStream(file)) {
+            return namespace.equals(DmnReader.namespace(dmn));
+        } catch (RuntimeException e) {
+            return false; // not a DMN model: not the one imported
+        }
     }
 
     /**
@@ -128,54 +145,85 @@ final class GraphCompiler {
      *                                  decision to compile cannot be evaluated, or two generated classes have one name
      */
     static CompiledTable compile(TableDefinition definition, DecisionModel model, CompilerOptions options) {
+        var graph = graph(model, options);
+        var naming = naming(definition, model, graph);
+        checkClassNames(model, naming.modelClass(), naming.decisionClasses());
+        var imports = Imports.of(naming.modelClass(), imported(model));
+        var sources = new GraphSourceGenerator(options, definition.source().getFileName().toString(), graph, naming.modelClass(),
+                naming.decisionClasses(), imports.resources()).generate();
+        var reports = new LinkedHashMap<String, ValidationReport>();
+        reports.put(naming.modelClass(), graph.validationReport());
+        naming.decisionClasses().forEach((decision, className) -> reports.put(className, graph.validationReport(decision)));
+        return new CompiledTable(null, options.packageName(), naming.modelClass(), graph.validationReport(), DmnWriter.write(graph.model()),
+                sources, graph.model(), reports, imports.dmn());
+    }
+
+    /** The model's graph, failing at the options' severity; a model the graph rejects is a compile error. */
+    private static DecisionGraph graph(DecisionModel model, CompilerOptions options) {
         var builder = DecisionGraph.builder().model(model).logValidationReport(false);
         if (options.failOn() != null) {
             builder.failOn(options.failOn());
         }
-        DecisionGraph graph;
         try {
-            graph = builder.build();
+            return builder.build();
         } catch (RuntimeException e) {
             throw new IllegalArgumentException(e.getMessage(), e);
         }
+    }
+
+    /**
+     * The generated classes' names: the model class, and a class per decision compiled by the decision's name.
+     *
+     * @param modelClass      the model class, which loads the DMN resource
+     * @param decisionClasses the class of each decision compiled, by its name, in the model's order
+     */
+    private record Naming(String modelClass, Map<String, String> decisionClasses) {
+    }
+
+    /**
+     * Names the classes: of the one decision the definition names, or of every decision of the model's own that can be
+     * evaluated (those of the models it imports are theirs, compiled from their own files).
+     */
+    private static Naming naming(TableDefinition definition, DecisionModel model, DecisionGraph graph) {
         var decisionClasses = new LinkedHashMap<String, String>();
-        String modelClass;
         if (definition.decision() != null) {
             var decision = definition.decision();
             requireEvaluable(graph, decision);
             var className = JavaNames.type(definition.name() != null ? definition.name() : decision);
             decisionClasses.put(decision, className);
-            modelClass = className + "Model";
-        } else {
-            // the model's own decisions: those of the models it imports are theirs, compiled from their own files
-            var evaluable = model.decisions().stream().map(DecisionModel.Decision::name).filter(graph::canEvaluate).toList();
-            if (evaluable.isEmpty()) {
-                throw new IllegalArgumentException("Decision model '%s': none of its decisions can be evaluated:%n%s"
-                        .formatted(model.name(), graph.validationReport()));
-            }
-            var names = JavaNames.distinct(evaluable, JavaNames::type, "Decision model '" + model.name() + "' decisions");
-            for (int i = 0; i < evaluable.size(); i++) {
-                decisionClasses.put(evaluable.get(i), names.get(i));
-            }
-            modelClass = JavaNames.type(definition.name() != null ? definition.name() : model.name()) + "Model";
+            return new Naming(className + "Model", decisionClasses);
         }
-        checkClassNames(model, modelClass, decisionClasses);
-        var imported = imported(model);
-        var importResources = new LinkedHashMap<String, String>();
-        var importedDmn = new LinkedHashMap<String, String>();
-        int k = 0;
-        for (var importedModel : imported) {
-            var resource = modelClass + "-" + k++ + ".dmn";
-            importResources.put(importedModel.namespace(), resource);
-            importedDmn.put(resource, DmnWriter.write(importedModel));
+        var evaluable = model.decisions().stream().map(DecisionModel.Decision::name).filter(graph::canEvaluate).toList();
+        if (evaluable.isEmpty()) {
+            throw new IllegalArgumentException("Decision model '%s': none of its decisions can be evaluated:%n%s"
+                    .formatted(model.name(), graph.validationReport()));
         }
-        var sources = new GraphSourceGenerator(options, definition.source().getFileName().toString(), graph, modelClass, decisionClasses,
-                importResources).generate();
-        var reports = new LinkedHashMap<String, ValidationReport>();
-        reports.put(modelClass, graph.validationReport());
-        decisionClasses.forEach((decision, className) -> reports.put(className, graph.validationReport(decision)));
-        return new CompiledTable(null, options.packageName(), modelClass, graph.validationReport(), DmnWriter.write(graph.model()), sources,
-                graph.model(), reports, importedDmn);
+        var names = JavaNames.distinct(evaluable, JavaNames::type, "Decision model '" + model.name() + "' decisions");
+        for (int i = 0; i < evaluable.size(); i++) {
+            decisionClasses.put(evaluable.get(i), names.get(i));
+        }
+        return new Naming(JavaNames.type(definition.name() != null ? definition.name() : model.name()) + "Model", decisionClasses);
+    }
+
+    /**
+     * The models a model imports, as resources beside its own: {@code CreditModel-0.dmn}, {@code CreditModel-1.dmn}...
+     *
+     * @param resources each imported model's resource, by its namespace, as the model class reads them
+     * @param dmn       each resource's DMN, by its file name, to write
+     */
+    private record Imports(Map<String, String> resources, Map<String, String> dmn) {
+
+        static Imports of(String modelClass, List<DecisionModel> imported) {
+            var resources = new LinkedHashMap<String, String>();
+            var dmn = new LinkedHashMap<String, String>();
+            int k = 0;
+            for (var importedModel : imported) {
+                var resource = modelClass + "-" + k++ + ".dmn";
+                resources.put(importedModel.namespace(), resource);
+                dmn.put(resource, DmnWriter.write(importedModel));
+            }
+            return new Imports(resources, dmn);
+        }
     }
 
     /** The models a model imports, directly or not, each once, by namespace, in the order first imported. */
