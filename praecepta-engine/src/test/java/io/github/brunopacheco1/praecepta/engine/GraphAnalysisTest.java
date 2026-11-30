@@ -228,4 +228,89 @@ class GraphAnalysisTest {
                 .isNotEqualTo(new GraphAnalysis.Resolution(1, new String[] {"year"}, NUMBER, "no", false));
         assertThat(resolution.toString()).startsWith("Resolution[1, [year], ").endsWith(", no, true]");
     }
+
+    /** A decision whose table computes a column from Age, into a column of this type, with this input expression. */
+    private static final String COMPUTED = """
+            <inputData id="age" name="Age"><variable name="Age" typeRef="number"/></inputData>
+            <decision id="d" name="D"><variable name="D" typeRef="string"/>
+              <informationRequirement><requiredInput href="#age"/></informationRequirement>
+              <decisionTable hitPolicy="FIRST">
+                <input><inputExpression typeRef="%s"><text>%s</text></inputExpression></input>
+                <output typeRef="string"/>
+                <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"any"</text></outputEntry></rule>
+              </decisionTable>
+            </decision>""";
+
+    /**
+     * A column whose input expression computes a value of another type than the column's is a type mismatch; one of the
+     * column's type fits, and so does an expression whose value is always null, as FEEL gives null there (#150).
+     */
+    @Test
+    void a_computed_column_must_compute_a_value_of_its_type() {
+        var mismatch = graph(read(COMPUTED.formatted("string", "Age * 12")));
+        assertThat(mismatch.validationReport().issues(Kind.TYPE_MISMATCH)).extracting(ValidationReport.Issue::detail)
+                .containsExactly("decision 'D' reads 'Age * 12', a number, into its input 'Age * 12', a string");
+
+        assertThat(graph(read(COMPUTED.formatted("number", "Age * 12"))).validationReport().issues(Kind.TYPE_MISMATCH)).isEmpty();
+        assertThat(graph(read(COMPUTED.formatted("string", "Age + \"x\""))).validationReport().issues(Kind.TYPE_MISMATCH)).isEmpty();
+    }
+
+    /** A business knowledge model built in code whose FEEL is not valid is reported, and cannot be invoked (#150). */
+    @Test
+    void a_business_knowledge_model_whose_feel_is_not_valid_is_reported() {
+        var broken = new DecisionModel.BusinessKnowledgeModel("broken", List.of(), new DecisionLogic.FunctionDefinition(
+                List.of(), new DecisionLogic.LiteralExpression("1 +"), new FeelType.FunctionOf(List.of(), NUMBER)));
+        var graph = graph(new DecisionModel("M", List.of(), List.of(), List.of(broken), Map.of()));
+
+        assertThat(graph.validationReport().issues(Kind.INVALID_EXPRESSION)).extracting(ValidationReport.Issue::detail).containsExactly(
+                "business knowledge model 'broken': in the function's body: '1 +' is not a valid FEEL expression: a value is missing at the end");
+        assertThatThrownBy(() -> graph.invokeKnowledgeModel("broken", Map.of())).isInstanceOf(InvalidDecisionTableException.class);
+    }
+
+    /** A business knowledge model that invokes another it does not require is reported (DMN 1.5, 6.3.10) (#150). */
+    @Test
+    void a_business_knowledge_model_that_invokes_one_it_does_not_require_is_reported() {
+        var graph = graph(read("""
+                <businessKnowledgeModel id="l" name="L"><encapsulatedLogic><literalExpression><text>2</text></literalExpression></encapsulatedLogic>
+                </businessKnowledgeModel>
+                <businessKnowledgeModel id="j" name="J"><encapsulatedLogic><literalExpression><text>L()</text></literalExpression></encapsulatedLogic>
+                </businessKnowledgeModel>"""));
+
+        assertThat(graph.validationReport().issues(Kind.MISSING_REQUIREMENT)).extracting(ValidationReport.Issue::detail)
+                .containsExactly("business knowledge model 'J' invokes 'L', which is a business knowledge model it does not require "
+                        + "(DMN 1.5, 6.3.10)");
+    }
+
+    /**
+     * A decision service that evaluates what is not a decision is reported, against that service alone: the business
+     * knowledge model and the other service of the model can still be invoked (#150).
+     */
+    @Test
+    void a_decision_service_that_evaluates_what_is_not_a_decision_is_reported_against_it() {
+        var graph = graph(read("""
+                <businessKnowledgeModel id="k" name="K"><encapsulatedLogic><literalExpression><text>2</text></literalExpression></encapsulatedLogic>
+                </businessKnowledgeModel>
+                <inputData id="x" name="X"/>
+                <decision id="y" name="Y"><literalExpression><text>3</text></literalExpression></decision>
+                <decisionService id="good" name="Good"><outputDecision href="#y"/></decisionService>
+                <decisionService id="bad" name="Bad"><outputDecision href="#x"/></decisionService>"""));
+
+        assertThat(graph.validationReport().issues(Kind.MISSING_REQUIREMENT)).extracting(ValidationReport.Issue::detail)
+                .containsExactly("decision service 'Bad' evaluates decision 'X', which is input data, not a decision");
+        assertThat(graph.invokeKnowledgeModel("K", Map.of()).value()).isEqualTo(new java.math.BigDecimal(2));
+    }
+
+    /** A decision service's input decisions take its arguments: they are not evaluated within it (DMN 1.5, 6.3.9) (#150). */
+    @Test
+    void a_decision_services_input_decision_takes_its_argument() {
+        var graph = graph(read("""
+                <decision id="b" name="B"><literalExpression><text>1</text></literalExpression></decision>
+                <decision id="a" name="A"><informationRequirement><requiredDecision href="#b"/></informationRequirement>
+                  <literalExpression><text>B * 10</text></literalExpression></decision>
+                <decisionService id="s" name="S"><outputDecision href="#a"/><inputDecision href="#b"/></decisionService>
+                <decision id="d" name="D"><knowledgeRequirement><requiredKnowledge href="#s"/></knowledgeRequirement>
+                  <literalExpression><text>S(5)</text></literalExpression></decision>"""));
+
+        assertThat(graph.evaluate("D", Map.of())).isEqualTo(new java.math.BigDecimal(50));
+    }
 }
