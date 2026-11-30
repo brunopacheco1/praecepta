@@ -146,20 +146,10 @@ public class PraeceptaProcessor {
     void beans(PraeceptaTablesBuildItem validated, ServiceRegistrar services, BuildProducer<GeneratedResourceBuildItem> resources,
             BuildProducer<NativeImageResourceBuildItem> nativeResources, BuildProducer<SyntheticBeanBuildItem> beans,
             BuildProducer<ServiceProviderBuildItem> providers, BuildProducer<NativeImageResourcePatternsBuildItem> resourcePatterns) {
-        var locations = new ArrayList<String>();
-        var names = new ArrayList<String>();
-        var tables = validated.tables();
-        for (int i = 0; i < tables.size(); i++) {
-            var name = RESOURCES + i + ".dmn";
-            resources.produce(new GeneratedResourceBuildItem(name, tables.get(i).dmn()));
-            locations.add(tables.get(i).location());
-            names.add(name);
-        }
-        if (!names.isEmpty()) {
-            nativeResources.produce(new NativeImageResourceBuildItem(names));
-        }
-        var tableLocations = List.copyOf(locations);
-        var tableResources = List.copyOf(names);
+        var tables = tableResources(validated, resources, nativeResources);
+        // the start action is recorded with what it captures, which must be types the application can load
+        var tableLocations = tables.locations();
+        var tableResources = tables.names();
         services.forService(Decisions.class, DECISIONS_SERVICE).atPhase(Phase.STATIC_INIT)
                 .onStart(context -> PraeceptaDecisions.load(tableLocations, tableResources));
         beans.produce(SyntheticBeanBuildItem.configure(Decisions.class)
@@ -168,6 +158,16 @@ public class PraeceptaProcessor {
                 .startup()
                 .serviceValue(Decisions.class, DECISIONS_SERVICE)
                 .done());
+        mapEngines(validated, services, beans);
+        typedBeans(services, beans, providers, resourcePatterns);
+    }
+
+    /**
+     * A bean of each decision table's engine, qualified by the decision's name, whose value is a service of its own: a
+     * decision's name may hold any character. A literal expression of a decision model has none: it is evaluated through
+     * {@code Decisions}.
+     */
+    private static void mapEngines(PraeceptaTablesBuildItem validated, ServiceRegistrar services, BuildProducer<SyntheticBeanBuildItem> beans) {
         int engines = 0;
         for (var decision : validated.decisions().all()) {
             if (decision.engine() == null) {
@@ -188,7 +188,31 @@ public class PraeceptaProcessor {
                     .serviceValue(Object.class, service)
                     .done());
         }
-        typedBeans(services, beans, providers, resourcePatterns);
+    }
+
+    /**
+     * Writes each validated table as a resource of the application ({@code RESOURCES}0.dmn...), included in a native
+     * image, and gives where each came from and its resource, in the same order.
+     */
+    private static TableResources tableResources(PraeceptaTablesBuildItem validated, BuildProducer<GeneratedResourceBuildItem> resources,
+            BuildProducer<NativeImageResourceBuildItem> nativeResources) {
+        var locations = new ArrayList<String>();
+        var names = new ArrayList<String>();
+        var tables = validated.tables();
+        for (int i = 0; i < tables.size(); i++) {
+            var name = RESOURCES + i + ".dmn";
+            resources.produce(new GeneratedResourceBuildItem(name, tables.get(i).dmn()));
+            locations.add(tables.get(i).location());
+            names.add(name);
+        }
+        if (!names.isEmpty()) {
+            nativeResources.produce(new NativeImageResourceBuildItem(names));
+        }
+        return new TableResources(List.copyOf(locations), List.copyOf(names));
+    }
+
+    /** Where each validated table came from, and the resource holding its DMN, in the same order. */
+    private record TableResources(List<String> locations, List<String> names) {
     }
 
     /**

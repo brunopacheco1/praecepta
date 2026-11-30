@@ -135,19 +135,8 @@ public class PraeceptaProcessor {
     @Record(ExecutionTime.STATIC_INIT)
     void beans(PraeceptaTablesBuildItem validated, PraeceptaRecorder recorder, BuildProducer<GeneratedResourceBuildItem> resources,
             BuildProducer<NativeImageResourceBuildItem> nativeResources, BuildProducer<SyntheticBeanBuildItem> beans) {
-        var locations = new ArrayList<String>();
-        var names = new ArrayList<String>();
-        var tables = validated.tables();
-        for (int i = 0; i < tables.size(); i++) {
-            var name = RESOURCES + i + ".dmn";
-            resources.produce(new GeneratedResourceBuildItem(name, tables.get(i).dmn()));
-            locations.add(tables.get(i).location());
-            names.add(name);
-        }
-        if (!names.isEmpty()) {
-            nativeResources.produce(new NativeImageResourceBuildItem(names));
-        }
-        var decisions = recorder.decisions(locations, names);
+        var tables = tableResources(validated, resources, nativeResources);
+        var decisions = recorder.decisions(tables.locations(), tables.names());
         beans.produce(SyntheticBeanBuildItem.configure(Decisions.class)
                 .scope(Singleton.class)
                 .unremovable()
@@ -168,6 +157,31 @@ public class PraeceptaProcessor {
                     .supplier(recorder.engine(decisions, name))
                     .done());
         }
+    }
+
+    /**
+     * Writes each validated table as a resource of the application ({@code RESOURCES}0.dmn...), included in a native
+     * image, and gives where each came from and its resource, in the same order.
+     */
+    private static TableResources tableResources(PraeceptaTablesBuildItem validated, BuildProducer<GeneratedResourceBuildItem> resources,
+            BuildProducer<NativeImageResourceBuildItem> nativeResources) {
+        var locations = new ArrayList<String>();
+        var names = new ArrayList<String>();
+        var tables = validated.tables();
+        for (int i = 0; i < tables.size(); i++) {
+            var name = RESOURCES + i + ".dmn";
+            resources.produce(new GeneratedResourceBuildItem(name, tables.get(i).dmn()));
+            locations.add(tables.get(i).location());
+            names.add(name);
+        }
+        if (!names.isEmpty()) {
+            nativeResources.produce(new NativeImageResourceBuildItem(names));
+        }
+        return new TableResources(List.copyOf(locations), List.copyOf(names));
+    }
+
+    /** Where each validated table came from, and the resource holding its DMN, in the same order. */
+    private record TableResources(List<String> locations, List<String> names) {
     }
 
     /**
