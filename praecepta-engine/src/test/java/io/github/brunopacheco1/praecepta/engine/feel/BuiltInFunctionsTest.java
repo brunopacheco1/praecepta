@@ -689,4 +689,73 @@ class BuiltInFunctionsTest {
         assertFeel("string join([\"a\", \"b\"])", "\"ab\"");
         assertFeel("string join([], \"-\")", "\"\"");
     }
+
+    // ---- list and numeric functions at their edges (#150, survivors of ListFunctions and NumericFunctions) -------
+
+    @Test
+    void sublist_and_the_position_functions_take_positions_within_the_list_either_way() {
+        assertFeel("sublist([1, 2, 3], 3)", "[3]");
+        assertFeel("sublist([1, 2, 3], -3)", "[1, 2, 3]");
+        assertFeel("sublist([1, 2, 3], 2, 2)", "[2, 3]");
+        assertFeel("sublist([1, 2, 3], 3, 0)", "[]");
+        assertRefused("sublist([1, 2, 3], 4)", "takes a start position from 1 to 3, or -1 to -3, not 4");
+        assertRefused("sublist([1, 2, 3], -4)", "not -4");
+        assertRefused("sublist([1, 2, 3], 2, 3)", "takes a length from 0 to 2, not 3");
+        assertRefused("sublist([1, 2, 3], 1, -1)", "takes a length from 0 to 3, not -1");
+        assertFeel("insert before([1, 2, 3], 3, 9)", "[1, 2, 9, 3]");
+        assertFeel("insert before([1, 2, 3], -1, 9)", "[1, 2, 9, 3]");
+        assertRefused("insert before([1, 2, 3], 4, 9)", "takes a position from 1 to 3, or -1 to -3, not 4");
+        assertFeel("remove([1, 2, 3], -1)", "[1, 2]");
+        assertRefused("remove([1, 2, 3], 0)", "not 0");
+        assertFeel("list replace([1, 2, 3], 3, 9)", "[1, 2, 9]");
+        assertRefused("list replace([1, 2, 3], 4, 9)", "not 4");
+    }
+
+    @Test
+    void the_rounding_functions_round_each_way_and_keep_a_scale_within_decimal128s() {
+        assertFeel("round half up(2.5, 0)", "3");
+        assertFeel("round half down(2.5, 0)", "2");
+        assertFeel("round half up(-2.5, 0)", "-3");
+        assertFeel("round up(1.21, 1)", "1.3");
+        assertFeel("round down(1.29, 1)", "1.2");
+        assertFeel("floor(-1.5)", "-2");
+        assertFeel("ceiling(-1.5)", "-1");
+        assertFeel("floor(1.56, 1)", "1.5");
+        // a number already within the scale is as it was; a negative scale gives a whole number, written as one
+        assertFeel("string(round half up(1.2, 3))", "\"1.2\"");
+        assertFeel("string(round half up(125, -1))", "\"130\"");
+        assertFeel("round half up(1, 6176)", "1");
+        assertRefused("round half up(1, 6177)", "takes a scale from -6111 to 6176, not 6177");
+        assertRefused("round half up(1, -6112)", "takes a scale from -6111 to 6176, not -6112");
+    }
+
+    @Test
+    void the_statistics_of_a_list_say_how_many_values_they_need() {
+        assertFeel("stddev(2, 4, 4, 4, 5, 5, 7, 9)", "2.138089935299395077476427847038028");
+        assertRefused("stddev([1])", "takes a list of two numbers or more, not one of 1");
+        assertFeel("mean(1, 2)", "1.5");
+        assertRefused("mean([])", "takes a list of one number or more, not an empty one");
+        assertFeel("mode([])", "[]");
+    }
+
+    @Test
+    void sort_min_and_max_order_values_that_compare_and_refuse_others() {
+        assertFeel("sort([3, 1, 2])", "[1, 2, 3]");
+        assertFeel("sort([3, 1, 2], null)", "[1, 2, 3]");
+        assertFeel("sort([3, 1, 2], function(x, y) x > y)", "[3, 2, 1]");
+        assertFeel("sort([2, 1, 3], function(x, y) x < y)", "[1, 2, 3]");
+        assertRefused("sort([1, \"a\"])", "takes values that compare with each other");
+        assertFeel("max(1, 3, 2)", "3");
+        assertFeel("min(3, 1, 2)", "1");
+        assertFeel("max([@\"P1D\", @\"PT1H\"])", "@\"P1D\"");
+        assertRefused("min([1, \"a\"])", "takes values that compare with each other, not 1 and \"a\"");
+        assertRefused("max([[1], [2]])", "takes values that compare with each other, not [1]");
+    }
+
+    @Test
+    void index_of_and_flatten_walk_the_whole_list() {
+        assertFeel("index of([1, 2, 1], 1)", "[1, 3]");
+        assertFeel("index of([], 1)", "[]");
+        assertFeel("flatten([1, [2, [3, [4]]]])", "[1, 2, 3, 4]");
+    }
 }
