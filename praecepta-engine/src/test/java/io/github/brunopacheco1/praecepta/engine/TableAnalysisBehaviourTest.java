@@ -124,6 +124,20 @@ class TableAnalysisBehaviourTest {
         Assertions.assertThat(examples(report)).containsExactly("{}");
     }
 
+    /**
+     * A column whose declared input values admit no value but null leaves no input to miss: the table has no gaps,
+     * whatever its rules (#150; TableAnalysis.anyColumnWithoutValidValues).
+     */
+    @Test
+    void a_column_whose_input_values_admit_no_value_leaves_no_gaps() {
+        // m, searched first, leaves its values up to 200 uncovered; but n admits no value, so no input exists to miss
+        var rules = List.of(rule(1, "out", "a", "m", "> 200", "n", "-"));
+        var report = engine(HitPolicy.UNIQUE, rules, Map.of("n", "(5..5)")).validationReport();
+        Assertions.assertThat(report.issues(Kind.GAP)).isEmpty();
+        // with values n may take, the same rules leave a gap
+        Assertions.assertThat(engine(HitPolicy.UNIQUE, rules, Map.of("n", "[1..5]")).validationReport().issues(Kind.GAP)).isNotEmpty();
+    }
+
     @Test
     void gaps_are_capped() {
         var rules = new ArrayList<Praeceptum>();

@@ -624,4 +624,138 @@ class BuiltInFunctionsTest {
         assertThat(value(expression)).isNull();
         assertThat(errors(expression)).anyMatch(error -> error.startsWith("the strings + makes would hold more than"));
     }
+
+    // ---- string functions at their edges (#150, survivors of StringFunctions) ---------------------------------
+
+    /** The error of an expression whose value is null because a function refused its arguments. */
+    private static void assertRefused(String expression, String error) {
+        assertThat(value(expression)).as(expression).isNull();
+        assertThat(errors(expression)).as(expression).singleElement().asString().contains(error);
+    }
+
+    @Test
+    void substring_takes_start_positions_within_the_string_either_way_and_lengths_of_zero_or_more() {
+        assertFeel("substring(\"abc\", 3)", "\"c\"");
+        assertFeel("substring(\"abc\", -3)", "\"abc\"");
+        assertFeel("substring(\"abc\", 3, 1)", "\"c\"");
+        assertFeel("substring(\"abc\", 2, 0)", "\"\"");
+        assertFeel("substring(\"abc\", 1, 5)", "\"abc\"");
+        assertRefused("substring(\"abc\", 4)", "takes a start position from 1 to 3, or -1 to -3, not 4");
+        assertRefused("substring(\"abc\", -4)", "takes a start position from 1 to 3, or -1 to -3, not -4");
+        assertRefused("substring(\"abc\", 0)", "not 0");
+        assertRefused("substring(\"abc\", 1, -1)", "takes a length of 0 or more, not -1");
+        assertRefused("substring(\"\", 1)", "takes no start position in the empty string, not 1");
+    }
+
+    @Test
+    void replace_takes_a_literal_pattern_with_q_and_xpaths_replacements_otherwise() {
+        assertFeel("replace(\"a.c\", \".\", \"x\", \"q\")", "\"axc\"");
+        assertFeel("replace(\"a$c\", \"$\", \"x\", \"q\")", "\"axc\"");
+        assertFeel("replace(\"abc\", \"(b)\", \"$1$1\")", "\"abbc\"");
+        assertFeel("replace(\"abc\", \"b\", \"\\\\$\")", "\"a$c\"");
+        assertRefused("replace(\"abc\", \"x*\", \"y\")", "takes a pattern that does not match the empty string, not \"x*\"");
+        assertRefused("replace(\"abc\", \"b\", \"$\")", "takes a replacement whose \\ escapes a \\ or a $, and whose $ is followed by a digit");
+        assertRefused("replace(\"abc\", \"b\", \"\\\\x\")", "takes a replacement whose \\ escapes");
+    }
+
+    @Test
+    void the_flags_of_a_regular_expression_are_xpaths() {
+        assertFeel("matches(\"ABC\", \"b\", \"i\")", "true");
+        assertFeel("matches(\"ABC\", \"b\")", "false");
+        assertFeel("matches(\"a\\nb\", \"a.b\", \"s\")", "true");
+        assertFeel("matches(\"a\\nb\", \"a.b\")", "false");
+        assertFeel("matches(\"a\\nb\", \"^b$\", \"m\")", "true");
+        assertFeel("matches(\"a\\nb\", \"^b$\")", "false");
+        // x: whitespace is left out of the expression, but not out of a character class
+        assertFeel("matches(\"abc\", \"a b c\", \"x\")", "true");
+        assertFeel("matches(\"a b\", \"a[ ]b\", \"x\")", "true");
+        assertFeel("matches(\"ab\", \"a[ ]b\", \"x\")", "false");
+        assertRefused("matches(\"abc\", \"b\", \"z\")", "takes flags of s, m, i, x and q, not \"z\"");
+    }
+
+    @Test
+    void a_back_reference_must_refer_to_a_group_outside_a_character_class() {
+        assertFeel("matches(\"aa\", \"(a)\\\\1\")", "true");
+        assertFeel("matches(\"ab\", \"(a)\\\\1\")", "false");
+        assertFeel("matches(\"a]\", \"[a]]\")", "true");
+        assertRefused("matches(\"aa\", \"(a)\\\\2\")", "takes a regular expression, not \"(a)\\2\": \\2 refers to no group");
+        assertRefused("matches(\"a1\", \"[\\\\1]\")", "takes a regular expression, not \"[\\1]\"");
+        assertRefused("matches(\"a\", \"(\")", "takes a regular expression, not \"(\": Unclosed group");
+    }
+
+    @Test
+    void string_join_leaves_out_null_elements() {
+        assertFeel("string join([\"a\", null, \"b\"], \"-\")", "\"a-b\"");
+        assertFeel("string join([\"a\", \"b\"])", "\"ab\"");
+        assertFeel("string join([], \"-\")", "\"\"");
+    }
+
+    // ---- list and numeric functions at their edges (#150, survivors of ListFunctions and NumericFunctions) -------
+
+    @Test
+    void sublist_and_the_position_functions_take_positions_within_the_list_either_way() {
+        assertFeel("sublist([1, 2, 3], 3)", "[3]");
+        assertFeel("sublist([1, 2, 3], -3)", "[1, 2, 3]");
+        assertFeel("sublist([1, 2, 3], 2, 2)", "[2, 3]");
+        assertFeel("sublist([1, 2, 3], 3, 0)", "[]");
+        assertRefused("sublist([1, 2, 3], 4)", "takes a start position from 1 to 3, or -1 to -3, not 4");
+        assertRefused("sublist([1, 2, 3], -4)", "not -4");
+        assertRefused("sublist([1, 2, 3], 2, 3)", "takes a length from 0 to 2, not 3");
+        assertRefused("sublist([1, 2, 3], 1, -1)", "takes a length from 0 to 3, not -1");
+        assertFeel("insert before([1, 2, 3], 3, 9)", "[1, 2, 9, 3]");
+        assertFeel("insert before([1, 2, 3], -1, 9)", "[1, 2, 9, 3]");
+        assertRefused("insert before([1, 2, 3], 4, 9)", "takes a position from 1 to 3, or -1 to -3, not 4");
+        assertFeel("remove([1, 2, 3], -1)", "[1, 2]");
+        assertRefused("remove([1, 2, 3], 0)", "not 0");
+        assertFeel("list replace([1, 2, 3], 3, 9)", "[1, 2, 9]");
+        assertRefused("list replace([1, 2, 3], 4, 9)", "not 4");
+    }
+
+    @Test
+    void the_rounding_functions_round_each_way_and_keep_a_scale_within_decimal128s() {
+        assertFeel("round half up(2.5, 0)", "3");
+        assertFeel("round half down(2.5, 0)", "2");
+        assertFeel("round half up(-2.5, 0)", "-3");
+        assertFeel("round up(1.21, 1)", "1.3");
+        assertFeel("round down(1.29, 1)", "1.2");
+        assertFeel("floor(-1.5)", "-2");
+        assertFeel("ceiling(-1.5)", "-1");
+        assertFeel("floor(1.56, 1)", "1.5");
+        // a number already within the scale is as it was; a negative scale gives a whole number, written as one
+        assertFeel("string(round half up(1.2, 3))", "\"1.2\"");
+        assertFeel("string(round half up(125, -1))", "\"130\"");
+        assertFeel("round half up(1, 6176)", "1");
+        assertRefused("round half up(1, 6177)", "takes a scale from -6111 to 6176, not 6177");
+        assertRefused("round half up(1, -6112)", "takes a scale from -6111 to 6176, not -6112");
+    }
+
+    @Test
+    void the_statistics_of_a_list_say_how_many_values_they_need() {
+        assertFeel("stddev(2, 4, 4, 4, 5, 5, 7, 9)", "2.138089935299395077476427847038028");
+        assertRefused("stddev([1])", "takes a list of two numbers or more, not one of 1");
+        assertFeel("mean(1, 2)", "1.5");
+        assertRefused("mean([])", "takes a list of one number or more, not an empty one");
+        assertFeel("mode([])", "[]");
+    }
+
+    @Test
+    void sort_min_and_max_order_values_that_compare_and_refuse_others() {
+        assertFeel("sort([3, 1, 2])", "[1, 2, 3]");
+        assertFeel("sort([3, 1, 2], null)", "[1, 2, 3]");
+        assertFeel("sort([3, 1, 2], function(x, y) x > y)", "[3, 2, 1]");
+        assertFeel("sort([2, 1, 3], function(x, y) x < y)", "[1, 2, 3]");
+        assertRefused("sort([1, \"a\"])", "takes values that compare with each other");
+        assertFeel("max(1, 3, 2)", "3");
+        assertFeel("min(3, 1, 2)", "1");
+        assertFeel("max([@\"P1D\", @\"PT1H\"])", "@\"P1D\"");
+        assertRefused("min([1, \"a\"])", "takes values that compare with each other, not 1 and \"a\"");
+        assertRefused("max([[1], [2]])", "takes values that compare with each other, not [1]");
+    }
+
+    @Test
+    void index_of_and_flatten_walk_the_whole_list() {
+        assertFeel("index of([1, 2, 1], 1)", "[1, 3]");
+        assertFeel("index of([], 1)", "[]");
+        assertFeel("flatten([1, [2, [3, [4]]]])", "[1, 2, 3, 4]");
+    }
 }
