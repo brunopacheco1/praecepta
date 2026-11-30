@@ -255,6 +255,9 @@ final class ListFunctions {
     private static Object sublist(List<Object> arguments, Env env) {
         var list = list(arguments.get(0), LIST_PARAMETER);
         int start = Arguments.whole(arguments.get(1), "start position");
+        if (list.isEmpty()) {
+            throw invalid("takes no start position in the empty list, not " + start);
+        }
         int from = start > 0 ? start - 1 : list.size() + start;
         if (start == 0 || from < 0 || from >= list.size()) {
             throw invalid("takes a start position from 1 to %d, or -1 to -%d, not %d".formatted(list.size(), list.size(), start));
@@ -274,6 +277,9 @@ final class ListFunctions {
     /** A position in a list of {@code size} items, 1 to size or -1 to -size, as an index from 0. */
     private static int position(Object value, int size, String parameter) {
         int position = Arguments.whole(value, parameter);
+        if (size == 0) {
+            throw invalid("takes no %s in the empty list, not %d".formatted(parameter, position));
+        }
         int index = position > 0 ? position - 1 : size + position;
         if (position == 0 || index < 0 || index >= size) {
             throw invalid("takes a %s from 1 to %d, or -1 to -%d, not %d".formatted(parameter, size, size, position));

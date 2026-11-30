@@ -66,6 +66,13 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   types a model gives untyped columns and outputs, and `TableAnalysis`'s column with no valid value, which had no
   test at all. It also found the `substring` bug below. The survivors left are equivalent (a faster path, a
   memo, a cap applied twice) or PIT's ([CONTRIBUTING.md](CONTRIBUTING.md#mutation-testing)).
+- **Tests that every built-in function counts its work against an evaluation's bound**
+  ([#202](https://github.com/brunopacheco1/praecepta/issues/202)). An evaluation stops at a million steps
+  ([SECURITY-ASSURANCE.md](docs/SECURITY-ASSURANCE.md)), and the functions that walk a list or a context count their
+  work, but for 19 of them (`append`, `concatenate`, `sort`, `flatten`, `split`, `string join`, the context
+  functions...) no test failed if one stopped counting. Each is now tested on a long value, once within the bound
+  and twelve times beyond it, and so is a regular expression that backtracks without end on a long string, which
+  stops at the bound instead of holding the thread.
 
 ### Changed
 - **Upgrade note: `praecepta-micronaut4` needs Micronaut 4.6 or later, and `praecepta-micronaut5` Micronaut 5.1 or
@@ -79,6 +86,8 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   `substring("abc", 4)` was `""`, though `substring("abc", -4)` was null with an error and the error said positions
   run from 1 to 3. It is now null with that error too, and `substring` of the empty string says that it takes no
   start position. Mutation testing found it; the DMN TCK has no such case, and its results are unchanged.
+  `sublist`, `insert before`, `remove` and `list replace` likewise say that the empty list has no position, where
+  they said it took one "from 1 to 0, or -1 to -0" ([#201](https://github.com/brunopacheco1/praecepta/issues/201)).
 - **A decision table within a boxed expression may read a property of a date, time or duration**
   ([#179](https://github.com/brunopacheco1/praecepta/issues/179)), as a decision's own table does: an input column
   `Birth.year` in a context entry's table is computed as FEEL reads it (DMN 1.5, Table 65). It was an
