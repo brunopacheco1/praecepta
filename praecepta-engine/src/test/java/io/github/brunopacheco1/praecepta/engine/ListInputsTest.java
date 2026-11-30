@@ -269,7 +269,8 @@ class ListInputsTest {
             Assertions.assertThat(engine.evaluate(new Values(Arrays.asList(null, " ")))).as("missing elements").containsExactly("any");
             var mixed = new ArrayList<>(elements.taken());
             mixed.add(elements.notTaken());
-            Assertions.assertThatThrownBy(() -> engine.evaluate(new Values(mixed))).as(elements.type().name())
+            var mixedValues = new Values(mixed);
+            Assertions.assertThatThrownBy(() -> engine.evaluate(mixedValues)).as(elements.type().name())
                     .isInstanceOf(InvalidInputException.class)
                     .hasMessage("Input values=%s holds a %s, not a %s", mixed, elements.notTaken().getClass().getName(), elements.type().feelName());
         }
@@ -287,7 +288,8 @@ class ListInputsTest {
                     .build();
             Assertions.assertThat(engine.evaluate(Map.of("values", "[" + elements.example() + "]"))).as("the example of %s", elements.type())
                     .containsExactly("any");
-            Assertions.assertThatThrownBy(() -> engine.evaluate(Map.of("values", "not(null)"))).as(elements.type().name())
+            var notAList = Map.of("values", "not(null)");
+            Assertions.assertThatThrownBy(() -> engine.evaluate(notAList)).as(elements.type().name())
                     .isInstanceOf(InvalidInputException.class)
                     .hasMessage("Input values=not(null) is not a list of %s values, such as [%s]", elements.type().feelName(), elements.example());
         }

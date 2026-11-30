@@ -73,25 +73,30 @@ class ImportsTest {
 
     @Test
     void a_model_whose_imports_are_not_given_or_found_or_import_it_in_turn_is_rejected() {
-        assertThatThrownBy(() -> DmnReader.readModel(resource("main.dmn"))).isInstanceOf(UnsupportedFeatureException.class)
+        var main = resource("main.dmn");
+        assertThatThrownBy(() -> DmnReader.readModel(main)).isInstanceOf(UnsupportedFeatureException.class)
                 .hasMessageContaining("imports 'people'");
-        assertThatThrownBy(() -> DmnReader.readModel(resource("main.dmn"), (namespace, location) -> null))
+        var mainAgain = resource("main.dmn");
+        assertThatThrownBy(() -> DmnReader.readModel(mainAgain, (namespace, location) -> null))
                 .isInstanceOf(InvalidDecisionTableException.class)
                 .hasMessageContaining("imports the model 'https://example.com/people' at 'people.dmn', which cannot be found");
         var selfImporting = """
                 <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="s" name="S" namespace="https://example.com/s">
                   <import name="me" namespace="https://example.com/s" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
                 </definitions>""";
-        assertThatThrownBy(() -> DmnReader.readModel(stream(selfImporting), (namespace, location) -> stream(selfImporting)))
+        var selfImportingModel = stream(selfImporting);
+        assertThatThrownBy(() -> DmnReader.readModel(selfImportingModel, (namespace, location) -> stream(selfImporting)))
                 .isInstanceOf(InvalidDecisionTableException.class).hasMessageContaining("imports itself");
-        assertThatThrownBy(() -> DmnReader.readModel(resource("main.dmn"), (namespace, location) -> resource("main.dmn")))
+        var importingMain = resource("main.dmn");
+        assertThatThrownBy(() -> DmnReader.readModel(importingMain, (namespace, location) -> resource("main.dmn")))
                 .as("a model found for an import that is another one").isInstanceOf(InvalidDecisionTableException.class)
                 .hasMessageContaining("but what was found for it is the model 'https://example.com/main'");
         var schema = """
                 <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="x" name="X" namespace="https://example.com/x">
                   <import name="types" namespace="https://example.com/types" importType="http://www.w3.org/2001/XMLSchema"/>
                 </definitions>""";
-        assertThatThrownBy(() -> DmnReader.readModel(stream(schema), (namespace, location) -> null))
+        var schemaImporting = stream(schema);
+        assertThatThrownBy(() -> DmnReader.readModel(schemaImporting, (namespace, location) -> null))
                 .isInstanceOf(UnsupportedFeatureException.class).hasMessageContaining("which Praecepta does not read: it imports DMN models");
     }
 

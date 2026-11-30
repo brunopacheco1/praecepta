@@ -58,7 +58,7 @@ class DecisionServicesTest {
         var both = new LinkedHashMap<String, Object>();
         both.put("Net", new BigDecimal("4"));
         both.put("Label", "net 4");
-        assertThat(quote.get("both")).as("a context of its output decisions").isEqualTo(both);
+        assertThat(quote).as("a context of its output decisions").containsEntry("both", both);
         assertThat(graph.requiredInputData("Quote")).as("a service's input data are its arguments").isEmpty();
     }
 
