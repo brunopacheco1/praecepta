@@ -207,21 +207,45 @@ public final class TableCompiler {
      * generated enum's constants.
      */
     private static ValidationReport validate(DecisionTable table, Severity failOn) {
-        if (table.aggregation() != null) {
-            try {
-                table.aggregation().check(table.outputs());
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException(TABLE_PROBLEM.formatted(table.name(), e.getMessage()), e);
-            }
-            // the generated classes aggregate a BigDecimal component, though DMN also counts any output and
-            // takes the minimum or maximum of any ordered one, as the framework integrations do
-            if (table.outputs().getFirst().type() != ColumnType.NUMBER) {
-                throw new IllegalArgumentException("Table '%s': the generated code supports %s aggregation over a number output only, not a %s"
-                        .formatted(table.name(), table.aggregation(), table.outputs().getFirst().type().feelName()));
-            }
+        checkAggregation(table);
+        var builder = validationEngine(table);
+        bindInputs(builder, table);
+        if (failOn != null) {
+            builder.failOn(failOn);
         }
-        // the build tool logs the report's issues, one line each (CompiledTable.report()): the engine does not log it too
-        var builder = PraeceptaEngine.<Object, PraeceptaOutput>builder()
+        try {
+            return builder.build().validationReport();
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException(TABLE_PROBLEM.formatted(table.name(), e.getMessage()), e);
+        }
+    }
+
+    /**
+     * Checks an aggregating table's outputs as DMN does, and that its one output is a number: the generated classes
+     * aggregate a BigDecimal component, though DMN also counts any output and takes the minimum or maximum of any
+     * ordered one, as the framework integrations do.
+     */
+    private static void checkAggregation(DecisionTable table) {
+        if (table.aggregation() == null) {
+            return;
+        }
+        try {
+            table.aggregation().check(table.outputs());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(TABLE_PROBLEM.formatted(table.name(), e.getMessage()), e);
+        }
+        if (table.outputs().getFirst().type() != ColumnType.NUMBER) {
+            throw new IllegalArgumentException("Table '%s': the generated code supports %s aggregation over a number output only, not a %s"
+                    .formatted(table.name(), table.aggregation(), table.outputs().getFirst().type().feelName()));
+        }
+    }
+
+    /**
+     * The engine of a table, its inputs still to bind, whose outputs are as the rules give them. The build tool logs the
+     * report's issues, one line each (CompiledTable.report()): the engine does not log it too.
+     */
+    private static PraeceptaEngine.Builder<Object, PraeceptaOutput> validationEngine(DecisionTable table) {
+        return PraeceptaEngine.<Object, PraeceptaOutput>builder()
                 .table(table)
                 .logValidationReport(false)
                 .output(new OutputStrategy<>() {
@@ -236,24 +260,23 @@ public final class TableCompiler {
                         return new PraeceptaOutput(Map.of());
                     }
                 });
+    }
+
+    /**
+     * Binds the columns that name what they read, and the inputs the cells compare with, with the getters of their
+     * generated Java types ({@link #bind}); a column whose input expression is an expression is computed from the
+     * inputs it reads.
+     */
+    private static void bindInputs(PraeceptaEngine.Builder<Object, PraeceptaOutput> builder, DecisionTable table) {
         try {
             var zoned = TimeZones.of(table);
             var lists = table.listInputs();
-            // a column whose input expression is an expression is computed from the inputs it reads (named inputs)
             table.inputs().stream().filter(column -> CellParser.isName(column.name()))
                     .forEach(column -> bind(builder, column.name(), column.type(), zoned.input(column.name()), lists.contains(column.name())));
             table.namedInputs().forEach((name, type) -> bind(builder, name, type, zoned.input(name), lists.contains(name)));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(e.getMessage().startsWith("Table '") ? e.getMessage()
                     : TABLE_PROBLEM.formatted(table.name(), e.getMessage()), e);
-        }
-        if (failOn != null) {
-            builder.failOn(failOn);
-        }
-        try {
-            return builder.build().validationReport();
-        } catch (RuntimeException e) {
-            throw new IllegalArgumentException(TABLE_PROBLEM.formatted(table.name(), e.getMessage()), e);
         }
     }
 

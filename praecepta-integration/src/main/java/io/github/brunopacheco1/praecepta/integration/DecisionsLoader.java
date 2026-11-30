@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 
@@ -116,25 +117,9 @@ public final class DecisionsLoader {
      */
     public Decisions load(Finder finder, Log log) {
         var problems = new ArrayList<String>();
-        var severity = Severity.ERROR;
-        try {
-            severity = Severity.failOn(failOn);
-        } catch (IllegalArgumentException e) {
-            problems.add(prefix + ".fail-on " + e.getMessage());
-        }
-        boolean explicit = locations != null;
+        var severity = severity(problems);
         var patterns = patterns();
-        if (explicit && patterns.isEmpty()) {
-            problems.add(prefix + ".locations is set but names no location");
-        }
-        var sources = new TreeMap<String, TableSource>();
-        for (var pattern : patterns) {
-            find(finder, pattern, explicit, problems)
-                    .forEach(source -> sources.putIfAbsent(source.location(), source));
-        }
-        declared.forEach(source -> sources.putIfAbsent(source.location(), source));
-        problems.addAll(declaredProblems);
-
+        var sources = sources(finder, patterns, problems);
         var decisions = Decisions.empty();
         var fallbacks = new ArrayList<String>();
         try {
@@ -146,10 +131,44 @@ public final class DecisionsLoader {
         if (!problems.isEmpty()) {
             throw new DecisionsException(problems);
         }
+        logLoaded(decisions, sources.size(), patterns, fallbacks, log);
+        return decisions;
+    }
+
+    /** The severity {@code fail-on} names; ERROR, with a problem, if it names none. */
+    private Severity severity(List<String> problems) {
+        try {
+            return Severity.failOn(failOn);
+        } catch (IllegalArgumentException e) {
+            problems.add(prefix + ".fail-on " + e.getMessage());
+            return Severity.ERROR;
+        }
+    }
+
+    /**
+     * The DMN files the patterns find, and the tables declared beside them, by location, each once; adding to
+     * {@code problems} a location set explicitly that names nothing, finds nothing or cannot be searched.
+     */
+    private Map<String, TableSource> sources(Finder finder, List<String> patterns, List<String> problems) {
+        boolean explicit = locations != null;
+        if (explicit && patterns.isEmpty()) {
+            problems.add(prefix + ".locations is set but names no location");
+        }
+        var sources = new TreeMap<String, TableSource>();
+        for (var pattern : patterns) {
+            find(finder, pattern, explicit, problems).forEach(source -> sources.putIfAbsent(source.location(), source));
+        }
+        declared.forEach(source -> sources.putIfAbsent(source.location(), source));
+        problems.addAll(declaredProblems);
+        return sources;
+    }
+
+    /** Logs what was loaded, the files compiled as their tables alone, and each issue below {@code fail-on}, once. */
+    private static void logLoaded(Decisions decisions, int files, List<String> patterns, List<String> fallbacks, Log log) {
         if (decisions.isEmpty()) {
             log.info("No decision tables found at " + String.join(", ", patterns));
         } else {
-            log.info("Loaded %d decision(s) from %d DMN file(s): %s".formatted(decisions.names().size(), sources.size(),
+            log.info("Loaded %d decision(s) from %d DMN file(s): %s".formatted(decisions.names().size(), files,
                     String.join(", ", decisions.names())));
         }
         fallbacks.forEach(log::info);
@@ -159,7 +178,6 @@ public final class DecisionsLoader {
         for (var decision : decisions.all()) {
             decision.report().issues().forEach(issue -> log.warn(decision.name() + ": " + issue));
         }
-        return decisions;
     }
 
     /** The files one location finds, or none, adding to problems what goes wrong. */

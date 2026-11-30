@@ -138,23 +138,7 @@ final class GraphTypes {
         if (expression != null && graph.knowledgeBlocked[k] == null) {
             var reads = graph.knowledgeReads.get(k);
             var untyped = new int[] {-1};
-            var computed = expression.type(name -> {
-                var read = reads.get(name);
-                if (read == null) {
-                    return null;
-                }
-                if (slots.isService(read)) {
-                    return FeelType.ANY; // typed after the decisions, so a business knowledge model reads it as any function
-                }
-                int invoked = slots.invocableAt(read);
-                if (state[invoked] == 2) {
-                    return types[slots.ofKnowledge(invoked)];
-                }
-                if (state[invoked] == 0 && untyped[0] < 0) {
-                    untyped[0] = invoked;
-                }
-                return FeelType.ANY; // itself, or one that waits for it: a cycle; or one not typed yet, and this type is dropped
-            });
+            var computed = expression.type(name -> knowledgeReadType(reads.get(name), state, untyped));
             if (untyped[0] >= 0) {
                 return untyped[0];
             }
@@ -162,6 +146,27 @@ final class GraphTypes {
         }
         types[slots.ofKnowledge(k)] = type;
         return -1;
+    }
+
+    /**
+     * The type a business knowledge model reads a name of its own with, at a slot ({@code null} if it names none), and
+     * the first business knowledge model it reads that is not typed yet, kept in {@code untyped}.
+     */
+    private FeelType knowledgeReadType(Integer read, int[] state, int[] untyped) {
+        if (read == null) {
+            return null;
+        }
+        if (slots.isService(read)) {
+            return FeelType.ANY; // typed after the decisions, so a business knowledge model reads it as any function
+        }
+        int invoked = slots.invocableAt(read);
+        if (state[invoked] == 2) {
+            return types[slots.ofKnowledge(invoked)];
+        }
+        if (state[invoked] == 0 && untyped[0] < 0) {
+            untyped[0] = invoked;
+        }
+        return FeelType.ANY; // itself, or one that waits for it: a cycle; or one not typed yet, and this type is dropped
     }
 
     // ---- decisions ----------------------------------------------------------------------------------
@@ -202,29 +207,34 @@ final class GraphTypes {
         var state = new int[slots.decisionCount]; // 0: not visited, 1: being visited, 2: placed
         var result = new ArrayList<Integer>();
         for (int start : graph.order) {
-            var stack = new ArrayDeque<int[]>(); // decision, and whether its predecessors were pushed
-            stack.push(new int[] {start, 0});
-            while (!stack.isEmpty()) {
-                var top = stack.peek();
-                int d = top[0];
-                if (state[d] == 2) {
-                    stack.pop();
-                } else if (top[1] == 1) {
-                    stack.pop();
-                    state[d] = 2;
-                    result.add(d);
-                } else {
-                    top[1] = 1;
-                    state[d] = 1;
-                    for (int before : typedBefore(d)) {
-                        if (state[before] == 0 && inOrder[before]) {
-                            stack.push(new int[] {before, 0});
-                        }
+            place(start, inOrder, state, result);
+        }
+        return GraphAnalysis.ints(result);
+    }
+
+    /** Places a decision in the typing order after the decisions typed before it, those not placed yet first. */
+    private void place(int start, boolean[] inOrder, int[] state, List<Integer> result) {
+        var stack = new ArrayDeque<int[]>(); // decision, and whether its predecessors were pushed
+        stack.push(new int[] {start, 0});
+        while (!stack.isEmpty()) {
+            var top = stack.peek();
+            int d = top[0];
+            if (state[d] == 2) {
+                stack.pop();
+            } else if (top[1] == 1) {
+                stack.pop();
+                state[d] = 2;
+                result.add(d);
+            } else {
+                top[1] = 1;
+                state[d] = 1;
+                for (int before : typedBefore(d)) {
+                    if (state[before] == 0 && inOrder[before]) {
+                        stack.push(new int[] {before, 0});
                     }
                 }
             }
         }
-        return GraphAnalysis.ints(result);
     }
 
     /** The decisions typed before a decision: those it requires, then those the decision services it requires evaluate. */

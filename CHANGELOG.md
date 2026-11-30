@@ -80,6 +80,13 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   written by the compiler of Micronaut 4.10 and 5.2, are not read by older runtimes: on Micronaut 4.5 the beans were
   missing, and on 5.0 the `Decisions` bean could not be created. Nothing changed in the modules; this states what
   they always needed ([#165](https://github.com/brunopacheco1/praecepta/issues/165)).
+- **The longest classes and methods are split** ([#152](https://github.com/brunopacheco1/praecepta/issues/152)), with
+  no change in behaviour, API or performance. `ColumnIndex` (1,282 lines) keeps what evaluation uses; the text that
+  describes a column's classes in the validation report moved to `ClassDescriptions`, and which cells accept a class
+  to `ClassSemantics`. The compiler's `TableCompiler.validate` and `GraphCompiler.compile`, `DecisionsLoader.load`,
+  the Quarkus build steps that make the beans, and the methods SonarCloud found too complex (in `GraphTypes` and
+  `FeelParser`) are split into named steps. The evaluation benchmark gives the same latency and allocation before
+  and after.
 
 ### Fixed
 - **`substring` refuses a start position just past the end of the string** ([#150](https://github.com/brunopacheco1/praecepta/issues/150)).

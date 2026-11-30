@@ -849,6 +849,15 @@ final class FeelParser {
         if (KEYWORDS.contains(token.text()) && (known == null || known.length() < 2)) {
             return keyword(token.text());
         }
+        var function = builtInWord(known);
+        return function != null ? function : nameWord(known);
+    }
+
+    /**
+     * A built-in function the words at the current token name, longer than the name in scope there: invoked, or, where
+     * a name nothing gives cannot be read, given as a value; null if they name none.
+     */
+    private Node builtInWord(Match known) {
         var builtIn = builtIn();
         if (builtIn != null && (known == null || builtIn.length() > known.length())) {
             at += builtIn.length();
@@ -865,6 +874,11 @@ final class FeelParser {
                 return new Node.Constant(BuiltInFunctions.lookup(function.name()));
             }
         }
+        return null;
+    }
+
+    /** The name in scope at the current token, else the name its words make, which the expression reads. */
+    private Node nameWord(Match known) {
         String name;
         if (known != null) {
             at += known.length();
