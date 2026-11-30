@@ -73,7 +73,7 @@ final class BoxedTypes {
                 columns.forEach(column -> declare(column.type(), where));
                 rows.forEach(row -> row.forEach(cell -> declare(cell, false, where)));
             }
-            case DecisionLogic.BoxedList(var elements, var type) -> elements.forEach(item -> declare(item, false, where));
+            case DecisionLogic.BoxedList list -> list.elements().forEach(item -> declare(item, false, where));
             case DecisionLogic.Conditional(var condition, var then, var otherwise, var type) ->
                     List.of(condition, then, otherwise).forEach(part -> declare(part, false, where));
             case DecisionLogic.Iteration(var kind, var variable, var domain, var body, var type) ->

@@ -29,9 +29,9 @@ class DecisionGraphServiceTest {
         var service = service("Pricing", 2, null);
         var same = service("Pricing", 2, null);
 
-        assertThat(service).isEqualTo(same).hasSameHashCodeAs(same).isNotEqualTo("Pricing");
-        assertThat(service).isNotEqualTo(service("Quoting", 2, null)).isNotEqualTo(service("Pricing", 1, null))
-                .isNotEqualTo(service("Pricing", 2, "it requires a decision in a cycle"));
-        assertThat(service).hasToString("Service[Pricing, parameters=%s, decisions=[1, 2], outputs=[2], blocked=null]".formatted(PRICE));
+        assertThat(service).isEqualTo(same).hasSameHashCodeAs(same).isNotEqualTo("Pricing")
+                .isNotEqualTo(service("Quoting", 2, null)).isNotEqualTo(service("Pricing", 1, null))
+                .isNotEqualTo(service("Pricing", 2, "it requires a decision in a cycle"))
+                .hasToString("Service[Pricing, parameters=%s, decisions=[1, 2], outputs=[2], blocked=null]".formatted(PRICE));
     }
 }
