@@ -41,6 +41,8 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
  */
 final class GraphSourceGenerator {
 
+    /** The template slot of the model class's name. */
+    private static final String MODEL = "Model";
     /** A {@code ${name}} slot in a template. */
     private static final Pattern SLOT = Pattern.compile("\\$\\{(\\w+)}");
 
@@ -277,12 +279,12 @@ final class GraphSourceGenerator {
     /** How the model class builds its graph, reading the resources of the models its model imports, if any. */
     private String build() {
         if (imports.isEmpty()) {
-            return fill(BUILD, Map.of("Model", modelClass));
+            return fill(BUILD, Map.of(MODEL, modelClass));
         }
         var entries = new StringJoiner(", ");
         imports.forEach((namespace, resource) -> entries.add(SourceGenerator.stringLiteral(namespace) + ", "
                 + SourceGenerator.stringLiteral(resource)));
-        return fill(BUILD_WITH_IMPORTS, Map.of("Model", modelClass, "imports", entries.toString()));
+        return fill(BUILD_WITH_IMPORTS, Map.of(MODEL, modelClass, "imports", entries.toString()));
     }
 
     /** The generated sources by class name: the model class, then for each decision its input, output and class. */
@@ -319,7 +321,7 @@ final class GraphSourceGenerator {
         return fill(MODEL_CLASS, Map.of(
                 "model", SourceGenerator.javadoc(graph.model().name()),
                 "decisions", decisions.toString(),
-                "Model", modelClass,
+                MODEL, modelClass,
                 "generator", SourceGenerator.javadoc(generator),
                 "source", SourceGenerator.javadoc(sourceFile),
                 "resource", SourceGenerator.stringLiteral(modelClass + ".dmn"),
@@ -373,7 +375,7 @@ final class GraphSourceGenerator {
         slots.put("decision", SourceGenerator.javadoc(decision));
         slots.put("model", SourceGenerator.javadoc(graph.model().name()));
         slots.put("logic", logic);
-        slots.put("Model", modelClass);
+        slots.put(MODEL, modelClass);
         slots.put("Decision", className);
         slots.put(INPUT, className + INPUT);
         slots.put("name", SourceGenerator.stringLiteral(decision));

@@ -20,6 +20,7 @@ import json
 import sys
 
 DEFAULT_DISTRIBUTION = "graalvm-community"
+ROOT_POM = "pom.xml"
 
 # each application: the JDK it builds on, its GraalVM distribution, and the modules it tests
 APPS = {
@@ -47,7 +48,7 @@ SHARED = (
     "praecepta-maven-plugin/pom.xml",
     "praecepta-integration/src/main/",
     "praecepta-integration/pom.xml",
-    "pom.xml",  # the framework versions
+    ROOT_POM,  # the framework versions
     ".mvn/maven.config",
     ".github/workflows/native-frameworks.yml",
     ".github/actions/maven-cache/",
@@ -74,7 +75,7 @@ def every_app():
 
 def apps_for(path):
     """The applications a changed file concerns: one, all of them, or none."""
-    if path == "pom.xml" or any(path.startswith(shared) for shared in SHARED if shared != "pom.xml"):
+    if path == ROOT_POM or any(path.startswith(shared) for shared in SHARED if shared != ROOT_POM):
         return set(APPS)
     if path.startswith(APPLICATIONS):
         app = path[len(APPLICATIONS):].split("/", 1)[0]
@@ -82,7 +83,7 @@ def apps_for(path):
     if path.startswith(NATIVE_TESTS):
         return set(APPS)  # the native tests' own build
     module, _, rest = path.partition("/")
-    if rest.startswith("src/main/") or rest == "pom.xml":
+    if rest.startswith("src/main/") or rest == ROOT_POM:
         return {app for app, spec in APPS.items() if module in spec["modules"]}
     return set()  # tests, documentation, other modules
 

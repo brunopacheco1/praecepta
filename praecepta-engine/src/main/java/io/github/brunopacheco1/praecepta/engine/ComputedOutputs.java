@@ -309,6 +309,17 @@ final class ComputedOutputs {
             return output.values.length;
         }
 
+        /** Equal to any map of the same entries, as {@link AbstractMap} compares them: the output is no part of it. */
+        @Override
+        public boolean equals(Object other) {
+            return super.equals(other);
+        }
+
+        @Override
+        public int hashCode() {
+            return super.hashCode();
+        }
+
         @Override
         public Set<Entry<String, Object>> entrySet() {
             var entries = new LinkedHashSet<Entry<String, Object>>();

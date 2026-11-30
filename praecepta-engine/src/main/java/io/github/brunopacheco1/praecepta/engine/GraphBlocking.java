@@ -36,7 +36,8 @@ final class GraphBlocking {
     /** Blocks every business knowledge model that requires an invocable that cannot be evaluated, directly or indirectly. */
     void blockKnowledge() {
         var knowledgeModels = model.knowledgeModels();
-        for (boolean changed = true; changed;) {
+        boolean changed;
+        do {
             changed = false;
             for (int k = 0; k < knowledgeModels.size(); k++) {
                 if (graph.knowledgeBlocked[k] != null) {
@@ -51,7 +52,7 @@ final class GraphBlocking {
                     }
                 }
             }
-        }
+        } while (changed);
     }
 
     /**
@@ -77,7 +78,8 @@ final class GraphBlocking {
      * decisions and business knowledge models that require an invocable that cannot be.
      */
     void blockThroughInvocables() {
-        for (boolean changed = true; changed;) {
+        boolean changed;
+        do {
             changed = false;
             for (int k = 0; k < slots.serviceCount; k++) {
                 changed |= blockService(k);
@@ -95,7 +97,7 @@ final class GraphBlocking {
                 }
                 changed |= inheritBlock(d);
             }
-        }
+        } while (changed);
     }
 
     /** Blocks a decision service that evaluates a decision that cannot be evaluated; says whether it did. */

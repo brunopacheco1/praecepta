@@ -51,6 +51,8 @@ public final class DmnWriter {
     //   TypeWriter        typeRefs and item definitions
     //   XmlText           attributes, ids and escaped text
 
+    private static final String NAMESPACE_ATTRIBUTE = "namespace";
+    private static final String VARIABLE_ID = "_variable";
     private static final String XML_DECLARATION = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
     private static final String NAMESPACE = "https://www.omg.org/spec/DMN/20191111/MODEL/";
     /** DMN 1.5's namespace, for a model with boxed expressions DMN 1.3 does not have: conditionals, iterators and filters. */
@@ -81,7 +83,7 @@ public final class DmnWriter {
         var id = identifier(table.name());
         var xml = new StringBuilder(XML_DECLARATION);
         xml.append("<definitions").append(attribute("xmlns", NAMESPACE)).append(idAndName("definitions_" + id, table.name()))
-           .append(attribute("namespace", OWN_NAMESPACE + id)).append(">\n");
+           .append(attribute(NAMESPACE_ATTRIBUTE, OWN_NAMESPACE + id)).append(">\n");
         // the table's columns, then the inputs its cells compare with, each with its inputData
         var variables = new ArrayList<>(table.inputs());
         TableWriter.namedInputs(table).forEach((name, type) -> variables.add(new InputColumn(name, type)));
@@ -142,7 +144,7 @@ public final class DmnWriter {
         var id = identifier(model.name());
         var xml = new StringBuilder(XML_DECLARATION);
         xml.append("<definitions").append(attribute("xmlns", xmlNamespace(model))).append(idAndName("definitions_" + id, model.name()))
-           .append(attribute("namespace", model.namespace().isEmpty() ? OWN_NAMESPACE + id : model.namespace())).append(">\n");
+           .append(attribute(NAMESPACE_ATTRIBUTE, model.namespace().isEmpty() ? OWN_NAMESPACE + id : model.namespace())).append(">\n");
         var ids = new HashMap<String, String>();
         for (var imported : model.imports()) {
             imports(xml, imported, ids);
@@ -302,7 +304,7 @@ public final class DmnWriter {
         if (model.namespace().isEmpty()) {
             throw new InvalidDecisionTableException("The model imports model '%s', which has no namespace to import it by".formatted(model.name()));
         }
-        xml.append("  <import").append(attribute("name", imported.name())).append(attribute("namespace", model.namespace()))
+        xml.append("  <import").append(attribute("name", imported.name())).append(attribute(NAMESPACE_ATTRIBUTE, model.namespace()))
            .append(attribute("importType", NAMESPACE_15)).append("/>\n");
         var prefix = model.namespace() + "#";
         for (int i = 0; i < model.inputData().size(); i++) {
@@ -322,7 +324,7 @@ public final class DmnWriter {
     /** An input data of a model, at position {@code i}: its variable, of its type. */
     private static void inputData(StringBuilder xml, int i, String name, String typeRef) {
         xml.append("  <inputData").append(idAndName(INPUT_DATA + i, name)).append(">\n")
-           .append(VARIABLE).append(idAndName(INPUT_DATA + i + "_variable", name)).append(TypeWriter.optionalType(typeRef)).append("/>\n")
+           .append(VARIABLE).append(idAndName(INPUT_DATA + i + VARIABLE_ID, name)).append(TypeWriter.optionalType(typeRef)).append("/>\n")
            .append("  </inputData>\n");
     }
 
@@ -331,7 +333,7 @@ public final class DmnWriter {
             Map<String, String> ids, BoxedTypes boxedTypes) {
         var where = "Decision '" + decision.name() + "'";
         xml.append("  <decision").append(idAndName(DECISION + d, decision.name())).append(">\n")
-           .append(VARIABLE).append(idAndName(DECISION + d + "_variable", decision.name())).append(TypeWriter.optionalType(type)).append("/>\n");
+           .append(VARIABLE).append(idAndName(DECISION + d + VARIABLE_ID, decision.name())).append(TypeWriter.optionalType(type)).append("/>\n");
         // the required decisions, then the required inputs, then the required knowledge
         var requirements = decision.requirements();
         int information = decision.requiredDecisions().size() + decision.requiredInputs().size();
@@ -363,7 +365,7 @@ public final class DmnWriter {
             BoxedTypes types) {
         var where = "Business knowledge model '" + knowledgeModel.name() + "'";
         xml.append("  <businessKnowledgeModel").append(idAndName(KNOWLEDGE_MODEL + k, knowledgeModel.name())).append(">\n")
-           .append(VARIABLE).append(idAndName(KNOWLEDGE_MODEL + k + "_variable", knowledgeModel.name()))
+           .append(VARIABLE).append(idAndName(KNOWLEDGE_MODEL + k + VARIABLE_ID, knowledgeModel.name()))
            .append(types.attributeOf(knowledgeModel.logic().type())).append("/>\n");
         ExpressionWriter.functionDefinition(xml, "encapsulatedLogic", knowledgeModel.logic(), "", "    ", types);
         var required = knowledgeModel.requiredKnowledge();
@@ -378,7 +380,7 @@ public final class DmnWriter {
             BoxedTypes types) {
         var where = "Decision service '" + service.name() + "'";
         xml.append("  <decisionService").append(idAndName(DECISION_SERVICE + k, service.name())).append(">\n")
-           .append(VARIABLE).append(idAndName(DECISION_SERVICE + k + "_variable", service.name())).append(types.attributeOf(service.type()))
+           .append(VARIABLE).append(idAndName(DECISION_SERVICE + k + VARIABLE_ID, service.name())).append(types.attributeOf(service.type()))
            .append("/>\n");
         var kinds = List.of("outputDecision", "encapsulatedDecision", "inputDecision", "inputData");
         var lists = List.of(service.outputDecisions(), service.encapsulatedDecisions(), service.inputDecisions(), service.inputData());

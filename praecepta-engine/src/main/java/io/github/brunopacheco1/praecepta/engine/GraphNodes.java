@@ -63,6 +63,18 @@ final class GraphNodes {
 
     // ---- decision tables ---------------------------------------------------------------------------
 
+    /**
+     * What a decision table of a graph reads, and where.
+     *
+     * @param reads      its columns, the inputs its cells compare with, and the names its FEEL reads
+     * @param names      where each name it reads is, among the slots it is given (a name it cannot read is missing)
+     * @param properties its columns that read a property of a date, time or duration
+     * @param listed     the inputs its cells compare with whose values are lists, though the table reads single values
+     */
+    record Reading(TableReads reads, Map<String, Resolution> names, Map<String, GraphAnalysis.PropertyColumn> properties,
+            Set<String> listed) {
+    }
+
     /** A decision table, evaluated by a {@link PraeceptaEngine} whose inputs are the graph's slots. */
     static final class TableNode implements Node {
 
@@ -83,22 +95,22 @@ final class GraphNodes {
          * @throws InvalidDecisionTableException if the table cannot be built into an engine
          */
         TableNode(DecisionTable table, GraphAnalysis analysis, int d, FeelType declared, boolean log) {
-            this(table, analysis.tableReads[d], analysis.reads.get(d), analysis.propertyColumns.get(d), analysis.listedNamedInputs.get(d),
-                    analysis.bindings[d], declared, analysis.model.types(), log);
+            this(table, new Reading(analysis.tableReads[d], analysis.reads.get(d), analysis.propertyColumns.get(d),
+                    analysis.listedNamedInputs.get(d)), analysis.bindings[d], declared, analysis.model.types(), log);
         }
 
         /**
-         * @param reads      what the table reads: its columns, the inputs its cells compare with, and the names its FEEL reads
-         * @param names      where each name it reads is, among the slots it is given (a name it cannot read is missing)
-         * @param properties its columns that read a property of a date, time or duration
-         * @param listed     the inputs its cells compare with whose values are lists, though the table reads single values
+         * @param reading    what the table reads, and where
          * @param binding    how its value is bound to its declared type
          * @param types      the types the model defines, which its FEEL may name
          * @throws InvalidDecisionTableException if the table cannot be built into an engine
          */
-        TableNode(DecisionTable table, TableReads reads, Map<String, Resolution> names,
-                Map<String, GraphAnalysis.PropertyColumn> properties, Set<String> listed, GraphValues.Binding binding, FeelType declared,
-                Map<String, FeelType> types, boolean log) {
+        TableNode(DecisionTable table, Reading reading, GraphValues.Binding binding, FeelType declared, Map<String, FeelType> types,
+                boolean log) {
+            var reads = reading.reads();
+            var names = reading.names();
+            var properties = reading.properties();
+            var listed = reading.listed();
             listResult = !table.hitPolicy().isSingleHit() && table.aggregation() == null;
             this.binding = binding;
             this.declared = declared;
@@ -286,7 +298,7 @@ final class GraphNodes {
             keys = keyList.toArray(String[]::new);
             names = List.copyOf(reads.names());
             var declared = site.table().type();
-            node = new TableNode(table, reads, resolutions, Map.of(), Set.of(), GraphValues.Binding.AS_IS, declared, site.types(), log);
+            node = new TableNode(table, new Reading(reads, resolutions, Map.of(), Set.of()), GraphValues.Binding.AS_IS, declared, site.types(), log);
             type = declared instanceof FeelType.Any ? GraphTypes.tableType(table) : declared;
         }
 

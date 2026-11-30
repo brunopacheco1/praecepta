@@ -58,26 +58,58 @@ final class SmallDivision {
             // exact, in at most 19 digits: the quotient at the preferred scale
             return BigDecimal.valueOf(negative ? -whole : whole, (int) preferredScale);
         }
-        // the quotient's leading 35 significant digits, N = high * 10^18 + low, of which `fraction` are after the point
-        long high = whole / E18;
-        long low = whole % E18;
-        int count = whole == 0 ? 0 : digits(whole);
-        int fraction = 0;
-        boolean sticky = false;
-        while (count < WITH_GUARD) {
-            // the next nine digits: remainder < divisor < 10^9, so remainder * 10^9 fits
-            long scaled = remainder * E9;
-            long chunk = scaled / divisor;
-            remainder = scaled % divisor;
-            int take = Math.min(9, WITH_GUARD - count);
-            if (count == 0) {
-                // leading zeros after the point are not significant, and the first chunk is not zero, as the quotient is
-                // more than 10^-9: its at most 9 digits are all taken
-                count = digits(chunk);
-                low = chunk;
-                fraction += 9;
-                continue;
+        var quotient = new Digits(whole);
+        quotient.fill(remainder, divisor);
+        quotient.round();
+        long scale = quotient.fraction + preferredScale;
+        if (quotient.exact) {
+            scale = quotient.strip(scale, preferredScale);
+        }
+        return quotient.value(negative, (int) scale);
+    }
+
+    /**
+     * The quotient's leading significant digits, N = high * 10^18 + low, of which {@code fraction} are after the point:
+     * 35 as {@link #fill} gives them, 34 once {@link #round}ed. Never leaves {@link #divide}, so it is not allocated.
+     */
+    private static final class Digits {
+        private long high;
+        private long low;
+        private int count;
+        private int fraction;
+        /** Whether a digit past those kept is not zero. */
+        private boolean sticky;
+        /** Whether the quotient has no digit beyond the 34 kept, as {@link #round} finds. */
+        private boolean exact;
+
+        Digits(long whole) {
+            high = whole / E18;
+            low = whole % E18;
+            count = whole == 0 ? 0 : digits(whole);
+        }
+
+        /** Appends the fraction's digits, nine at a time, up to 35 significant ones. */
+        void fill(long remainder, long divisor) {
+            while (count < WITH_GUARD) {
+                // the next nine digits: remainder < divisor < 10^9, so remainder * 10^9 fits
+                long scaled = remainder * E9;
+                long chunk = scaled / divisor;
+                remainder = scaled % divisor;
+                if (count == 0) {
+                    // leading zeros after the point are not significant, and the first chunk is not zero, as the
+                    // quotient is more than 10^-9: its at most 9 digits are all taken
+                    count = digits(chunk);
+                    low = chunk;
+                    fraction += 9;
+                } else {
+                    append(chunk, Math.min(9, WITH_GUARD - count));
+                }
             }
+            sticky |= remainder != 0;
+        }
+
+        /** Appends the first {@code take} of a chunk's nine digits; the others only count as dropped digits. */
+        private void append(long chunk, int take) {
             long head = chunk / POWERS[9 - take];
             sticky |= chunk % POWERS[9 - take] != 0;
             // N * 10^take + head, with low split in two halves of nine digits so that nothing overflows
@@ -88,34 +120,45 @@ final class SmallDivision {
             count += take;
             fraction += take;
         }
-        sticky |= remainder != 0;
-        // round away the guard digit, ties to even
-        int guard = (int) (low % 10);
-        low = (high % 10) * (E18 / 10) + low / 10;
-        high /= 10;
-        fraction--;
-        if (guard > 5 || guard == 5 && (sticky || (low & 1) == 1)) {
-            low++;
-            if (low == E18) {
-                low = 0;
-                high++;
+
+        /** Rounds away the guard digit, ties to even. */
+        void round() {
+            int guard = (int) (low % 10);
+            dropDigit();
+            fraction--;
+            exact = guard == 0 && !sticky;
+            if (guard > 5 || guard == 5 && (sticky || (low & 1) == 1)) {
+                // N never becomes 10^34: a quotient of a divisor below 10^9 is at least 10^-9 of its size away from
+                // a power of ten, not within the 10^-34 rounding would carry over
+                low++;
+                if (low == E18) {
+                    low = 0;
+                    high++;
+                }
             }
-            // N never becomes 10^34: a quotient of a divisor below 10^9 is at least 10^-9 of its size away from a
-            // power of ten, not within the 10^-34 rounding would carry over
         }
-        // an exact quotient loses its trailing zeros, down to the preferred scale; a rounded one keeps its 34 digits
-        long scale = fraction + preferredScale;
-        boolean exact = guard == 0 && !sticky;
-        while (exact && scale > preferredScale && low % 10 == 0) {
+
+        /** Drops an exact quotient's trailing zeros, down to the preferred scale; gives the scale left. */
+        long strip(long scale, long preferredScale) {
+            while (scale > preferredScale && low % 10 == 0) {
+                dropDigit();
+                scale--;
+            }
+            return scale;
+        }
+
+        private void dropDigit() {
             low = (high % 10) * (E18 / 10) + low / 10;
             high /= 10;
-            scale--;
         }
-        if (high == 0) {
-            return BigDecimal.valueOf(negative ? -low : low, (int) scale);
+
+        BigDecimal value(boolean negative, int scale) {
+            if (high == 0) {
+                return BigDecimal.valueOf(negative ? -low : low, scale);
+            }
+            var unscaled = BigInteger.valueOf(negative ? -high : high).multiply(BIG_E18).add(BigInteger.valueOf(negative ? -low : low));
+            return new BigDecimal(unscaled, scale);
         }
-        var unscaled = BigInteger.valueOf(negative ? -high : high).multiply(BIG_E18).add(BigInteger.valueOf(negative ? -low : low));
-        return new BigDecimal(unscaled, (int) scale);
     }
 
     /** The number of digits of a positive long. */

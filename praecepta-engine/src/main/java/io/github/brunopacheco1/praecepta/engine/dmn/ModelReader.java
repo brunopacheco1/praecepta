@@ -50,6 +50,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
  */
 final class ModelReader {
 
+    private static final String NAMESPACE = "namespace";
     private static final String KNOWLEDGE_MODEL = "businessKnowledgeModel";
     private static final String DECISION_SERVICE = "decisionService";
 
@@ -84,7 +85,7 @@ final class ModelReader {
             var imports = children(root, "import");
             if (!imports.isEmpty() && resolver == null) {
                 throw new UnsupportedFeatureException(("DMN model imports '%s', which Praecepta reads only with the models it imports "
-                        + "(DmnReader.readModel(dmn, imports))").formatted(nameOr(imports.getFirst(), "namespace")));
+                        + "(DmnReader.readModel(dmn, imports))").formatted(nameOr(imports.getFirst(), NAMESPACE)));
             }
             var namespace = namespaceOf(root);
             var imported = new ArrayList<DecisionModel.Import>();
@@ -94,7 +95,7 @@ final class ModelReader {
             try {
                 for (var element : imports) {
                     var name = element.getAttribute("name").strip();
-                    var importedNamespace = element.getAttribute("namespace").strip();
+                    var importedNamespace = element.getAttribute(NAMESPACE).strip();
                     checkImportsDmn(element);
                     var model = model(importedNamespace, element.getAttribute("locationURI").strip());
                     imported.add(new DecisionModel.Import(name, model.model()));
@@ -113,7 +114,7 @@ final class ModelReader {
             if (!importType.contains("/DMN/") || !importType.endsWith("/MODEL/")) {
                 throw new UnsupportedFeatureException(
                         "DMN model imports '%s' of type '%s', which Praecepta does not read: it imports DMN models"
-                                .formatted(nameOr(element, "namespace"), importType));
+                                .formatted(nameOr(element, NAMESPACE), importType));
             }
         }
 
@@ -147,6 +148,44 @@ final class ModelReader {
             read.put(namespace, model);
             return model;
         }
+
+        /** One model, its imports read already. */
+        private static ReadModel readOne(Element root, References references, Map<String, ItemDefinitions> importedTypes,
+                List<DecisionModel.Import> imported) {
+            var types = new ItemDefinitions(root);
+            types.importTypes(importedTypes);
+            for (var kind : List.of(INPUT_DATA, DECISION, KNOWLEDGE_MODEL, DECISION_SERVICE)) {
+                children(root, kind).forEach(element -> references.elements.putIfAbsent(element.getAttribute("id"), element));
+            }
+            var model = new ModelTypes();
+            var inputData = inputData(root, types, model);
+            for (var decision : children(root, DECISION)) {
+                var name = nameOr(decision, "id");
+                model.declare(name, types.declaredTableType(decision, TableReader.decisionWhere(name)));
+            }
+            var decisions = new ArrayList<DecisionModel.Decision>();
+            for (var decision : children(root, DECISION)) {
+                decisions.add(decision(decision, types, model, references));
+            }
+            var knowledgeModels = new ArrayList<DecisionModel.BusinessKnowledgeModel>();
+            for (var knowledgeModel : children(root, KNOWLEDGE_MODEL)) {
+                knowledgeModels.add(knowledgeModel(knowledgeModel, types, model, references));
+            }
+            var logic = checkedLogic(decisions, knowledgeModels);
+            try {
+                var services = new ArrayList<DecisionModel.DecisionService>();
+                for (var service : children(root, DECISION_SERVICE)) {
+                    services.add(decisionService(service, types, references));
+                }
+                var names = new HashMap<String, String>();
+                references.elements.forEach((id, element) -> names.put(id, nameOr(element, "id")));
+                var decisionModel = new DecisionModel(root.getAttribute("name"), inputData, decisions, knowledgeModels, services,
+                        namedTypes(types, logic), references.namespace, imported);
+                return new ReadModel(decisionModel, names, types);
+            } catch (IllegalArgumentException e) {
+                throw new InvalidDecisionTableException("DMN model: " + e.getMessage());
+            }
+        }
     }
 
     /** The names an import gives the elements of an imported model: by id, then qualified by the import's name. */
@@ -164,44 +203,6 @@ final class ModelReader {
 
         References(String namespace) {
             this.namespace = namespace;
-        }
-    }
-
-    /** One model, its imports read already. */
-    private static ReadModel readOne(Element root, References references, Map<String, ItemDefinitions> importedTypes,
-            List<DecisionModel.Import> imported) {
-        var types = new ItemDefinitions(root);
-        types.importTypes(importedTypes);
-        for (var kind : List.of(INPUT_DATA, DECISION, KNOWLEDGE_MODEL, DECISION_SERVICE)) {
-            children(root, kind).forEach(element -> references.elements.putIfAbsent(element.getAttribute("id"), element));
-        }
-        var model = new ModelTypes();
-        var inputData = inputData(root, types, model);
-        for (var decision : children(root, DECISION)) {
-            var name = nameOr(decision, "id");
-            model.declare(name, types.declaredTableType(decision, TableReader.decisionWhere(name)));
-        }
-        var decisions = new ArrayList<DecisionModel.Decision>();
-        for (var decision : children(root, DECISION)) {
-            decisions.add(decision(decision, types, model, references));
-        }
-        var knowledgeModels = new ArrayList<DecisionModel.BusinessKnowledgeModel>();
-        for (var knowledgeModel : children(root, KNOWLEDGE_MODEL)) {
-            knowledgeModels.add(knowledgeModel(knowledgeModel, types, model, references));
-        }
-        var logic = checkedLogic(decisions, knowledgeModels);
-        try {
-            var services = new ArrayList<DecisionModel.DecisionService>();
-            for (var service : children(root, DECISION_SERVICE)) {
-                services.add(decisionService(service, types, references));
-            }
-            var names = new HashMap<String, String>();
-            references.elements.forEach((id, element) -> names.put(id, nameOr(element, "id")));
-            var decisionModel = new DecisionModel(root.getAttribute("name"), inputData, decisions, knowledgeModels, services,
-                    namedTypes(types, logic), references.namespace, imported);
-            return new ReadModel(decisionModel, names, types);
-        } catch (IllegalArgumentException e) {
-            throw new InvalidDecisionTableException("DMN model: " + e.getMessage());
         }
     }
 
@@ -316,7 +317,10 @@ final class ModelReader {
         }
         var names = imported.getFirst();
         var name = names.byId().get(id);
-        return names.name().isEmpty() || name == null ? (name == null ? id : name) : names.name() + "." + name;
+        if (name == null) {
+            return id;
+        }
+        return names.name().isEmpty() ? name : names.name() + "." + name;
     }
 
     /** The name of an input data or a decision of a model, or its id if it has none; one with neither is rejected. */

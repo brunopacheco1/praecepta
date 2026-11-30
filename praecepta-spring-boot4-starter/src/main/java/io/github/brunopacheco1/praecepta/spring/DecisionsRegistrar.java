@@ -213,7 +213,7 @@ final class DecisionsRegistrar implements ImportBeanDefinitionRegistrar {
      * {@code classpath*:}, as does a pattern without a prefix, and other prefixes are rejected.
      */
     static List<TableSource> find(TableLocations.Location location, ResourcePatternResolver resolver) throws IOException {
-        var resolvable = (location.classpath() ? ResourcePatternResolver.CLASSPATH_ALL_URL_PREFIX : "file:") + location.pattern();
+        var resolvable = (location.classpath() ? ResourceLoader.CLASSPATH_ALL_URL_PREFIX : "file:") + location.pattern();
         var found = new ArrayList<TableSource>();
         for (var resource : resolver.getResources(resolvable)) {
             if (resource.isReadable()) {
