@@ -46,7 +46,11 @@ final class FeelNumbers {
 
     /** {@code a / b}, or null if {@code b} is zero. */
     static BigDecimal divide(BigDecimal a, BigDecimal b) {
-        return b.signum() == 0 ? null : inRange(a.divide(b, PRECISION));
+        if (b.signum() == 0) {
+            return null;
+        }
+        var quotient = SmallDivision.divide(a, b);
+        return inRange(quotient != null ? quotient : a.divide(b, PRECISION));
     }
 
     static BigDecimal negate(BigDecimal a) {

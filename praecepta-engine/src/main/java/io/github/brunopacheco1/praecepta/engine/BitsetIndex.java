@@ -189,7 +189,8 @@ final class BitsetIndex {
         return (mask[bit >>> 6] & (1L << bit)) != 0;
     }
 
-    static void or(long[] target, long[] other) {
+    /** Sets in {@code target} the bits set in {@code other}: both dense; {@link Masks#or} takes a mask of either form. */
+    static void orDense(long[] target, long[] other) {
         for (int w = 0; w < target.length; w++) {
             target[w] |= other[w];
         }
@@ -208,8 +209,11 @@ final class BitsetIndex {
         }
     }
 
-    /** Whether every bit set in {@code mask} is also set in {@code of}. */
-    static boolean isSubset(long[] mask, long[] of) {
+    /**
+     * Whether every bit set in {@code mask} is also set in {@code of}: both dense; {@link Masks#isSubset} takes a mask of
+     * either form.
+     */
+    static boolean isDenseSubset(long[] mask, long[] of) {
         for (int w = 0; w < mask.length; w++) {
             if ((mask[w] & ~of[w]) != 0) {
                 return false;

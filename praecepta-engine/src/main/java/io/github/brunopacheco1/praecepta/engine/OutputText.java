@@ -6,7 +6,6 @@
 package io.github.brunopacheco1.praecepta.engine;
 
 import java.math.BigDecimal;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +29,8 @@ final class OutputText {
 
     /** The deepest lists and contexts an output's text writes out; deeper ones are written {@code [...]} or <code>{...}</code>. */
     private static final int MAX_TEXT_DEPTH = 64;
+    /** The column types, once: {@code values()} copies its array on every call. */
+    private static final ColumnType[] COLUMN_TYPES = ColumnType.values();
     /**
      * The most characters an output's text writes of a list or a context; the rest is written {@code ...}. A value may
      * hold one list many times over ({@code {a: [1, 1], b: [a, a], c: [b, b]}.c}), which its text writes out each time,
@@ -108,7 +109,12 @@ final class OutputText {
 
     /** Whether a value is one of a simple type, which {@link FeelLiterals#literal} writes. */
     private static boolean isSimpleValue(Object value) {
-        return Arrays.stream(ColumnType.values()).anyMatch(type -> GraphValues.isValueOf(value, type));
+        for (var type : COLUMN_TYPES) {
+            if (GraphValues.isValueOf(value, type)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A number as a computed output is written: without trailing zeros or an exponent, and 0 as {@code 0}. */

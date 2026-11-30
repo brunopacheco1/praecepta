@@ -84,14 +84,17 @@ final class Env implements FeelValues.Budget {
      * it, counts against the one that embeds it, so that a business knowledge model whose table invokes it again stops
      * at the limits rather than overflow the thread's stack.
      */
-    private static final class Budget {
+    private static class Budget {
         private int steps;
         private int nesting;
         private long characters;
     }
 
-    /** What every scope of one evaluation shares: where its errors go, and the budget it counts against. */
-    private static final class Shared {
+    /**
+     * What every scope of one evaluation shares: where its errors go, and the budget it counts against: its own, as it
+     * is a budget too, unless an embedded expression started it (#157: one object fewer per evaluation).
+     */
+    private static final class Shared extends Budget {
         private final Consumer<String> errors;
         private final Budget budget;
         /** The nesting this evaluation started with, given back when it finishes. */
@@ -101,7 +104,7 @@ final class Env implements FeelValues.Budget {
 
         Shared(Consumer<String> errors, Budget budget) {
             this.errors = errors;
-            this.budget = budget == null ? new Budget() : budget;
+            this.budget = budget == null ? this : budget;
         }
     }
 

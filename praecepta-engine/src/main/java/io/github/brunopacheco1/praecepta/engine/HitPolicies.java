@@ -91,14 +91,15 @@ final class HitPolicies {
     static long[][] sameOutputMasks(List<Praeceptum> rules, int[] bitToRule, int words, Masks.Form form,
             Set<String> numericOutputs) {
         var maskByOutput = new HashMap<PraeceptaOutput, long[]>();
+        var outputs = new PraeceptaOutput[bitToRule.length];
         for (int bit = 0; bit < bitToRule.length; bit++) {
-            var output = OutputText.comparable(rules.get(bitToRule[bit]).output(), numericOutputs);
-            BitsetIndex.set(maskByOutput.computeIfAbsent(output, any -> new long[words]), bit);
+            outputs[bit] = OutputText.comparable(rules.get(bitToRule[bit]).output(), numericOutputs);
+            BitsetIndex.set(maskByOutput.computeIfAbsent(outputs[bit], any -> new long[words]), bit);
         }
         maskByOutput.replaceAll((output, mask) -> Masks.compact(mask, form));
         var masks = new long[bitToRule.length][];
         for (int bit = 0; bit < bitToRule.length; bit++) {
-            masks[bit] = maskByOutput.get(OutputText.comparable(rules.get(bitToRule[bit]).output(), numericOutputs));
+            masks[bit] = maskByOutput.get(outputs[bit]);
         }
         return masks;
     }

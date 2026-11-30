@@ -35,6 +35,9 @@ today.
   without installing anything.
 - Praecepta for Kotlin: a null-safe API through [JSpecify](https://jspecify.dev) ([#104](https://github.com/brunopacheco1/praecepta/issues/104)), Kotlin
   code from the build plugins ([#105](https://github.com/brunopacheco1/praecepta/issues/105)) and a Kotlin DSL ([#106](https://github.com/brunopacheco1/praecepta/issues/106)).
+- Website guides for the Maven plugin, Spring Boot, Micronaut and Quarkus, as the Gradle plugin has
+  ([#206](https://github.com/brunopacheco1/praecepta/issues/206)): what each supports, its versions, settings, beans,
+  endpoints and native images.
 
 ## 1.0
 1.0 is released only once Praecepta has been tested with a real use case ([#162](https://github.com/brunopacheco1/praecepta/issues/162)): real tables or

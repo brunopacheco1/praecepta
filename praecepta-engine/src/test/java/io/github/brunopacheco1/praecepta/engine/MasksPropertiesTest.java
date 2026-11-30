@@ -88,7 +88,7 @@ class MasksPropertiesTest {
         Assertions.assertThat(actual).isEqualTo(expected);
 
         expected = p.a().clone();
-        BitsetIndex.or(expected, p.b());
+        BitsetIndex.orDense(expected, p.b());
         actual = p.a().clone();
         Masks.or(actual, stored);
         Assertions.assertThat(actual).isEqualTo(expected);
@@ -101,7 +101,7 @@ class MasksPropertiesTest {
             BitsetIndex.and(mask, p.b());
         }
         var stored = Masks.compact(p.b().clone(), form);
-        Assertions.assertThat(Masks.isSubset(mask, stored)).isEqualTo(BitsetIndex.isSubset(mask, p.b()));
+        Assertions.assertThat(Masks.isSubset(mask, stored)).isEqualTo(BitsetIndex.isDenseSubset(mask, p.b()));
     }
 
     @Property(tries = TRIES)

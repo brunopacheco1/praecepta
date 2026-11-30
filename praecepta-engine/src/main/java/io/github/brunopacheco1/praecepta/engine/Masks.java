@@ -153,7 +153,7 @@ final class Masks {
     /** {@code target |= mask}: {@code target} is dense, {@code mask} in either form, of the same table. */
     static void or(long[] target, long[] mask) {
         if (!isSparse(mask, target.length)) {
-            BitsetIndex.or(target, mask);
+            BitsetIndex.orDense(target, mask);
             return;
         }
         for (int i = 0; i < mask.length; i += 2) {
@@ -167,7 +167,7 @@ final class Masks {
      */
     static boolean isSubset(long[] mask, long[] of) {
         if (!isSparse(of, mask.length)) {
-            return BitsetIndex.isSubset(mask, of);
+            return BitsetIndex.isDenseSubset(mask, of);
         }
         int i = 0; // the first pair of {@code of} at or after word w
         for (int w = 0; w < mask.length; w++) {
