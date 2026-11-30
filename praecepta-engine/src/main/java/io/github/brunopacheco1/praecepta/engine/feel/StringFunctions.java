@@ -100,7 +100,10 @@ final class StringFunctions {
         int start = Arguments.whole(arguments.get(1), "start position");
         var points = text.codePoints().toArray();
         int from = start > 0 ? start - 1 : points.length + start;
-        if (start == 0 || from < 0 || from > points.length) {
+        if (points.length == 0) {
+            throw invalid("takes no start position in the empty string, not " + start);
+        }
+        if (start == 0 || from < 0 || from >= points.length) {
             throw invalid("takes a start position from 1 to %d, or -1 to -%d, not %d".formatted(points.length, points.length, start));
         }
         int to = points.length;

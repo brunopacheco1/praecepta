@@ -624,4 +624,69 @@ class BuiltInFunctionsTest {
         assertThat(value(expression)).isNull();
         assertThat(errors(expression)).anyMatch(error -> error.startsWith("the strings + makes would hold more than"));
     }
+
+    // ---- string functions at their edges (#150, survivors of StringFunctions) ---------------------------------
+
+    /** The error of an expression whose value is null because a function refused its arguments. */
+    private static void assertRefused(String expression, String error) {
+        assertThat(value(expression)).as(expression).isNull();
+        assertThat(errors(expression)).as(expression).singleElement().asString().contains(error);
+    }
+
+    @Test
+    void substring_takes_start_positions_within_the_string_either_way_and_lengths_of_zero_or_more() {
+        assertFeel("substring(\"abc\", 3)", "\"c\"");
+        assertFeel("substring(\"abc\", -3)", "\"abc\"");
+        assertFeel("substring(\"abc\", 3, 1)", "\"c\"");
+        assertFeel("substring(\"abc\", 2, 0)", "\"\"");
+        assertFeel("substring(\"abc\", 1, 5)", "\"abc\"");
+        assertRefused("substring(\"abc\", 4)", "takes a start position from 1 to 3, or -1 to -3, not 4");
+        assertRefused("substring(\"abc\", -4)", "takes a start position from 1 to 3, or -1 to -3, not -4");
+        assertRefused("substring(\"abc\", 0)", "not 0");
+        assertRefused("substring(\"abc\", 1, -1)", "takes a length of 0 or more, not -1");
+        assertRefused("substring(\"\", 1)", "takes no start position in the empty string, not 1");
+    }
+
+    @Test
+    void replace_takes_a_literal_pattern_with_q_and_xpaths_replacements_otherwise() {
+        assertFeel("replace(\"a.c\", \".\", \"x\", \"q\")", "\"axc\"");
+        assertFeel("replace(\"a$c\", \"$\", \"x\", \"q\")", "\"axc\"");
+        assertFeel("replace(\"abc\", \"(b)\", \"$1$1\")", "\"abbc\"");
+        assertFeel("replace(\"abc\", \"b\", \"\\\\$\")", "\"a$c\"");
+        assertRefused("replace(\"abc\", \"x*\", \"y\")", "takes a pattern that does not match the empty string, not \"x*\"");
+        assertRefused("replace(\"abc\", \"b\", \"$\")", "takes a replacement whose \\ escapes a \\ or a $, and whose $ is followed by a digit");
+        assertRefused("replace(\"abc\", \"b\", \"\\\\x\")", "takes a replacement whose \\ escapes");
+    }
+
+    @Test
+    void the_flags_of_a_regular_expression_are_xpaths() {
+        assertFeel("matches(\"ABC\", \"b\", \"i\")", "true");
+        assertFeel("matches(\"ABC\", \"b\")", "false");
+        assertFeel("matches(\"a\\nb\", \"a.b\", \"s\")", "true");
+        assertFeel("matches(\"a\\nb\", \"a.b\")", "false");
+        assertFeel("matches(\"a\\nb\", \"^b$\", \"m\")", "true");
+        assertFeel("matches(\"a\\nb\", \"^b$\")", "false");
+        // x: whitespace is left out of the expression, but not out of a character class
+        assertFeel("matches(\"abc\", \"a b c\", \"x\")", "true");
+        assertFeel("matches(\"a b\", \"a[ ]b\", \"x\")", "true");
+        assertFeel("matches(\"ab\", \"a[ ]b\", \"x\")", "false");
+        assertRefused("matches(\"abc\", \"b\", \"z\")", "takes flags of s, m, i, x and q, not \"z\"");
+    }
+
+    @Test
+    void a_back_reference_must_refer_to_a_group_outside_a_character_class() {
+        assertFeel("matches(\"aa\", \"(a)\\\\1\")", "true");
+        assertFeel("matches(\"ab\", \"(a)\\\\1\")", "false");
+        assertFeel("matches(\"a]\", \"[a]]\")", "true");
+        assertRefused("matches(\"aa\", \"(a)\\\\2\")", "takes a regular expression, not \"(a)\\2\": \\2 refers to no group");
+        assertRefused("matches(\"a1\", \"[\\\\1]\")", "takes a regular expression, not \"[\\1]\"");
+        assertRefused("matches(\"a\", \"(\")", "takes a regular expression, not \"(\": Unclosed group");
+    }
+
+    @Test
+    void string_join_leaves_out_null_elements() {
+        assertFeel("string join([\"a\", null, \"b\"], \"-\")", "\"a-b\"");
+        assertFeel("string join([\"a\", \"b\"])", "\"ab\"");
+        assertFeel("string join([], \"-\")", "\"\"");
+    }
 }
