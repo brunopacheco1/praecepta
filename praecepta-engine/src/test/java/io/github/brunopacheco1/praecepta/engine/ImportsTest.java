@@ -166,4 +166,28 @@ class ImportsTest {
     private static InputStream stream(String xml) {
         return new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8));
     }
+
+    /** A requirement of an element the imported model does not have keeps the id it refers to, which nothing names. */
+    @Test
+    void a_requirement_of_an_element_an_imported_model_does_not_have_keeps_its_id() {
+        var people = """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="p" name="People" namespace="https://example.com/p">
+                  <decision id="adult" name="Adult"><literalExpression><text>true</text></literalExpression></decision>
+                </definitions>""";
+        var main = """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="m" name="Main" namespace="https://example.com/m">
+                  <import name="people" namespace="https://example.com/p" locationURI="people.dmn"
+                          importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
+                  <decision id="d" name="D">
+                    <informationRequirement><requiredDecision href="https://example.com/p#nowhere"/></informationRequirement>
+                    <literalExpression><text>1</text></literalExpression>
+                  </decision>
+                </definitions>""";
+        DmnReader.ImportResolver resolver = (namespace, location) -> new ByteArrayInputStream(
+                people.getBytes(StandardCharsets.UTF_8));
+
+        var model = DmnReader.readModel(new ByteArrayInputStream(main.getBytes(StandardCharsets.UTF_8)), resolver);
+
+        assertThat(model.decision("D").orElseThrow().requiredDecisions()).containsExactly("nowhere");
+    }
 }

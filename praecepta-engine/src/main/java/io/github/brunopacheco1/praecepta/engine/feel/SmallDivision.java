@@ -152,6 +152,15 @@ final class SmallDivision {
             high /= 10;
         }
 
+        /** The number of digits of a positive long. */
+        private static int digits(long value) {
+            int digits = 1;
+            while (digits < POWERS.length && value >= POWERS[digits]) {
+                digits++;
+            }
+            return digits;
+        }
+
         BigDecimal value(boolean negative, int scale) {
             if (high == 0) {
                 return BigDecimal.valueOf(negative ? -low : low, scale);
@@ -159,14 +168,5 @@ final class SmallDivision {
             var unscaled = BigInteger.valueOf(negative ? -high : high).multiply(BIG_E18).add(BigInteger.valueOf(negative ? -low : low));
             return new BigDecimal(unscaled, scale);
         }
-    }
-
-    /** The number of digits of a positive long. */
-    private static int digits(long value) {
-        int digits = 1;
-        while (digits < POWERS.length && value >= POWERS[digits]) {
-            digits++;
-        }
-        return digits;
     }
 }

@@ -718,7 +718,7 @@ public final class DecisionGraph {
      * @param declaredResult the type its variable declares for its value, to which the value is bound; any type for none
      * @param blocked        why it cannot be evaluated, or null if it can
      */
-    private record Service(String name, int[] parameters, List<DecisionLogic.Parameter> declared, int[] decisions, int[] outputs,
+    record Service(String name, int[] parameters, List<DecisionLogic.Parameter> declared, int[] decisions, int[] outputs,
             FeelType result, FeelType declaredResult, String blocked) {
 
         @Override

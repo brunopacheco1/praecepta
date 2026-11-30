@@ -148,43 +148,43 @@ final class ModelReader {
             read.put(namespace, model);
             return model;
         }
+    }
 
-        /** One model, its imports read already. */
-        private static ReadModel readOne(Element root, References references, Map<String, ItemDefinitions> importedTypes,
-                List<DecisionModel.Import> imported) {
-            var types = new ItemDefinitions(root);
-            types.importTypes(importedTypes);
-            for (var kind : List.of(INPUT_DATA, DECISION, KNOWLEDGE_MODEL, DECISION_SERVICE)) {
-                children(root, kind).forEach(element -> references.elements.putIfAbsent(element.getAttribute("id"), element));
+    /** One model, its imports read already; package-private, not private, as it is no part of {@code Imports}' reading. */
+    static ReadModel readOne(Element root, References references, Map<String, ItemDefinitions> importedTypes,
+            List<DecisionModel.Import> imported) {
+        var types = new ItemDefinitions(root);
+        types.importTypes(importedTypes);
+        for (var kind : List.of(INPUT_DATA, DECISION, KNOWLEDGE_MODEL, DECISION_SERVICE)) {
+            children(root, kind).forEach(element -> references.elements.putIfAbsent(element.getAttribute("id"), element));
+        }
+        var model = new ModelTypes();
+        var inputData = inputData(root, types, model);
+        for (var decision : children(root, DECISION)) {
+            var name = nameOr(decision, "id");
+            model.declare(name, types.declaredTableType(decision, TableReader.decisionWhere(name)));
+        }
+        var decisions = new ArrayList<DecisionModel.Decision>();
+        for (var decision : children(root, DECISION)) {
+            decisions.add(decision(decision, types, model, references));
+        }
+        var knowledgeModels = new ArrayList<DecisionModel.BusinessKnowledgeModel>();
+        for (var knowledgeModel : children(root, KNOWLEDGE_MODEL)) {
+            knowledgeModels.add(knowledgeModel(knowledgeModel, types, model, references));
+        }
+        var logic = checkedLogic(decisions, knowledgeModels);
+        try {
+            var services = new ArrayList<DecisionModel.DecisionService>();
+            for (var service : children(root, DECISION_SERVICE)) {
+                services.add(decisionService(service, types, references));
             }
-            var model = new ModelTypes();
-            var inputData = inputData(root, types, model);
-            for (var decision : children(root, DECISION)) {
-                var name = nameOr(decision, "id");
-                model.declare(name, types.declaredTableType(decision, TableReader.decisionWhere(name)));
-            }
-            var decisions = new ArrayList<DecisionModel.Decision>();
-            for (var decision : children(root, DECISION)) {
-                decisions.add(decision(decision, types, model, references));
-            }
-            var knowledgeModels = new ArrayList<DecisionModel.BusinessKnowledgeModel>();
-            for (var knowledgeModel : children(root, KNOWLEDGE_MODEL)) {
-                knowledgeModels.add(knowledgeModel(knowledgeModel, types, model, references));
-            }
-            var logic = checkedLogic(decisions, knowledgeModels);
-            try {
-                var services = new ArrayList<DecisionModel.DecisionService>();
-                for (var service : children(root, DECISION_SERVICE)) {
-                    services.add(decisionService(service, types, references));
-                }
-                var names = new HashMap<String, String>();
-                references.elements.forEach((id, element) -> names.put(id, nameOr(element, "id")));
-                var decisionModel = new DecisionModel(root.getAttribute("name"), inputData, decisions, knowledgeModels, services,
-                        namedTypes(types, logic), references.namespace, imported);
-                return new ReadModel(decisionModel, names, types);
-            } catch (IllegalArgumentException e) {
-                throw new InvalidDecisionTableException("DMN model: " + e.getMessage());
-            }
+            var names = new HashMap<String, String>();
+            references.elements.forEach((id, element) -> names.put(id, nameOr(element, "id")));
+            var decisionModel = new DecisionModel(root.getAttribute("name"), inputData, decisions, knowledgeModels, services,
+                    namedTypes(types, logic), references.namespace, imported);
+            return new ReadModel(decisionModel, names, types);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidDecisionTableException("DMN model: " + e.getMessage());
         }
     }
 

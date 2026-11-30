@@ -100,6 +100,7 @@ class ComputedOutputsTest {
         same.put("total", SCALED);
         same.put("rate", null);
         assertThat(values).as("equal to a map of the same entries, null included").isEqualTo(same);
+        assertThat(values).as("and so hashed").hasSameHashCodeAs(same);
         assertThatThrownBy(() -> values.put("rate", SCALED)).isInstanceOf(UnsupportedOperationException.class);
     }
 }
