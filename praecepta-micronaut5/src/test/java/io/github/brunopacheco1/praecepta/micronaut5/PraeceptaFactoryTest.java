@@ -152,6 +152,36 @@ class PraeceptaFactoryTest {
         }
     }
 
+    /**
+     * The typed decisions the build plugins compiled (listed in this module's test {@code META-INF/services}, as the
+     * plugins list theirs) are singletons of their full generic types, as is a table's engine, named after their
+     * decisions as the map engines are (#191).
+     */
+    @Test
+    void the_typed_decisions_the_build_plugins_compiled_are_beans_of_their_types_named_after_them() {
+        try (var context = ApplicationContext.run(Map.of("praecepta-test.generated", true))) {
+            var pricing = context.getBean(GeneratedPricing.class);
+            Assertions.assertThat(pricing.zone()).isSameAs(ZoneDecisions.ZONE);
+            Assertions.assertThat(pricing.zone().evaluate(new ZoneDecisions.Order("PT"))).contains(new ZoneDecisions.Zone("EU"));
+            Assertions.assertThat(pricing.zoneEngine()).isSameAs(ZoneDecisions.ENGINE);
+            Assertions.assertThat(pricing.limit()).isSameAs(ZoneDecisions.LIMIT);
+            Assertions.assertThat(pricing.namedLimit()).isSameAs(ZoneDecisions.LIMIT);
+            // the map engines are as they were
+            Assertions.assertThat(context.getBeansOfType(PraeceptaFactory.ENGINE)).hasSize(3);
+        }
+    }
+
+    /** A typed engine the application declares is injected by its type beside the map engines, none of which matches it (#191). */
+    @Test
+    void a_typed_engine_the_application_declares_is_injected_by_its_type_beside_the_map_engines() {
+        try (var context = ApplicationContext.run(Map.of("praecepta-test.typed", true))) {
+            var pricing = context.getBean(TypedPricing.class);
+            Assertions.assertThat(pricing.zone()).isSameAs(TypedPricing.ZONE);
+            Assertions.assertThat(pricing.zone().evaluate("PT")).contains("EU");
+            Assertions.assertThat(pricing.discount().evaluate(Map.of("country", "PT", "customer.age", "30", "since", "2019-01-01"))).hasSize(2);
+        }
+    }
+
     @Test
     void application_beans_inject_the_engines_by_name() {
         try (var context = ApplicationContext.run(Map.of("praecepta-test.pricing", true))) {

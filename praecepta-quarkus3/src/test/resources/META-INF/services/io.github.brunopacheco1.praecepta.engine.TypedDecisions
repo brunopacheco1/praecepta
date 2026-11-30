@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: Bruno Pacheco
+#
+# SPDX-License-Identifier: Apache-2.0
+# typed decisions as a build plugin lists them (#191)
+io.github.brunopacheco1.praecepta.quarkus.ZoneDecisions

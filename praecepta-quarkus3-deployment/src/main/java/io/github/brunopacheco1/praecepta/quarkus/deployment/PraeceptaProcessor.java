@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
+import io.github.brunopacheco1.praecepta.engine.TypedDecision;
+import io.github.brunopacheco1.praecepta.engine.TypedDecisions;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.github.brunopacheco1.praecepta.integration.DecisionsException;
 import io.github.brunopacheco1.praecepta.integration.DecisionsLoader;
@@ -30,6 +32,8 @@ import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.GeneratedResourceBuildItem;
 import io.quarkus.deployment.builditem.HotDeploymentWatchedFileBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
+import io.quarkus.deployment.builditem.nativeimage.NativeImageResourcePatternsBuildItem;
+import io.quarkus.deployment.builditem.nativeimage.ServiceProviderBuildItem;
 import io.quarkus.deployment.pkg.builditem.CurateOutcomeBuildItem;
 import io.quarkus.paths.PathTree;
 import io.smallrye.common.annotation.Identifier;
@@ -163,6 +167,34 @@ public class PraeceptaProcessor {
                     .unremovable()
                     .supplier(recorder.engine(decisions, name))
                     .done());
+        }
+    }
+
+    /**
+     * The typed decisions the build plugins compiled, listed in {@code META-INF/services} ({@link TypedDecisions}),
+     * found with the application's class loader while it is built: each a bean of its generic type, and a decision
+     * table's typed engine too, qualified by the decision's name (#191). Their values are loaded again at static init,
+     * as the map engines are; for a native image, the services file and the DMN resources the generated classes read
+     * are included.
+     */
+    @BuildStep
+    @Record(ExecutionTime.STATIC_INIT)
+    void typedBeans(PraeceptaRecorder recorder, BuildProducer<SyntheticBeanBuildItem> beans, BuildProducer<ServiceProviderBuildItem> providers,
+            BuildProducer<NativeImageResourcePatternsBuildItem> resources) {
+        var typed = TypedDecisions.load(Thread.currentThread().getContextClassLoader());
+        if (typed.isEmpty()) {
+            return;
+        }
+        providers.produce(ServiceProviderBuildItem.allProvidersFromClassPath(TypedDecisions.class.getName()));
+        resources.produce(NativeImageResourcePatternsBuildItem.builder().includeGlobs(TypedBeans.resourceGlobs(typed)).build());
+        var values = recorder.typedDecisions();
+        for (var decision : typed) {
+            var name = decision.name();
+            beans.produce(TypedBeans.bean(TypedDecision.class, decision.type(), name).supplier(recorder.typedDecision(values, name)).done());
+            if (decision.engineType().isPresent()) {
+                beans.produce(TypedBeans.bean(PraeceptaEngine.class, decision.engineType().get(), name)
+                        .supplier(recorder.typedEngine(values, name)).done());
+            }
         }
     }
 

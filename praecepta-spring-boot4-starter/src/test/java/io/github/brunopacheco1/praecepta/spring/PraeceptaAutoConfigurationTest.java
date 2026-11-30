@@ -7,6 +7,7 @@ package io.github.brunopacheco1.praecepta.spring;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
@@ -14,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
@@ -40,6 +42,11 @@ import org.springframework.core.io.ClassPathResource;
 import com.jayway.jsonpath.JsonPath;
 
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
+import io.github.brunopacheco1.praecepta.engine.TypedDecision;
+import io.github.brunopacheco1.praecepta.engine.beans.HitPolicy;
+import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaInput;
+import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
+import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.github.brunopacheco1.praecepta.integration.DecisionsException;
 import io.github.brunopacheco1.praecepta.integration.TableLocations;
@@ -80,6 +87,47 @@ class PraeceptaAutoConfigurationTest {
             Assertions.assertThat(pricing.carrier().evaluate(Map.of("weight", "30"))).containsExactly(Map.of("Carrier", "freight"));
             // an engine of other types matches none of them
             Assertions.assertThat(pricing.typed().getIfAvailable()).isNull();
+        });
+    }
+
+    /**
+     * An engine of other types that the application declares, such as a build plugin's typed engine
+     * ({@code Discount.engine()}), is injected by its type beside the map engines, none of which matches it
+     * (docs/INTEGRATIONS.md, "Typed decisions in a framework application", #191).
+     */
+    @Test
+    void a_typed_engine_the_application_declares_is_injected_by_its_type_beside_the_map_engines() {
+        runner.withUserConfiguration(TypedPricingConfiguration.class).run(context -> {
+            Assertions.assertThat(context).hasNotFailed();
+            var pricing = context.getBean(TypedPricing.class);
+            Assertions.assertThat(pricing.zone()).isSameAs(TypedPricingConfiguration.ZONE);
+            Assertions.assertThat(pricing.zone().evaluate("PT")).contains("EU");
+            Assertions.assertThat(pricing.discount().evaluate(Map.of("country", "PT", "customer.age", "30", "since", "2019-01-01")))
+                    .hasSize(2);
+        });
+    }
+
+    /**
+     * The typed decisions the build plugins compiled (listed in this module's test {@code META-INF/services}, as the
+     * plugins list theirs) are beans of their full generic types, as is a table's engine, qualified by their names as
+     * the map engines are, beside which they live (#191).
+     */
+    @Test
+    void the_typed_decisions_the_build_plugins_compiled_are_beans_of_their_types_qualified_by_their_names() {
+        runner.withUserConfiguration(GeneratedPricingConfiguration.class).run(context -> {
+            Assertions.assertThat(context).hasNotFailed();
+            var pricing = context.getBean(GeneratedPricing.class);
+            Assertions.assertThat(pricing.zone()).isSameAs(ZoneDecisions.ZONE);
+            Assertions.assertThat(pricing.zone().evaluate(new ZoneDecisions.Order("PT"))).contains(new ZoneDecisions.Zone("EU"));
+            Assertions.assertThat(pricing.zoneEngine()).isSameAs(ZoneDecisions.ENGINE);
+            Assertions.assertThat(pricing.limit()).isSameAs(ZoneDecisions.LIMIT);
+            Assertions.assertThat(pricing.namedLimit()).isSameAs(ZoneDecisions.LIMIT);
+            Assertions.assertThat(context.getBean(PraeceptaAutoConfiguration.TYPED_BEAN_PREFIX + "Zone")).isSameAs(ZoneDecisions.ZONE);
+            Assertions.assertThat(context.getBean(PraeceptaAutoConfiguration.TYPED_ENGINE_BEAN_PREFIX + "Zone")).isSameAs(ZoneDecisions.ENGINE);
+            // the graph decision has no engine, and the map engines are as they were
+            Assertions.assertThat(context.containsBean(PraeceptaAutoConfiguration.TYPED_ENGINE_BEAN_PREFIX + "Limit")).isFalse();
+            Assertions.assertThat(context.getBeanNamesForType(DecisionsRegistrar.ENGINE_TYPE))
+                    .containsExactlyInAnyOrder("praecepta.Carrier", "praecepta.Discount", "praecepta.Fee");
         });
     }
 
@@ -142,7 +190,8 @@ class PraeceptaAutoConfigurationTest {
                 .run(context -> {
                     Assertions.assertThat(context).hasNotFailed();
                     Assertions.assertThat(context.getBean(Decisions.class).isEmpty()).isTrue();
-                    Assertions.assertThat(context.getBeanNamesForType(PraeceptaEngine.class)).isEmpty();
+                    // no map engine; the typed ones of this module's test services file are there whatever the locations
+                    Assertions.assertThat(context.getBeanNamesForType(DecisionsRegistrar.ENGINE_TYPE)).isEmpty();
                 });
         Assertions.assertThat(output).contains("No decision tables found at classpath*:rules/**/*.dmn");
     }
@@ -280,6 +329,17 @@ class PraeceptaAutoConfigurationTest {
             Assertions.assertThat(described).containsOnlyKeys("Carrier", "Discount", "Fee");
             Assertions.assertThat(endpoint.decision("Fee")).containsEntry("hitPolicy", "COLLECT").containsEntry("aggregation", "SUM");
             Assertions.assertThat(endpoint.decision("Nope")).isNull();
+            // the typed decisions the build plugins compiled, beside them (#191)
+            @SuppressWarnings("unchecked")
+            var typed = (Map<String, Map<String, Object>>) endpoint.decisions().get("typed");
+            Assertions.assertThat(typed).containsOnlyKeys("Zone", "Limit");
+            Assertions.assertThat(typed.get("Zone"))
+                    .containsEntry("input", ZoneDecisions.Order.class.getName())
+                    .containsEntry("output", "java.util.Optional<" + ZoneDecisions.Zone.class.getName() + ">")
+                    .containsEntry("engine", "io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<" + ZoneDecisions.Order.class.getName() + ", "
+                            + ZoneDecisions.Zone.class.getName() + ">")
+                    .containsEntry("issues", List.of());
+            Assertions.assertThat(endpoint.decision("Limit")).containsEntry("output", "java.math.BigDecimal").containsEntry("engine", null);
         });
         // not exposed: the endpoint is not available, so no bean
         withActuator.run(context -> Assertions.assertThat(context).hasNotFailed().doesNotHaveBean(PraeceptaEndpoint.class));
@@ -319,6 +379,47 @@ class PraeceptaAutoConfigurationTest {
     /** An application's bean that has engines injected. */
     record Pricing(PraeceptaEngine<Map<String, String>, Map<String, String>> discount,
             PraeceptaEngine<Map<String, String>, Map<String, String>> carrier, ObjectProvider<PraeceptaEngine<String, String>> typed) {
+    }
+
+    record GeneratedPricing(TypedDecision<ZoneDecisions.Order, Optional<ZoneDecisions.Zone>> zone,
+            PraeceptaEngine<ZoneDecisions.Order, ZoneDecisions.Zone> zoneEngine, TypedDecision<ZoneDecisions.Order, BigDecimal> limit,
+            TypedDecision<?, ?> namedLimit) {
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class GeneratedPricingConfiguration {
+
+        @Bean
+        GeneratedPricing generatedPricing(TypedDecision<ZoneDecisions.Order, Optional<ZoneDecisions.Zone>> zone,
+                @Qualifier("Zone") PraeceptaEngine<ZoneDecisions.Order, ZoneDecisions.Zone> zoneEngine,
+                TypedDecision<ZoneDecisions.Order, BigDecimal> limit, @Qualifier("Limit") TypedDecision<?, ?> namedLimit) {
+            return new GeneratedPricing(zone, zoneEngine, limit, namedLimit);
+        }
+    }
+
+    record TypedPricing(PraeceptaEngine<String, String> zone, PraeceptaEngine<Map<String, String>, Map<String, String>> discount) {
+    }
+
+    /** A typed engine declared as a bean, as docs/INTEGRATIONS.md shows for a build plugin's {@code Discount.engine()}. */
+    @Configuration(proxyBeanMethods = false)
+    static class TypedPricingConfiguration {
+        static final PraeceptaEngine<String, String> ZONE = PraeceptaEngine.<String, String>builder()
+                .hitPolicy(HitPolicy.FIRST)
+                .input("country", country -> country)
+                .output(output -> output.values().get("zone"))
+                .rules(List.of(new Praeceptum(1, new PraeceptaInput(Map.of("country", "PT")), new PraeceptaOutput(Map.of("zone", "EU")))))
+                .build();
+
+        @Bean
+        PraeceptaEngine<String, String> zone() {
+            return ZONE;
+        }
+
+        @Bean
+        TypedPricing typedPricing(PraeceptaEngine<String, String> zone,
+                @Qualifier("Discount") PraeceptaEngine<Map<String, String>, Map<String, String>> discount) {
+            return new TypedPricing(zone, discount);
+        }
     }
 
     @Configuration(proxyBeanMethods = false)

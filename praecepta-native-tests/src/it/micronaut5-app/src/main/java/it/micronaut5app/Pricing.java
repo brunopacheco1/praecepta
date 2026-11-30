@@ -5,6 +5,7 @@
  */
 package it.micronaut5app;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,10 @@ import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
+import io.github.brunopacheco1.praecepta.engine.TypedDecision;
+import it.micronaut5app.typed.MonthlyLimitInput;
+import it.micronaut5app.typed.RiskCategoryInput;
+import it.micronaut5app.typed.RiskCategoryOutput;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 
 /**
@@ -29,10 +34,17 @@ public class Pricing {
     private final PraeceptaEngine<Map<String, String>, Map<String, String>> discount;
     private final PraeceptaEngine<Map<String, String>, Map<String, String>> carrier;
     private final Decisions decisions;
+    private final TypedDecision<MonthlyLimitInput, BigDecimal> monthlyLimit;
+    private final PraeceptaEngine<RiskCategoryInput, RiskCategoryOutput> riskCategory;
     private final List<String> failures = new ArrayList<>();
 
     public Pricing(@Named("Discount") PraeceptaEngine<Map<String, String>, Map<String, String>> discount,
-            @Named("Carrier") PraeceptaEngine<Map<String, String>, Map<String, String>> carrier, Decisions decisions) {
+            @Named("Carrier") PraeceptaEngine<Map<String, String>, Map<String, String>> carrier, Decisions decisions,
+            // a graph's typed decision, injected by its type alone, and a table's typed engine, by its decision's name (#191)
+            TypedDecision<MonthlyLimitInput, BigDecimal> monthlyLimit,
+            @Named("Risk Category") PraeceptaEngine<RiskCategoryInput, RiskCategoryOutput> riskCategory) {
+        this.monthlyLimit = monthlyLimit;
+        this.riskCategory = riskCategory;
         this.discount = discount;
         this.carrier = carrier;
         this.decisions = decisions;
@@ -59,6 +71,11 @@ public class Pricing {
                 "Fee", "Monthly Limit", "Risk Category", "Summary"));
         // COLLECT SUM: 5 + 12.5
         check("Fee, by name", () -> decisions.evaluate("Fee", Map.of("zone", "islands")), List.of(Map.of("fee", "17.5")));
+        // the typed decisions the build plugin compiled from rules/graph/credit.dmn, beans of their generic types (#191)
+        check("Monthly Limit, typed", () -> monthlyLimit.evaluate(new MonthlyLimitInput(new BigDecimal(30), new BigDecimal(1200))).toPlainString(),
+                "200");
+        check("Risk Category, typed engine", () -> riskCategory.evaluate(new RiskCategoryInput(new BigDecimal(30))).getFirst().riskCategory(),
+                "Low");
         System.out.printf("%d checks failed%n", failures.size());
         return List.copyOf(failures);
     }

@@ -127,6 +127,43 @@ final class SourceGenerator {
                     return ENGINE.validationReport();
                 }
 
+                /**
+                 * The decision {@code ${decision}} with its Java types, as the Spring Boot, Micronaut and Quarkus
+                 * integrations inject it, and this table's engine, by the decision's name ({@code ${Decision}Decisions}).
+                 */
+                public static io.github.brunopacheco1.praecepta.engine.TypedDecision<${Input}, ${Result}> decision() {
+                    return DECISION;
+                }
+
+                private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<${Input}, ${Result}> DECISION =
+                        new io.github.brunopacheco1.praecepta.engine.TypedDecision<>(${name}, ${Input}.class) {
+                            @Override
+                            public java.lang.reflect.Type outputType() {
+                                return parameterized(${Container}.class, ${Output}.class);
+                            }
+
+                            @Override
+                            public ${Result} evaluate(${Input} input) {
+                                return ${Decision}.evaluate(input);
+                            }
+
+                            @Override
+                            public io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
+                                return ENGINE.validationReport();
+                            }
+
+                            @Override
+                            public java.util.Optional<io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<${Input}, ?>> engine() {
+                                return java.util.Optional.of(ENGINE);
+                            }
+
+                            @Override
+                            public java.util.Optional<java.lang.reflect.Type> engineType() {
+                                return java.util.Optional.of(parameterized(io.github.brunopacheco1.praecepta.engine.PraeceptaEngine.class,
+                                        ${Input}.class, ${Output}.class));
+                            }
+                        };
+
                 private static io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<${Input}, ${Output}> build() {
                     try (var dmn = ${Decision}.class.getResourceAsStream(RESOURCE)) {
                         if (dmn == null) {
@@ -258,6 +295,8 @@ final class SourceGenerator {
         sources.put(inputType, header() + inputRecord());
         sources.put(outputType, header() + outputRecord());
         sources.put(className, header() + decisionClass());
+        var provider = className + TypedSources.PROVIDER_SUFFIX;
+        sources.put(provider, header() + TypedSources.provider(sourceFile, provider, List.of(className)));
         return sources;
     }
 
@@ -334,17 +373,22 @@ final class SourceGenerator {
         for (var input : inputs) {
             bindings.append(inputBinding(input));
         }
-        return fill(DECISION_CLASS, Map.of(
-                "table", javadoc(table.name()),
-                "hitPolicy", hitPolicy,
-                "source", javadoc(sourceFile),
-                "generator", javadoc(generator),
-                "resource", stringLiteral(className + ".dmn"),
-                "evaluate", singleResult
+        var container = singleResult ? "java.util.Optional" : "java.util.List";
+        return fill(DECISION_CLASS, Map.ofEntries(
+                Map.entry("decision", javadoc(table.name())),
+                Map.entry("name", stringLiteral(table.name())),
+                Map.entry("Container", container),
+                Map.entry("Result", container + "<" + outputType + ">"),
+                Map.entry("table", javadoc(table.name())),
+                Map.entry("hitPolicy", hitPolicy),
+                Map.entry("source", javadoc(sourceFile)),
+                Map.entry("generator", javadoc(generator)),
+                Map.entry("resource", stringLiteral(className + ".dmn")),
+                Map.entry("evaluate", singleResult
                         ? fill(EVALUATE_ONE, Map.of("result", result(), "noMatch", noMatch(true)))
-                        : fill(EVALUATE_ALL, Map.of("noMatch", noMatch(false))),
-                "bindings", bindings.toString(),
-                "outputStrategy", outputStrategy()));
+                        : fill(EVALUATE_ALL, Map.of("noMatch", noMatch(false)))),
+                Map.entry("bindings", bindings.toString()),
+                Map.entry("outputStrategy", outputStrategy())));
     }
 
     /**

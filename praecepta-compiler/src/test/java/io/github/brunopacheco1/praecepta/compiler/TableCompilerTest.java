@@ -74,7 +74,7 @@ class TableCompilerTest {
                         new ColumnDefinition("tier", ColumnType.STRING, null, List.of())));
         var result = compile(config, PACKAGE, Severity.ERROR);
 
-        Assertions.assertThat(result.sources()).containsOnlyKeys("DiscountInput", "DiscountOutput", "Discount");
+        Assertions.assertThat(result.sources()).containsOnlyKeys("DiscountInput", "DiscountOutput", "Discount", "DiscountDecisions");
         Assertions.assertThat(result.sources().get("DiscountInput"))
                 .contains("public record DiscountInput(Country country, java.math.BigDecimal age, java.time.LocalDate since)")
                 .contains("public enum Country", "PT(\"PT\")");
@@ -89,6 +89,16 @@ class TableCompilerTest {
 
             var gold = (Optional<?>) evaluate.invoke(null, constructor.newInstance(country, new BigDecimal(30), LocalDate.of(2019, 5, 1)));
             Assertions.assertThat(gold).get().hasToString("DiscountOutput[discount=0.15, tier=gold]");
+
+            // the typed decision, as the framework integrations find it, with the table's engine (#191)
+            Assertions.assertThat(result.providerClass()).isEqualTo(PACKAGE + ".DiscountDecisions");
+            var typed = TypedCheck.provided(loader, result.providerClass());
+            // named as the table's decision is in the DMN resource written beside it, which a framework module may load too
+            Assertions.assertThat(typed).extracting(TypedCheck::name).containsExactly("discount");
+            typed.getFirst().typesMatchEvaluate();
+            Assertions.assertThat(typed.getFirst().engineType()).isPresent();
+            var typedGold = typed.getFirst().evaluate(loader, PACKAGE + ".DiscountInput", country, new BigDecimal(30), LocalDate.of(2019, 5, 1));
+            Assertions.assertThat(typedGold).isEqualTo(gold);
 
             var junior = (Optional<?>) evaluate.invoke(null, constructor.newInstance(null, new BigDecimal(12), null));
             Assertions.assertThat(junior).get().hasToString("DiscountOutput[discount=0, tier=junior]");
@@ -1081,7 +1091,7 @@ class TableCompilerTest {
         var written = result.write(out.resolve("java"), out.resolve("resources"));
         Assertions.assertThat(written).containsExactly(out.resolve("resources/com/acme/rules/Fees.dmn"),
                 out.resolve("java/com/acme/rules/FeesInput.java"), out.resolve("java/com/acme/rules/FeesOutput.java"),
-                out.resolve("java/com/acme/rules/Fees.java"));
+                out.resolve("java/com/acme/rules/Fees.java"), out.resolve("java/com/acme/rules/FeesDecisions.java"));
         Assertions.assertThat(out.resolve("resources/com/acme/rules/Fees.dmn")).content(StandardCharsets.UTF_8).isEqualTo(result.dmn());
 
         var inDefaultPackage = TableCompiler.compile(fees, CompilerOptions.of("", "test"));

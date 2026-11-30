@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.brunopacheco1.praecepta.compiler.TypedDecisionsServices;
 import io.github.brunopacheco1.praecepta.engine.beans.AggregationOperator;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.HitPolicy;
@@ -56,6 +57,10 @@ class GenerateMojoTest {
         Assertions.assertThat(sources.resolve("FeesOutput.java")).exists();
         Assertions.assertThat(resources.resolve("Fees.dmn")).content().contains("aggregation=\"SUM\"");
         Assertions.assertThat(sources.resolve("Fees.java")).content().startsWith("// SPDX-FileCopyrightText: Acme\n");
+        // the typed decisions, for the framework integrations (#191)
+        Assertions.assertThat(sources.resolve("FeesDecisions.java")).exists();
+        Assertions.assertThat(basedir.resolve("target/generated-resources/praecepta/" + TypedDecisionsServices.PATH)).content()
+                .isEqualTo("com.acme.rules.FeesDecisions\n");
 
         Assertions.assertThat(project.getCompileSourceRoots())
                 .contains(basedir.resolve("target/generated-sources/praecepta").toString());
@@ -76,6 +81,11 @@ class GenerateMojoTest {
         }
         Assertions.assertThat(basedir.resolve("target/generated-resources/praecepta/com/acme/rules/CreditModel.dmn")).content()
                 .contains("<literalExpression");
+
+        // a second execution into the same directories keeps the first one's providers (#191)
+        mojo(List.of(fees("Fees")), "ERROR", null).execute();
+        Assertions.assertThat(basedir.resolve("target/generated-resources/praecepta/" + TypedDecisionsServices.PATH)).content()
+                .isEqualTo("com.acme.rules.CreditModelDecisions\ncom.acme.rules.FeesDecisions\n");
 
         // the model and a decision of it, compiled apart, would both generate the decision's classes
         var monthly = new TableConfig(new File("src/main/rules/credit.dmn"), null, "Monthly Limit", null, null, List.of(), List.of());

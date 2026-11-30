@@ -5,6 +5,7 @@
  */
 package it.quarkus4app;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,10 @@ import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
+import io.github.brunopacheco1.praecepta.engine.TypedDecision;
+import it.quarkus4app.typed.MonthlyLimitInput;
+import it.quarkus4app.typed.RiskCategoryInput;
+import it.quarkus4app.typed.RiskCategoryOutput;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.quarkus.runtime.QuarkusApplication;
 import io.quarkus.runtime.annotations.QuarkusMain;
@@ -40,6 +45,14 @@ public class QuarkusApp implements QuarkusApplication {
     @Inject
     Decisions decisions;
 
+    // a graph's typed decision, injected by its type alone, and a table's typed engine, by its decision's name (#191)
+    @Inject
+    TypedDecision<MonthlyLimitInput, BigDecimal> monthlyLimit;
+
+    @Inject
+    @Named("Risk Category")
+    PraeceptaEngine<RiskCategoryInput, RiskCategoryOutput> riskCategory;
+
     private final List<String> failures = new ArrayList<>();
 
     @Override
@@ -62,6 +75,11 @@ public class QuarkusApp implements QuarkusApplication {
                 List.of(Map.of("Summary", "true")));
         check("Decisions found", decisions::names, Set.of("Band", "Credit Limit", "Discount", "Monthly Limit",
                 "Risk Category", "Summary", "fees"));
+        // the typed decisions the build plugin compiled from rules/graph/credit.dmn, beans of their generic types (#191)
+        check("Monthly Limit, typed", () -> monthlyLimit.evaluate(new MonthlyLimitInput(new BigDecimal(30), new BigDecimal(1200))).toPlainString(),
+                "200");
+        check("Risk Category, typed engine", () -> riskCategory.evaluate(new RiskCategoryInput(new BigDecimal(30))).getFirst().riskCategory(),
+                "Low");
         System.out.printf("%d checks failed%n", failures.size());
         failures.forEach(failure -> System.err.println("FAILED " + failure));
         return failures.isEmpty() ? 0 : 1;

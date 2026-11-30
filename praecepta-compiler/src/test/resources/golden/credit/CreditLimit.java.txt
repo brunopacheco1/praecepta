@@ -32,4 +32,30 @@ public final class CreditLimit {
     public static io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
         return CreditModel.graph().validationReport(DECISION);
     }
+
+    /**
+     * The decision with its Java types, as the Spring Boot, Micronaut and Quarkus integrations inject it by its
+     * name ({@code CreditModelDecisions}).
+     */
+    public static io.github.brunopacheco1.praecepta.engine.TypedDecision<CreditLimitInput, java.math.BigDecimal> decision() {
+        return TYPED;
+    }
+
+    private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<CreditLimitInput, java.math.BigDecimal> TYPED =
+            new io.github.brunopacheco1.praecepta.engine.TypedDecision<>(DECISION, CreditLimitInput.class) {
+                @Override
+                public java.lang.reflect.Type outputType() {
+                    return java.math.BigDecimal.class;
+                }
+
+                @Override
+                public java.math.BigDecimal evaluate(CreditLimitInput input) {
+                    return CreditLimit.evaluate(input);
+                }
+
+                @Override
+                public io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
+                    return CreditLimit.validationReport();
+                }
+            };
 }

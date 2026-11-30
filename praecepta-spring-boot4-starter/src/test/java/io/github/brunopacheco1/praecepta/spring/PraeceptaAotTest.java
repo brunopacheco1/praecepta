@@ -20,10 +20,12 @@ import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.annotation.AnnotationConfigUtils;
 import org.springframework.context.aot.ApplicationContextAotGenerator;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.core.ResolvableType;
 import org.springframework.core.test.tools.TestCompiler;
 import org.springframework.mock.env.MockEnvironment;
 
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
+import io.github.brunopacheco1.praecepta.engine.TypedDecision;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.github.brunopacheco1.praecepta.integration.DecisionsException;
 
@@ -52,6 +54,13 @@ class PraeceptaAotTest {
             PraeceptaEngine<Map<String, String>, Map<String, String>> engine = carrier;
             Assertions.assertThat(engine.evaluate(Map.of("weight", "30"))).containsExactly(Map.of("Carrier", "freight"));
             Assertions.assertThat(application.getBeanFactory().getBeanDefinition("praecepta.Fee").isLazyInit()).isFalse();
+            // the typed decisions the build plugins compiled, by their generic types and qualified by their names (#191)
+            var zone = application.getBeanProvider(ResolvableType.forType(ZoneDecisions.ZONE.type())).getObject();
+            Assertions.assertThat(zone).isSameAs(ZoneDecisions.ZONE);
+            Assertions.assertThat(BeanFactoryAnnotationUtils.qualifiedBeanOfType(application.getBeanFactory(), TypedDecision.class, "Limit"))
+                    .isSameAs(ZoneDecisions.LIMIT);
+            Assertions.assertThat(application.getBeanProvider(ResolvableType.forType(ZoneDecisions.ZONE.engineType().orElseThrow())).getObject())
+                    .isSameAs(ZoneDecisions.ENGINE);
             application.close();
 
             // the tables are read again when the application starts, with its settings then

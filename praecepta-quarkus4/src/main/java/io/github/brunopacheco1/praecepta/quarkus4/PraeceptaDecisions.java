@@ -7,8 +7,13 @@ package io.github.brunopacheco1.praecepta.quarkus4;
 
 import java.io.FileNotFoundException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
+import io.github.brunopacheco1.praecepta.engine.TypedDecision;
+import io.github.brunopacheco1.praecepta.engine.TypedDecisions;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.github.brunopacheco1.praecepta.integration.TableSource;
 
@@ -53,5 +58,34 @@ public final class PraeceptaDecisions {
         }
         // the build step logged the validation issues: the engines do not log them again at startup
         return Decisions.load(sources, null, false);
+    }
+
+    /** The typed decisions the build plugins compiled, by name, as the build step found them (#191). */
+    public static Map<String, TypedDecision<?, ?>> typed() {
+        var byName = new LinkedHashMap<String, TypedDecision<?, ?>>();
+        TypedDecisions.load(Thread.currentThread().getContextClassLoader()).forEach(decision -> byName.put(decision.name(), decision));
+        return Collections.unmodifiableMap(byName);
+    }
+
+    /**
+     * One typed decision, for its bean.
+     *
+     * @param typed the value of {@link #typed()}, as a service passes it
+     */
+    public static Object typedDecision(Object typed, String name) {
+        @SuppressWarnings("unchecked")
+        var byName = (Map<String, TypedDecision<?, ?>>) typed;
+        var decision = byName.get(name);
+        if (decision == null) {
+            throw new IllegalStateException("Typed decision '%s' was found when the application was built, but not when it started; there are %s"
+                    .formatted(name, byName.keySet()));
+        }
+        return decision;
+    }
+
+    /** The typed engine of a compiled decision table, for its bean ({@link #typedDecision}). */
+    public static Object typedEngine(Object typed, String name) {
+        var decision = (TypedDecision<?, ?>) typedDecision(typed, name);
+        return decision.engine().orElseThrow(() -> new IllegalStateException("Typed decision '" + name + "' has no engine"));
     }
 }

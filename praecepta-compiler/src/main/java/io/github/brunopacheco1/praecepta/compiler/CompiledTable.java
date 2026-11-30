@@ -80,6 +80,14 @@ public record CompiledTable(DecisionTable table, String packageName, String clas
     }
 
     /**
+     * The fully qualified name of the generated provider of the typed decisions ({@code com.acme.DiscountDecisions}),
+     * which {@link TypedDecisionsServices} lists for the framework integrations (#191).
+     */
+    public String providerClass() {
+        return (packageName.isEmpty() ? "" : packageName + ".") + className + TypedSources.PROVIDER_SUFFIX;
+    }
+
+    /**
      * Where the generated decision class reads the DMN from: {@code com/acme/rules/Discount.dmn}, a class path
      * resource (and so the file to list in a native image's resource configuration).
      */

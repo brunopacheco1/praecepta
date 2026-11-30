@@ -31,4 +31,30 @@ public final class RiskCategory {
     public static io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
         return CreditModel.graph().validationReport(DECISION);
     }
+
+    /**
+     * The decision with its Java types, as the Spring Boot, Micronaut and Quarkus integrations inject it by its
+     * name ({@code CreditModelDecisions}).
+     */
+    public static io.github.brunopacheco1.praecepta.engine.TypedDecision<RiskCategoryInput, String> decision() {
+        return TYPED;
+    }
+
+    private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<RiskCategoryInput, String> TYPED =
+            new io.github.brunopacheco1.praecepta.engine.TypedDecision<>(DECISION, RiskCategoryInput.class) {
+                @Override
+                public java.lang.reflect.Type outputType() {
+                    return String.class;
+                }
+
+                @Override
+                public String evaluate(RiskCategoryInput input) {
+                    return RiskCategory.evaluate(input);
+                }
+
+                @Override
+                public io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
+                    return RiskCategory.validationReport();
+                }
+            };
 }

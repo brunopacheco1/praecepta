@@ -37,6 +37,43 @@ public final class Discount {
         return ENGINE.validationReport();
     }
 
+    /**
+     * The decision {@code discount} with its Java types, as the Spring Boot, Micronaut and Quarkus
+     * integrations inject it, and this table's engine, by the decision's name ({@code DiscountDecisions}).
+     */
+    public static io.github.brunopacheco1.praecepta.engine.TypedDecision<DiscountInput, java.util.Optional<DiscountOutput>> decision() {
+        return DECISION;
+    }
+
+    private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<DiscountInput, java.util.Optional<DiscountOutput>> DECISION =
+            new io.github.brunopacheco1.praecepta.engine.TypedDecision<>("discount", DiscountInput.class) {
+                @Override
+                public java.lang.reflect.Type outputType() {
+                    return parameterized(java.util.Optional.class, DiscountOutput.class);
+                }
+
+                @Override
+                public java.util.Optional<DiscountOutput> evaluate(DiscountInput input) {
+                    return Discount.evaluate(input);
+                }
+
+                @Override
+                public io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
+                    return ENGINE.validationReport();
+                }
+
+                @Override
+                public java.util.Optional<io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<DiscountInput, ?>> engine() {
+                    return java.util.Optional.of(ENGINE);
+                }
+
+                @Override
+                public java.util.Optional<java.lang.reflect.Type> engineType() {
+                    return java.util.Optional.of(parameterized(io.github.brunopacheco1.praecepta.engine.PraeceptaEngine.class,
+                            DiscountInput.class, DiscountOutput.class));
+                }
+            };
+
     private static io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<DiscountInput, DiscountOutput> build() {
         try (var dmn = Discount.class.getResourceAsStream(RESOURCE)) {
             if (dmn == null) {

@@ -14,8 +14,8 @@ same everywhere, and an invalid table fails the same way.
 | Maven 3.9+ | [`praecepta-maven-plugin`](#maven-plugin) | when the project builds |
 | Gradle 8.5+ | [plugin `io.github.brunopacheco1.praecepta`](#gradle-plugin) | when the project builds |
 | Spring Boot 4 | [`praecepta-spring-boot4-starter`](#spring-boot) | when the application starts |
-| Micronaut 4 | [`praecepta-micronaut4`](#micronaut) | when the application starts |
-| Micronaut 5 | [`praecepta-micronaut5`](#micronaut) | when the application starts |
+| Micronaut 4.6+ | [`praecepta-micronaut4`](#micronaut) | when the application starts |
+| Micronaut 5.1+ | [`praecepta-micronaut5`](#micronaut) | when the application starts |
 | Quarkus 3.40+ | [`praecepta-quarkus3`](#quarkus) | when Quarkus builds the application |
 | Quarkus 4 | [`praecepta-quarkus4`](#quarkus) | when Quarkus builds the application |
 | Another framework, or none | [`praecepta-integration`](#without-a-framework) | when you call it |
@@ -25,21 +25,31 @@ Every module needs Java 21 or later. All are on Maven Central under the groupId
 `io.github.brunopacheco1`, with the same version. The Gradle plugin is on the Gradle Plugin Portal too.
 
 Each framework module is named after the framework major it supports, and a later major gets a module of
-its own. [GOVERNANCE.md](../GOVERNANCE.md#what-is-supported) has the support policy.
+its own. [GOVERNANCE.md](../GOVERNANCE.md#what-is-supported) has the support policy. CI tests each module at
+the oldest version it supports and at the latest of its line, every week and on every change to it
+(`framework-versions.yml`): the module as released, run on that version.
 
-| Module | Framework | Java |
-|---|---|---|
-| `praecepta-spring-boot4-starter` | Spring Boot 4 | 21 or later |
-| `praecepta-micronaut4` | Micronaut 4 | 21 or later |
-| `praecepta-micronaut5` | Micronaut 5 | 25 or later, as Micronaut 5 needs |
-| `praecepta-quarkus3` (and `praecepta-quarkus3-deployment`, which Quarkus adds to its build) | Quarkus 3, from 3.40 | 21 or later |
-| `praecepta-quarkus4` (and `praecepta-quarkus4-deployment`) | Quarkus 4 | 21 or later |
+| Module | Framework versions | Java | The vendor's support of that line |
+|---|---|---|---|
+| `praecepta-spring-boot4-starter` | Spring Boot 4.0.0 to the latest 4.x | 21 or later | open-source support of 4.0 until 31 December 2026, of 4.2 until 31 December 2027 |
+| `praecepta-micronaut4` | Micronaut 4.6.0 to the latest 4.x (platform versions) | 21 or later | active support ended on 13 May 2026, when Micronaut 5 came out |
+| `praecepta-micronaut5` | Micronaut 5.1.0 to the latest 5.x (platform versions) | 25 or later, as Micronaut 5 needs | supported |
+| `praecepta-quarkus3` (and `praecepta-quarkus3-deployment`, which Quarkus adds to its build) | Quarkus 3.40.0 to the latest 3.x | 21 or later | 3.40 is a long-term support release, until 30 September 2027 |
+| `praecepta-quarkus4` (and `praecepta-quarkus4-deployment`) | Quarkus 4.0.0 to the latest 4.x | 21 or later | each 4.x release until the next |
+
+The support dates are the vendors' as [endoflife.date](https://endoflife.date) gave them on 29 November
+2026. Micronaut 4 needs 4.6 or later, and Micronaut 5 needs 5.1 or later, because the modules' bean definitions
+are written by the compiler of Micronaut 4.10 and 5.2, which older runtimes do not read. Quarkus 3 needs 3.40 or later because the module's build steps use
+API that 3.40 added, so the 3.33 long-term support release is not supported.
 
 There are two ways to use tables, and you can mix them:
 - **Build plugins** compile Excel, CSV and DMN tables into typed Java classes. Your application ships
   only `praecepta-engine`.
 - **Framework integrations** load DMN files when the application starts and give you one engine per
   decision, which takes and returns maps of text.
+
+In a Spring Boot, Micronaut or Quarkus application you can use the generated classes too, with or without the
+framework module: see [typed decisions in a framework application](#typed-decisions-in-a-framework-application).
 
 ## Build plugins
 
@@ -216,6 +226,53 @@ decisions.evaluate("Payment", Map.of("Loan.principal", "600000", "Loan.rate", "0
 **Excel and CSV.** The frameworks read DMN only. Compile spreadsheets with a build plugin, and add the
 package of the DMN resources it writes to `praecepta.locations`
 (`classpath*:com/acme/pricing/*.dmn`). The Quarkus extension can also compile them itself.
+
+### Typed decisions in a framework application
+The framework modules' engines take and return maps of text. For typed inputs and outputs, compile the tables
+with the [Maven](#maven-plugin) or [Gradle](#gradle-plugin) plugin. With a framework module, every decision the
+plugin compiled is then a bean too, typed with the generated records, beside the map engines:
+
+```java
+// a decision of a graph, injected by its type
+TypedDecision<MonthlyLimitInput, BigDecimal> monthlyLimit;
+BigDecimal limit = monthlyLimit.evaluate(new MonthlyLimitInput(new BigDecimal(30), new BigDecimal(1200)));   // 200
+
+// a decision table: its typed engine, here by its decision's name (Spring: @Qualifier or @Named; Quarkus: @Identifier)
+@Named("Discount") PraeceptaEngine<DiscountInput, DiscountOutput> discount;
+```
+
+- **The beans.** Each compiled decision is a `TypedDecision<I, O>`: `I` its input record, `O` what the generated
+  class's `evaluate` returns (`Optional<DiscountOutput>` or `List<DiscountOutput>` for a table, the decision's value
+  for a decision of a graph). A decision table also gives its engine, `PraeceptaEngine<I, R>` with `R` its output
+  record. Both are qualified by the decision's name, as the map engines are, and can be injected by their type
+  alone. In Spring their bean names are `praecepta.typed.<name>` and `praecepta.typed-engine.<name>`.
+- **How they are found.** The plugins list the generated classes in
+  `META-INF/services/io.github.brunopacheco1.praecepta.engine.TypedDecisions`, which the modules read with
+  `ServiceLoader`: no class path scanning, and it works in a native image. Spring AOT and Quarkus register the beans
+  when the application is built.
+- **Names.** A decision's name is its DMN name, or the table's name for a spreadsheet, as in the DMN resource the
+  plugin writes. Two compiled decisions with one name stop the application from starting. A typed decision and a map
+  engine may share a name: their types differ.
+- **Reports.** The report endpoints list the typed decisions under `typed`, with their types and validation issues;
+  `/praecepta/<name>` gives one when no DMN file loaded has a decision of that name. `Decisions` evaluates only the
+  decisions of the DMN files it loaded.
+- **Without a framework module**, call the generated classes from any bean (`Discount.evaluate(...)`), or declare
+  `Discount.engine()` or `MonthlyLimit.decision()` as a bean yourself: a Spring `@Bean`, a Micronaut `@Factory` method,
+  or a Quarkus `@Produces @Singleton` method (`@Singleton`, as `PraeceptaEngine` is a final class that no client
+  proxy can wrap).
+
+Which to choose:
+
+| | Generated classes (build plugins) | Map engines (framework modules) |
+|---|---|---|
+| Inputs and outputs | records and enums, checked by the compiler | maps of text, checked when evaluated |
+| The tables are validated | when the project builds | when the application starts (Quarkus: when it builds) |
+| Sources | Excel, CSV and DMN | DMN found on the class path or the file system |
+| Changing a table | needs a rebuild | needs a restart; no rebuild for a file outside the jar (`file:`), and dev mode reloads it on Quarkus |
+| A framework module | not needed; with one, each decision is a bean | needed, and gives the report endpoint and `Decisions` |
+
+Both can serve the same application, and the same decision: compile `rules/discount.dmn` with a plugin for the
+code that knows its types, and let the framework module load it for code that evaluates decisions by name.
 
 ### What each module adds to its framework
 Beyond what they share, each module fits its framework's own way of working:

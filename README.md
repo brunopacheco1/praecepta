@@ -73,13 +73,16 @@ Or let your build or framework do it:
 | Maven | [`praecepta-maven-plugin`](docs/INTEGRATIONS.md#maven-plugin) | Validates tables at build time and generates typed classes. Your application ships only the engine. |
 | Gradle | [plugin `io.github.brunopacheco1.praecepta`](docs/INTEGRATIONS.md#gradle-plugin) | The same, for Gradle 8.5 and later. |
 | Spring Boot 4 | [`praecepta-spring-boot4-starter`](docs/INTEGRATIONS.md#spring-boot) | Loads the DMN files under `rules/` at startup and injects one engine per decision. Adds an Actuator endpoint that reports each decision. |
-| Micronaut 4 | [`praecepta-micronaut4`](docs/INTEGRATIONS.md#micronaut) | The same, for Micronaut, with a management endpoint. |
-| Micronaut 5 | [`praecepta-micronaut5`](docs/INTEGRATIONS.md#micronaut) | The same, for Micronaut 5, on Java 25 or later. |
+| Micronaut 4.6+ | [`praecepta-micronaut4`](docs/INTEGRATIONS.md#micronaut) | The same, for Micronaut, with a management endpoint. |
+| Micronaut 5.1+ | [`praecepta-micronaut5`](docs/INTEGRATIONS.md#micronaut) | The same, for Micronaut 5, on Java 25 or later. |
 | Quarkus 3.40+ | [`praecepta-quarkus3`](docs/INTEGRATIONS.md#quarkus) | Validates the tables while Quarkus builds the application, and injects one engine per decision. Compiles the Excel and CSV tables you declare, and reloads tables in dev mode. |
 | Quarkus 4 | [`praecepta-quarkus4`](docs/INTEGRATIONS.md#quarkus) | The same, for Quarkus 4. |
 | Another framework, or none | [`praecepta-integration`](docs/INTEGRATIONS.md#without-a-framework) | Loads DMN files into named engines. |
 
 [What each framework module adds](docs/INTEGRATIONS.md#what-each-module-adds-to-its-framework) compares the three side by side.
+The framework modules' engines take maps of text; for typed inputs and outputs in a framework application, use the
+build plugins' generated classes, with or without a module
+([typed decisions in a framework application](docs/INTEGRATIONS.md#typed-decisions-in-a-framework-application)).
 
 Every module is on Maven Central under the same version. Every release is signed and has an SBOM, SLSA
 Build Level 2 provenance (`gh attestation verify`) and third-party notices on its
