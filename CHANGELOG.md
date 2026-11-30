@@ -55,6 +55,17 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   Quarkus build step's tables; and in the engine, FEEL tree comparison (`feel.Node`, 44 % to 79 %), the element each
   decision logic names (`DecisionLogic`, 0 % to every kind), FEEL type components and conformance, and how a table
   read alone types a computed column.
+- **Mutation testing of FEEL, DMN reading and the decision graph** ([#150](https://github.com/brunopacheco1/praecepta/issues/150)),
+  and tests for the gaps it showed. PIT ran on the whole `feel` package (2,979 mutants, 76 % killed) and `dmn`
+  package (810, 76 %), on the decision graph's classes, and on the table engine with the property-based tests
+  (1,369, 93 %, against 91 % without them in 0.12). New tests cover what a caller would notice: FEEL's string, list
+  and numeric functions at their edges (positions, regular expression flags and back-references, rounding scales,
+  the statistics' list sizes), the types a graph gives decisions in a cycle or behind a blocked expression and
+  through business knowledge models and decision services, reports no test reached (invalid FEEL in a business
+  knowledge model built in code, a computed column of another type, a decision service evaluating input data), the
+  types a model gives untyped columns and outputs, and `TableAnalysis`'s column with no valid value, which had no
+  test at all. It also found the `substring` bug below. The survivors left are equivalent (a faster path, a
+  memo, a cap applied twice) or PIT's ([CONTRIBUTING.md](CONTRIBUTING.md#mutation-testing)).
 
 ### Changed
 - **Upgrade note: `praecepta-micronaut4` needs Micronaut 4.6 or later, and `praecepta-micronaut5` Micronaut 5.1 or

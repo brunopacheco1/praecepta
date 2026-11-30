@@ -141,7 +141,9 @@ seconds per mutant: 4 minutes for `Masks` (126 mutants). Most of that goes to th
 which run hundreds of tries per mutant; `-Dpit.excludedTestClasses='**.*PropertiesTest'` leaves them
 out. The ten classes of the table engine (1,369 mutants) then take 10 minutes, but mutants that only
 a property kills count as survivors. `-Dpit.threads` sets the number of test JVMs (4). The fuzz tests
-and `FeelExpressionStackTest` never run under PIT.
+and `FeelExpressionStackTest` never run under PIT. With two JVMs and without the property tests, the
+whole `feel` package (about 3,000 mutants) takes 20 minutes and the `dmn` package (810) 4; the table engine
+with the property tests, 37 minutes.
 
 The report is `praecepta-engine/target/pit-reports/index.html`, with `mutations.xml` beside it. It
 shows each class's source: a red line has a mutant that survived, and its number in the margin says
@@ -151,6 +153,10 @@ which change no test noticed. To read a survivor, ask what the change does to th
 - if nothing outside the method can tell (a faster path that gives the same answer, a bound a caller
   never reaches), the mutant is *equivalent*: leave it;
 - "no coverage" means no test runs the line at all, with or without the change.
+
+Some survivors are PIT's, not the tests': a mutant in a static initializer (the `register` methods that
+list FEEL's built-in functions) runs once per JVM, before PIT can change it, and a removed call to
+`steps(...)`, which counts an evaluation's work, shows only against the limit of a million steps.
 
 The score is a way to find missing tests, not a target: do not write a test only to kill a mutant.
 
