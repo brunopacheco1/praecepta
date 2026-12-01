@@ -81,7 +81,8 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   fit is marked "won't fix" in SonarCloud with the reason. The 68 code smells SonarCloud reported are fixed, among
   them the tests' assertions on exceptions, which now make one call each, and the TCK export's line-break
   pattern, which no longer backtracks for long on a long run of spaces. [CONTRIBUTING.md](CONTRIBUTING.md#code-style)
-  says what the checks require.
+  says what the checks require. [docs/SECURITY-ASSURANCE.md](docs/SECURITY-ASSURANCE.md#what-one-maintainer-cannot-provide)
+  records why three Scorecard checks stay below their maximum while Praecepta has one maintainer.
 - **A decision graph allocates about a sixth of what it did, and evaluates about 2.5 times faster**
   ([#157](https://github.com/brunopacheco1/praecepta/issues/157)). `GraphBenchmark` (a literal expression,
   `CreditLimit / 12`, over two decision tables) went from about 3.9 KB and 1.2 µs to 680 bytes and 0.45 µs per
