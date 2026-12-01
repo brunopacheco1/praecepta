@@ -1,0 +1,552 @@
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java
+# VM options: -Xms1g -Xmx2g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 3 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate
+# Parameters: (engine = praecepta, model = strings)
+
+# Run progress: 0.00% complete, ETA 00:03:45
+# Fork: 1 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1311.730 ns/op
+# Warmup Iteration   2: 1171.532 ns/op
+# Warmup Iteration   3: 1172.417 ns/op
+# Warmup Iteration   4: 1172.672 ns/op
+# Warmup Iteration   5: 1173.586 ns/op
+Iteration   1: 1171.475 ns/op
+                 gc.alloc.rate:      4893.349 MB/sec
+                 gc.alloc.rate.norm: 6011.123 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            19.000 ms
+
+Iteration   2: 1173.361 ns/op
+                 gc.alloc.rate:      4885.475 MB/sec
+                 gc.alloc.rate.norm: 6011.126 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            17.000 ms
+
+Iteration   3: 1174.613 ns/op
+                 gc.alloc.rate:      4880.250 MB/sec
+                 gc.alloc.rate.norm: 6011.123 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            18.000 ms
+
+Iteration   4: 1172.136 ns/op
+                 gc.alloc.rate:      4890.570 MB/sec
+                 gc.alloc.rate.norm: 6011.126 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            18.000 ms
+
+Iteration   5: 1172.854 ns/op
+                 gc.alloc.rate:      4887.528 MB/sec
+                 gc.alloc.rate.norm: 6011.117 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            17.000 ms
+
+
+# Run progress: 11.11% complete, ETA 00:04:03
+# Fork: 2 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1312.609 ns/op
+# Warmup Iteration   2: 1171.403 ns/op
+# Warmup Iteration   3: 1170.555 ns/op
+# Warmup Iteration   4: 1170.466 ns/op
+# Warmup Iteration   5: 1170.756 ns/op
+Iteration   1: 1170.249 ns/op
+                 gc.alloc.rate:      4898.476 MB/sec
+                 gc.alloc.rate.norm: 6011.125 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            17.000 ms
+
+Iteration   2: 1170.822 ns/op
+                 gc.alloc.rate:      4896.046 MB/sec
+                 gc.alloc.rate.norm: 6011.115 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            18.000 ms
+
+Iteration   3: 1172.513 ns/op
+                 gc.alloc.rate:      4888.986 MB/sec
+                 gc.alloc.rate.norm: 6011.120 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            18.000 ms
+
+Iteration   4: 1171.317 ns/op
+                 gc.alloc.rate:      4893.998 MB/sec
+                 gc.alloc.rate.norm: 6011.124 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            19.000 ms
+
+Iteration   5: 1176.925 ns/op
+                 gc.alloc.rate:      4870.642 MB/sec
+                 gc.alloc.rate.norm: 6011.128 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            17.000 ms
+
+
+# Run progress: 22.22% complete, ETA 00:03:33
+# Fork: 3 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1300.665 ns/op
+# Warmup Iteration   2: 1164.583 ns/op
+# Warmup Iteration   3: 1162.287 ns/op
+# Warmup Iteration   4: 1160.843 ns/op
+# Warmup Iteration   5: 1178.615 ns/op
+Iteration   1: 1166.591 ns/op
+                 gc.alloc.rate:      4913.816 MB/sec
+                 gc.alloc.rate.norm: 6011.128 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            16.000 ms
+
+Iteration   2: 1164.397 ns/op
+                 gc.alloc.rate:      4923.073 MB/sec
+                 gc.alloc.rate.norm: 6011.110 B/op
+                 gc.count:           25.000 counts
+                 gc.time:            19.000 ms
+
+Iteration   3: 1162.312 ns/op
+                 gc.alloc.rate:      4931.921 MB/sec
+                 gc.alloc.rate.norm: 6011.129 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            18.000 ms
+
+Iteration   4: 1162.680 ns/op
+                 gc.alloc.rate:      4930.361 MB/sec
+                 gc.alloc.rate.norm: 6011.122 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            18.000 ms
+
+Iteration   5: 1164.040 ns/op
+                 gc.alloc.rate:      4924.548 MB/sec
+                 gc.alloc.rate.norm: 6011.125 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            17.000 ms
+
+
+
+Result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate":
+  1169.752 ±(99.9%) 4.903 ns/op [Average]
+  (min, avg, max) = (1162.312, 1169.752, 1176.925), stdev = 4.586
+  CI (99.9%): [1164.849, 1174.656] (assumes normal distribution)
+
+Secondary result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate:gc.alloc.rate":
+  4900.602 ±(99.9%) 20.580 MB/sec [Average]
+  (min, avg, max) = (4870.642, 4900.602, 4931.921), stdev = 19.250
+  CI (99.9%): [4880.023, 4921.182] (assumes normal distribution)
+
+Secondary result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate:gc.alloc.rate.norm":
+  6011.123 ±(99.9%) 0.006 B/op [Average]
+  (min, avg, max) = (6011.110, 6011.123, 6011.129), stdev = 0.005
+  CI (99.9%): [6011.117, 6011.128] (assumes normal distribution)
+
+Secondary result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate:gc.count":
+  361.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (24.000, 24.067, 25.000), stdev = 0.258
+  CI (99.9%): [361.000, 361.000] (assumes normal distribution)
+
+Secondary result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate:gc.time":
+  266.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (16.000, 17.733, 19.000), stdev = 0.884
+  CI (99.9%): [266.000, 266.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java
+# VM options: -Xms1g -Xmx2g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 3 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate
+# Parameters: (engine = camunda, model = strings)
+
+# Run progress: 33.33% complete, ETA 00:03:02
+# Fork: 1 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+4032.997 ns/op
+# Warmup Iteration   2: 3578.480 ns/op
+# Warmup Iteration   3: 3562.109 ns/op
+# Warmup Iteration   4: 3564.755 ns/op
+# Warmup Iteration   5: 3556.421 ns/op
+Iteration   1: 3556.737 ns/op
+                 gc.alloc.rate:      4171.053 MB/sec
+                 gc.alloc.rate.norm: 15556.650 B/op
+                 gc.count:           20.000 counts
+                 gc.time:            23.000 ms
+
+Iteration   2: 3563.617 ns/op
+                 gc.alloc.rate:      4163.031 MB/sec
+                 gc.alloc.rate.norm: 15556.726 B/op
+                 gc.count:           21.000 counts
+                 gc.time:            23.000 ms
+
+Iteration   3: 3554.364 ns/op
+                 gc.alloc.rate:      4173.812 MB/sec
+                 gc.alloc.rate.norm: 15556.691 B/op
+                 gc.count:           20.000 counts
+                 gc.time:            20.000 ms
+
+Iteration   4: 3554.250 ns/op
+                 gc.alloc.rate:      4173.989 MB/sec
+                 gc.alloc.rate.norm: 15556.679 B/op
+                 gc.count:           21.000 counts
+                 gc.time:            24.000 ms
+
+Iteration   5: 3555.412 ns/op
+                 gc.alloc.rate:      4172.621 MB/sec
+                 gc.alloc.rate.norm: 15556.716 B/op
+                 gc.count:           20.000 counts
+                 gc.time:            23.000 ms
+
+
+# Run progress: 44.44% complete, ETA 00:02:32
+# Fork: 2 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+3972.531 ns/op
+# Warmup Iteration   2: 3549.326 ns/op
+# Warmup Iteration   3: 3524.354 ns/op
+# Warmup Iteration   4: 3523.428 ns/op
+# Warmup Iteration   5: 3535.985 ns/op
+Iteration   1: 3528.389 ns/op
+                 gc.alloc.rate:      4204.587 MB/sec
+                 gc.alloc.rate.norm: 15556.692 B/op
+                 gc.count:           21.000 counts
+                 gc.time:            24.000 ms
+
+Iteration   2: 3531.451 ns/op
+                 gc.alloc.rate:      4200.926 MB/sec
+                 gc.alloc.rate.norm: 15556.682 B/op
+                 gc.count:           21.000 counts
+                 gc.time:            21.000 ms
+
+Iteration   3: 3527.716 ns/op
+                 gc.alloc.rate:      4205.397 MB/sec
+                 gc.alloc.rate.norm: 15556.692 B/op
+                 gc.count:           20.000 counts
+                 gc.time:            21.000 ms
+
+Iteration   4: 3529.733 ns/op
+                 gc.alloc.rate:      4202.979 MB/sec
+                 gc.alloc.rate.norm: 15556.691 B/op
+                 gc.count:           21.000 counts
+                 gc.time:            24.000 ms
+
+Iteration   5: 3527.781 ns/op
+                 gc.alloc.rate:      4205.282 MB/sec
+                 gc.alloc.rate.norm: 15556.677 B/op
+                 gc.count:           21.000 counts
+                 gc.time:            23.000 ms
+
+
+# Run progress: 55.56% complete, ETA 00:02:02
+# Fork: 3 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+4022.552 ns/op
+# Warmup Iteration   2: 3552.746 ns/op
+# Warmup Iteration   3: 3557.710 ns/op
+# Warmup Iteration   4: 3549.346 ns/op
+# Warmup Iteration   5: 3551.466 ns/op
+Iteration   1: 3556.586 ns/op
+                 gc.alloc.rate:      4171.241 MB/sec
+                 gc.alloc.rate.norm: 15556.664 B/op
+                 gc.count:           21.000 counts
+                 gc.time:            24.000 ms
+
+Iteration   2: 3557.880 ns/op
+                 gc.alloc.rate:      4169.739 MB/sec
+                 gc.alloc.rate.norm: 15556.675 B/op
+                 gc.count:           20.000 counts
+                 gc.time:            23.000 ms
+
+Iteration   3: 3554.457 ns/op
+                 gc.alloc.rate:      4173.755 MB/sec
+                 gc.alloc.rate.norm: 15556.763 B/op
+                 gc.count:           21.000 counts
+                 gc.time:            21.000 ms
+
+Iteration   4: 3554.304 ns/op
+                 gc.alloc.rate:      4173.915 MB/sec
+                 gc.alloc.rate.norm: 15556.641 B/op
+                 gc.count:           20.000 counts
+                 gc.time:            23.000 ms
+
+Iteration   5: 3554.782 ns/op
+                 gc.alloc.rate:      4173.339 MB/sec
+                 gc.alloc.rate.norm: 15556.700 B/op
+                 gc.count:           21.000 counts
+                 gc.time:            22.000 ms
+
+
+
+Result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate":
+  3547.164 ±(99.9%) 14.443 ns/op [Average]
+  (min, avg, max) = (3527.716, 3547.164, 3563.617), stdev = 13.510
+  CI (99.9%): [3532.721, 3561.607] (assumes normal distribution)
+
+Secondary result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate:gc.alloc.rate":
+  4182.378 ±(99.9%) 17.069 MB/sec [Average]
+  (min, avg, max) = (4163.031, 4182.378, 4205.397), stdev = 15.967
+  CI (99.9%): [4165.308, 4199.447] (assumes normal distribution)
+
+Secondary result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate:gc.alloc.rate.norm":
+  15556.689 ±(99.9%) 0.032 B/op [Average]
+  (min, avg, max) = (15556.641, 15556.689, 15556.763), stdev = 0.030
+  CI (99.9%): [15556.657, 15556.721] (assumes normal distribution)
+
+Secondary result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate:gc.count":
+  309.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (20.000, 20.600, 21.000), stdev = 0.507
+  CI (99.9%): [309.000, 309.000] (assumes normal distribution)
+
+Secondary result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate:gc.time":
+  339.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (20.000, 22.600, 24.000), stdev = 1.298
+  CI (99.9%): [339.000, 339.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java
+# VM options: -Xms1g -Xmx2g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 3 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate
+# Parameters: (engine = drools, model = strings)
+
+# Run progress: 66.67% complete, ETA 00:01:31
+# Fork: 1 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+65164.893 ns/op
+# Warmup Iteration   2: 60695.865 ns/op
+# Warmup Iteration   3: 60284.492 ns/op
+# Warmup Iteration   4: 60265.302 ns/op
+# Warmup Iteration   5: 60498.578 ns/op
+Iteration   1: 60890.561 ns/op
+                 gc.alloc.rate:      5865.308 MB/sec
+                 gc.alloc.rate.norm: 374506.102 B/op
+                 gc.count:           29.000 counts
+                 gc.time:            39.000 ms
+
+Iteration   2: 60714.807 ns/op
+                 gc.alloc.rate:      5882.621 MB/sec
+                 gc.alloc.rate.norm: 374528.420 B/op
+                 gc.count:           29.000 counts
+                 gc.time:            39.000 ms
+
+Iteration   3: 60372.018 ns/op
+                 gc.alloc.rate:      5915.946 MB/sec
+                 gc.alloc.rate.norm: 374520.613 B/op
+                 gc.count:           29.000 counts
+                 gc.time:            40.000 ms
+
+Iteration   4: 60317.644 ns/op
+                 gc.alloc.rate:      5919.862 MB/sec
+                 gc.alloc.rate.norm: 374432.785 B/op
+                 gc.count:           29.000 counts
+                 gc.time:            39.000 ms
+
+Iteration   5: 61282.519 ns/op
+                 gc.alloc.rate:      5827.267 MB/sec
+                 gc.alloc.rate.norm: 374476.866 B/op
+                 gc.count:           29.000 counts
+                 gc.time:            38.000 ms
+
+
+# Run progress: 77.78% complete, ETA 00:01:01
+# Fork: 2 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+64690.697 ns/op
+# Warmup Iteration   2: 59737.618 ns/op
+# Warmup Iteration   3: 59282.943 ns/op
+# Warmup Iteration   4: 59290.976 ns/op
+# Warmup Iteration   5: 59145.857 ns/op
+Iteration   1: 59586.288 ns/op
+                 gc.alloc.rate:      6007.389 MB/sec
+                 gc.alloc.rate.norm: 375363.018 B/op
+                 gc.count:           30.000 counts
+                 gc.time:            39.000 ms
+
+Iteration   2: 60136.468 ns/op
+                 gc.alloc.rate:      5953.059 MB/sec
+                 gc.alloc.rate.norm: 375399.582 B/op
+                 gc.count:           30.000 counts
+                 gc.time:            42.000 ms
+
+Iteration   3: 59756.954 ns/op
+                 gc.alloc.rate:      5988.097 MB/sec
+                 gc.alloc.rate.norm: 375226.340 B/op
+                 gc.count:           29.000 counts
+                 gc.time:            36.000 ms
+
+Iteration   4: 59508.783 ns/op
+                 gc.alloc.rate:      6013.982 MB/sec
+                 gc.alloc.rate.norm: 375285.083 B/op
+                 gc.count:           30.000 counts
+                 gc.time:            39.000 ms
+
+Iteration   5: 59225.916 ns/op
+                 gc.alloc.rate:      6043.955 MB/sec
+                 gc.alloc.rate.norm: 375364.778 B/op
+                 gc.count:           30.000 counts
+                 gc.time:            39.000 ms
+
+
+# Run progress: 88.89% complete, ETA 00:00:30
+# Fork: 3 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+65000.588 ns/op
+# Warmup Iteration   2: 59788.705 ns/op
+# Warmup Iteration   3: 60403.057 ns/op
+# Warmup Iteration   4: 59209.220 ns/op
+# Warmup Iteration   5: 59344.996 ns/op
+Iteration   1: 59242.531 ns/op
+                 gc.alloc.rate:      6028.583 MB/sec
+                 gc.alloc.rate.norm: 374512.404 B/op
+                 gc.count:           29.000 counts
+                 gc.time:            38.000 ms
+
+Iteration   2: 59212.082 ns/op
+                 gc.alloc.rate:      6034.121 MB/sec
+                 gc.alloc.rate.norm: 374662.710 B/op
+                 gc.count:           30.000 counts
+                 gc.time:            41.000 ms
+
+Iteration   3: 59230.304 ns/op
+                 gc.alloc.rate:      6029.601 MB/sec
+                 gc.alloc.rate.norm: 374497.004 B/op
+                 gc.count:           30.000 counts
+                 gc.time:            38.000 ms
+
+Iteration   4: 59377.282 ns/op
+                 gc.alloc.rate:      6016.119 MB/sec
+                 gc.alloc.rate.norm: 374589.054 B/op
+                 gc.count:           29.000 counts
+                 gc.time:            35.000 ms
+
+Iteration   5: 60705.644 ns/op
+                 gc.alloc.rate:      5884.853 MB/sec
+                 gc.alloc.rate.norm: 374618.592 B/op
+                 gc.count:           30.000 counts
+                 gc.time:            39.000 ms
+
+
+
+Result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate":
+  59970.654 ±(99.9%) 752.550 ns/op [Average]
+  (min, avg, max) = (59212.082, 59970.654, 61282.519), stdev = 703.935
+  CI (99.9%): [59218.104, 60723.203] (assumes normal distribution)
+
+Secondary result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate:gc.alloc.rate":
+  5960.718 ±(99.9%) 77.197 MB/sec [Average]
+  (min, avg, max) = (5827.267, 5960.718, 6043.955), stdev = 72.210
+  CI (99.9%): [5883.520, 6037.915] (assumes normal distribution)
+
+Secondary result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate:gc.alloc.rate.norm":
+  374798.890 ±(99.9%) 419.991 B/op [Average]
+  (min, avg, max) = (374432.785, 374798.890, 375399.582), stdev = 392.860
+  CI (99.9%): [374378.899, 375218.881] (assumes normal distribution)
+
+Secondary result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate:gc.count":
+  442.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (29.000, 29.467, 30.000), stdev = 0.516
+  CI (99.9%): [442.000, 442.000] (assumes normal distribution)
+
+Secondary result "io.github.brunopacheco1.praecepta.benchmarks.FeatureBenchmark.evaluate:gc.time":
+  581.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (35.000, 38.733, 42.000), stdev = 1.710
+  CI (99.9%): [581.000, 581.000] (assumes normal distribution)
+
+
+# Run complete. Total time: 00:04:37
+
+REMEMBER: The numbers below are just data. To gain reusable insights, you need to follow up on
+why the numbers are the way they are. Use profilers (see -prof, -lprof), design factorial
+experiments, perform baseline and negative tests that provide experimental control, make sure
+the benchmarking environment is safe on JVM/OS/HW level, ask for reviews from the domain experts.
+Do not assume the numbers tell you what you want them to tell.
+
+NOTE: Current JVM experimentally supports Compiler Blackholes, and they are in use. Please exercise
+extra caution when trusting the results, look into the generated code to check the benchmark still
+works, and factor in a small probability of new VM bugs. Additionally, while comparisons between
+different JVMs are already problematic, the performance difference caused by different Blackhole
+modes can be very significant. Please make sure you use the consistent Blackhole mode for comparisons.
+
+Benchmark                                      (engine)  (model)  Mode  Cnt       Score     Error   Units
+FeatureBenchmark.evaluate                     praecepta  strings  avgt   15    1169.752 ±   4.903   ns/op
+FeatureBenchmark.evaluate:gc.alloc.rate       praecepta  strings  avgt   15    4900.602 ±  20.580  MB/sec
+FeatureBenchmark.evaluate:gc.alloc.rate.norm  praecepta  strings  avgt   15    6011.123 ±   0.006    B/op
+FeatureBenchmark.evaluate:gc.count            praecepta  strings  avgt   15     361.000            counts
+FeatureBenchmark.evaluate:gc.time             praecepta  strings  avgt   15     266.000                ms
+FeatureBenchmark.evaluate                       camunda  strings  avgt   15    3547.164 ±  14.443   ns/op
+FeatureBenchmark.evaluate:gc.alloc.rate         camunda  strings  avgt   15    4182.378 ±  17.069  MB/sec
+FeatureBenchmark.evaluate:gc.alloc.rate.norm    camunda  strings  avgt   15   15556.689 ±   0.032    B/op
+FeatureBenchmark.evaluate:gc.count              camunda  strings  avgt   15     309.000            counts
+FeatureBenchmark.evaluate:gc.time               camunda  strings  avgt   15     339.000                ms
+FeatureBenchmark.evaluate                        drools  strings  avgt   15   59970.654 ± 752.550   ns/op
+FeatureBenchmark.evaluate:gc.alloc.rate          drools  strings  avgt   15    5960.718 ±  77.197  MB/sec
+FeatureBenchmark.evaluate:gc.alloc.rate.norm     drools  strings  avgt   15  374798.890 ± 419.991    B/op
+FeatureBenchmark.evaluate:gc.count               drools  strings  avgt   15     442.000            counts
+FeatureBenchmark.evaluate:gc.time                drools  strings  avgt   15     581.000                ms
+
+Benchmark result is saved to /private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/features/features-strings.json
