@@ -256,7 +256,8 @@ class BoxedExpressionsTest {
         var table = new DecisionLogic.Table(Tables.table("t", "UNIQUE", List.of("a:number"), List.of("b:number"), List.of(List.of("1", "2"))));
         var context = new DecisionLogic.Context(List.of(new DecisionLogic.ContextEntry("t", table)), null, FeelType.ANY);
 
-        assertThatThrownBy(() -> FeelExpression.compose(context, FeelExpression.namesScope(List.of())))
+        var noNames = FeelExpression.namesScope(List.of());
+        assertThatThrownBy(() -> FeelExpression.compose(context, noNames))
                 .isInstanceOf(ExpressionSyntaxException.class).hasMessageContaining("in context entry 't'")
                 .hasMessageContaining("only within a decision model");
     }

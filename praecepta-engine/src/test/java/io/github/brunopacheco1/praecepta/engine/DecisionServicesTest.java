@@ -58,7 +58,7 @@ class DecisionServicesTest {
         var both = new LinkedHashMap<String, Object>();
         both.put("Net", new BigDecimal("4"));
         both.put("Label", "net 4");
-        assertThat(quote.get("both")).as("a context of its output decisions").isEqualTo(both);
+        assertThat(quote).as("a context of its output decisions").containsEntry("both", both);
         assertThat(graph.requiredInputData("Quote")).as("a service's input data are its arguments").isEmpty();
     }
 
@@ -190,5 +190,19 @@ class DecisionServicesTest {
         assertThat(graph.validationReport().issues()).isEmpty();
         assertThat(graph.canEvaluate("Result")).isFalse();
         assertThat(graph.evaluateService("Grade", Map.of("Evaluation", "good")).value()).isEqualTo(Map.of("Result", "evaluated: good"));
+    }
+
+    @Test
+    void a_service_of_several_outputs_invoked_from_outside_gives_each_by_name() {
+        var price = new DecisionModel.InputData("Price", NUMBER);
+        var twice = new DecisionModel.Decision("Twice", List.of(), List.of("Price"), new DecisionLogic.LiteralExpression("Price * 2"));
+        var given = new DecisionModel.Decision("Given", List.of(), List.of("Price"), new DecisionLogic.LiteralExpression("Price != null"));
+        var both = new DecisionModel.DecisionService("Both", List.of("Twice", "Given"), List.of(), List.of(), List.of("Price"), FeelType.ANY);
+        var graph = graph(new DecisionModel("M", List.of(price), List.of(twice, given), List.of(), List.of(both), Map.of()));
+
+        var outcome = graph.evaluateService("Both", Map.of("Price", 4));
+
+        assertThat(outcome.value()).isEqualTo(Map.of("Twice", new BigDecimal("8"), "Given", true));
+        assertThat(outcome.errors()).isEmpty();
     }
 }

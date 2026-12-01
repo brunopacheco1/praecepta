@@ -50,14 +50,22 @@ def reports(root):
     return found
 
 
+def verdict(report):
+    """How a module's API changed, in a word or two."""
+    if report.incompatible:
+        return "incompatible changes"
+    if report.changed:
+        return "compatible changes"
+    return "unchanged"
+
+
 def summary(found, baseline_note):
     lines = ["## API changes", "", baseline_note, ""]
     if not found:
         return "\n".join(lines + ["No module has an API compatibility report.", ""])
     lines += ["| Module | API |", "|---|---|"]
     for report in found:
-        result = "incompatible changes" if report.incompatible else "compatible changes" if report.changed else "unchanged"
-        lines.append(f"| `{report.module}` | {result} |")
+        lines.append(f"| `{report.module}` | {verdict(report)} |")
     lines.append("")
     for report in (report for report in found if report.changed):
         # the header line names the jars by their paths on the runner, which say nothing here

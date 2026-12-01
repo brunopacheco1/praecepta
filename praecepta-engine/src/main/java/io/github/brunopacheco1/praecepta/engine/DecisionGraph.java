@@ -171,8 +171,7 @@ public final class DecisionGraph {
         // 1. the model as one with the models it imports, and its analysis: slots, resolved names, types and issues
         this.original = original;
         var flat = ImportedModels.flatten(original);
-        var model = flat.model();
-        this.model = model;
+        this.model = flat.model();
         this.importedPrefixes = flat.byModel();
         var analysis = new GraphAnalysis(model, log, flat.aliases());
         var slots = analysis.slots;
@@ -508,9 +507,14 @@ public final class DecisionGraph {
         var outputs = new LinkedHashMap<String, Object>();
         for (int d : target.outputs()) {
             var name = model.decisions().get(d).name();
-            outputs.put(name, target.outputs().length == 1 ? value : value instanceof Map<?, ?> context ? context.get(name) : null);
+            outputs.put(name, target.outputs().length == 1 ? value : component(value, name));
         }
         return new Outcome(Collections.unmodifiableMap(outputs), messages.isEmpty() ? Map.of() : Map.of(service, messages));
+    }
+
+    /** A component of a context by name; null if the value is no context. */
+    private static Object component(Object value, String name) {
+        return value instanceof Map<?, ?> context ? context.get(name) : null;
     }
 
     /**
@@ -714,15 +718,17 @@ public final class DecisionGraph {
      * @param declaredResult the type its variable declares for its value, to which the value is bound; any type for none
      * @param blocked        why it cannot be evaluated, or null if it can
      */
-    private record Service(String name, int[] parameters, List<DecisionLogic.Parameter> declared, int[] decisions, int[] outputs,
+    record Service(String name, int[] parameters, List<DecisionLogic.Parameter> declared, int[] decisions, int[] outputs,
             FeelType result, FeelType declaredResult, String blocked) {
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof Service service && name.equals(service.name) && Arrays.equals(parameters, service.parameters)
-                    && declared.equals(service.declared) && Arrays.equals(decisions, service.decisions)
-                    && Arrays.equals(outputs, service.outputs) && Objects.equals(result, service.result)
-                    && Objects.equals(declaredResult, service.declaredResult) && Objects.equals(blocked, service.blocked);
+            return other instanceof Service(var otherName, var otherParameters, var otherDeclared, var otherDecisions, var otherOutputs,
+                    var otherResult, var otherDeclaredResult, var otherBlocked)
+                    && name.equals(otherName) && Arrays.equals(parameters, otherParameters) && declared.equals(otherDeclared)
+                    && Arrays.equals(decisions, otherDecisions) && Arrays.equals(outputs, otherOutputs)
+                    && Objects.equals(result, otherResult) && Objects.equals(declaredResult, otherDeclaredResult)
+                    && Objects.equals(blocked, otherBlocked);
         }
 
         @Override
@@ -758,45 +764,45 @@ public final class DecisionGraph {
 
         @Override
         public Object evaluate(Function<String, Object> values, Consumer<String> errors) {
-            var outputs = run(service, values, errors == null ? null : (decision, message) -> errors.accept(message));
-            return result(service, outputs);
+            var outputs = run(values, errors == null ? null : (decision, message) -> errors.accept(message));
+            return result(outputs);
         }
-    }
 
-    /**
-     * Evaluates a decision service's decisions from its arguments, which take the slots of its input data and input
-     * decisions, each decision once, in dependency order; the model's own values are untouched.
-     *
-     * @return the slots, its output decisions' values in theirs
-     */
-    private Object[] run(Service service, Function<String, Object> arguments, BiConsumer<String, String> errors) {
-        var values = slots();
-        for (int i = 0; i < service.parameters().length; i++) {
-            int slot = service.parameters()[i];
-            if (slot >= 0) {
-                values[slot] = arguments.apply(service.declared().get(i).name());
+        /**
+         * Evaluates a decision service's decisions from its arguments, which take the slots of its input data and input
+         * decisions, each decision once, in dependency order; the model's own values are untouched.
+         *
+         * @return the slots, its output decisions' values in theirs
+         */
+        private Object[] run(Function<String, Object> arguments, BiConsumer<String, String> errors) {
+            var values = slots();
+            for (int i = 0; i < service.parameters().length; i++) {
+                int slot = service.parameters()[i];
+                if (slot >= 0) {
+                    values[slot] = arguments.apply(service.declared().get(i).name());
+                }
             }
+            for (int d : service.decisions()) {
+                var name = model.decisions().get(d).name();
+                values[inputNames.length + d] = nodes[d].evaluate(values, errors == null ? null : message -> errors.accept(name, message));
+            }
+            return values;
         }
-        for (int d : service.decisions()) {
-            var name = model.decisions().get(d).name();
-            values[inputNames.length + d] = nodes[d].evaluate(values, errors == null ? null : message -> errors.accept(name, message));
-        }
-        return values;
-    }
 
-    /** A decision service's value: its one output decision's, or a context of its output decisions' by name. */
-    private Object result(Service service, Object[] values) {
-        Object value;
-        if (service.outputs().length == 1) {
-            value = values[inputNames.length + service.outputs()[0]];
-        } else {
-            var context = new LinkedHashMap<String, Object>();
-            for (int d : service.outputs()) {
-                context.put(model.decisions().get(d).name(), values[inputNames.length + d]);
+        /** A decision service's value: its one output decision's, or a context of its output decisions' by name. */
+        private Object result(Object[] values) {
+            Object value;
+            if (service.outputs().length == 1) {
+                value = values[inputNames.length + service.outputs()[0]];
+            } else {
+                var context = new LinkedHashMap<String, Object>();
+                for (int d : service.outputs()) {
+                    context.put(model.decisions().get(d).name(), values[inputNames.length + d]);
+                }
+                value = Collections.unmodifiableMap(context);
             }
-            value = Collections.unmodifiableMap(context);
+            return value;
         }
-        return value;
     }
 
     // ---- builder -------------------------------------------------------------------------------

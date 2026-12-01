@@ -50,7 +50,8 @@ class GraphNodesTest {
         assertThat(graph.evaluate("D", Map.of("Since", LocalDate.of(2021, 5, 1)))).isEqualTo("recent");
         assertThat(graph.evaluate("D", Map.of("Since", "2021-05-01"))).as("text, as a date").isEqualTo("recent");
         assertThat(graph.evaluate("D", Map.of("Since", "2019-05-01"))).isEqualTo("old");
-        assertThatThrownBy(() -> graph.evaluate("D", Map.of("Since", 42))).isInstanceOf(InvalidInputException.class)
+        var sinceANumber = Map.<String, Object>of("Since", 42);
+        assertThatThrownBy(() -> graph.evaluate("D", sinceANumber)).isInstanceOf(InvalidInputException.class)
                 .hasMessageContaining("Input Since=42 is not a date");
     }
 
@@ -69,7 +70,8 @@ class GraphNodesTest {
 
         assertThat(graph.evaluate("D", Map.of("Scores", List.of(1, 2)))).as("integers, as numbers").isEqualTo("has two");
         assertThat(graph.evaluate("D", Map.of("Scores", List.of(new BigDecimal(3))))).isEqualTo("no");
-        assertThatThrownBy(() -> graph.evaluate("D", Map.of("Scores", List.of("x")))).isInstanceOf(InvalidInputException.class)
+        var scoresOfText = Map.<String, Object>of("Scores", List.of("x"));
+        assertThatThrownBy(() -> graph.evaluate("D", scoresOfText)).isInstanceOf(InvalidInputException.class)
                 .hasMessageContaining("Input Scores=x is not a valid number");
     }
 }

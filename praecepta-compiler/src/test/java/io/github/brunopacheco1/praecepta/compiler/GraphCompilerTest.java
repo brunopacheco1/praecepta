@@ -417,9 +417,9 @@ class GraphCompilerTest {
             var person = loader.loadClass(PACKAGE + ".PeopleModel$Person").getDeclaredConstructors()[0];
             for (var who : List.of(List.of("Bob", "Male"), List.of("Eve", "Female"))) {
                 var inputData = Map.<String, Object>of("Person", Map.of("Name", who.get(0), "Gender", who.get(1)));
-                var record = person.newInstance(who.get(0), who.get(1));
-                Assertions.assertThat(description.evaluate(record)).isEqualTo(graph.evaluate("Person's description", inputData));
-                Assertions.assertThat(greeting.evaluate(record)).isEqualTo(graph.evaluate("Greeting", inputData));
+                var personRecord = person.newInstance(who.get(0), who.get(1));
+                Assertions.assertThat(description.evaluate(personRecord)).isEqualTo(graph.evaluate("Person's description", inputData));
+                Assertions.assertThat(greeting.evaluate(personRecord)).isEqualTo(graph.evaluate("Greeting", inputData));
                 Assertions.assertThat(maps.evaluate("Greeting", Map.of("Person.Name", who.get(0), "Person.Gender", who.get(1))))
                         .containsExactly(Map.of("Greeting", String.valueOf(graph.evaluate("Greeting", inputData))));
             }
@@ -522,7 +522,8 @@ class GraphCompilerTest {
                   </decision>
                 </definitions>""", StandardCharsets.UTF_8);
 
-        Assertions.assertThatThrownBy(() -> compile(TableDefinition.dmn(file), null))
+        var definition = TableDefinition.dmn(file);
+        Assertions.assertThatThrownBy(() -> compile(definition, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageStartingWith("Decision model 'Blocked': none of its decisions can be evaluated:");
     }

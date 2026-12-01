@@ -137,7 +137,8 @@ class GraphValuesTest {
 
         assertThat(normalise(Period.of(1, 2, 0), ColumnType.YEAR_MONTH_DURATION)).isEqualTo(duration);
         assertThat(normalise(duration, ColumnType.YEAR_MONTH_DURATION)).isSameAs(duration);
-        assertThatThrownBy(() -> normalise(Period.of(1, 2, 3), ColumnType.YEAR_MONTH_DURATION)).isInstanceOf(InvalidInputException.class)
+        var withDays = Period.of(1, 2, 3);
+        assertThatThrownBy(() -> normalise(withDays, ColumnType.YEAR_MONTH_DURATION)).isInstanceOf(InvalidInputException.class)
                 .hasMessage("Input X=P1Y2M3D has days; a years and months duration has only years and months");
     }
 
@@ -150,9 +151,11 @@ class GraphValuesTest {
         assertThat(list).isEqualTo(Arrays.asList(BigDecimal.ONE, null, new BigDecimal("3")));
         raw.clear();
         assertThat(list).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST).hasSize(3).isUnmodifiable();
-        assertThatThrownBy(() -> GraphValues.normalise(1, FeelType.listOf(ColumnType.NUMBER), "X")).isInstanceOf(InvalidInputException.class)
+        var numbers = FeelType.listOf(ColumnType.NUMBER);
+        assertThatThrownBy(() -> GraphValues.normalise(1, numbers, "X")).isInstanceOf(InvalidInputException.class)
                 .hasMessage("Input X=1 is not a list");
-        assertThatThrownBy(() -> GraphValues.normalise(List.of(1, "two"), FeelType.listOf(ColumnType.NUMBER), "X"))
+        var withText = List.of(1, "two");
+        assertThatThrownBy(() -> GraphValues.normalise(withText, numbers, "X"))
                 .isInstanceOf(InvalidInputException.class).hasMessage("Input X=two is not a valid number");
     }
 
@@ -168,12 +171,12 @@ class GraphValuesTest {
         var expected = new LinkedHashMap<String, Object>();
         expected.put("name", null);
         expected.put("age", new BigDecimal("36"));
-        assertThat(context).isEqualTo(expected);
-        assertThat(context).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP).containsOnlyKeys("name", "age");
-        assertThatThrownBy(() -> ((Map<?, ?>) context).clear()).isInstanceOf(UnsupportedOperationException.class);
+        assertThat(context).isEqualTo(expected).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP).containsOnlyKeys("name", "age");
+        assertThatThrownBy(((Map<?, ?>) context)::clear).isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> GraphValues.normalise("Ada", person, "Person")).isInstanceOf(InvalidInputException.class)
                 .hasMessage("Input Person=Ada is not a context (a map of its components)");
-        assertThatThrownBy(() -> GraphValues.normalise(Map.of("age", "old"), person, "Person")).isInstanceOf(InvalidInputException.class)
+        var oldAge = Map.of("age", "old");
+        assertThatThrownBy(() -> GraphValues.normalise(oldAge, person, "Person")).isInstanceOf(InvalidInputException.class)
                 .hasMessage("Input Person.age=old is not a valid number");
     }
 
@@ -192,9 +195,12 @@ class GraphValuesTest {
         expected.put("none", null);
         expected.put("date", date);
         assertThat(value).isEqualTo(expected);
-        assertThatThrownBy(() -> ((Map<?, ?>) value).clear()).isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> ((List<?>) ((Map<?, ?>) value).get("1")).clear()).isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> GraphValues.normalise(Map.of("rate", List.of(Double.NaN)), FeelType.ANY, "X"))
+        var map = (Map<?, ?>) value;
+        assertThatThrownBy(map::clear).isInstanceOf(UnsupportedOperationException.class);
+        var list = (List<?>) map.get("1");
+        assertThatThrownBy(list::clear).isInstanceOf(UnsupportedOperationException.class);
+        var notANumber = Map.of("rate", List.of(Double.NaN));
+        assertThatThrownBy(() -> GraphValues.normalise(notANumber, FeelType.ANY, "X"))
                 .as("a component is named by its path").isInstanceOf(InvalidInputException.class)
                 .hasMessage("Input X.rate=NaN is not a finite number");
     }
@@ -216,7 +222,8 @@ class GraphValuesTest {
         }
 
         assertThat(deepest).isEqualTo(BigDecimal.ONE);
-        assertThatThrownBy(() -> GraphValues.normalise(nested(GraphValues.MAX_DEPTH + 1), FeelType.ANY, "X"))
+        var tooDeep = nested(GraphValues.MAX_DEPTH + 1);
+        assertThatThrownBy(() -> GraphValues.normalise(tooDeep, FeelType.ANY, "X"))
                 .isInstanceOf(InvalidInputException.class).hasMessage("Input X=null nests more than 64 lists and contexts");
     }
 
@@ -379,7 +386,8 @@ class GraphValuesTest {
     void a_value_of_any_type_nests_as_many_contexts_as_the_limit_and_no_more() {
         assertThat(GraphValues.normalise(nestedValue(GraphValues.MAX_DEPTH, true), FeelType.ANY, "X"))
                 .isEqualTo(nestedValue(GraphValues.MAX_DEPTH, true));
-        assertThatThrownBy(() -> GraphValues.normalise(nestedValue(GraphValues.MAX_DEPTH + 1, true), FeelType.ANY, "X"))
+        var tooDeep = nestedValue(GraphValues.MAX_DEPTH + 1, true);
+        assertThatThrownBy(() -> GraphValues.normalise(tooDeep, FeelType.ANY, "X"))
                 .isInstanceOf(InvalidInputException.class).hasMessage("Input X" + ".k".repeat(65) + "=null nests more than 64 lists and contexts");
     }
 

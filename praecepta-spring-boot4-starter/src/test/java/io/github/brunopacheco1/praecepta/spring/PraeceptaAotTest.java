@@ -117,7 +117,8 @@ class PraeceptaAotTest {
 
         TestCompiler.forSystem().with(generationContext).compile(compiled -> {
             var fewer = new MockEnvironment().withProperty("praecepta.locations", "classpath:rules/discount.dmn");
-            Assertions.assertThatThrownBy(() -> start(compiled.getInstance(ApplicationContextInitializer.class, initializer.toString()), fewer))
+            var aotInitializer = compiled.getInstance(ApplicationContextInitializer.class, initializer.toString());
+            Assertions.assertThatThrownBy(() -> start(aotInitializer, fewer))
                     .rootCause().isInstanceOf(IllegalStateException.class)
                     .hasMessage("Decision 'Carrier' was found when the application was processed ahead of time, but not when it started; "
                             + "there are [Discount]");

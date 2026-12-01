@@ -253,7 +253,8 @@ class DecisionModelDmnTest {
     void a_business_knowledge_model_that_is_not_well_formed_is_rejected(String row) {
         var parts = row.split("\\|");
 
-        assertThatThrownBy(() -> read(dmn(parts[0]))).isInstanceOf(InvalidDecisionTableException.class).hasMessageContaining(parts[1]);
+        var xml = dmn(parts[0]);
+        assertThatThrownBy(() -> read(xml)).isInstanceOf(InvalidDecisionTableException.class).hasMessageContaining(parts[1]);
     }
 
     @Test

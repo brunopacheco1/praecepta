@@ -36,6 +36,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
  */
 final class ExpressionReader {
 
+    private static final String LITERAL_EXPRESSION = "literalExpression";
     /** The kinds of boxed expression (DMN 1.5, 10.2) beside decision tables and literal expressions. */
     private static final Set<String> BOXED_EXPRESSIONS =
             Set.of("context", "invocation", "functionDefinition", "relation", "list", "conditional", "for", "every", "some", "filter");
@@ -108,7 +109,7 @@ final class ExpressionReader {
      */
     private static DecisionLogic expression(Element element, Site site, FeelType type, String where) {
         var kind = element.getLocalName();
-        if (kind.equals("literalExpression")) {
+        if (kind.equals(LITERAL_EXPRESSION)) {
             checkLiteral(element, where);
             var text = literalText(element);
             return new DecisionLogic.LiteralExpression(text.isEmpty() ? "null" : text, type);
@@ -171,7 +172,7 @@ final class ExpressionReader {
     /** A boxed invocation: the function its first expression names, and its bindings. */
     private static DecisionLogic invocation(Element invocation, Site site, FeelType type, String where) {
         var function = expressionIn(invocation);
-        if (function == null || !function.getLocalName().equals("literalExpression")) {
+        if (function == null || !function.getLocalName().equals(LITERAL_EXPRESSION)) {
             throw new InvalidDecisionTableException(where + ": an invocation names the function it invokes with a literal expression");
         }
         checkLiteral(function, where);
@@ -290,7 +291,7 @@ final class ExpressionReader {
     /** Whether an element is an expression (DMN 1.5, 10.2) that a boxed expression may hold. */
     private static boolean isExpression(Element element) {
         var kind = element.getLocalName();
-        return kind.equals("literalExpression") || kind.equals(DECISION_TABLE) || isBoxed(kind);
+        return kind.equals(LITERAL_EXPRESSION) || kind.equals(DECISION_TABLE) || isBoxed(kind);
     }
 
     /** The expressions an element holds as its children (a list's elements, the cells of a relation's row), in order. */

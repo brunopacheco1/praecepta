@@ -35,6 +35,8 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
  */
 final class GraphRequirements {
 
+    private static final String A_DECISION = "a decision";
+
     private final GraphAnalysis graph;
     private final DecisionModel model;
     private final GraphSlots slots;
@@ -141,7 +143,7 @@ final class GraphRequirements {
             var slot = slots.of(name);
             if (!slots.isDecision(slot)) {
                 graph.reportKnowledge(invocable, Kind.MISSING_REQUIREMENT, "%s evaluates decision '%s', which is %s"
-                        .formatted(where, name, fault(slot, "a decision")));
+                        .formatted(where, name, fault(slot, A_DECISION)));
             }
         }
         var outputs = decisionsAmong(service.outputDecisions());
@@ -168,7 +170,7 @@ final class GraphRequirements {
             var slot = slots.of(name);
             if (!slots.isDecision(slot)) {
                 graph.reportKnowledge(invocable, Kind.MISSING_REQUIREMENT, "%s takes decision '%s', which is %s"
-                        .formatted(where, name, fault(slot, "a decision")));
+                        .formatted(where, name, fault(slot, A_DECISION)));
             }
             parameters.add(slots.isDecision(slot) ? slot : -1);
         }
@@ -226,7 +228,7 @@ final class GraphRequirements {
         for (var name : decision.requiredDecisions()) {
             var slot = slots.of(name);
             if (!slots.isDecision(slot)) {
-                graph.report(d, Kind.MISSING_REQUIREMENT, "%s requires decision '%s', which is %s".formatted(who, name, fault(slot, "a decision")));
+                graph.report(d, Kind.MISSING_REQUIREMENT, "%s requires decision '%s', which is %s".formatted(who, name, fault(slot, A_DECISION)));
             }
         }
         for (var name : decision.requiredInputs()) {

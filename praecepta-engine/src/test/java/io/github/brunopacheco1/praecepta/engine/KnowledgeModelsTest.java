@@ -190,10 +190,12 @@ class KnowledgeModelsTest {
             assertThat(issue.ruleIds()).containsExactly(2, 3);
         });
         assertThat(graph.validationReport("Greeting").issues()).isEmpty();
-        assertThatThrownBy(() -> graph.evaluate("Person's description", Map.of("Person", Map.of("Name", "Ada", "Gender", "Female"))))
+        var ada = Map.<String, Object>of("Person", Map.of("Name", "Ada", "Gender", "Female"));
+        assertThatThrownBy(() -> graph.evaluate("Person's description", ada))
                 .isInstanceOf(HitPolicyViolationException.class);
-        assertThatThrownBy(() -> DecisionGraph.builder().model(model("nested-tables.dmn")).logValidationReport(false)
-                .failOn(ValidationReport.Severity.ERROR).build())
+        var failingOnErrors = DecisionGraph.builder().model(model("nested-tables.dmn")).logValidationReport(false)
+                .failOn(ValidationReport.Severity.ERROR);
+        assertThatThrownBy(failingOnErrors::build)
                 .isInstanceOf(InvalidDecisionTableException.class).hasMessageContaining("business knowledge model 'Description'");
     }
 
@@ -324,10 +326,11 @@ class KnowledgeModelsTest {
         var viaModel = function("viaModel", List.of("viaService"), "viaService(x)");
         var graph = graph(new DecisionModel("M", inputs, List.of(gross), List.of(viaModel, viaService), List.of(partial), Map.of()));
 
-        assertThatThrownBy(() -> graph.invokeKnowledgeModel("viaService", Map.of("x", 1))).isInstanceOf(InvalidDecisionTableException.class)
+        var xOne = Map.<String, Object>of("x", 1);
+        assertThatThrownBy(() -> graph.invokeKnowledgeModel("viaService", xOne)).isInstanceOf(InvalidDecisionTableException.class)
                 .hasMessage("Business knowledge model 'viaService' cannot be evaluated: it requires decision service 'Partial', "
                         + "which cannot be evaluated");
-        assertThatThrownBy(() -> graph.invokeKnowledgeModel("viaModel", Map.of("x", 1))).isInstanceOf(InvalidDecisionTableException.class)
+        assertThatThrownBy(() -> graph.invokeKnowledgeModel("viaModel", xOne)).isInstanceOf(InvalidDecisionTableException.class)
                 .hasMessage("Business knowledge model 'viaModel' cannot be evaluated: it requires business knowledge model 'viaService', "
                         + "which cannot be evaluated");
     }

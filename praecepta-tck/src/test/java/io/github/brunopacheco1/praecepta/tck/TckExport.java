@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 
 import io.github.brunopacheco1.praecepta.tck.TckResults.Result;
 import io.github.brunopacheco1.praecepta.tck.TckRunner.Status;
@@ -111,9 +112,18 @@ final class TckExport {
     /** The longest field written: a failure may quote a whole context, which the kit's site shows on one line. */
     static final int MAX_FIELD_LENGTH = 500;
 
+    /**
+     * A line break with the white space around it, as {@code \s*\R\s*} matches it, in linear time: spaces and tabs
+     * before it, started only where no space or tab precedes, then a break that {@code \s} holds with the white space
+     * after it and at most one more break that {@code \s} does not hold (U+0085, U+2028 and U+2029), or one such
+     * break alone; and then the white space after it.
+     */
+    private static final Pattern LINE_BREAK = Pattern.compile(
+            "(?:(?<![ \\t])[ \\t]++)?+(?:[\\n\\x0B\\f\\r]\\s*+[\\u0085\\u2028\\u2029]?+|[\\u0085\\u2028\\u2029])\\s*+");
+
     /** A field on one line, without double quotes, which become single ones, and cut to {@link #MAX_FIELD_LENGTH}. */
     static String field(String text) {
-        var line = text.replace('"', '\'').replaceAll("\\s*\\R\\s*", " ");
+        var line = LINE_BREAK.matcher(text.replace('"', '\'')).replaceAll(" ");
         return line.length() <= MAX_FIELD_LENGTH ? line : line.substring(0, MAX_FIELD_LENGTH - 3) + "...";
     }
 

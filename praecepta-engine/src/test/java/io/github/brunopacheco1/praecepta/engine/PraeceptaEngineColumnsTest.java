@@ -111,9 +111,11 @@ class PraeceptaEngineColumnsTest {
 
         Assertions.assertThat(engine.evaluate(new Order("PT", "SMB"))).containsExactly("10");
         Assertions.assertThat(engine.evaluate(new Order("ES", "CORP"))).isEmpty();
-        Assertions.assertThatThrownBy(() -> engine.evaluate(new Order("ES", "GOV"))).isInstanceOf(InvalidInputException.class)
+        var government = new Order("ES", "GOV");
+        Assertions.assertThatThrownBy(() -> engine.evaluate(government)).isInstanceOf(InvalidInputException.class)
                 .hasMessage("Input segment=GOV is not one of the column's allowed input values");
-        Assertions.assertThatThrownBy(() -> engine.evaluate(new Order("FR", "CORP"))).isInstanceOf(InvalidInputException.class)
+        var inFrance = new Order("FR", "CORP");
+        Assertions.assertThatThrownBy(() -> engine.evaluate(inFrance)).isInstanceOf(InvalidInputException.class)
                 .hasMessage("Input country=FR is not one of the column's allowed input values");
     }
 
@@ -148,7 +150,8 @@ class PraeceptaEngineColumnsTest {
         var engine = withInputValues(List.of());
 
         Assertions.assertThat(engine.evaluate(new Order("ES", "CORP"))).isEmpty();
-        Assertions.assertThatThrownBy(() -> engine.evaluate(new Order("ES", "GOV"))).isInstanceOf(InvalidInputException.class)
+        var government = new Order("ES", "GOV");
+        Assertions.assertThatThrownBy(() -> engine.evaluate(government)).isInstanceOf(InvalidInputException.class)
                 .hasMessage("Input segment=GOV is not one of the column's allowed input values");
     }
 

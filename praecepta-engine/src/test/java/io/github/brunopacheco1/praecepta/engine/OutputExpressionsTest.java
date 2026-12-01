@@ -161,7 +161,8 @@ class OutputExpressionsTest {
         // a string output takes a computed number as its text, 1.5, which is not the text 1.50
         var asText = engine(Tables.table("t", "ANY", List.of("price:number"), List.of("total:string"),
                 List.of(List.of("-", "\"1.50\""), List.of("-", "price * 1"))));
-        Assertions.assertThatThrownBy(() -> asText.evaluate(Map.of("price", "1.50"))).isInstanceOf(HitPolicyViolationException.class);
+        var price = Map.of("price", "1.50");
+        Assertions.assertThatThrownBy(() -> asText.evaluate(price)).isInstanceOf(HitPolicyViolationException.class);
         // a number output takes both as the number
         var asNumber = engine(Tables.table("t", "ANY", List.of("price:number"), List.of("total:number"),
                 List.of(List.of("-", "1.50"), List.of("-", "price * 1"))));

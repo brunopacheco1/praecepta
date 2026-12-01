@@ -550,7 +550,8 @@ class GraphModelTest {
                 "people.Person.age", "15"))).containsExactly(Map.of("Welcome", "Hello Ada; host: Bob (minor)"));
 
         // without the models it imports, only its decision tables load, of which it has none
-        Assertions.assertThatThrownBy(() -> Decisions.load(List.of(source("imports/main.dmn")), Severity.ERROR))
+        var mainAlone = List.of(source("imports/main.dmn"));
+        Assertions.assertThatThrownBy(() -> Decisions.load(mainAlone, Severity.ERROR))
                 .isInstanceOf(DecisionsException.class).hasMessageContaining("cannot be found");
     }
 }

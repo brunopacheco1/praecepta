@@ -73,25 +73,30 @@ class ImportsTest {
 
     @Test
     void a_model_whose_imports_are_not_given_or_found_or_import_it_in_turn_is_rejected() {
-        assertThatThrownBy(() -> DmnReader.readModel(resource("main.dmn"))).isInstanceOf(UnsupportedFeatureException.class)
+        var main = resource("main.dmn");
+        assertThatThrownBy(() -> DmnReader.readModel(main)).isInstanceOf(UnsupportedFeatureException.class)
                 .hasMessageContaining("imports 'people'");
-        assertThatThrownBy(() -> DmnReader.readModel(resource("main.dmn"), (namespace, location) -> null))
+        var mainAgain = resource("main.dmn");
+        assertThatThrownBy(() -> DmnReader.readModel(mainAgain, (namespace, location) -> null))
                 .isInstanceOf(InvalidDecisionTableException.class)
                 .hasMessageContaining("imports the model 'https://example.com/people' at 'people.dmn', which cannot be found");
         var selfImporting = """
                 <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="s" name="S" namespace="https://example.com/s">
                   <import name="me" namespace="https://example.com/s" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
                 </definitions>""";
-        assertThatThrownBy(() -> DmnReader.readModel(stream(selfImporting), (namespace, location) -> stream(selfImporting)))
+        var selfImportingModel = stream(selfImporting);
+        assertThatThrownBy(() -> DmnReader.readModel(selfImportingModel, (namespace, location) -> stream(selfImporting)))
                 .isInstanceOf(InvalidDecisionTableException.class).hasMessageContaining("imports itself");
-        assertThatThrownBy(() -> DmnReader.readModel(resource("main.dmn"), (namespace, location) -> resource("main.dmn")))
+        var importingMain = resource("main.dmn");
+        assertThatThrownBy(() -> DmnReader.readModel(importingMain, (namespace, location) -> resource("main.dmn")))
                 .as("a model found for an import that is another one").isInstanceOf(InvalidDecisionTableException.class)
                 .hasMessageContaining("but what was found for it is the model 'https://example.com/main'");
         var schema = """
                 <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="x" name="X" namespace="https://example.com/x">
                   <import name="types" namespace="https://example.com/types" importType="http://www.w3.org/2001/XMLSchema"/>
                 </definitions>""";
-        assertThatThrownBy(() -> DmnReader.readModel(stream(schema), (namespace, location) -> null))
+        var schemaImporting = stream(schema);
+        assertThatThrownBy(() -> DmnReader.readModel(schemaImporting, (namespace, location) -> null))
                 .isInstanceOf(UnsupportedFeatureException.class).hasMessageContaining("which Praecepta does not read: it imports DMN models");
     }
 
@@ -160,5 +165,29 @@ class ImportsTest {
 
     private static InputStream stream(String xml) {
         return new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** A requirement of an element the imported model does not have keeps the id it refers to, which nothing names. */
+    @Test
+    void a_requirement_of_an_element_an_imported_model_does_not_have_keeps_its_id() {
+        var people = """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="p" name="People" namespace="https://example.com/p">
+                  <decision id="adult" name="Adult"><literalExpression><text>true</text></literalExpression></decision>
+                </definitions>""";
+        var main = """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="m" name="Main" namespace="https://example.com/m">
+                  <import name="people" namespace="https://example.com/p" locationURI="people.dmn"
+                          importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
+                  <decision id="d" name="D">
+                    <informationRequirement><requiredDecision href="https://example.com/p#nowhere"/></informationRequirement>
+                    <literalExpression><text>1</text></literalExpression>
+                  </decision>
+                </definitions>""";
+        DmnReader.ImportResolver resolver = (namespace, location) -> new ByteArrayInputStream(
+                people.getBytes(StandardCharsets.UTF_8));
+
+        var model = DmnReader.readModel(new ByteArrayInputStream(main.getBytes(StandardCharsets.UTF_8)), resolver);
+
+        assertThat(model.decision("D").orElseThrow().requiredDecisions()).containsExactly("nowhere");
     }
 }

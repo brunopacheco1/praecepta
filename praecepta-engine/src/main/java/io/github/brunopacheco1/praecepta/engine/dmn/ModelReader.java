@@ -50,6 +50,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
  */
 final class ModelReader {
 
+    private static final String NAMESPACE = "namespace";
     private static final String KNOWLEDGE_MODEL = "businessKnowledgeModel";
     private static final String DECISION_SERVICE = "decisionService";
 
@@ -84,7 +85,7 @@ final class ModelReader {
             var imports = children(root, "import");
             if (!imports.isEmpty() && resolver == null) {
                 throw new UnsupportedFeatureException(("DMN model imports '%s', which Praecepta reads only with the models it imports "
-                        + "(DmnReader.readModel(dmn, imports))").formatted(nameOr(imports.getFirst(), "namespace")));
+                        + "(DmnReader.readModel(dmn, imports))").formatted(nameOr(imports.getFirst(), NAMESPACE)));
             }
             var namespace = namespaceOf(root);
             var imported = new ArrayList<DecisionModel.Import>();
@@ -94,7 +95,7 @@ final class ModelReader {
             try {
                 for (var element : imports) {
                     var name = element.getAttribute("name").strip();
-                    var importedNamespace = element.getAttribute("namespace").strip();
+                    var importedNamespace = element.getAttribute(NAMESPACE).strip();
                     checkImportsDmn(element);
                     var model = model(importedNamespace, element.getAttribute("locationURI").strip());
                     imported.add(new DecisionModel.Import(name, model.model()));
@@ -113,7 +114,7 @@ final class ModelReader {
             if (!importType.contains("/DMN/") || !importType.endsWith("/MODEL/")) {
                 throw new UnsupportedFeatureException(
                         "DMN model imports '%s' of type '%s', which Praecepta does not read: it imports DMN models"
-                                .formatted(nameOr(element, "namespace"), importType));
+                                .formatted(nameOr(element, NAMESPACE), importType));
             }
         }
 
@@ -149,26 +150,8 @@ final class ModelReader {
         }
     }
 
-    /** The names an import gives the elements of an imported model: by id, then qualified by the import's name. */
-    private record ImportedNames(String name, Map<String, String> byId) {
-    }
-
-    /**
-     * What a model's hrefs refer to: its own elements, by id, and those of the models it imports, by namespace and id
-     * ({@code namespace#id}), qualified by the import's name.
-     */
-    private static final class References {
-        private final String namespace;
-        private final Map<String, Element> elements = new HashMap<>();
-        private final Map<String, List<ImportedNames>> imports = new HashMap<>();
-
-        References(String namespace) {
-            this.namespace = namespace;
-        }
-    }
-
-    /** One model, its imports read already. */
-    private static ReadModel readOne(Element root, References references, Map<String, ItemDefinitions> importedTypes,
+    /** One model, its imports read already; package-private, not private, as it is no part of {@code Imports}' reading. */
+    static ReadModel readOne(Element root, References references, Map<String, ItemDefinitions> importedTypes,
             List<DecisionModel.Import> imported) {
         var types = new ItemDefinitions(root);
         types.importTypes(importedTypes);
@@ -202,6 +185,24 @@ final class ModelReader {
             return new ReadModel(decisionModel, names, types);
         } catch (IllegalArgumentException e) {
             throw new InvalidDecisionTableException("DMN model: " + e.getMessage());
+        }
+    }
+
+    /** The names an import gives the elements of an imported model: by id, then qualified by the import's name. */
+    private record ImportedNames(String name, Map<String, String> byId) {
+    }
+
+    /**
+     * What a model's hrefs refer to: its own elements, by id, and those of the models it imports, by namespace and id
+     * ({@code namespace#id}), qualified by the import's name.
+     */
+    private static final class References {
+        private final String namespace;
+        private final Map<String, Element> elements = new HashMap<>();
+        private final Map<String, List<ImportedNames>> imports = new HashMap<>();
+
+        References(String namespace) {
+            this.namespace = namespace;
         }
     }
 
@@ -316,7 +317,10 @@ final class ModelReader {
         }
         var names = imported.getFirst();
         var name = names.byId().get(id);
-        return names.name().isEmpty() || name == null ? (name == null ? id : name) : names.name() + "." + name;
+        if (name == null) {
+            return id;
+        }
+        return names.name().isEmpty() ? name : names.name() + "." + name;
     }
 
     /** The name of an input data or a decision of a model, or its id if it has none; one with neither is rejected. */

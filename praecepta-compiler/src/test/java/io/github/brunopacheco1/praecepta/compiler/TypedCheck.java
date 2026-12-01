@@ -51,7 +51,7 @@ record TypedCheck(Object decision, Class<?> owner) {
         Assertions.assertThat((Type) call("type")).as(name()).isEqualTo(owner.getMethod("decision").getGenericReturnType());
         Assertions.assertThat(owner.getMethod("decision").invoke(null)).isSameAs(decision);
         if (engineType().isPresent()) {
-            Assertions.assertThat(engineType().get()).as(name()).isEqualTo(owner.getMethod("engine").getGenericReturnType());
+            Assertions.assertThat((Optional<Object>) engineType()).as(name()).contains(owner.getMethod("engine").getGenericReturnType());
             Assertions.assertThat((Optional<Object>) call("engine")).containsSame(owner.getMethod("engine").invoke(null));
         }
         Assertions.assertThat(call("validationReport")).isEqualTo(owner.getMethod("validationReport").invoke(null));

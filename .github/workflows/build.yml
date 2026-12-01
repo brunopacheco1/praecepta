@@ -91,6 +91,14 @@ jobs:
           org.sonarsource.scanner.maven:sonar-maven-plugin:5.8.0.7211:sonar
           -Dsonar.qualitygate.wait=true
           -Dsonar.qualitygate.timeout=600
+      - name: No open SonarCloud issue
+        # The gate (Sonar way) lets new code smells through while the rating stays A; Praecepta keeps none
+        # (#193). A pull request with an open issue fails; one that does not fit is marked "won't fix" or
+        # "false positive" in SonarCloud, with the reason. On main it only warns.
+        if: ${{ env.PRIMARY == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        run: >
+          python3 .github/scripts/sonar_issues.py
+          ${{ github.event_name == 'pull_request' && format('pull-request {0}', github.event.pull_request.number) || format('branch {0}', github.ref_name) }}
       - name: SonarCloud skipped (pull request from a fork)
         if: ${{ env.PRIMARY == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: echo "::warning title=SonarCloud not run::Pull requests from forks get no secrets; a maintainer must analyse this change before merging."

@@ -286,18 +286,21 @@ final class StringFunctions {
      */
     private static void requireGroups(String regex, int groups) {
         int classes = 0;
-        for (int i = 0; i < regex.length(); i++) {
+        int i = 0;
+        while (i < regex.length()) {
             char c = regex.charAt(i);
             if (c == '\\' && i + 1 < regex.length()) {
-                char next = regex.charAt(++i);
+                char next = regex.charAt(i + 1);
                 if (next >= '1' && next <= '9' && (classes > 0 || next - '0' > groups)) {
                     throw invalid("takes a regular expression, not \"%s\": \\%c refers to no group".formatted(regex, next));
                 }
+                i++; // the escaped character is no bracket
             } else if (c == '[') {
                 classes++;
             } else if (c == ']' && classes > 0) {
                 classes--;
             }
+            i++;
         }
     }
 
