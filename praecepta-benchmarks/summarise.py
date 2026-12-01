@@ -31,6 +31,20 @@ LIFECYCLE_SUITES = [
      "Read the DMN document, build the engine and evaluate one input, in a new JVM with nothing loaded. "
      "Milliseconds, mean over the forks."),
 ]
+FEATURES = [
+    ("bkm", "MonthlyPayment",
+     "business knowledge models: a boxed invocation of a literal expression, and a FEEL call of a decision table"),
+    ("context", "Quote", "a boxed context whose entries read one another, with a nested context and a final result"),
+    ("relation", "ShippingPrice", "a boxed relation of 24 rows, queried with a filter, a path and `min`"),
+    ("lists", "OrderTotal",
+     "FEEL over a list of 1 to 20 structured lines: `for`, `every`, a filter, a path, `sum`, `count` and `min`"),
+    ("strings", "Label",
+     "string built-ins: `substring`, `upper case`, `lower case`, `split`, `string join`, `matches`, `replace` and "
+     "`string length`"),
+    ("dates", "Schedule",
+     "date built-ins and arithmetic: `years and months duration`, `day of week`, `week of year` and a date plus `P1M`"),
+    ("boxed", "Score", "the boxed filter, iterator (`for`), quantifiers (`some`, `every`) and conditional of DMN 1.4"),
+]
 TO_MICROSECONDS = {"ns/op": 0.001, "us/op": 1, "ms/op": 1000}
 TO_MILLISECONDS = {"us/op": 0.001, "ms/op": 1, "s/op": 1000}
 
@@ -109,6 +123,31 @@ def graph_section(entries):
             + grid(["Decision"] + ENGINES, memory) + [""])
 
 
+def if_supported(engines, engine, value):
+    return value if engine in engines else "not supported"
+
+
+def features_section(runs):
+    """`runs`: model -> {engine: entry}, for the models that ran; an engine a model lacks cannot evaluate it."""
+    models = [(model, decision, text) for model, decision, text in FEATURES if model in runs]
+    latency = [[f"`{model}` (`{decision}`)"]
+               + [if_supported(runs[model], e, measured(runs[model].get(e), TO_MICROSECONDS)) for e in ENGINES]
+               + [ratio(runs[model], "camunda"), ratio(runs[model], "drools")]
+               for model, decision, _ in models]
+    memory = [[f"`{model}` (`{decision}`)"]
+              + [if_supported(runs[model], e, allocation(runs[model].get(e))) for e in ENGINES]
+              for model, decision, _ in models]
+    return (["## Decision logic beyond a decision table", "",
+             "One decision of each model under `features/`, on one thread. Each engine is checked against the "
+             "model's answers, computed in plain Java, before it is timed; \"not supported\" marks an engine that "
+             "cannot read or evaluate the model.", ""]
+            + [f"- `{model}`: {text}." for model, _, text in models]
+            + ["", "Latency in µs:", ""]
+            + grid(["Model (decision)"] + ENGINES + ["Camunda / Praecepta", "Drools / Praecepta"], latency)
+            + ["", "Memory allocated per decision, in bytes:", ""]
+            + grid(["Model (decision)"] + ENGINES, memory) + [""])
+
+
 def tails_section(entries):
     rows = []
     for entry in entries:
@@ -139,13 +178,14 @@ def lifecycle_section(entries, title, description):
 def write_csv(path, measurements):
     with open(path, "w", newline="") as file:
         writer = csv.writer(file)
-        writer.writerow(["suite", "benchmark", "mode", "threads", "engine", "table", "workload",
+        writer.writerow(["suite", "benchmark", "mode", "threads", "engine", "table", "model", "workload",
                          "score", "error", "unit", "alloc_bytes_per_op"])
         for suite, entry in measurements:
             params, metric = entry.get("params", {}), entry["primaryMetric"]
             alloc = entry.get("secondaryMetrics", {}).get("gc.alloc.rate.norm")
             writer.writerow([suite, entry["benchmark"].rsplit(".", 2)[-2], entry["mode"], entry["threads"],
-                             params.get("engine"), params.get("table"), params.get("workload", ""),
+                             params.get("engine"), params.get("table"), params.get("model", ""),
+                             params.get("workload", ""),
                              metric["score"], metric["scoreError"], metric["scoreUnit"],
                              alloc["score"] if alloc else ""])
 
@@ -167,6 +207,15 @@ def main(directory):
     if entries:
         out += graph_section(entries)
         measurements += [("graph", e) for e in entries]
+
+    features = {}
+    for model, _, _ in FEATURES:
+        entries = load(directory, f"features-{model}")
+        if entries:
+            features[model] = {entry["params"]["engine"]: entry for entry in entries}
+            measurements += [(f"features-{model}", e) for e in entries]
+    if features:
+        out += features_section(features)
 
     entries = load(directory, "tails")
     if entries:

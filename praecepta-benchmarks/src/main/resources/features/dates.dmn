@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Date built-in functions and arithmetic (DMN 1.5, 10.3.2.3 and 10.3.4): Schedule gives the applicant's age in whole
+years, the weekday and ISO week of the application, and the date one month later. DMN 1.5 keeps the day when it adds
+months (Table 57), so the benchmark's applications fall on days 1 to 28: 31 January plus P1M is no date.
+-->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="dates" name="Schedule" namespace="https://bruno.pacheco.lu/praecepta/benchmarks/dates">
+  <inputData id="birth" name="BirthDate">
+    <variable id="birth_variable" name="BirthDate" typeRef="date"/>
+  </inputData>
+  <inputData id="application" name="ApplicationDate">
+    <variable id="application_variable" name="ApplicationDate" typeRef="date"/>
+  </inputData>
+  <decision id="schedule" name="Schedule">
+    <variable id="schedule_variable" name="Schedule" typeRef="string"/>
+    <informationRequirement id="schedule_birth"><requiredInput href="#birth"/></informationRequirement>
+    <informationRequirement id="schedule_application"><requiredInput href="#application"/></informationRequirement>
+    <literalExpression id="schedule_expression" typeRef="string">
+      <text>string(years and months duration(BirthDate, ApplicationDate).years)
+        + ";" + day of week(ApplicationDate)
+        + ";" + string(week of year(ApplicationDate))
+        + ";" + string(ApplicationDate + duration("P1M"))</text>
+    </literalExpression>
+  </decision>
+</definitions>

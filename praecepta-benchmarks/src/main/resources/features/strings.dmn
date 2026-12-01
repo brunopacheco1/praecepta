@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+String built-in functions (DMN 1.5, 10.3.4.3): Label builds a shipping label from a customer's name and code, with
+substring, upper and lower case, split, string join, matches, replace and string length.
+-->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="strings" name="Label" namespace="https://bruno.pacheco.lu/praecepta/benchmarks/strings">
+  <inputData id="name" name="FullName">
+    <variable id="name_variable" name="FullName" typeRef="string"/>
+  </inputData>
+  <inputData id="code" name="Code">
+    <variable id="code_variable" name="Code" typeRef="string"/>
+  </inputData>
+  <decision id="label" name="Label">
+    <variable id="label_variable" name="Label" typeRef="string"/>
+    <informationRequirement id="label_name"><requiredInput href="#name"/></informationRequirement>
+    <informationRequirement id="label_code"><requiredInput href="#code"/></informationRequirement>
+    <literalExpression id="label_expression" typeRef="string">
+      <text>upper case(substring(Code, 1, 3))
+        + "-" + string join(for w in split(FullName, " ") return upper case(substring(w, 1, 1)), "")
+        + "-" + (if matches(Code, "^[A-Z]{3}[0-9]+$") then replace(Code, "[0-9]", "#") else lower case(Code))
+        + "-" + string(string length(FullName))</text>
+    </literalExpression>
+  </decision>
+</definitions>
