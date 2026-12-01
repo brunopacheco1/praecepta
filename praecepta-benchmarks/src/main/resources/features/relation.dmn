@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+A boxed relation (DMN 1.5, 10.2.1) queried with a FEEL filter and a path: ShippingPrice is the cheapest tariff of
+the parcel's zone whose weight band holds the parcel. Tariffs has 4 zones of 6 weight bands.
+-->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="relation" name="Shipping" namespace="https://bruno.pacheco.lu/praecepta/benchmarks/relation">
+  <inputData id="zone" name="ParcelZone">
+    <variable id="zone_variable" name="ParcelZone" typeRef="string"/>
+  </inputData>
+  <inputData id="weight" name="Weight">
+    <variable id="weight_variable" name="Weight" typeRef="number"/>
+  </inputData>
+  <decision id="tariffs" name="Tariffs">
+    <variable id="tariffs_variable" name="Tariffs"/>
+    <relation id="tariffs_relation">
+      <column id="tariffs_zone" name="Zone" typeRef="string"/>
+      <column id="tariffs_max" name="MaxWeight" typeRef="number"/>
+      <column id="tariffs_price" name="Price" typeRef="number"/>
+      <row id="t_a1"><literalExpression id="t_a1_z"><text>"A"</text></literalExpression><literalExpression id="t_a1_w"><text>1</text></literalExpression><literalExpression id="t_a1_p"><text>4.5</text></literalExpression></row>
+      <row id="t_a2"><literalExpression id="t_a2_z"><text>"A"</text></literalExpression><literalExpression id="t_a2_w"><text>2</text></literalExpression><literalExpression id="t_a2_p"><text>5.9</text></literalExpression></row>
+      <row id="t_a3"><literalExpression id="t_a3_z"><text>"A"</text></literalExpression><literalExpression id="t_a3_w"><text>5</text></literalExpression><literalExpression id="t_a3_p"><text>7.9</text></literalExpression></row>
+      <row id="t_a4"><literalExpression id="t_a4_z"><text>"A"</text></literalExpression><literalExpression id="t_a4_w"><text>10</text></literalExpression><literalExpression id="t_a4_p"><text>11.5</text></literalExpression></row>
+      <row id="t_a5"><literalExpression id="t_a5_z"><text>"A"</text></literalExpression><literalExpression id="t_a5_w"><text>20</text></literalExpression><literalExpression id="t_a5_p"><text>16.9</text></literalExpression></row>
+      <row id="t_a6"><literalExpression id="t_a6_z"><text>"A"</text></literalExpression><literalExpression id="t_a6_w"><text>30</text></literalExpression><literalExpression id="t_a6_p"><text>22.9</text></literalExpression></row>
+      <row id="t_b1"><literalExpression id="t_b1_z"><text>"B"</text></literalExpression><literalExpression id="t_b1_w"><text>1</text></literalExpression><literalExpression id="t_b1_p"><text>6.5</text></literalExpression></row>
+      <row id="t_b2"><literalExpression id="t_b2_z"><text>"B"</text></literalExpression><literalExpression id="t_b2_w"><text>2</text></literalExpression><literalExpression id="t_b2_p"><text>8.2</text></literalExpression></row>
+      <row id="t_b3"><literalExpression id="t_b3_z"><text>"B"</text></literalExpression><literalExpression id="t_b3_w"><text>5</text></literalExpression><literalExpression id="t_b3_p"><text>10.9</text></literalExpression></row>
+      <row id="t_b4"><literalExpression id="t_b4_z"><text>"B"</text></literalExpression><literalExpression id="t_b4_w"><text>10</text></literalExpression><literalExpression id="t_b4_p"><text>15.5</text></literalExpression></row>
+      <row id="t_b5"><literalExpression id="t_b5_z"><text>"B"</text></literalExpression><literalExpression id="t_b5_w"><text>20</text></literalExpression><literalExpression id="t_b5_p"><text>23.9</text></literalExpression></row>
+      <row id="t_b6"><literalExpression id="t_b6_z"><text>"B"</text></literalExpression><literalExpression id="t_b6_w"><text>30</text></literalExpression><literalExpression id="t_b6_p"><text>31.9</text></literalExpression></row>
+      <row id="t_c1"><literalExpression id="t_c1_z"><text>"C"</text></literalExpression><literalExpression id="t_c1_w"><text>1</text></literalExpression><literalExpression id="t_c1_p"><text>9.9</text></literalExpression></row>
+      <row id="t_c2"><literalExpression id="t_c2_z"><text>"C"</text></literalExpression><literalExpression id="t_c2_w"><text>2</text></literalExpression><literalExpression id="t_c2_p"><text>12.9</text></literalExpression></row>
+      <row id="t_c3"><literalExpression id="t_c3_z"><text>"C"</text></literalExpression><literalExpression id="t_c3_w"><text>5</text></literalExpression><literalExpression id="t_c3_p"><text>17.5</text></literalExpression></row>
+      <row id="t_c4"><literalExpression id="t_c4_z"><text>"C"</text></literalExpression><literalExpression id="t_c4_w"><text>10</text></literalExpression><literalExpression id="t_c4_p"><text>25.9</text></literalExpression></row>
+      <row id="t_c5"><literalExpression id="t_c5_z"><text>"C"</text></literalExpression><literalExpression id="t_c5_w"><text>20</text></literalExpression><literalExpression id="t_c5_p"><text>39.9</text></literalExpression></row>
+      <row id="t_c6"><literalExpression id="t_c6_z"><text>"C"</text></literalExpression><literalExpression id="t_c6_w"><text>30</text></literalExpression><literalExpression id="t_c6_p"><text>54.9</text></literalExpression></row>
+      <row id="t_d1"><literalExpression id="t_d1_z"><text>"D"</text></literalExpression><literalExpression id="t_d1_w"><text>1</text></literalExpression><literalExpression id="t_d1_p"><text>14.9</text></literalExpression></row>
+      <row id="t_d2"><literalExpression id="t_d2_z"><text>"D"</text></literalExpression><literalExpression id="t_d2_w"><text>2</text></literalExpression><literalExpression id="t_d2_p"><text>19.9</text></literalExpression></row>
+      <row id="t_d3"><literalExpression id="t_d3_z"><text>"D"</text></literalExpression><literalExpression id="t_d3_w"><text>5</text></literalExpression><literalExpression id="t_d3_p"><text>27.9</text></literalExpression></row>
+      <row id="t_d4"><literalExpression id="t_d4_z"><text>"D"</text></literalExpression><literalExpression id="t_d4_w"><text>10</text></literalExpression><literalExpression id="t_d4_p"><text>41.9</text></literalExpression></row>
+      <row id="t_d5"><literalExpression id="t_d5_z"><text>"D"</text></literalExpression><literalExpression id="t_d5_w"><text>20</text></literalExpression><literalExpression id="t_d5_p"><text>64.9</text></literalExpression></row>
+      <row id="t_d6"><literalExpression id="t_d6_z"><text>"D"</text></literalExpression><literalExpression id="t_d6_w"><text>30</text></literalExpression><literalExpression id="t_d6_p"><text>89.9</text></literalExpression></row>
+    </relation>
+  </decision>
+  <decision id="shipping" name="ShippingPrice">
+    <variable id="shipping_variable" name="ShippingPrice" typeRef="number"/>
+    <informationRequirement id="shipping_tariffs"><requiredDecision href="#tariffs"/></informationRequirement>
+    <informationRequirement id="shipping_zone"><requiredInput href="#zone"/></informationRequirement>
+    <informationRequirement id="shipping_weight"><requiredInput href="#weight"/></informationRequirement>
+    <literalExpression id="shipping_expression" typeRef="number">
+      <text>min(Tariffs[Zone = ParcelZone and MaxWeight &gt;= Weight].Price)</text>
+    </literalExpression>
+  </decision>
+</definitions>

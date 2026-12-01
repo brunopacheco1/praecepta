@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Business knowledge models (DMN 1.5, 6.3.4 and 10.4): MonthlyPayment calls the BKM Fee from FEEL and requires
+BasePayment, a boxed invocation of the BKM Installment. Installment is a literal expression, Fee a decision table.
+-->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="bkm" name="Loan" namespace="https://bruno.pacheco.lu/praecepta/benchmarks/bkm">
+  <inputData id="principal" name="Principal">
+    <variable id="principal_variable" name="Principal" typeRef="number"/>
+  </inputData>
+  <inputData id="rate" name="AnnualRate">
+    <variable id="rate_variable" name="AnnualRate" typeRef="number"/>
+  </inputData>
+  <inputData id="months" name="Months">
+    <variable id="months_variable" name="Months" typeRef="number"/>
+  </inputData>
+  <businessKnowledgeModel id="installment" name="Installment">
+    <variable id="installment_variable" name="Installment"/>
+    <encapsulatedLogic id="installment_logic">
+      <formalParameter id="installment_amount" name="Amount" typeRef="number"/>
+      <formalParameter id="installment_rate" name="Rate" typeRef="number"/>
+      <formalParameter id="installment_term" name="Term" typeRef="number"/>
+      <literalExpression id="installment_expression" typeRef="number">
+        <text>Amount * (Rate / 12) / (1 - (1 + Rate / 12) ** -Term)</text>
+      </literalExpression>
+    </encapsulatedLogic>
+  </businessKnowledgeModel>
+  <businessKnowledgeModel id="fee" name="Fee">
+    <variable id="fee_variable" name="Fee"/>
+    <encapsulatedLogic id="fee_logic">
+      <formalParameter id="fee_amount" name="Amount" typeRef="number"/>
+      <decisionTable id="fee_table" hitPolicy="UNIQUE">
+        <input id="fee_input">
+          <inputExpression id="fee_input_expression" typeRef="number"><text>Amount</text></inputExpression>
+        </input>
+        <output id="fee_output" name="Fee" typeRef="number"/>
+        <rule id="fee_1">
+          <inputEntry id="fee_1_amount"><text>&lt; 50000</text></inputEntry>
+          <outputEntry id="fee_1_out"><text>120</text></outputEntry>
+        </rule>
+        <rule id="fee_2">
+          <inputEntry id="fee_2_amount"><text>[50000..200000)</text></inputEntry>
+          <outputEntry id="fee_2_out"><text>240</text></outputEntry>
+        </rule>
+        <rule id="fee_3">
+          <inputEntry id="fee_3_amount"><text>&gt;= 200000</text></inputEntry>
+          <outputEntry id="fee_3_out"><text>420</text></outputEntry>
+        </rule>
+      </decisionTable>
+    </encapsulatedLogic>
+  </businessKnowledgeModel>
+  <decision id="base" name="BasePayment">
+    <variable id="base_variable" name="BasePayment" typeRef="number"/>
+    <informationRequirement id="base_principal"><requiredInput href="#principal"/></informationRequirement>
+    <informationRequirement id="base_rate"><requiredInput href="#rate"/></informationRequirement>
+    <informationRequirement id="base_months"><requiredInput href="#months"/></informationRequirement>
+    <knowledgeRequirement id="base_installment"><requiredKnowledge href="#installment"/></knowledgeRequirement>
+    <invocation id="base_invocation" typeRef="number">
+      <literalExpression id="base_function"><text>Installment</text></literalExpression>
+      <binding>
+        <parameter id="base_amount" name="Amount"/>
+        <literalExpression id="base_amount_value"><text>Principal</text></literalExpression>
+      </binding>
+      <binding>
+        <parameter id="base_rate_parameter" name="Rate"/>
+        <literalExpression id="base_rate_value"><text>AnnualRate</text></literalExpression>
+      </binding>
+      <binding>
+        <parameter id="base_term" name="Term"/>
+        <literalExpression id="base_term_value"><text>Months</text></literalExpression>
+      </binding>
+    </invocation>
+  </decision>
+  <decision id="monthly" name="MonthlyPayment">
+    <variable id="monthly_variable" name="MonthlyPayment" typeRef="number"/>
+    <informationRequirement id="monthly_base"><requiredDecision href="#base"/></informationRequirement>
+    <informationRequirement id="monthly_principal"><requiredInput href="#principal"/></informationRequirement>
+    <informationRequirement id="monthly_months"><requiredInput href="#months"/></informationRequirement>
+    <knowledgeRequirement id="monthly_fee"><requiredKnowledge href="#fee"/></knowledgeRequirement>
+    <literalExpression id="monthly_expression" typeRef="number">
+      <text>BasePayment + Fee(Principal) / Months</text>
+    </literalExpression>
+  </decision>
+</definitions>

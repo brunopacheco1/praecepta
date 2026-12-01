@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+FEEL over a list of structured input (DMN 1.5, 7.3.4 and 10.3.2): OrderTotal iterates, quantifies, filters and
+projects the lines of an order. Every line with at least 2 units earns 10% off, fragile lines cost 3 more, and from
+5 lines on the cheapest unit price is taken off.
+-->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="lists" name="Order" namespace="https://bruno.pacheco.lu/praecepta/benchmarks/lists">
+  <itemDefinition id="line" name="tLine">
+    <itemComponent id="line_sku" name="Sku"><typeRef>string</typeRef></itemComponent>
+    <itemComponent id="line_quantity" name="Quantity"><typeRef>number</typeRef></itemComponent>
+    <itemComponent id="line_price" name="Price"><typeRef>number</typeRef></itemComponent>
+    <itemComponent id="line_category" name="Category"><typeRef>string</typeRef></itemComponent>
+  </itemDefinition>
+  <itemDefinition id="lines_type" name="tLines" isCollection="true"><typeRef>tLine</typeRef></itemDefinition>
+  <inputData id="lines" name="Lines">
+    <variable id="lines_variable" name="Lines" typeRef="tLines"/>
+  </inputData>
+  <decision id="total" name="OrderTotal">
+    <variable id="total_variable" name="OrderTotal" typeRef="number"/>
+    <informationRequirement id="total_lines"><requiredInput href="#lines"/></informationRequirement>
+    <literalExpression id="total_expression" typeRef="number">
+      <text>sum(for l in Lines return l.Quantity * l.Price)
+        * (if every l in Lines satisfies l.Quantity &gt;= 2 then 0.9 else 1)
+        + 3 * count(Lines[Category = "fragile"])
+        - (if count(Lines) &gt;= 5 then min(Lines.Price) else 0)</text>
+    </literalExpression>
+  </decision>
+</definitions>
