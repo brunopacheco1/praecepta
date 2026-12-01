@@ -302,7 +302,7 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
           decisions beans of your application, with a read-only report endpoint at most.</li>
         <li><strong>A runner of external functions.</strong> DMN lets a model call Java or PMML; Praecepta runs no
           code from outside the model, by design. If you need them, use Camunda or Drools.</li>
-        <li><strong>Formally DMN 1.5 conformant, yet.</strong> It passes 3,509 of the 3,541 checks of the
+        <li><strong>Formally DMN 1.5 conformant, yet.</strong> It passes 3,514 of the 3,541 checks of the
           <a href="https://github.com/brunopacheco1/praecepta/blob/main/praecepta-tck/RESULTS.md">DMN conformance kit</a>;
           a formal claim is planned for 1.0 (<a href="https://github.com/brunopacheco1/praecepta/issues/120">#120</a>).</li>
       </ul>
@@ -481,7 +481,7 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
           <h3>Today</h3>
           <ul class="plain">
             <li>All of DMN 1.5 but external functions, which Praecepta rejects by design</li>
-            <li>3,509 of the 3,541 result nodes of the DMN conformance kit pass; the 18 it does not evaluate
+            <li>3,514 of the 3,541 result nodes of the DMN conformance kit pass; the 18 it does not evaluate
               are all external functions
               (<a href="https://github.com/brunopacheco1/praecepta/blob/main/praecepta-tck/RESULTS.md">results</a>)</li>
             <li>Modules for Spring Boot 4, Micronaut 4 and 5, and Quarkus 3 and 4, each named after the framework

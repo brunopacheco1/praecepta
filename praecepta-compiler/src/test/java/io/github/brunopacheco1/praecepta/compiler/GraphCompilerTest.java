@@ -489,6 +489,25 @@ class GraphCompilerTest {
         Assertions.assertThat(result.imports().get("MModel-0.dmn")).contains("https://example.com/people");
     }
 
+    /** A model that imports itself compiles with no resource for that import: the model is its own (#211). */
+    @Test
+    void a_model_that_imports_itself_writes_no_resource_for_it() throws IOException {
+        var rules = Files.createDirectories(out.resolve("rules"));
+        var self = rules.resolve("self.dmn");
+        Files.writeString(self, """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="s" name="S" namespace="https://example.com/s">
+                  <import name="me" namespace="https://example.com/s" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
+                  <decision id="one" name="One"><literalExpression><text>1</text></literalExpression></decision>
+                  <decision id="two" name="Two">
+                    <informationRequirement><requiredDecision href="https://example.com/s#one"/></informationRequirement>
+                    <literalExpression><text>me.One + 1</text></literalExpression></decision>
+                </definitions>""");
+
+        var result = compile(TableDefinition.dmn(self), Severity.ERROR);
+
+        Assertions.assertThat(result.imports()).isEmpty();
+    }
+
     /** A decision table whose model imports one that cannot be found compiles alone, the table needing nothing of it (#151). */
     @Test
     void a_table_whose_model_imports_what_cannot_be_found_compiles_alone() throws IOException {

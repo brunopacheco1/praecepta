@@ -99,9 +99,7 @@ say why in the pull request.
 
 ## Known failures
 
-Fourteen result nodes fail.
-
-Nine are loan payments. The kit states them as a double computes them. FEEL has 34 digits, so Praecepta's result
+Nine result nodes fail, all loan payments. The kit states them as a double computes them. FEEL has 34 digits, so Praecepta's result
 differs beyond the digits a double holds ([DMN conformance](../docs/DMN-CONFORMANCE.md), case 33):
 
 - `0008-LX-arithmetic` (2): `(loan.principal*loan.rate/12)/(1-(1+loan.rate/12)**-loan.termMonths)`. Praecepta
@@ -111,16 +109,9 @@ differs beyond the digits a double holds ([DMN conformance](../docs/DMN-CONFORMA
 - The same payment, computed by a business knowledge model: `0009-invocation-arithmetic` (2),
   `0005-literal-invocation` (2), `0003-iteration`, `0004-lending` and `0014-loan-comparison`.
 
-Two come from a [known deviation](../docs/DMN-CONFORMANCE.md#known-deviations): a time in a zone with one fixed
-offset is read as the time at that offset, so it keeps no zone id.
-
-- `1116-feel-time-function`: `string(time("00:01:00@Etc/UTC"))` gives `"00:01:00Z"`.
-- `0103-feel-is-function`: `is(@"23:00:50@Etc/GMT", @"23:00:50Z")` gives true.
-
-Three come from another [known deviation](../docs/DMN-CONFORMANCE.md#known-deviations): Praecepta refuses a model
-that imports itself, directly or through the models it imports. In `1159-prefix-imports`, test 16 has two models
-import each other, test 17 a model import itself, and test 18 a nested import close a cycle. The reader rejects each
-model, so its node fails.
+Five more failed until 0.14 and pass since ([#211](https://github.com/brunopacheco1/praecepta/issues/211)): two times
+in a zone with one fixed offset, which now keep their zone id (`1116-feel-time-function`, `0103-feel-is-function`),
+and three models that import one another in a cycle, which are now read (`1159-prefix-imports`, tests 16 to 18).
 
 ## The TCK files
 

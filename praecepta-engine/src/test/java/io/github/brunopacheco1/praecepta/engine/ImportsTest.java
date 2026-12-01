@@ -72,7 +72,7 @@ class ImportsTest {
     }
 
     @Test
-    void a_model_whose_imports_are_not_given_or_found_or_import_it_in_turn_is_rejected() {
+    void a_model_whose_imports_are_not_given_or_found_is_rejected() {
         var main = resource("main.dmn");
         assertThatThrownBy(() -> DmnReader.readModel(main)).isInstanceOf(UnsupportedFeatureException.class)
                 .hasMessageContaining("imports 'people'");
@@ -80,13 +80,6 @@ class ImportsTest {
         assertThatThrownBy(() -> DmnReader.readModel(mainAgain, (namespace, location) -> null))
                 .isInstanceOf(InvalidDecisionTableException.class)
                 .hasMessageContaining("imports the model 'https://example.com/people' at 'people.dmn', which cannot be found");
-        var selfImporting = """
-                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="s" name="S" namespace="https://example.com/s">
-                  <import name="me" namespace="https://example.com/s" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
-                </definitions>""";
-        var selfImportingModel = stream(selfImporting);
-        assertThatThrownBy(() -> DmnReader.readModel(selfImportingModel, (namespace, location) -> stream(selfImporting)))
-                .isInstanceOf(InvalidDecisionTableException.class).hasMessageContaining("imports itself");
         var importingMain = resource("main.dmn");
         assertThatThrownBy(() -> DmnReader.readModel(importingMain, (namespace, location) -> resource("main.dmn")))
                 .as("a model found for an import that is another one").isInstanceOf(InvalidDecisionTableException.class)
@@ -189,5 +182,70 @@ class ImportsTest {
         var model = DmnReader.readModel(new ByteArrayInputStream(main.getBytes(StandardCharsets.UTF_8)), resolver);
 
         assertThat(model.decision("D").orElseThrow().requiredDecisions()).containsExactly("nowhere");
+    }
+
+    private static final String IMPORT = "importType=\"https://www.omg.org/spec/DMN/20230324/MODEL/\"";
+
+    /** Two models that import each other (#211), each reading the other's elements and types; their decisions form no cycle. */
+    private static final String MODEL_A = """
+            <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="a" name="A" namespace="https://example.com/a">
+              <import name="b" namespace="https://example.com/b" %s/>
+              <itemDefinition name="tAmount"><typeRef>number</typeRef></itemDefinition>
+              <decision id="base" name="Base"><variable name="Base" typeRef="tAmount"/>
+                <literalExpression><text>10</text></literalExpression></decision>
+              <decision id="total" name="Total">
+                <informationRequirement><requiredDecision href="https://example.com/b#%s"/></informationRequirement>
+                <literalExpression><text>b.Double + 1</text></literalExpression></decision>
+            </definitions>""";
+    private static final String MODEL_B = """
+            <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="b" name="B" namespace="https://example.com/b">
+              <import name="a" namespace="https://example.com/a" %s/>
+              <decision id="double" name="Double"><variable name="Double" typeRef="a.tAmount"/>
+                <informationRequirement><requiredDecision href="https://example.com/a#%s"/></informationRequirement>
+                <literalExpression><text>%s</text></literalExpression></decision>
+            </definitions>""";
+
+    private static DecisionGraph mutual(String doubleRequires, String doubleText) {
+        var a = MODEL_A.formatted(IMPORT, "double");
+        var b = MODEL_B.formatted(IMPORT, doubleRequires, doubleText);
+        DmnReader.ImportResolver resolver = (namespace, location) -> stream(namespace.endsWith("/a") ? a : b);
+        return DecisionGraph.builder().model(DmnReader.readModel(stream(a), resolver)).logValidationReport(false).build();
+    }
+
+    @Test
+    void models_that_import_each_other_read_each_others_elements_and_types() {
+        var graph = mutual("base", "a.Base * 2");
+
+        assertThat(graph.validationReport().issues()).isEmpty();
+        assertThat(graph.evaluate("Total", Map.of())).isEqualTo(new java.math.BigDecimal("21"));
+        assertThat(graph.type("b.Double")).as("a type of the model that imports it").isEqualTo(FeelType.of(ColumnType.NUMBER));
+        assertThat(graph.model().imports()).extracting(DecisionModel.Import::name).containsExactly("b");
+        assertThat(graph.model().imports().getFirst().model().imports().getFirst().model().namespace())
+                .as("the import that closes the cycle names the model by its namespace").isEqualTo("https://example.com/a");
+    }
+
+    @Test
+    void decisions_that_require_each_other_across_models_are_a_cycle() {
+        var graph = mutual("total", "a.Total * 2");
+
+        assertThat(graph.canEvaluate("Total")).isFalse();
+        assertThat(graph.validationReport().toString()).contains("cycle");
+    }
+
+    /** A model that imports itself (#211, the DMN TCK's 1159-prefix-imports, test 17) reads its own elements by the import's name too. */
+    @Test
+    void a_model_may_import_itself() {
+        var self = """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="s" name="S" namespace="https://example.com/s">
+                  <import name="me" namespace="https://example.com/s" %s/>
+                  <decision id="one" name="One"><literalExpression><text>1</text></literalExpression></decision>
+                  <decision id="two" name="Two">
+                    <informationRequirement><requiredDecision href="https://example.com/s#one"/></informationRequirement>
+                    <literalExpression><text>One + me.One</text></literalExpression></decision>
+                </definitions>""".formatted(IMPORT);
+        var graph = DecisionGraph.builder().model(DmnReader.readModel(stream(self), (namespace, location) -> stream(self)))
+                .logValidationReport(false).build();
+
+        assertThat(graph.evaluate("Two", Map.of())).isEqualTo(new java.math.BigDecimal("2"));
     }
 }

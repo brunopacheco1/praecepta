@@ -96,8 +96,11 @@ class FixedOffsetZoneTimesTest {
         Assertions.assertThat(evaluate("time(\"23:59:00z\") + duration(\"PT2M\") - time(\"00:01:00@Etc/UTC\")")).isEqualTo(Duration.ZERO);
         Assertions.assertThat(evaluate("time(\"23:59:00@Etc/UTC\") + duration(\"PT2M\") - time(\"00:01:00z\")")).isEqualTo(Duration.ZERO);
         Assertions.assertThat(evaluate("time(\"00:01:00@Etc/UTC\") - (time(\"23:59:00z\") + duration(\"PT2M\"))")).isEqualTo(Duration.ZERO);
-        Assertions.assertThat(evaluate("time(\"23:59:00@Etc/UTC\") + duration(\"PT2M\")")).isEqualTo(OffsetTime.of(0, 1, 0, 0, ZoneOffset.UTC));
-        Assertions.assertThat(evaluate("time(date and time(\"2025-01-01T00:01:00@Etc/UTC\"))")).isEqualTo(OffsetTime.of(0, 1, 0, 0, ZoneOffset.UTC));
+        // a time in the zone keeps its zone id (#211), and equals the time at its offset
+        var utc = new ZonedTime(LocalTime.of(0, 1), UTC);
+        Assertions.assertThat(evaluate("time(\"23:59:00@Etc/UTC\") + duration(\"PT2M\")")).isEqualTo(utc);
+        Assertions.assertThat(evaluate("time(date and time(\"2025-01-01T00:01:00@Etc/UTC\"))")).isEqualTo(utc);
+        Assertions.assertThat(evaluate("time(\"23:59:00@Etc/UTC\") + duration(\"PT2M\") = time(\"00:01:00z\")")).isEqualTo(true);
         // as an output of a rule, which a table writes at the offset
         var engine = PraeceptaEngine.<Map<String, String>, Map<String, String>>builder()
                 .hitPolicy(HitPolicy.FIRST)
@@ -267,5 +270,20 @@ class FixedOffsetZoneTimesTest {
 
     private static Praeceptum rule(int id, String cell) {
         return new Praeceptum(id, new PraeceptaInput(Map.of("at", cell)), new PraeceptaOutput(Map.of("id", String.valueOf(id))));
+    }
+
+    /**
+     * A time in a zone with one fixed offset keeps its zone id (#211; the DMN TCK's 1116-feel-time-function and
+     * 0103-feel-is-function): its string names the zone, and it is not the same value as the time at its offset, which
+     * it equals.
+     */
+    @Test
+    void such_a_time_keeps_its_zone_id_in_its_string_and_is_not_the_time_at_its_offset() {
+        Assertions.assertThat(evaluate("string(time(\"00:01:00@Etc/UTC\"))")).isEqualTo("00:01:00@Etc/UTC");
+        Assertions.assertThat(evaluate("string(@\"00:01:00@Etc/UTC\")")).isEqualTo("00:01:00@Etc/UTC");
+        Assertions.assertThat(evaluate("is(@\"23:00:50@Etc/GMT\", @\"23:00:50Z\")")).isEqualTo(false);
+        Assertions.assertThat(evaluate("is(@\"23:00:50@Etc/GMT\", @\"23:00:50@Etc/GMT\")")).isEqualTo(true);
+        Assertions.assertThat(evaluate("@\"23:00:50@Etc/GMT\" = @\"23:00:50Z\"")).isEqualTo(true);
+        Assertions.assertThat(evaluate("@\"23:00:50@Etc/GMT-2\" < @\"23:00:50Z\"")).as("21:00:50Z").isEqualTo(true);
     }
 }

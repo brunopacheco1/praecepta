@@ -226,13 +226,16 @@ final class GraphCompiler {
         }
     }
 
-    /** The models a model imports, directly or not, each once, by namespace, in the order first imported. */
+    /**
+     * The models a model imports, directly or not, each once, by namespace, in the order first imported; not the model
+     * itself, which an import that closes a cycle back to it names (#211).
+     */
     private static List<DecisionModel> imported(DecisionModel model) {
         var byNamespace = new LinkedHashMap<String, DecisionModel>();
         var pending = new ArrayDeque<>(model.imports());
         while (!pending.isEmpty()) {
             var next = pending.poll().model();
-            if (byNamespace.putIfAbsent(next.namespace(), next) == null) {
+            if (!next.namespace().equals(model.namespace()) && byNamespace.putIfAbsent(next.namespace(), next) == null) {
                 pending.addAll(next.imports());
             }
         }

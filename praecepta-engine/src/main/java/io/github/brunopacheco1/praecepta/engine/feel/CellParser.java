@@ -646,7 +646,8 @@ public final class CellParser {
             if (literalType != type) {
                 throw new CellSyntaxException(cell, "'" + text + "' is a " + literalType.feelName() + ", not a " + type.feelName());
             }
-            return (Comparable<?>) read.value();
+            // a cell's time in a zone with one fixed offset is the time at that offset, as the index reads it (Table 72)
+            return (Comparable<?>) FeelTemporals.withFixedOffset(read.value());
         }
 
         // ---- scanners: where tests, strings and intervals end ------------------------------------

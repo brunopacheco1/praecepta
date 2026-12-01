@@ -347,11 +347,11 @@ final class TemporalLiterals {
                 case String iso -> time(iso.strip());
                 case LocalTime time -> time;
                 case OffsetTime time -> time;
-                case ZonedTime time -> FeelTemporals.withFixedOffset(time);
+                case ZonedTime time -> time;
                 case LocalDateTime dateTime -> dateTime.toLocalTime();
                 // a date as the date and time it converts to, UTC midnight (10.3.2.3.5), whose time is 00:00:00Z
                 case LocalDate date -> OffsetTime.of(LocalTime.MIDNIGHT, ZoneOffset.UTC);
-                // at an offset, or in a zone with one fixed offset (Etc/UTC), the time at that offset (Table 72)
+                // at an offset, the time at that offset; in a zone, the time in that zone, even one of one fixed offset
                 case ZonedDateTime dateTime -> FeelTemporals.timeIn(dateTime.toLocalTime(), dateTime.getZone());
                 case null, default -> throw takes("time", "a time string, a time or a date and time");
             };
@@ -429,7 +429,7 @@ final class TemporalLiterals {
     private Object time(String iso) {
         var midnight = TIME_24.matcher(iso);
         try {
-            return FeelTemporals.parseTime(midnight.matches() ? "00:00:00" + midnight.group(1) : iso);
+            return FeelTemporals.parseFeelTime(midnight.matches() ? "00:00:00" + midnight.group(1) : iso);
         } catch (DateTimeParseException e) {
             throw invalid(ColumnType.TIME, iso);
         }

@@ -2708,6 +2708,7 @@ compliance-level-3/0103-feel-is-function/0103-feel-is-function-test-01.xml #time
 compliance-level-3/0103-feel-is-function/0103-feel-is-function-test-01.xml #time_004 time_004
 compliance-level-3/0103-feel-is-function/0103-feel-is-function-test-01.xml #time_005 time_005
 compliance-level-3/0103-feel-is-function/0103-feel-is-function-test-01.xml #time_006 time_006
+compliance-level-3/0103-feel-is-function/0103-feel-is-function-test-01.xml #time_007 time_007
 compliance-level-3/0103-feel-is-function/0103-feel-is-function-test-01.xml #time_008 time_008
 compliance-level-3/0103-feel-is-function/0103-feel-is-function-test-01.xml #time_009 time_009
 compliance-level-3/0103-feel-is-function/0103-feel-is-function-test-01.xml #time_010 time_010
@@ -2971,6 +2972,7 @@ compliance-level-3/1116-feel-time-function/1116-feel-time-function-test-01.xml #
 compliance-level-3/1116-feel-time-function/1116-feel-time-function-test-01.xml #025_139b25b795 feel-time-function_025_139b25b795
 compliance-level-3/1116-feel-time-function/1116-feel-time-function-test-01.xml #026_c5208af118 feel-time-function_026_c5208af118
 compliance-level-3/1116-feel-time-function/1116-feel-time-function-test-01.xml #027_45082fd26c feel-time-function_027_45082fd26c
+compliance-level-3/1116-feel-time-function/1116-feel-time-function-test-01.xml #028_eaea7a943c feel-time-function_028_eaea7a943c
 compliance-level-3/1116-feel-time-function/1116-feel-time-function-test-01.xml #029_f0d5c2c16a feel-time-function_029_f0d5c2c16a
 compliance-level-3/1116-feel-time-function/1116-feel-time-function-test-01.xml #030_390d4f4648 feel-time-function_030_390d4f4648
 compliance-level-3/1116-feel-time-function/1116-feel-time-function-test-01.xml #031_4d086a3b59 feel-time-function_031_4d086a3b59
@@ -3507,6 +3509,9 @@ compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-12.xml #001 deci
 compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-13.xml #001 decision001
 compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-14.xml #001 decision001
 compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-15.xml #001 decision001
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-16.xml #001 decision001
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-17.xml #001 decision001
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-18.xml #001 decision001
 compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-19.xml #001 {http://www.montera.com.au/spec/DMN/1159-prefix-imports-19-B}decision001
 compliance-level-3/1160-multiple-imports/1160-multiple-imports-test-01.xml #001 DecisionB
 compliance-level-3/1160-multiple-imports/1160-multiple-imports-test-02.xml #001 DecisionC

@@ -106,14 +106,25 @@ public final class FeelTemporals {
     }
 
     /**
-     * A local time in a zone, as FEEL has it: the {@link OffsetTime} at the zone's offset when the zone has one fixed
-     * offset (a {@link ZoneOffset}, or a zone id such as {@code Etc/UTC} or {@code Etc/GMT-2}), as DMN 1.5's example of
-     * {@code time(from)} has {@code time("00:01:00@Etc/UTC")} equal {@code 00:01:00Z} (Table 72); else the
-     * {@link ZonedTime}, whose zone id gives no offset without a date.
+     * A local time in a zone, as FEEL has it: the {@link OffsetTime} at an offset ({@link ZoneOffset}), else the
+     * {@link ZonedTime}, which keeps its zone id. One in a zone with one fixed offset ({@code Etc/UTC}) keeps its zone id
+     * too, which its string writes (#211), and compares and subtracts as the time at that offset, which it equals: DMN
+     * 1.5's example of {@code time(from)} has {@code time("00:01:00@Etc/UTC")} equal {@code 00:01:00Z} (Table 72).
      */
     public static Object timeIn(LocalTime time, ZoneId zone) {
-        var offset = fixedOffset(zone);
-        return offset != null ? OffsetTime.of(time, offset) : new ZonedTime(time, zone);
+        return zone instanceof ZoneOffset offset ? OffsetTime.of(time, offset) : new ZonedTime(time, zone);
+    }
+
+    /**
+     * Parses a time as a FEEL expression has it ({@code time("...")}, {@code @"..."}): as {@link #parseTime}, but a time
+     * in a zone with one fixed offset keeps its zone id ({@link #timeIn}).
+     */
+    static Object parseFeelTime(String text) {
+        if (text.indexOf('@') >= 0) {
+            var time = ZonedTime.parse(text);
+            return timeIn(time.time(), time.zone());
+        }
+        return parseTime(text);
     }
 
     /**
@@ -146,7 +157,7 @@ public final class FeelTemporals {
      * @throws DateTimeParseException if the text is not such a time
      */
     public static OffsetTime parseOffsetTime(String text) {
-        if (parseTime(text) instanceof OffsetTime time) {
+        if (withFixedOffset(parseTime(text)) instanceof OffsetTime time) {
             return time;
         }
         throw new DateTimeParseException("a time without a time zone, or in a zone whose offset changes", text, text.length());
