@@ -1,0 +1,715 @@
+[
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.FirstDecisionBenchmark.firstDecision",
+        "mode" : "ss",
+        "threads" : 1,
+        "forks" : 10,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+            "-Dpraecepta.fixtures=/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/fixtures"
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 0,
+        "warmupTime" : "single-shot",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 1,
+        "measurementTime" : "single-shot",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "engine" : "praecepta",
+            "table" : "real"
+        },
+        "primaryMetric" : {
+            "score" : 100.5107082,
+            "scoreError" : 1.1620121843928357,
+            "scoreConfidence" : [
+                99.34869601560716,
+                101.67272038439283
+            ],
+            "scorePercentiles" : {
+                "0.0" : 99.387458,
+                "50.0" : 100.71822900000001,
+                "90.0" : 101.4811833,
+                "95.0" : 101.5,
+                "99.0" : 101.5,
+                "99.9" : 101.5,
+                "99.99" : 101.5,
+                "99.999" : 101.5,
+                "99.9999" : 101.5,
+                "100.0" : 101.5
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    100.972667
+                ],
+                [
+                    101.5
+                ],
+                [
+                    101.311833
+                ],
+                [
+                    99.41775
+                ],
+                [
+                    100.559416
+                ],
+                [
+                    101.078791
+                ],
+                [
+                    100.155625
+                ],
+                [
+                    100.877042
+                ],
+                [
+                    99.8465
+                ],
+                [
+                    99.387458
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.FirstDecisionBenchmark.firstDecision",
+        "mode" : "ss",
+        "threads" : 1,
+        "forks" : 10,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+            "-Dpraecepta.fixtures=/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/fixtures"
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 0,
+        "warmupTime" : "single-shot",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 1,
+        "measurementTime" : "single-shot",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "engine" : "praecepta",
+            "table" : "mixed-100"
+        },
+        "primaryMetric" : {
+            "score" : 109.8846543,
+            "scoreError" : 5.184371259405751,
+            "scoreConfidence" : [
+                104.70028304059424,
+                115.06902555940574
+            ],
+            "scorePercentiles" : {
+                "0.0" : 105.110833,
+                "50.0" : 109.2085005,
+                "90.0" : 117.25770059999999,
+                "95.0" : 117.695084,
+                "99.0" : 117.695084,
+                "99.9" : 117.695084,
+                "99.99" : 117.695084,
+                "99.999" : 117.695084,
+                "99.9999" : 117.695084,
+                "100.0" : 117.695084
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    105.110833
+                ],
+                [
+                    113.32125
+                ],
+                [
+                    117.695084
+                ],
+                [
+                    107.79675
+                ],
+                [
+                    109.762917
+                ],
+                [
+                    108.05175
+                ],
+                [
+                    109.555292
+                ],
+                [
+                    109.961375
+                ],
+                [
+                    108.729583
+                ],
+                [
+                    108.861709
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.FirstDecisionBenchmark.firstDecision",
+        "mode" : "ss",
+        "threads" : 1,
+        "forks" : 10,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+            "-Dpraecepta.fixtures=/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/fixtures"
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 0,
+        "warmupTime" : "single-shot",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 1,
+        "measurementTime" : "single-shot",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "engine" : "praecepta",
+            "table" : "mixed-1000"
+        },
+        "primaryMetric" : {
+            "score" : 265.15327940000003,
+            "scoreError" : 8.77955812855785,
+            "scoreConfidence" : [
+                256.3737212714422,
+                273.93283752855785
+            ],
+            "scorePercentiles" : {
+                "0.0" : 255.686125,
+                "50.0" : 266.2558545,
+                "90.0" : 273.8645378,
+                "95.0" : 274.346167,
+                "99.0" : 274.346167,
+                "99.9" : 274.346167,
+                "99.99" : 274.346167,
+                "99.999" : 274.346167,
+                "99.9999" : 274.346167,
+                "100.0" : 274.346167
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    261.43225
+                ],
+                [
+                    255.686125
+                ],
+                [
+                    268.884875
+                ],
+                [
+                    263.501584
+                ],
+                [
+                    264.303584
+                ],
+                [
+                    268.241084
+                ],
+                [
+                    269.529875
+                ],
+                [
+                    257.399125
+                ],
+                [
+                    274.346167
+                ],
+                [
+                    268.208125
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.FirstDecisionBenchmark.firstDecision",
+        "mode" : "ss",
+        "threads" : 1,
+        "forks" : 10,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+            "-Dpraecepta.fixtures=/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/fixtures"
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 0,
+        "warmupTime" : "single-shot",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 1,
+        "measurementTime" : "single-shot",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "engine" : "camunda",
+            "table" : "real"
+        },
+        "primaryMetric" : {
+            "score" : 479.71965839999996,
+            "scoreError" : 9.285725216808453,
+            "scoreConfidence" : [
+                470.4339331831915,
+                489.0053836168084
+            ],
+            "scorePercentiles" : {
+                "0.0" : 472.845958,
+                "50.0" : 477.22052099999996,
+                "90.0" : 488.9654208,
+                "95.0" : 489.177875,
+                "99.0" : 489.177875,
+                "99.9" : 489.177875,
+                "99.99" : 489.177875,
+                "99.999" : 489.177875,
+                "99.9999" : 489.177875,
+                "100.0" : 489.177875
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    476.76475
+                ],
+                [
+                    475.143292
+                ],
+                [
+                    473.697542
+                ],
+                [
+                    477.676292
+                ],
+                [
+                    489.177875
+                ],
+                [
+                    472.845958
+                ],
+                [
+                    486.160167
+                ],
+                [
+                    487.053333
+                ],
+                [
+                    483.647708
+                ],
+                [
+                    475.029667
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.FirstDecisionBenchmark.firstDecision",
+        "mode" : "ss",
+        "threads" : 1,
+        "forks" : 10,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+            "-Dpraecepta.fixtures=/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/fixtures"
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 0,
+        "warmupTime" : "single-shot",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 1,
+        "measurementTime" : "single-shot",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "engine" : "camunda",
+            "table" : "mixed-100"
+        },
+        "primaryMetric" : {
+            "score" : 507.27199979999995,
+            "scoreError" : 18.8349149047028,
+            "scoreConfidence" : [
+                488.4370848952972,
+                526.1069147047027
+            ],
+            "scorePercentiles" : {
+                "0.0" : 496.97325,
+                "50.0" : 501.5672285,
+                "90.0" : 531.3840833,
+                "95.0" : 532.307,
+                "99.0" : 532.307,
+                "99.9" : 532.307,
+                "99.99" : 532.307,
+                "99.999" : 532.307,
+                "99.9999" : 532.307,
+                "100.0" : 532.307
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    496.97325
+                ],
+                [
+                    499.002792
+                ],
+                [
+                    501.343916
+                ],
+                [
+                    532.307
+                ],
+                [
+                    500.516041
+                ],
+                [
+                    523.077833
+                ],
+                [
+                    502.001791
+                ],
+                [
+                    501.790541
+                ],
+                [
+                    497.691167
+                ],
+                [
+                    518.015667
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.FirstDecisionBenchmark.firstDecision",
+        "mode" : "ss",
+        "threads" : 1,
+        "forks" : 10,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+            "-Dpraecepta.fixtures=/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/fixtures"
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 0,
+        "warmupTime" : "single-shot",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 1,
+        "measurementTime" : "single-shot",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "engine" : "camunda",
+            "table" : "mixed-1000"
+        },
+        "primaryMetric" : {
+            "score" : 765.0274706999999,
+            "scoreError" : 48.94346021769551,
+            "scoreConfidence" : [
+                716.0840104823044,
+                813.9709309176953
+            ],
+            "scorePercentiles" : {
+                "0.0" : 736.588583,
+                "50.0" : 754.0107295,
+                "90.0" : 843.2806458000001,
+                "95.0" : 849.830625,
+                "99.0" : 849.830625,
+                "99.9" : 849.830625,
+                "99.99" : 849.830625,
+                "99.999" : 849.830625,
+                "99.9999" : 849.830625,
+                "100.0" : 849.830625
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    754.686667
+                ],
+                [
+                    784.330833
+                ],
+                [
+                    766.365416
+                ],
+                [
+                    757.202541
+                ],
+                [
+                    750.706958
+                ],
+                [
+                    750.69175
+                ],
+                [
+                    736.588583
+                ],
+                [
+                    753.334792
+                ],
+                [
+                    746.536542
+                ],
+                [
+                    849.830625
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.FirstDecisionBenchmark.firstDecision",
+        "mode" : "ss",
+        "threads" : 1,
+        "forks" : 10,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+            "-Dpraecepta.fixtures=/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/fixtures"
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 0,
+        "warmupTime" : "single-shot",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 1,
+        "measurementTime" : "single-shot",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "engine" : "drools",
+            "table" : "real"
+        },
+        "primaryMetric" : {
+            "score" : 372.1887251,
+            "scoreError" : 26.08210684973976,
+            "scoreConfidence" : [
+                346.1066182502602,
+                398.2708319497398
+            ],
+            "scorePercentiles" : {
+                "0.0" : 360.225959,
+                "50.0" : 366.9439585,
+                "90.0" : 415.04424140000003,
+                "95.0" : 418.985833,
+                "99.0" : 418.985833,
+                "99.9" : 418.985833,
+                "99.99" : 418.985833,
+                "99.999" : 418.985833,
+                "99.9999" : 418.985833,
+                "100.0" : 418.985833
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    379.569917
+                ],
+                [
+                    360.225959
+                ],
+                [
+                    362.66275
+                ],
+                [
+                    362.88575
+                ],
+                [
+                    367.044083
+                ],
+                [
+                    369.239167
+                ],
+                [
+                    366.843834
+                ],
+                [
+                    418.985833
+                ],
+                [
+                    367.72975
+                ],
+                [
+                    366.700208
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.FirstDecisionBenchmark.firstDecision",
+        "mode" : "ss",
+        "threads" : 1,
+        "forks" : 10,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+            "-Dpraecepta.fixtures=/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/fixtures"
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 0,
+        "warmupTime" : "single-shot",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 1,
+        "measurementTime" : "single-shot",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "engine" : "drools",
+            "table" : "mixed-100"
+        },
+        "primaryMetric" : {
+            "score" : 425.8260042,
+            "scoreError" : 10.247272735563085,
+            "scoreConfidence" : [
+                415.57873146443694,
+                436.07327693556306
+            ],
+            "scorePercentiles" : {
+                "0.0" : 416.691417,
+                "50.0" : 424.25406250000003,
+                "90.0" : 438.486125,
+                "95.0" : 439.2145,
+                "99.0" : 439.2145,
+                "99.9" : 439.2145,
+                "99.99" : 439.2145,
+                "99.999" : 439.2145,
+                "99.9999" : 439.2145,
+                "100.0" : 439.2145
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    416.691417
+                ],
+                [
+                    431.93075
+                ],
+                [
+                    423.321667
+                ],
+                [
+                    419.653083
+                ],
+                [
+                    428.29275
+                ],
+                [
+                    421.960917
+                ],
+                [
+                    430.884333
+                ],
+                [
+                    425.186458
+                ],
+                [
+                    439.2145
+                ],
+                [
+                    421.124167
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.FirstDecisionBenchmark.firstDecision",
+        "mode" : "ss",
+        "threads" : 1,
+        "forks" : 10,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+            "-Dpraecepta.fixtures=/private/tmp/claude-501/-Users-bruno-pacheco-dev-personal-git-praecepta/9b2ebb88-e1e2-4b78-a85a-ca59b00d59b3/scratchpad/praecepta-bench/praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/fixtures"
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 0,
+        "warmupTime" : "single-shot",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 1,
+        "measurementTime" : "single-shot",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "engine" : "drools",
+            "table" : "mixed-1000"
+        },
+        "primaryMetric" : {
+            "score" : 977.1676251000001,
+            "scoreError" : 17.52810828129768,
+            "scoreConfidence" : [
+                959.6395168187024,
+                994.6957333812978
+            ],
+            "scorePercentiles" : {
+                "0.0" : 956.436792,
+                "50.0" : 979.173875,
+                "90.0" : 997.7753378,
+                "95.0" : 999.493167,
+                "99.0" : 999.493167,
+                "99.9" : 999.493167,
+                "99.99" : 999.493167,
+                "99.999" : 999.493167,
+                "99.9999" : 999.493167,
+                "100.0" : 999.493167
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    956.436792
+                ],
+                [
+                    979.98275
+                ],
+                [
+                    974.473209
+                ],
+                [
+                    982.314875
+                ],
+                [
+                    974.528125
+                ],
+                [
+                    981.327459
+                ],
+                [
+                    963.205083
+                ],
+                [
+                    981.549791
+                ],
+                [
+                    999.493167
+                ],
+                [
+                    978.365
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    }
+]
+
+
