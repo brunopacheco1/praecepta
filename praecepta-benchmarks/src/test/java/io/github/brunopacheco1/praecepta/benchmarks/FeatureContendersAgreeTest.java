@@ -52,7 +52,12 @@ class FeatureContendersAgreeTest {
     void the_other_engines_cannot_evaluate_the_model(FeatureModel model, String engine) {
         var workload = model.workload(2000, 11);
 
-        assertThatThrownBy(() -> model.assertAgreement(workload, FeatureContender.create(engine, model))).isInstanceOf(RuntimeException.class);
+        assertThatThrownBy(() -> readAndEvaluate(model, engine, workload)).isInstanceOf(RuntimeException.class);
+    }
+
+    /** Reads the model into the engine and checks its answers: an engine that cannot evaluate it fails at either step. */
+    private static void readAndEvaluate(FeatureModel model, String engine, List<Map<String, Object>> workload) {
+        model.assertAgreement(workload, FeatureContender.create(engine, model));
     }
 
     @Test
