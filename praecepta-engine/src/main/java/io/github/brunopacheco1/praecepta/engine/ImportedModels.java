@@ -73,6 +73,7 @@ final class ImportedModels {
     /** Finds every model the root imports, directly or not, each once, and gives each its prefix; with a queue of its own. */
     private void reach(DecisionModel root) {
         var pending = new ArrayDeque<DecisionModel>();
+        canonical(root); // an import that closes a cycle back to the root holds a model of its namespace: the root (#211)
         prefixes.put(root, "");
         order.add(root);
         pending.add(root);

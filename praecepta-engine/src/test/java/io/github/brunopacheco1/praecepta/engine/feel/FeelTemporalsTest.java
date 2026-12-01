@@ -61,7 +61,12 @@ class FeelTemporalsTest {
         Assertions.assertThat(FeelTemporals.parseTime("23:01:00@Etc/GMT+1")).isEqualTo(OffsetTime.of(23, 1, 0, 0, ZoneOffset.ofHours(-1)));
         // a zone whose offset changes, even one at offset zero today, keeps its zone id
         Assertions.assertThat(FeelTemporals.parseTime("00:01:00@Africa/Abidjan")).isInstanceOf(ZonedTime.class);
-        Assertions.assertThat(FeelTemporals.timeIn(LocalTime.of(0, 1), ZoneId.of("Etc/UTC"))).isEqualTo(utc);
+        // in FEEL, it keeps its zone id (#211), and compares as the time at its offset
+        var kept = new ZonedTime(LocalTime.of(0, 1), ZoneId.of("Etc/UTC"));
+        Assertions.assertThat(FeelTemporals.timeIn(LocalTime.of(0, 1), ZoneId.of("Etc/UTC"))).isEqualTo(kept);
+        Assertions.assertThat(FeelTemporals.parseFeelTime("00:01:00@Etc/UTC")).isEqualTo(kept);
+        Assertions.assertThat(FeelTemporals.parseFeelTime("00:01:00Z")).isEqualTo(utc);
+        Assertions.assertThat(FeelTemporals.compare(kept, utc)).isZero();
         Assertions.assertThat(FeelTemporals.timeIn(LocalTime.of(0, 1), ZoneOffset.UTC)).isEqualTo(utc);
         Assertions.assertThat(FeelTemporals.timeIn(LocalTime.of(0, 1), ZoneId.of("Europe/Paris")))
                 .isEqualTo(new ZonedTime(LocalTime.of(0, 1), ZoneId.of("Europe/Paris")));

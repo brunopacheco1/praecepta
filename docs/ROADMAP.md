@@ -12,7 +12,7 @@ project decides. The [changelog](../CHANGELOG.md) lists what each release brough
 
 ## Where it stands
 Praecepta evaluates all of DMN 1.5 except external functions, which it rejects by design. It passes
-3,509 of the 3,541 checks of the DMN TCK ([results](../praecepta-tck/RESULTS.md)). It has modules for Spring Boot 4,
+3,514 of the 3,541 checks of the DMN TCK ([results](../praecepta-tck/RESULTS.md)). It has modules for Spring Boot 4,
 Micronaut 4 and 5, and Quarkus 3 and 4.
 
 ## Before 1.0

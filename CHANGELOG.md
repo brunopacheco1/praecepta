@@ -106,6 +106,21 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   and after.
 
 ### Fixed
+- **Five more DMN TCK checks pass: 3,514 of 3,541** ([#211](https://github.com/brunopacheco1/praecepta/issues/211)).
+  - **Models that import one another in a cycle are read.** A model that imports itself, directly or through the
+    models it imports, was rejected; DMN 1.5 allows it (the TCK's `1159-prefix-imports`, tests 16 to 18). Each model
+    reads the others' elements and types; a cycle of *decisions* across models is still reported. The import that
+    closes the cycle holds a model of that namespace with no elements (`DecisionModel.Import`), which a graph takes
+    as the model it already has.
+  - **A time in a zone with one fixed offset keeps its zone id in FEEL** (`1116-feel-time-function`,
+    `0103-feel-is-function`). `string(time("00:01:00@Etc/UTC"))` is `"00:01:00@Etc/UTC"`, and
+    `is(@"23:00:50@Etc/GMT", @"23:00:50Z")` is false. Such a time still equals, compares and subtracts as the time
+    at its offset (DMN 1.5, Table 72), and cells and inputs are still read at their offset.
+    **Upgrade note:** a FEEL expression's time in such a zone (`time("…@Etc/UTC")`, `@"…@Etc/UTC"`, one plus a
+    duration, `time(date and time(…@Etc/UTC))`) is now a `ZonedTime`, not an `OffsetTime`, and an output that
+    computes one is written `00:01:00@Etc/UTC`, not `00:01:00Z`. Generated classes still read it as an `OffsetTime`.
+    `FeelTemporals.timeIn` keeps the zone id likewise.
+  - The 9 left are the loan payments the kit states as a `double` computes them.
 - **`substring` refuses a start position just past the end of the string** ([#150](https://github.com/brunopacheco1/praecepta/issues/150)).
   `substring("abc", 4)` was `""`, though `substring("abc", -4)` was null with an error and the error said positions
   run from 1 to 3. It is now null with that error too, and `substring` of the empty string says that it takes no

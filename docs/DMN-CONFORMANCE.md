@@ -12,10 +12,8 @@ Two sources alone judge Praecepta's semantics: the
 [`22f109c`](https://github.com/dmn-tck/tck/tree/22f109c37cb55d5ac9bc84feaa1bb51b156f76ba) that
 `praecepta-tck` runs. No other engine is a reference.
 
-Of the kit's 3,541 result nodes, 3,509 pass. Fourteen fail: nine loan payments that the kit states as a
-double computes them ([case 33](#33-real-numbers-the-tck-states-to-some-digits)), two times in a zone
-with one fixed offset, and three models that import one another in a cycle, both
-[known deviations](#known-deviations). Eighteen are not supported: all are in the
+Of the kit's 3,541 result nodes, 3,514 pass. Nine fail: loan payments that the kit states as a double
+computes them ([case 33](#33-real-numbers-the-tck-states-to-some-digits)). Eighteen are not supported: all are in the
 kit's model of external functions (`0076-feel-external-java`), which Praecepta rejects by design.
 [praecepta-tck/RESULTS.md](../praecepta-tck/RESULTS.md) lists every model.
 
@@ -170,10 +168,12 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   such a zone) or given (a `ZonedTime` bound with `zonedTimeInput` or held by a list). So
   `time("00:01:00@Etc/UTC")` matches `00:01:00Z` and `02:01:00+02:00`, and compares, subtracts and aggregates as
   they do. A column bound with `zonedTimeInput` takes times at an offset too, and the analyses look for overlaps
-  and gaps among them. Praecepta writes such a time at its offset: the DMN writer writes `time("00:01:00Z")`,
-  which reads back equal, and an output that names or computes it gives `00:01:00Z`. An output written as text
-  keeps the zone id. The TCK expects `string(time("00:01:00@Etc/UTC"))` to keep it too
-  (`1116-feel-time-function`): a [known deviation](#known-deviations). The generated classes give an `OffsetTime`
+  and gaps among them. A cell or an input is read at its offset: the DMN writer writes a cell's
+  `time("00:01:00Z")`, which reads back equal, and an output that names an input gives `00:01:00Z`. A FEEL
+  expression keeps the zone id, as the TCK expects ([#211](https://github.com/brunopacheco1/praecepta/issues/211)):
+  `string(time("00:01:00@Etc/UTC"))` is `"00:01:00@Etc/UTC"` (`1116-feel-time-function`),
+  `is(@"23:00:50@Etc/GMT", @"23:00:50Z")` is false though the two are equal (`0103-feel-is-function`), and an output
+  that computes such a time gives it with its zone id, as an output written as text does. The generated classes give an `OffsetTime`
   to a time column whose zone ids all have a fixed offset, and a `ZonedTime`, which may be in a zone with a fixed
   offset, to one that mixes zone ids with offsets.
 
@@ -659,19 +659,6 @@ deviation.
   a graph built in code, reports it (`UNSUPPORTED_FEATURE`). The TCK's 18 nodes are not supported. This choice is
   permanent: Praecepta's claim of DMN 1.5 conformance, planned for 1.0, will name it as its one deliberate
   exception, for security.
-- **A time in a zone with one fixed offset keeps no zone id.** `time("00:01:00@Etc/UTC")` is the time at that zone's
-  offset, `00:01:00Z`, as Table 72's example of `time(from)` has it equal (case 9). But the TCK also has
-  `string(time("00:01:00@Etc/UTC"))` be `"00:01:00@Etc/UTC"` (`1116-feel-time-function`) and
-  `is(@"23:00:50@Etc/GMT", @"23:00:50Z")` be false (`0103-feel-is-function`), which keep the zone id apart from the
-  offset. Praecepta gives `"00:01:00Z"` and true, so these two result nodes fail. Keeping the zone id would change
-  how Praecepta reads every time, in decision tables' cells, their bitset index and generated code too.
-- **A cycle of imports is refused.** A model that imports itself, directly or through the models it imports, is
-  rejected when it is read (an `InvalidDecisionTableException` that says so). DMN 1.5 does not forbid such a cycle,
-  and the TCK's `1159-prefix-imports` (tests 16 to 18) has a model import itself, two models import each other, and
-  a nested import close a cycle, each evaluating a decision that does not depend on the cycle. Praecepta holds each
-  imported model inside the model that imports it (`DecisionModel.Import`), as a tree, which a cycle cannot be, so
-  these three result nodes fail. Reading a cycle would need imported models held apart and shared, a change to the
-  model's API.
 - **A literal expression's own `typeRef`.** A literal expression's value is bound to the type its decision's variable
   declares (10.3.2.9.4). Praecepta reads the literal expression's own `typeRef` only where the variable has none,
   and does not report one that differs from the variable's, though 7.3.1 says that "the referenced type SHALL be the

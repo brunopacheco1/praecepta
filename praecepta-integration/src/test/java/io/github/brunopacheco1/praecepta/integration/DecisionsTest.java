@@ -290,7 +290,7 @@ class DecisionsTest {
         Assertions.assertThat(latest.evaluate(Map.of("zone", "islands"))).containsExactly(Map.of("out", "09:00:00Z"));
         var earliest = Decision.of("earliest", typed("MIN", "time", "time(\"10:00:00@Etc/GMT-2\")", "time(\"09:00:00Z\")")).engine();
         Assertions.assertThat(earliest.evaluate(Map.of("zone", "islands"))).containsExactly(Map.of("out", "10:00:00+02:00"));
-        // outputs given as text keep it, and order the same way, as do outputs that compute such a time
+        // outputs given as text keep it, and order the same way, as do outputs that compute such a time, which keep it too (#211)
         var rules = List.of(output(1, "-", "10:00:00@Etc/GMT-2", null), output(2, "islands", "09:00:00@Etc/UTC", null),
                 output(3, "islands", null, "time(\"23:59:00@Etc/UTC\") + duration(\"PT2M\")"));
         for (var operator : List.of(AggregationOperator.MIN, AggregationOperator.MAX)) {
@@ -298,7 +298,7 @@ class DecisionsTest {
                     List.of(new OutputColumn("out", ColumnType.TIME)), rules);
             var engine = Decision.of("text", table).engine();
             Assertions.assertThat(engine.evaluate(Map.of("zone", "islands"))).as("%s", operator)
-                    .containsExactly(Map.of("out", operator == AggregationOperator.MIN ? "00:01:00Z" : "09:00:00@Etc/UTC"));
+                    .containsExactly(Map.of("out", operator == AggregationOperator.MIN ? "00:01:00@Etc/UTC" : "09:00:00@Etc/UTC"));
             Assertions.assertThat(engine.evaluate(Map.of("zone", "mainland"))).as("%s", operator)
                     .containsExactly(Map.of("out", "10:00:00@Etc/GMT-2"));
         }

@@ -19,12 +19,10 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -74,7 +72,8 @@ final class ModelReader {
     private static final class Imports {
         private final ImportResolver resolver;
         private final Map<String, ReadModel> read = new HashMap<>();
-        private final Set<String> reading = new HashSet<>();
+        /** The models being read, by namespace: each is reading the models it imports. */
+        private final Map<String, Reading> reading = new HashMap<>();
 
         Imports(ImportResolver resolver) {
             this.resolver = resolver;
@@ -91,7 +90,8 @@ final class ModelReader {
             var imported = new ArrayList<DecisionModel.Import>();
             var references = new References(namespace);
             var importedTypes = new LinkedHashMap<String, ItemDefinitions>();
-            reading.add(namespace);
+            var types = new ItemDefinitions(root);
+            reading.put(namespace, new Reading(root, types));
             try {
                 for (var element : imports) {
                     var name = element.getAttribute("name").strip();
@@ -105,7 +105,28 @@ final class ModelReader {
             } finally {
                 reading.remove(namespace);
             }
-            return readOne(root, references, importedTypes, imported);
+            types.importTypes(importedTypes);
+            return readOne(root, types, references, imported);
+        }
+
+        /**
+         * The model an import that closes a cycle holds: one of the namespace of the model being read, without elements or
+         * imports, which a graph replaces with that model ({@code ImportedModels}). The importing model reads, as it would
+         * that model's, its elements' names by their ids, for its hrefs, and its item definitions, which are that model's
+         * own, completed once its imports are read.
+         */
+        private static ReadModel closing(String namespace, Reading cycle) {
+            var names = new HashMap<String, String>();
+            for (var kind : List.of(INPUT_DATA, DECISION, KNOWLEDGE_MODEL, DECISION_SERVICE)) {
+                children(cycle.root(), kind).forEach(element -> names.put(element.getAttribute("id"), nameOr(element, "id")));
+            }
+            var model = new DecisionModel(cycle.root().getAttribute("name"), List.of(), List.of(), List.of(), List.of(), Map.of(),
+                    namespace, List.of());
+            return new ReadModel(model, names, cycle.types());
+        }
+
+        /** A model being read: its {@code definitions} element and its item definitions. */
+        private record Reading(Element root, ItemDefinitions types) {
         }
 
         /** Rejects an import of anything but a DMN model. */
@@ -118,15 +139,19 @@ final class ModelReader {
             }
         }
 
-        /** The imported model of that namespace, read once; one that is still being read imports itself, which is rejected. */
+        /**
+         * The imported model of that namespace, read once. One that is still being read imports itself, directly or through
+         * the models it imports (#211): its import closes a cycle, and holds {@linkplain #closing a model of that namespace
+         * without elements}.
+         */
         private ReadModel model(String namespace, String location) {
             var known = read.get(namespace);
             if (known != null) {
                 return known;
             }
-            if (reading.contains(namespace)) {
-                throw new InvalidDecisionTableException("DMN model '%s' imports itself, directly or through the models it imports"
-                        .formatted(namespace));
+            var cycle = reading.get(namespace);
+            if (cycle != null) {
+                return closing(namespace, cycle);
             }
             Element root;
             try (var dmn = resolver.open(namespace, location)) {
@@ -151,10 +176,7 @@ final class ModelReader {
     }
 
     /** One model, its imports read already; package-private, not private, as it is no part of {@code Imports}' reading. */
-    static ReadModel readOne(Element root, References references, Map<String, ItemDefinitions> importedTypes,
-            List<DecisionModel.Import> imported) {
-        var types = new ItemDefinitions(root);
-        types.importTypes(importedTypes);
+    static ReadModel readOne(Element root, ItemDefinitions types, References references, List<DecisionModel.Import> imported) {
         for (var kind : List.of(INPUT_DATA, DECISION, KNOWLEDGE_MODEL, DECISION_SERVICE)) {
             children(root, kind).forEach(element -> references.elements.putIfAbsent(element.getAttribute("id"), element));
         }

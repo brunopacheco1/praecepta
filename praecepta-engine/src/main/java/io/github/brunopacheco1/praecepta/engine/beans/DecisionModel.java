@@ -294,7 +294,9 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
      * has no name.
      *
      * @param name  the import's name, the prefix of the names it gives the imported elements; empty for none
-     * @param model the imported model, which may import others in turn
+     * @param model the imported model, which may import others in turn. An import that closes a cycle (a model that
+     *              imports itself, directly or through the models it imports) holds a model of that namespace with no
+     *              elements or imports, which a {@code DecisionGraph} takes as the model of that namespace it already has
      */
     public record Import(String name, DecisionModel model) {
         public Import {
