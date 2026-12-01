@@ -125,10 +125,27 @@ tables to load and how strictly to check them.
 - **Fuzzing:** Jazzer targets for the cell parser, FEEL expressions, FEEL unary tests and the DMN reader
   (single tables, and whole decision models built into graphs and evaluated) run on every pull request that
   touches the engine (ClusterFuzzLite) and weekly for longer. Every build replays their saved inputs.
-- **Static analysis:** CodeQL and SonarCloud on every pull request, with SonarCloud as a required
-  quality gate; compiler warnings fail the build; Checkstyle enforces the code style.
+- **Static analysis:** CodeQL, with GitHub's `security-and-quality` queries, and SonarCloud on every pull
+  request. Both are required checks: SonarCloud's quality gate must pass, and a pull request with any open
+  SonarCloud issue fails. Compiler warnings fail the build; Checkstyle enforces the code style.
 - **Supply chain:** signed commits and releases, build provenance, CycloneDX SBOMs, reproducible
   builds verified independently by Reproducible Central, pinned workflow actions, least-privilege workflow tokens, OpenSSF Scorecard.
 - **Process:** the OpenSSF Best Practices badge
   ([project 16426](https://www.bestpractices.dev/projects/16426)), a private vulnerability
   reporting channel, and a security policy with response times ([SECURITY.md](../SECURITY.md)).
+
+## What one maintainer cannot provide
+Praecepta has one maintainer. Three OpenSSF Scorecard checks stay below their maximum for that reason alone,
+and no setting can raise them without stopping every change (as of 0.14, Scorecard 8.9 / 10, [#193](https://github.com/brunopacheco1/praecepta/issues/193)):
+
+- **Branch-Protection (8).** The `main` ruleset already requires a pull request, signed commits, the build,
+  REUSE, CodeQL, SonarCloud and dependency-review checks on an up-to-date branch, code-owner review, approval
+  of the last push, and dismisses stale reviews; it forbids force pushes and deletion. Scorecard also wants
+  two approvals and no bypass for administrators. GitHub does not let authors approve their own pull requests,
+  so the maintainer merges through the administrators' bypass. Without it, nothing could be merged.
+- **Code-Review (0).** No change has been approved by someone other than its author.
+- **Contributors (3).** Every contributor so far works for one organisation.
+
+The same holds the [Best Practices](https://www.bestpractices.dev/projects/16426) badge at silver: gold needs
+a second maintainer. Finding one is on the [roadmap](ROADMAP.md#the-project-itself). The ruleset then gains
+two required approvals and loses the bypass.
