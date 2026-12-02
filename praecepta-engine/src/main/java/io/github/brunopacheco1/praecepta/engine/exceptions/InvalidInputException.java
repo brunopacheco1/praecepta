@@ -23,7 +23,7 @@ public class InvalidInputException extends IllegalArgumentException {
     private final transient @Nullable Object value;
 
     /** The value is outside the column's declared input values. */
-    public InvalidInputException(String column, Object value) {
+    public InvalidInputException(String column, @Nullable Object value) {
         super("Input %s=%s is not one of the column's allowed input values".formatted(column, value));
         this.column = column;
         this.value = value;
@@ -34,7 +34,7 @@ public class InvalidInputException extends IllegalArgumentException {
      *
      * @param problem the end of the message, after "Input column=value", e.g. {@code "is not a valid number"}
      */
-    public InvalidInputException(String column, Object value, String problem) {
+    public InvalidInputException(String column, @Nullable Object value, String problem) {
         super("Input %s=%s %s".formatted(column, value, problem));
         this.column = column;
         this.value = value;
