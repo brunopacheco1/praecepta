@@ -56,7 +56,7 @@ SPDX-License-Identifier: Apache-2.0
             <em>Praecepta</em> (Latin for “rules”, said <em>pry-KEP-ta</em>) evaluates DMN decision tables
             with strict DMN hit policies, and the decision requirement graphs that join them. Write tables
             in a modeller, Excel, CSV or code; validate them when you build; evaluate them with a small
-            engine that has no dependencies, on its own or as beans in Spring Boot, Quarkus or Micronaut.
+            engine that has no runtime dependencies, on its own or as beans in Spring Boot, Quarkus or Micronaut.
           </p>
           <div class="actions">
             <a class="button primary" href="#start">Get started</a>
@@ -181,7 +181,7 @@ engine.validationReport();  // overlaps, unreachable rules, gaps</code></pre>
       <ol class="steps">
         <li>
           <h3>Add the engine</h3>
-          <p>It has no dependencies. Add <code>praecepta-loader</code> too if you load Excel or CSV files at
+          <p>It has no runtime dependencies. Add <code>praecepta-loader</code> too if you load Excel or CSV files at
             runtime.</p>
           <figure class="code">
 <pre><code>&lt;dependency&gt;
