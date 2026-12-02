@@ -14,6 +14,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 
 /**
@@ -126,7 +128,7 @@ public final class FeelExpression {
          * @param values the value of each name in scope where it is
          * @param errors receives each error FEEL reports; null to ignore them
          */
-        Object evaluate(Function<String, Object> values, Consumer<String> errors);
+        @Nullable Object evaluate(Function<String, @Nullable Object> values, @Nullable Consumer<String> errors);
     }
 
     /**
@@ -225,7 +227,7 @@ public final class FeelExpression {
      *
      * @throws ExpressionSyntaxException if a literal expression within it is not FEEL, saying where it is
      */
-    public static FeelExpression compose(DecisionLogic logic, Scope scope, Function<TableSite, Embedded> tables) {
+    public static FeelExpression compose(DecisionLogic logic, Scope scope, @Nullable Function<TableSite, Embedded> tables) {
         Objects.requireNonNull(logic, "logic");
         Objects.requireNonNull(scope, "scope");
         if (logic instanceof DecisionLogic.LiteralExpression literal) {
@@ -264,7 +266,7 @@ public final class FeelExpression {
      *
      * @return the property's value; null if the value has no such property, or is null
      */
-    public static Object property(Object value, String name) {
+    public static @Nullable Object property(@Nullable Object value, String name) {
         var property = value == null ? FeelValues.NO_PROPERTY : FeelValues.property(value, name);
         return property == FeelValues.NO_PROPERTY ? null : property;
     }
@@ -373,7 +375,7 @@ public final class FeelExpression {
      *
      * @param types the type of each name it reads; null for a name of unknown type
      */
-    public FeelType type(Function<String, FeelType> types) {
+    public FeelType type(Function<String, @Nullable FeelType> types) {
         return type(types, null);
     }
 
@@ -384,7 +386,7 @@ public final class FeelExpression {
      *
      * @param nullReasons receives each reason; may be null
      */
-    public FeelType type(Function<String, FeelType> types, Consumer<String> nullReasons) {
+    public FeelType type(Function<String, @Nullable FeelType> types, @Nullable Consumer<String> nullReasons) {
         return root.type(TypeEnv.root(Objects.requireNonNull(types, "types"), nullReasons));
     }
 
@@ -394,7 +396,7 @@ public final class FeelExpression {
      * @param values the value of each name it reads, of its type; null for a name with no value
      * @return its value, null for FEEL's null
      */
-    public Object evaluate(Function<String, Object> values) {
+    public @Nullable Object evaluate(Function<String, @Nullable Object> values) {
         return evaluate(values, null);
     }
 
@@ -407,7 +409,7 @@ public final class FeelExpression {
      * @param errors receives each error's message; may be null
      * @return its value, null for FEEL's null
      */
-    public Object evaluate(Function<String, Object> values, Consumer<String> errors) {
+    public @Nullable Object evaluate(Function<String, @Nullable Object> values, @Nullable Consumer<String> errors) {
         var env = Env.root(Objects.requireNonNull(values, "values"), errors, depth);
         try {
             return env.result(root.evaluate(env));

@@ -8,6 +8,8 @@ package io.github.brunopacheco1.praecepta.engine.feel;
 import java.util.List;
 import java.util.function.Consumer;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A FEEL function value (DMN 1.5, 10.3.2.8 and 10.3.2.13): a function definition's value, such as
  * {@code function(a, b) a + b}, which closes over the names in scope where it is defined, or a built-in function.
@@ -39,5 +41,5 @@ public sealed interface FeelFunction permits Closure, BuiltInFunction {
      *                  ignore them
      * @return its value, null where FEEL gives null
      */
-    Object invoke(List<Object> arguments, Consumer<String> errors);
+    @Nullable Object invoke(List<@Nullable Object> arguments, @Nullable Consumer<String> errors);
 }

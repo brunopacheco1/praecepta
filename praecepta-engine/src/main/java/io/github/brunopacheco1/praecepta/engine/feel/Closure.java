@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 
 /**
@@ -59,7 +61,7 @@ final class Closure implements FeelFunction {
     }
 
     @Override
-    public Object invoke(List<Object> arguments, Consumer<String> errors) {
+    public @Nullable Object invoke(List<@Nullable Object> arguments, @Nullable Consumer<String> errors) {
         var values = new ArrayList<>(arguments.size());
         arguments.forEach(argument -> values.add(FeelNumbers.normalise(argument)));
         var env = Env.detached(errors);

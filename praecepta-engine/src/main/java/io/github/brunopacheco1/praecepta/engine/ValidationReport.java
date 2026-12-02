@@ -12,6 +12,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Static analysis of a decision table, computed when the engine is built. It is exact: every issue
  * corresponds to inputs that actually occur, and every input region is examined (gaps, and pairs of
@@ -49,7 +51,7 @@ public record ValidationReport(List<Issue> issues) {
          *                                  {@code must be ERROR, WARNING or NONE, not <value>}, follows the
          *                                  setting's name as the tool spells it
          */
-        public static Severity failOn(String value) {
+        public static @Nullable Severity failOn(@Nullable String value) {
             var text = value == null ? "" : value.strip().toUpperCase(Locale.ROOT);
             return switch (text) {
                 case "NONE" -> null;
@@ -158,7 +160,7 @@ public record ValidationReport(List<Issue> issues) {
      * @param example for gaps, one concrete uncovered input (columns not mentioned: any value).
      *                Empty otherwise.
      */
-    public record Issue(Kind kind, List<Integer> ruleIds, String detail, Map<String, Object> example) {
+    public record Issue(Kind kind, List<Integer> ruleIds, @Nullable String detail, Map<String, @Nullable Object> example) {
 
         public Issue {
             ruleIds = List.copyOf(ruleIds);

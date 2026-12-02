@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 
 /**
@@ -112,7 +114,7 @@ public sealed interface FeelType {
      * contexts" is a list of selections); any type in a value of any type, or of a list of any type; null if a value of
      * this type has no such component.
      */
-    default FeelType component(String name) {
+    default @Nullable FeelType component(String name) {
         return switch (this) {
             case Context(var components) -> components.get(name);
             case ListOf(Context(var components)) -> components.containsKey(name) ? new ListOf(components.get(name)) : null;

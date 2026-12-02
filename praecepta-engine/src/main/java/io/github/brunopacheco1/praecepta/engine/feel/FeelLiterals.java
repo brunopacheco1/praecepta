@@ -16,6 +16,8 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 
 /**
@@ -36,7 +38,7 @@ public final class FeelLiterals {
      * {@code date and time("2025-01-31T08:30:00@Europe/Paris")}, {@code duration("P1DT2H")},
      * {@code duration("P1Y2M")}, or {@code null}.
      */
-    public static String literal(Object value) {
+    public static String literal(@Nullable Object value) {
         return switch (value) {
             case null -> "null";
             case String text -> "\"" + FeelStrings.escaped(text) + "\"";

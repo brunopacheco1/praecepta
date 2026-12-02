@@ -12,6 +12,8 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A built-in function of FEEL (DMN 1.5, 10.3.4), as {@link BuiltInFunctions} registers it: its name, its parameters'
  * names, how many arguments it takes ({@link Arity}: a fixed number, some optional, or any number more), its type, and
@@ -219,7 +221,7 @@ final class BuiltInFunction implements FeelFunction {
     }
 
     @Override
-    public Object invoke(List<Object> arguments, Consumer<String> errors) {
+    public @Nullable Object invoke(List<@Nullable Object> arguments, @Nullable Consumer<String> errors) {
         var values = new ArrayList<>(arguments.size());
         arguments.forEach(argument -> values.add(FeelNumbers.normalise(argument)));
         var env = Env.detached(errors);

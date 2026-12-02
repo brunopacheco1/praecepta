@@ -16,6 +16,8 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
 import io.github.brunopacheco1.praecepta.engine.feel.CellSyntaxException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
@@ -56,7 +58,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
 public record DecisionTable(
         String name,
         HitPolicy hitPolicy,
-        AggregationOperator aggregation,
+        @Nullable AggregationOperator aggregation,
         List<InputColumn> inputs,
         List<OutputColumn> outputs,
         List<Praeceptum> rules,
@@ -73,13 +75,13 @@ public record DecisionTable(
     }
 
     /** A table whose inputs each hold one value. */
-    public DecisionTable(String name, HitPolicy hitPolicy, AggregationOperator aggregation, List<InputColumn> inputs,
+    public DecisionTable(String name, HitPolicy hitPolicy, @Nullable AggregationOperator aggregation, List<InputColumn> inputs,
                          List<OutputColumn> outputs, List<Praeceptum> rules, boolean feelCells) {
         this(name, hitPolicy, aggregation, inputs, outputs, rules, feelCells, Set.of());
     }
 
     /** A table whose cells are in Praecepta's syntax, and whose inputs each hold one value. */
-    public DecisionTable(String name, HitPolicy hitPolicy, AggregationOperator aggregation, List<InputColumn> inputs,
+    public DecisionTable(String name, HitPolicy hitPolicy, @Nullable AggregationOperator aggregation, List<InputColumn> inputs,
                          List<OutputColumn> outputs, List<Praeceptum> rules) {
         this(name, hitPolicy, aggregation, inputs, outputs, rules, false);
     }
@@ -196,7 +198,7 @@ public record DecisionTable(
      * @param type          the column type
      * @param allowedValues DMN input value list as unary tests (e.g. {@code "PT","ES"} or {@code [0..120]}), or null
      */
-    public record InputColumn(String name, ColumnType type, String allowedValues) {
+    public record InputColumn(String name, ColumnType type, @Nullable String allowedValues) {
         public InputColumn {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(type, "type");
@@ -220,7 +222,7 @@ public record DecisionTable(
         if (outputs.stream().noneMatch(OutputColumn::hasDefault)) {
             return Optional.empty();
         }
-        var values = new LinkedHashMap<String, String>();
+        var values = new LinkedHashMap<String, @Nullable String>();
         outputs.forEach(output -> values.put(output.name(), output.defaultValue()));
         return Optional.of(new PraeceptaOutput(Collections.unmodifiableMap(values)));
     }
@@ -241,7 +243,7 @@ public record DecisionTable(
      *                     step 3c); its entries are then all expressions ({@link PraeceptaOutput#expressions}), so that
      *                     each keeps its type, and {@code DmnWriter} writes no {@code typeRef} for it
      */
-    public record OutputColumn(String name, ColumnType type, List<String> values, String defaultValue, boolean hasDefault,
+    public record OutputColumn(String name, ColumnType type, List<String> values, @Nullable String defaultValue, boolean hasDefault,
                                boolean typed) {
         /**
          * A column of the given name, type, output value list and default.
@@ -258,12 +260,12 @@ public record DecisionTable(
         }
 
         /** A column of its own type, of the given name, type, output value list and default. */
-        public OutputColumn(String name, ColumnType type, List<String> values, String defaultValue, boolean hasDefault) {
+        public OutputColumn(String name, ColumnType type, List<String> values, @Nullable String defaultValue, boolean hasDefault) {
             this(name, type, values, defaultValue, hasDefault, true);
         }
 
         /** A column with a default value, or none if {@code defaultValue} is null. */
-        public OutputColumn(String name, ColumnType type, List<String> values, String defaultValue) {
+        public OutputColumn(String name, ColumnType type, List<String> values, @Nullable String defaultValue) {
             this(name, type, values, defaultValue, defaultValue != null);
         }
 

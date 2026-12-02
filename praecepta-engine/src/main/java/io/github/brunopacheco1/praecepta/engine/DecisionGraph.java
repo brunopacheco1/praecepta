@@ -28,6 +28,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
@@ -380,7 +382,7 @@ public final class DecisionGraph {
      *                                       rejects a value (one outside its column's input values)
      * @throws HitPolicyViolationException   if a decision table's hit policy is violated (UNIQUE, ANY)
      */
-    public Object evaluate(String decision, Map<String, ?> inputData) {
+    public @Nullable Object evaluate(String decision, Map<String, ?> inputData) {
         var plan = plan(decision);
         var values = slots();
         assign(plan.inputs(), values, inputData);
@@ -399,7 +401,7 @@ public final class DecisionGraph {
      * @param errors the errors' messages, by the name of the decision whose logic reported them, in the order the
      *               decisions were evaluated; a decision that reported none is not there
      */
-    public record Outcome(Object value, Map<String, List<String>> errors) {
+    public record Outcome(@Nullable Object value, Map<String, List<String>> errors) {
         public Outcome {
             var copy = new LinkedHashMap<String, List<String>>();
             errors.forEach((name, messages) -> copy.put(name, List.copyOf(messages)));
@@ -524,7 +526,7 @@ public final class DecisionGraph {
      * @throws NoSuchElementException        if the graph has no decision of one of the names
      * @throws InvalidDecisionTableException if one of the decisions cannot be evaluated (see {@link #evaluate(String, Map)})
      */
-    public Map<String, Object> evaluate(Collection<String> decisions, Map<String, ?> inputData) {
+    public Map<String, @Nullable Object> evaluate(Collection<String> decisions, Map<String, ?> inputData) {
         var selected = decisions.stream().map(this::plan).toList();
         var inputs = new TreeSet<Integer>();
         var needed = new TreeSet<Integer>((a, b) -> Integer.compare(rank[a], rank[b]));

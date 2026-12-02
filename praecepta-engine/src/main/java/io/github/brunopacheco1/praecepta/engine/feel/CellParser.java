@@ -16,6 +16,8 @@ import java.util.function.Function;
 import java.util.function.IntPredicate;
 import java.util.regex.Pattern;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests.Compare;
 import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests.Equals;
@@ -171,7 +173,7 @@ public final class CellParser {
      *
      * @throws CellSyntaxException if the cell is not valid for the column type
      */
-    public static UnaryTests parse(String cell, ColumnType type) {
+    public static UnaryTests parse(@Nullable String cell, ColumnType type) {
         return new Parser(type, cell, false).parse();
     }
 
@@ -183,7 +185,7 @@ public final class CellParser {
      *
      * @throws CellSyntaxException if the cell is not valid for the column type
      */
-    public static UnaryTests parseFeel(String cell, ColumnType type) {
+    public static UnaryTests parseFeel(@Nullable String cell, ColumnType type) {
         return new Parser(type, cell, true).parse();
     }
 
@@ -211,7 +213,7 @@ public final class CellParser {
      * @param type the type of the list's elements
      * @throws CellSyntaxException if a part of the cell is none of these forms, or a value is not valid for the type
      */
-    public static UnaryTests parseFeelList(String cell, ColumnType type) {
+    public static UnaryTests parseFeelList(@Nullable String cell, ColumnType type) {
         return new Parser(type, cell, true).parseList();
     }
 
@@ -221,7 +223,7 @@ public final class CellParser {
      * literal, and each literal as a value of the column type. The scanners that find where a test
      * ends come last.
      */
-    private record Parser(ColumnType type, String cell, boolean strictFeel) {
+    private record Parser(ColumnType type, @Nullable String cell, boolean strictFeel) {
 
         UnaryTests parse() {
             var text = text();

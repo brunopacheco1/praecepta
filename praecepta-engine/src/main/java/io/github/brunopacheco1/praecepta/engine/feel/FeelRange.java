@@ -7,6 +7,8 @@ package io.github.brunopacheco1.praecepta.engine.feel;
 
 import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A FEEL range (DMN 1.5, 10.3.2.7): the values between two endpoints, each included or not, written
  * {@code [1..10]}, {@code (1..10]}, {@code ]1..10[}; or the values that satisfy a comparison with one endpoint,
@@ -23,7 +25,8 @@ import java.util.Objects;
  * @param endIncluded    whether the end is in the range
  * @param comparison     for a comparison with one endpoint, its operator; null for a range between two endpoints
  */
-public record FeelRange(Object start, boolean startIncluded, Object end, boolean endIncluded, Comparison comparison) {
+public record FeelRange(@Nullable Object start, boolean startIncluded, @Nullable Object end, boolean endIncluded,
+        @Nullable Comparison comparison) {
 
     /** The operator of a range of one endpoint (DMN 1.5, grammar rule 7). */
     public enum Comparison {
@@ -98,7 +101,7 @@ public record FeelRange(Object start, boolean startIncluded, Object end, boolean
     }
 
     /** A range between two endpoints, such as {@code [1..10)}. */
-    public static FeelRange between(Object start, boolean startIncluded, Object end, boolean endIncluded) {
+    public static FeelRange between(@Nullable Object start, boolean startIncluded, @Nullable Object end, boolean endIncluded) {
         return new FeelRange(start, startIncluded, end, endIncluded, null);
     }
 
@@ -115,7 +118,7 @@ public record FeelRange(Object start, boolean startIncluded, Object end, boolean
     }
 
     /** An endpoint as {@link #toString} writes it: a simple value's text, or the kind of any other value. */
-    private static String endpoint(Object value) {
+    private static String endpoint(@Nullable Object value) {
         return value == null || FeelValues.simpleType(value) != null ? FeelValues.text(value) : FeelValues.typeName(value);
     }
 

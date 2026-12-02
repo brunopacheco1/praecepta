@@ -7,6 +7,8 @@ package io.github.brunopacheco1.praecepta.engine.exceptions;
 
 import java.io.Serial;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * An input value cannot be evaluated: it is outside its column's declared input values (DMN input
  * value list), or it is not a valid value of the column's type (text that does not parse, or a number
@@ -18,7 +20,7 @@ public class InvalidInputException extends IllegalArgumentException {
     private static final long serialVersionUID = 1L;
 
     private final String column;
-    private final transient Object value;
+    private final transient @Nullable Object value;
 
     /** The value is outside the column's declared input values. */
     public InvalidInputException(String column, Object value) {
@@ -43,8 +45,11 @@ public class InvalidInputException extends IllegalArgumentException {
         return column;
     }
 
-    /** The rejected value, converted to the column's type when it could be read (e.g. a BigDecimal for a number column). */
-    public Object getValue() {
+    /**
+     * The rejected value, converted to the column's type when it could be read (e.g. a BigDecimal for a number column);
+     * null once the exception is deserialized, as the value is not serialized.
+     */
+    public @Nullable Object getValue() {
         return value;
     }
 }

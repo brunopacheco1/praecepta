@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
@@ -82,7 +84,7 @@ public final class DmnReader {
      *
      * @param decisionName the decision whose table to read, or null if the model has exactly one
      */
-    public static DecisionTable read(InputStream dmn, String decisionName) {
+    public static DecisionTable read(InputStream dmn, @Nullable String decisionName) {
         var root = DmnXml.parseModel(dmn);
         var decision = TableReader.decisionToRead(root, decisionName);
         return TableReader.decisionTable(decision, new ItemDefinitions(root), null);
@@ -163,7 +165,7 @@ public final class DmnReader {
          * @return the model's DMN, which the reader closes; null if there is none
          * @throws IOException if it cannot be opened
          */
-        InputStream open(String namespace, String locationUri) throws IOException;
+        @Nullable InputStream open(String namespace, String locationUri) throws IOException;
     }
 
     /**
@@ -178,7 +180,7 @@ public final class DmnReader {
      * @throws InvalidDecisionTableException if a model cannot be read, imports one {@code imports} does not find or one
      *                                       that imports it in turn, or imports anything but a DMN model
      */
-    public static DecisionModel readModel(InputStream dmn, ImportResolver imports) {
+    public static DecisionModel readModel(InputStream dmn, @Nullable ImportResolver imports) {
         return ModelReader.read(DmnXml.parseModel(dmn), imports);
     }
 

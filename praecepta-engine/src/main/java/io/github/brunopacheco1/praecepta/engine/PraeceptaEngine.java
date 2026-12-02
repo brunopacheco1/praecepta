@@ -31,6 +31,8 @@ import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.ComputedColumn.Computing;
 import io.github.brunopacheco1.praecepta.engine.DeferredCells.FeelCell;
 import io.github.brunopacheco1.praecepta.engine.DeferredCells.VariableCell;
@@ -833,22 +835,22 @@ public final class PraeceptaEngine<I, O> {
         }
 
         /** Binds a STRING column to a getter. Repeat for every column the rules test. Blank counts as missing. */
-        public Builder<I, O> input(String column, Function<? super I, String> extractor) {
+        public Builder<I, O> input(String column, Function<? super I, @Nullable String> extractor) {
             return bind(column, ColumnType.STRING, extractor);
         }
 
         /** Binds a NUMBER column to a getter returning any {@link Number}; values compare as exact decimals. */
-        public Builder<I, O> numberInput(String column, Function<? super I, ? extends Number> extractor) {
+        public Builder<I, O> numberInput(String column, Function<? super I, ? extends @Nullable Number> extractor) {
             return bind(column, ColumnType.NUMBER, extractor);
         }
 
         /** Binds a DATE column to a getter. */
-        public Builder<I, O> dateInput(String column, Function<? super I, LocalDate> extractor) {
+        public Builder<I, O> dateInput(String column, Function<? super I, @Nullable LocalDate> extractor) {
             return bind(column, ColumnType.DATE, extractor);
         }
 
         /** Binds a BOOLEAN column to a getter; null counts as missing. */
-        public Builder<I, O> booleanInput(String column, Function<? super I, Boolean> extractor) {
+        public Builder<I, O> booleanInput(String column, Function<? super I, @Nullable Boolean> extractor) {
             return bind(column, ColumnType.BOOLEAN, extractor);
         }
 
@@ -857,7 +859,7 @@ public final class PraeceptaEngine<I, O> {
          * ({@code time("08:30:00+01:00")}) is compared with such a time by its local time, as FEEL does when only
          * one of the two has an offset: it matches {@code 08:30}.
          */
-        public Builder<I, O> timeInput(String column, Function<? super I, LocalTime> extractor) {
+        public Builder<I, O> timeInput(String column, Function<? super I, @Nullable LocalTime> extractor) {
             return bind(column, ColumnType.TIME, extractor);
         }
 
@@ -866,7 +868,7 @@ public final class PraeceptaEngine<I, O> {
          * ({@code 08:30+01:00} equals {@code 07:30Z}). A cell without a zone ({@code time("08:30:00")}) is
          * compared with the local time, so it matches {@code 08:30+01:00} and {@code 08:30Z}.
          */
-        public Builder<I, O> offsetTimeInput(String column, Function<? super I, OffsetTime> extractor) {
+        public Builder<I, O> offsetTimeInput(String column, Function<? super I, @Nullable OffsetTime> extractor) {
             return bind(column, ColumnType.TIME, extractor, null, Zoning.ZONED, false);
         }
 
@@ -879,7 +881,7 @@ public final class PraeceptaEngine<I, O> {
          * {@link #offsetTimeInput} matches {@code 08:30Z}, so {@code time("08:30:00Z")}, {@code <= time("09:30:00+01:00")}
          * and {@code time("08:30:00@Etc/UTC")} all hold for it.
          */
-        public Builder<I, O> zonedTimeInput(String column, Function<? super I, ZonedTime> extractor) {
+        public Builder<I, O> zonedTimeInput(String column, Function<? super I, @Nullable ZonedTime> extractor) {
             return bind(column, ColumnType.TIME, extractor, null, Zoning.ZONE_ID, false);
         }
 
@@ -888,7 +890,7 @@ public final class PraeceptaEngine<I, O> {
          * ({@code date and time("2025-01-31T08:30:00Z")}) is compared with such a value by its local date and
          * time, as FEEL does when only one of the two has a zone.
          */
-        public Builder<I, O> dateTimeInput(String column, Function<? super I, LocalDateTime> extractor) {
+        public Builder<I, O> dateTimeInput(String column, Function<? super I, @Nullable LocalDateTime> extractor) {
             return bind(column, ColumnType.DATE_TIME, extractor);
         }
 
@@ -898,12 +900,12 @@ public final class PraeceptaEngine<I, O> {
          * A cell without a zone ({@code date and time("2025-01-31T08:30:00")}) is compared with the local
          * date and time, so it matches {@code 2025-01-31T08:30:00Z} and {@code 2025-01-31T08:30:00@Europe/Paris}.
          */
-        public Builder<I, O> zonedDateTimeInput(String column, Function<? super I, ZonedDateTime> extractor) {
+        public Builder<I, O> zonedDateTimeInput(String column, Function<? super I, @Nullable ZonedDateTime> extractor) {
             return bind(column, ColumnType.DATE_TIME, extractor, null, Zoning.ZONED, false);
         }
 
         /** Binds a DAY_TIME_DURATION column to a getter returning a duration, compared by length. */
-        public Builder<I, O> durationInput(String column, Function<? super I, Duration> extractor) {
+        public Builder<I, O> durationInput(String column, Function<? super I, @Nullable Duration> extractor) {
             return bind(column, ColumnType.DAY_TIME_DURATION, extractor);
         }
 
@@ -911,7 +913,7 @@ public final class PraeceptaEngine<I, O> {
          * Binds a YEAR_MONTH_DURATION column to a getter returning a period of years and months, compared
          * by its total of months ({@code P1Y} equals {@code P12M}); a period with days is not a valid value.
          */
-        public Builder<I, O> periodInput(String column, Function<? super I, Period> extractor) {
+        public Builder<I, O> periodInput(String column, Function<? super I, @Nullable Period> extractor) {
             return bind(column, ColumnType.YEAR_MONTH_DURATION, extractor);
         }
 
@@ -921,13 +923,13 @@ public final class PraeceptaEngine<I, O> {
          * The enum's values become the column's input value list unless one is declared, in which case
          * every constant must be in it.
          */
-        public <E extends Enum<E>> Builder<I, O> enumInput(String column, Class<E> type, Function<? super I, E> extractor) {
+        public <E extends Enum<E>> Builder<I, O> enumInput(String column, Class<E> type, Function<? super I, @Nullable E> extractor) {
             return enumInput(column, type, Enum::name, extractor);
         }
 
         /** {@link #enumInput(String, Class, Function)} where each constant stands for {@code value.apply(constant)}. */
         public <E extends Enum<E>> Builder<I, O> enumInput(String column, Class<E> type, Function<? super E, String> value,
-                                                            Function<? super I, E> extractor) {
+                                                            Function<? super I, @Nullable E> extractor) {
             Objects.requireNonNull(type, "type");
             Objects.requireNonNull(value, "value");
             var values = Arrays.stream(type.getEnumConstants()).map(value).toList();
@@ -948,7 +950,7 @@ public final class PraeceptaEngine<I, O> {
          * there. A cell of another column that names this input ({@code Flu Symptoms}, in a DMN table)
          * holds when that column's value is in the list.
          */
-        public Builder<I, O> listInput(String column, Function<? super I, ? extends Collection<String>> extractor) {
+        public Builder<I, O> listInput(String column, Function<? super I, ? extends @Nullable Collection<@Nullable String>> extractor) {
             return bind(column, ColumnType.STRING, extractor, null, Zoning.LOCAL, true);
         }
 
@@ -959,7 +961,7 @@ public final class PraeceptaEngine<I, O> {
          * {@link InvalidInputException}. The elements of a TIME or DATE_TIME list may come with a time zone ({@code OffsetTime},
          * {@code ZonedDateTime}) or without one, each compared as a single value of its kind is.
          */
-        public Builder<I, O> listInput(String column, ColumnType elementType, Function<? super I, ? extends Collection<?>> extractor) {
+        public Builder<I, O> listInput(String column, ColumnType elementType, Function<? super I, ? extends @Nullable Collection<?>> extractor) {
             return bind(column, Objects.requireNonNull(elementType, "elementType"), extractor, null, Zoning.EITHER, true);
         }
 
@@ -1120,7 +1122,7 @@ public final class PraeceptaEngine<I, O> {
             return bind(column, type, extractor, null, Zoning.LOCAL, false);
         }
 
-        private Builder<I, O> bind(String column, ColumnType type, Function<? super I, ?> extractor, List<String> enumValues,
+        private Builder<I, O> bind(String column, ColumnType type, Function<? super I, ?> extractor, @Nullable List<String> enumValues,
                 Zoning zoning, boolean list) {
             Objects.requireNonNull(column, COLUMN);
             Objects.requireNonNull(extractor, "extractor");
@@ -1204,7 +1206,7 @@ public final class PraeceptaEngine<I, O> {
          * @param zoning     whether the getter's times and date-times (or a list's elements) have a time zone
          * @param list       whether the getter returns lists ({@code listInput(...)})
          */
-        record Binding<I>(ColumnType type, Function<? super I, ?> extractor, List<String> enumValues, Zoning zoning,
+        record Binding<I>(ColumnType type, Function<? super I, ?> extractor, @Nullable List<String> enumValues, Zoning zoning,
                 boolean list) {
         }
     }

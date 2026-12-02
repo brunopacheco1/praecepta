@@ -14,8 +14,8 @@
 module io.github.brunopacheco1.praecepta.engine {
     requires java.xml;
     // JSpecify's nullness annotations (#104), read from the class files by Kotlin and nullness checkers: needed to
-    // compile the engine, not to run it
-    requires static org.jspecify;
+    // compile the engine, not to run it; transitive, so a module reading the engine reads them when they are present
+    requires static transitive org.jspecify;
 
     exports io.github.brunopacheco1.praecepta.engine;
     exports io.github.brunopacheco1.praecepta.engine.beans;
