@@ -12,6 +12,7 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -222,6 +223,24 @@ class ImportsTest {
         assertThat(graph.model().imports()).extracting(DecisionModel.Import::name).containsExactly("b");
         assertThat(graph.model().imports().getFirst().model().imports().getFirst().model().namespace())
                 .as("the import that closes the cycle names the model by its namespace").isEqualTo("https://example.com/a");
+    }
+
+    /**
+     * Two models that import each other without a name (#219): each reads the other's elements and types by their own
+     * names (DMN 1.5, 6.3.3), as with named imports, which the DMN TCK's 1159-prefix-imports tests 16 to 18 use.
+     */
+    @Test
+    void models_that_import_each_other_without_a_name_read_each_others_elements() {
+        var a = MODEL_A.replace("name=\"b\"", "name=\"\"").replace("b.Double", "Double").formatted(IMPORT, "double");
+        var b = MODEL_B.replace("name=\"a\"", "name=\"\"").formatted(IMPORT, "base", "Base * 2").replace("a.tAmount", "tAmount");
+        DmnReader.ImportResolver resolver = (namespace, location) -> stream(namespace.endsWith("/a") ? a : b);
+        var graph = DecisionGraph.builder().model(DmnReader.readModel(stream(a), resolver)).logValidationReport(false).build();
+
+        assertThat(List.of(a, b)).allSatisfy(model -> assertThat(model).contains("<import name=\"\" "));
+        assertThat(graph.validationReport().issues()).isEmpty();
+        assertThat(graph.evaluate("Total", Map.of())).isEqualTo(new java.math.BigDecimal("21"));
+        assertThat(graph.type("Double")).as("a type of the model that imports it").isEqualTo(FeelType.of(ColumnType.NUMBER));
+        assertThat(graph.model().imports()).extracting(DecisionModel.Import::name).containsExactly("");
     }
 
     @Test

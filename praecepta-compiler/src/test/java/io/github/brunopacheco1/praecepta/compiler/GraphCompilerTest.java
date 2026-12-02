@@ -30,6 +30,8 @@ import org.assertj.core.api.Assertions;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
@@ -510,27 +512,29 @@ class GraphCompilerTest {
 
     /**
      * Two models that import each other compile: the imported one is written with its import of the first naming the
-     * elements of the model read, not of the import that closes the cycle, and the classes read both at run time (#211).
+     * elements of the model read, not of the import that closes the cycle, and the classes read both at run time (#211);
+     * so do two that import each other without a name, reading each other's elements by their own names (#219).
      */
-    @Test
-    void models_that_import_each_other_compile_and_their_classes_read_both() throws Exception {
+    @ParameterizedTest(name = "imported as \"{0}\" and \"{1}\"")
+    @CsvSource(value = {"b, a", "'', ''"})
+    void models_that_import_each_other_compile_and_their_classes_read_both(String toB, String toA) throws Exception {
         var rules = Files.createDirectories(out.resolve("rules"));
         var a = rules.resolve("a.dmn");
         Files.writeString(a, """
                 <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="a" name="A" namespace="https://example.com/a">
-                  <import name="b" namespace="https://example.com/b" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
+                  <import name="%s" namespace="https://example.com/b" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
                   <decision id="base" name="Base"><literalExpression typeRef="number"><text>10</text></literalExpression></decision>
                   <decision id="total" name="Total">
                     <informationRequirement><requiredDecision href="https://example.com/b#double"/></informationRequirement>
-                    <literalExpression typeRef="number"><text>b.Double + 1</text></literalExpression></decision>
-                </definitions>""");
+                    <literalExpression typeRef="number"><text>%sDouble + 1</text></literalExpression></decision>
+                </definitions>""".formatted(toB, prefix(toB)));
         Files.writeString(rules.resolve("b.dmn"), """
                 <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="b" name="B" namespace="https://example.com/b">
-                  <import name="a" namespace="https://example.com/a" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
+                  <import name="%s" namespace="https://example.com/a" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
                   <decision id="double" name="Double">
                     <informationRequirement><requiredDecision href="https://example.com/a#base"/></informationRequirement>
-                    <literalExpression typeRef="number"><text>a.Base * 2</text></literalExpression></decision>
-                </definitions>""");
+                    <literalExpression typeRef="number"><text>%sBase * 2</text></literalExpression></decision>
+                </definitions>""".formatted(toA, prefix(toA)));
 
         var result = compile(TableDefinition.dmn(a), Severity.ERROR);
 
@@ -540,6 +544,11 @@ class GraphCompilerTest {
             Assertions.assertThat(decision(loader, "Total").evaluate()).asInstanceOf(InstanceOfAssertFactories.BIG_DECIMAL)
                     .isEqualByComparingTo("21");
         }
+    }
+
+    /** What qualifies an imported element's name in FEEL: the import's name and a period, nothing for an unnamed import. */
+    private static String prefix(String importName) {
+        return importName.isEmpty() ? "" : importName + ".";
     }
 
     /** A decision table whose model imports one that cannot be found compiles alone, the table needing nothing of it (#151). */

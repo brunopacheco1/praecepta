@@ -50,22 +50,30 @@ class TypedDescriptionsTest {
         }
     };
 
-    private static final TypedDecision<Order, BigDecimal> LIMIT = new TypedDecision<>("Limit", Order.class) {
-        @Override
-        public Type outputType() {
-            return BigDecimal.class;
-        }
+    private static final TypedDecision<Order, BigDecimal> LIMIT = number("Limit");
 
-        @Override
-        public BigDecimal evaluate(Order input) {
-            return BigDecimal.ONE;
-        }
+    /** A typed decision that shares its name with the loaded decision Fee (#219). */
+    private static final TypedDecision<Order, BigDecimal> TYPED_FEE = number("Fee");
 
-        @Override
-        public ValidationReport validationReport() {
-            return new ValidationReport(List.of());
-        }
-    };
+    /** A typed decision of a graph, without an engine, whose value is a number. */
+    private static TypedDecision<Order, BigDecimal> number(String name) {
+        return new TypedDecision<>(name, Order.class) {
+            @Override
+            public Type outputType() {
+                return BigDecimal.class;
+            }
+
+            @Override
+            public BigDecimal evaluate(Order input) {
+                return BigDecimal.ONE;
+            }
+
+            @Override
+            public ValidationReport validationReport() {
+                return new ValidationReport(List.of());
+            }
+        };
+    }
 
     private static final String FEE = """
             <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="d" name="d" namespace="n">
@@ -111,5 +119,18 @@ class TypedDescriptionsTest {
         Assertions.assertThat(TypedDescriptions.find(decisions, List.of(ZONE), "Fee")).contains(decisions.get("Fee").describe());
         Assertions.assertThat(TypedDescriptions.find(decisions, List.of(ZONE), "Zone")).contains(TypedDescriptions.describe(ZONE));
         Assertions.assertThat(TypedDescriptions.find(decisions, List.of(ZONE), "Nope")).isEmpty();
+    }
+
+    /** A name both a loaded and a typed decision have finds the loaded one, as the map engine of that name is (#191, #219). */
+    @Test
+    void a_name_a_loaded_and_a_typed_decision_share_finds_the_loaded_one() {
+        var decisions = decisions();
+
+        Assertions.assertThat(TypedDescriptions.find(decisions, List.of(ZONE, TYPED_FEE), "Fee")).contains(decisions.get("Fee").describe())
+                .isNotEqualTo(Optional.of(TypedDescriptions.describe(TYPED_FEE)));
+        // both are listed: the loaded one under its name, the typed one under typed
+        var described = TypedDescriptions.withTyped(decisions.describe(), List.of(TYPED_FEE));
+        Assertions.assertThat(described.get("typed")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
+                .containsOnlyKeys("Fee");
     }
 }

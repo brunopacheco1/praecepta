@@ -321,11 +321,16 @@ final class TimeZones {
         return type == ColumnType.TIME ? "time" : type.feelName();
     }
 
+    /**
+     * The kind of a literal. A time in a zone with one fixed offset, which an output expression's literal keeps with its
+     * zone id (#211), is the time at that offset, so it has a time zone, as a cell's or an output value's has (#219).
+     */
     private static Kind kind(Object value) {
-        if (value instanceof ZonedTime) {
+        var fixed = FeelTemporals.withFixedOffset(value);
+        if (fixed instanceof ZonedTime) {
             return Kind.ZONE_ID;
         }
-        return FeelTemporals.hasZone(value) ? Kind.ZONED : Kind.LOCAL;
+        return FeelTemporals.hasZone(fixed) ? Kind.ZONED : Kind.LOCAL;
     }
 
     /** The literal values of a cell, in the order written; names of other inputs are left out. */

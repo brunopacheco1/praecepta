@@ -171,6 +171,30 @@ class PraeceptaFactoryTest {
         }
     }
 
+    /**
+     * A typed decision a build plugin compiled may share its name with a map engine, as docs/INTEGRATIONS.md says:
+     * {@code @Named("Discount")} resolves to the map engine of {@code rules/discount.dmn} or to the typed Discount's
+     * engine by the type it is injected as, and each evaluates (#219, #191).
+     */
+    @Test
+    void a_typed_decision_and_a_map_engine_of_one_name_are_separate_beans_told_apart_by_their_types() {
+        try (var context = ApplicationContext.run(Map.of("praecepta-test.shared-name", true))) {
+            var pricing = context.getBean(DiscountPricing.class);
+            var decisions = context.getBean(Decisions.class);
+
+            Assertions.assertThat(pricing.mapEngine()).isSameAs(decisions.engine("Discount"));
+            Assertions.assertThat(pricing.mapEngine().evaluate(Map.of("country", "PT", "customer.age", "30", "since", "2019-01-01")))
+                    .containsExactly(Map.of("discount", "0.15", "tier", "gold"), Map.of("discount", "0.05", "tier", "silver"));
+            Assertions.assertThat(pricing.typedEngine()).isSameAs(ZoneDecisions.DISCOUNT_ENGINE);
+            Assertions.assertThat(pricing.typedEngine().evaluate(new ZoneDecisions.DiscountInput("PT")))
+                    .containsExactly(new ZoneDecisions.DiscountOutput("gold"));
+            Assertions.assertThat(pricing.decision()).isSameAs(ZoneDecisions.DISCOUNT);
+            Assertions.assertThat(pricing.decision().evaluate(new ZoneDecisions.DiscountInput("FR"))).isEmpty();
+            // the map engines are as they were
+            Assertions.assertThat(context.getBeansOfType(PraeceptaFactory.ENGINE)).hasSize(3);
+        }
+    }
+
     /** A typed engine the application declares is injected by its type beside the map engines, none of which matches it (#191). */
     @Test
     void a_typed_engine_the_application_declares_is_injected_by_its_type_beside_the_map_engines() {

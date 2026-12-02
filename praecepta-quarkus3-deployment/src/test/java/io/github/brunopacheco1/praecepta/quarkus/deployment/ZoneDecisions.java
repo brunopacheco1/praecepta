@@ -22,7 +22,8 @@ import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 
 /**
  * Typed decisions as a build plugin generates them (#191), listed in this module's test
- * {@code META-INF/services}: a decision table, Zone, with its engine, and a decision of a graph, Limit.
+ * {@code META-INF/services}: two decision tables with their engines, Zone and Discount, and a decision of a graph,
+ * Limit. Discount shares its name with the map engine of {@code discount.dmn}, as docs/INTEGRATIONS.md allows (#219).
  */
 public final class ZoneDecisions implements TypedDecisions {
 
@@ -68,6 +69,48 @@ public final class ZoneDecisions implements TypedDecisions {
         }
     };
 
+    /** The input record of the typed Discount table. */
+    public record DiscountInput(String country) {
+    }
+
+    /** The output record of the typed Discount table. */
+    public record DiscountOutput(String tier) {
+    }
+
+    static final PraeceptaEngine<DiscountInput, DiscountOutput> DISCOUNT_ENGINE = PraeceptaEngine.<DiscountInput, DiscountOutput>builder()
+            .hitPolicy(HitPolicy.RULE_ORDER)
+            .input("country", DiscountInput::country)
+            .output(output -> new DiscountOutput(output.values().get("tier")))
+            .rules(List.of(new Praeceptum(1, new PraeceptaInput(Map.of("country", "PT")), new PraeceptaOutput(Map.of("tier", "gold")))))
+            .build();
+
+    static final TypedDecision<DiscountInput, List<DiscountOutput>> DISCOUNT = new TypedDecision<>("Discount", DiscountInput.class) {
+        @Override
+        public Type outputType() {
+            return parameterized(List.class, DiscountOutput.class);
+        }
+
+        @Override
+        public List<DiscountOutput> evaluate(DiscountInput input) {
+            return DISCOUNT_ENGINE.evaluate(input);
+        }
+
+        @Override
+        public ValidationReport validationReport() {
+            return DISCOUNT_ENGINE.validationReport();
+        }
+
+        @Override
+        public Optional<PraeceptaEngine<DiscountInput, ?>> engine() {
+            return Optional.of(DISCOUNT_ENGINE);
+        }
+
+        @Override
+        public Optional<Type> engineType() {
+            return Optional.of(parameterized(PraeceptaEngine.class, DiscountInput.class, DiscountOutput.class));
+        }
+    };
+
     static final TypedDecision<Order, BigDecimal> LIMIT = new TypedDecision<>("Limit", Order.class) {
         @Override
         public Type outputType() {
@@ -87,6 +130,6 @@ public final class ZoneDecisions implements TypedDecisions {
 
     @Override
     public List<TypedDecision<?, ?>> decisions() {
-        return List.of(ZONE, LIMIT);
+        return List.of(ZONE, DISCOUNT, LIMIT);
     }
 }

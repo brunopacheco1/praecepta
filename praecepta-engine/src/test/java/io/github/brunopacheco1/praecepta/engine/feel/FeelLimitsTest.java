@@ -7,14 +7,21 @@ package io.github.brunopacheco1.praecepta.engine.feel;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.Timeout;
+
+import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
+import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
 
 /**
  * One evaluation takes a bounded amount of time and memory, whatever the expression (docs/DMN-CONFORMANCE.md, case 23):
@@ -108,9 +115,50 @@ class FeelLimitsTest {
      * A regular expression counts the characters it reads, a step a batch, so one that backtracks without end on a long
      * string stops at the bound instead of holding the thread (#202).
      */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+        "matches(s, \"(.*a){12}x\")",
+        "replace(s, \"(.*a){12}x\", \"b\")",
+        "split(s, \"(.*a){12}x\")"
+    })
+    void a_regular_expression_that_backtracks_counts_its_reads_against_the_bound(String function) {
+        // replace and split read with the same budgeted matcher as matches (#219)
+        assertThat(outcome("{s: string join(for i in 1..200000 return \"a\"), r: %s}.r".formatted(function))).isEqualTo(TOO_MANY_STEPS);
+    }
+
+    /**
+     * A decision table within a boxed expression, evaluated by its own engine, counts what its cells evaluate against
+     * the evaluation that invokes it, as a function's body does (#207): a business knowledge model whose table's output
+     * entry is {@code count(reverse(l))} on a list of 200,000 is within the bound once, but twelve invocations are not.
+     */
     @Test
-    void a_regular_expression_that_backtracks_counts_its_reads_against_the_bound() {
-        assertThat(outcome("matches(string join(for i in 1..200000 return \"a\"), \"(.*a){12}x\")")).isEqualTo(TOO_MANY_STEPS);
+    void a_table_within_a_business_knowledge_model_counts_its_work_against_the_invoking_evaluation() {
+        var graph = DecisionGraph.builder().logValidationReport(false).model(DmnReader.readModel(new ByteArrayInputStream("""
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="m" name="M" namespace="https://example.com/m">
+                  <businessKnowledgeModel id="k" name="Count">
+                    <encapsulatedLogic><formalParameter name="l"/>
+                      <decisionTable hitPolicy="FIRST">
+                        <input><inputExpression typeRef="number"><text>1</text></inputExpression></input>
+                        <output/>
+                        <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>count(reverse(l))</text></outputEntry></rule>
+                      </decisionTable>
+                    </encapsulatedLogic>
+                  </businessKnowledgeModel>
+                  <inputData id="n" name="N"><variable name="N" typeRef="number"/></inputData>
+                  <decision id="d" name="D">
+                    <informationRequirement><requiredInput href="#n"/></informationRequirement>
+                    <knowledgeRequirement><requiredKnowledge href="#k"/></knowledgeRequirement>
+                    <literalExpression><text>{l: for i in 1..200000 return i, r: for k in 1..N return Count(l)}.r</text></literalExpression>
+                  </decision>
+                </definitions>""".getBytes(StandardCharsets.UTF_8)))).build();
+
+        assertThat(graph.validationReport().issues()).isEmpty();
+        var once = graph.evaluateWithErrors("D", Map.of("N", 1));
+        assertThat(once.value()).isEqualTo(List.of(BigDecimal.valueOf(200_000)));
+        assertThat(once.errorsOf("D")).isEmpty();
+        var twelve = graph.evaluateWithErrors("D", Map.of("N", 12));
+        assertThat(twelve.value()).isNull();
+        assertThat(twelve.errorsOf("D")).contains(TOO_MANY_STEPS.substring("null: ".length()));
     }
 
     @Test

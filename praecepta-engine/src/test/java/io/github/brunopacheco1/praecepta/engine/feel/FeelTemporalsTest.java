@@ -88,6 +88,27 @@ class FeelTemporalsTest {
         Assertions.assertThat(FeelTemporals.comparable(paris, bound)).isFalse();
     }
 
+    /**
+     * The edges of a time in a zone with one fixed offset in FEEL (#211, #219): {@code 24:00:00} in it is midnight in it,
+     * however FEEL reads it, and a date and time made of a date and such a time keeps the zone id, which its string
+     * writes.
+     */
+    @Test
+    void a_time_in_a_zone_with_one_fixed_offset_keeps_its_zone_id_at_midnight_and_in_a_date_and_time() {
+        var midnight = new ZonedTime(LocalTime.MIDNIGHT, ZoneId.of("Etc/UTC"));
+        Assertions.assertThat(FeelTemporals.parseFeelTime("00:00:00@Etc/UTC")).isEqualTo(midnight);
+        for (var expression : List.of("time(\"24:00:00@Etc/UTC\")", "@\"24:00:00@Etc/UTC\"", "time(t)")) {
+            Assertions.assertThat(FeelExpression.parse(expression, List.of("t")).evaluate(name -> "24:00:00@Etc/UTC")).as(expression)
+                    .isEqualTo(midnight);
+        }
+        Assertions.assertThat(FeelExpression.parse("string(time(\"24:00:00@Etc/UTC\"))").evaluate(name -> null)).isEqualTo("00:00:00@Etc/UTC");
+
+        var dateTime = FeelExpression.parse("date and time(date(\"2025-01-01\"), time(\"10:00:00@Etc/UTC\"))").evaluate(name -> null);
+        Assertions.assertThat(dateTime).isEqualTo(ZonedDateTime.of(2025, 1, 1, 10, 0, 0, 0, ZoneId.of("Etc/UTC")));
+        Assertions.assertThat(FeelExpression.parse("string(date and time(date(d), time(t)))", List.of("d", "t"))
+                .evaluate(name -> "d".equals(name) ? "2025-01-01" : "10:00:00@Etc/UTC")).isEqualTo("2025-01-01T10:00:00@Etc/UTC");
+    }
+
     @Test
     void generated_code_reads_back_a_time_with_a_zone_written_either_way() {
         var utc = OffsetTime.of(0, 1, 0, 0, ZoneOffset.UTC);
