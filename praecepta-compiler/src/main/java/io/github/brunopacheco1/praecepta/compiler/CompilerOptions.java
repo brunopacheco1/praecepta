@@ -9,6 +9,8 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 
 /**
@@ -30,9 +32,13 @@ import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
  *                     info, Gradle's lifecycle): one per DMN source whose decision table is compiled alone because
  *                     {@code DmnReader.readModel} rejects its model with what Praecepta does not evaluate, naming the
  *                     file and the feature, so that the graph left out is seen; none by default
+ * @param nullMarked   whether the generated classes carry JSpecify's nullness annotations ({@code @NullMarked}, and
+ *                     {@code @Nullable} where a value may be missing), for Kotlin and nullness checkers. They then
+ *                     need {@code org.jspecify:jspecify} on the project's compile class path, which the engine does not
+ *                     bring (it is optional there); false by default, so that a project needs nothing beyond the engine
  */
-public record CompilerOptions(String packageName, Severity failOn, String fileHeader, String generator,
-        UnaryOperator<String> settingNames, Consumer<String> log) {
+public record CompilerOptions(String packageName, @Nullable Severity failOn, @Nullable String fileHeader, String generator,
+        UnaryOperator<String> settingNames, Consumer<String> log, boolean nullMarked) {
 
     /** Names settings as the elements of a Maven pom: {@code <hitPolicy>}. */
     public static final UnaryOperator<String> XML_ELEMENTS = setting -> "<" + setting + ">";
@@ -52,8 +58,15 @@ public record CompilerOptions(String packageName, Severity failOn, String fileHe
         Objects.requireNonNull(log, "log");
     }
 
+    /** Options whose generated classes carry no nullness annotations ({@link #withNullMarked} adds them). */
+    public CompilerOptions(String packageName, @Nullable Severity failOn, @Nullable String fileHeader, String generator,
+            UnaryOperator<String> settingNames, Consumer<String> log) {
+        this(packageName, failOn, fileHeader, generator, settingNames, log, false);
+    }
+
     /** Options that log nothing ({@link #withLog} sets where the compiler's lines go). */
-    public CompilerOptions(String packageName, Severity failOn, String fileHeader, String generator, UnaryOperator<String> settingNames) {
+    public CompilerOptions(String packageName, @Nullable Severity failOn, @Nullable String fileHeader, String generator,
+            UnaryOperator<String> settingNames) {
         this(packageName, failOn, fileHeader, generator, settingNames, NO_LOG);
     }
 
@@ -64,27 +77,32 @@ public record CompilerOptions(String packageName, Severity failOn, String fileHe
      * @param generator   the tool named in the generated sources, such as {@code praecepta-gradle-plugin}
      */
     public static CompilerOptions of(String packageName, String generator) {
-        return new CompilerOptions(packageName, Severity.ERROR, null, generator, QUOTED, NO_LOG);
+        return new CompilerOptions(packageName, Severity.ERROR, null, generator, QUOTED, NO_LOG, false);
     }
 
     /** These options with another {@link #failOn()} severity; null never fails on validation. */
-    public CompilerOptions withFailOn(Severity severity) {
-        return new CompilerOptions(packageName, severity, fileHeader, generator, settingNames, log);
+    public CompilerOptions withFailOn(@Nullable Severity severity) {
+        return new CompilerOptions(packageName, severity, fileHeader, generator, settingNames, log, nullMarked);
     }
 
     /** These options with another {@link #fileHeader()}; null for none. */
-    public CompilerOptions withFileHeader(String header) {
-        return new CompilerOptions(packageName, failOn, header, generator, settingNames, log);
+    public CompilerOptions withFileHeader(@Nullable String header) {
+        return new CompilerOptions(packageName, failOn, header, generator, settingNames, log, nullMarked);
     }
 
     /** These options with another way of naming settings in messages. */
     public CompilerOptions withSettingNames(UnaryOperator<String> naming) {
-        return new CompilerOptions(packageName, failOn, fileHeader, generator, naming, log);
+        return new CompilerOptions(packageName, failOn, fileHeader, generator, naming, log, nullMarked);
     }
 
     /** These options sending the compiler's informational lines to {@code lines} ({@link #log()}). */
     public CompilerOptions withLog(Consumer<String> lines) {
-        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, lines);
+        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, lines, nullMarked);
+    }
+
+    /** These options with or without JSpecify's nullness annotations on the generated classes ({@link #nullMarked()}). */
+    public CompilerOptions withNullMarked(boolean annotate) {
+        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, log, annotate);
     }
 
     /** The tool's name for a setting, for messages. */

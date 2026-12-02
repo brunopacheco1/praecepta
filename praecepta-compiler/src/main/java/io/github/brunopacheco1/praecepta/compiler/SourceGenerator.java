@@ -93,7 +93,7 @@ final class SourceGenerator {
     /** Parses the output values of one column type in the output record. */
     private static final String OUTPUT_PARSER = """
 
-                private static ${Type} ${method}(String value) {
+                private static ${Type} ${method}(${N}String value) {
                     return value == null ? null : ${parser}(value);
                 }
             """;
@@ -257,6 +257,8 @@ final class SourceGenerator {
 
     /** Lines put first in every generated file as {@code //} comments, e.g. an SPDX header; empty for none. */
     private final List<String> fileHeader;
+    /** Whether the generated files carry JSpecify's nullness annotations ({@link CompilerOptions#nullMarked}). */
+    private final boolean nullMarked;
 
     /**
      * @param options the package, the tool named in the files, and the file header: text put first in every
@@ -265,6 +267,7 @@ final class SourceGenerator {
      */
     SourceGenerator(CompilerOptions options, String className, DecisionTable table, String sourceFile) {
         this.fileHeader = headerLines(options.fileHeader(), options.setting("fileHeader"));
+        this.nullMarked = options.nullMarked();
         this.packageName = options.packageName();
         this.generator = options.generator();
         this.className = className;
@@ -292,11 +295,11 @@ final class SourceGenerator {
 
     Map<String, String> generate() {
         var sources = new LinkedHashMap<String, String>();
-        sources.put(inputType, header() + inputRecord());
-        sources.put(outputType, header() + outputRecord());
-        sources.put(className, header() + decisionClass());
+        sources.put(inputType, header() + TypedSources.nullMarked(inputRecord(), nullMarked));
+        sources.put(outputType, header() + TypedSources.nullMarked(outputRecord(), nullMarked));
+        sources.put(className, header() + TypedSources.nullMarked(decisionClass(), nullMarked));
         var provider = className + TypedSources.PROVIDER_SUFFIX;
-        sources.put(provider, header() + TypedSources.provider(sourceFile, provider, List.of(className)));
+        sources.put(provider, header() + TypedSources.provider(sourceFile, provider, List.of(className), nullMarked));
         return sources;
     }
 
@@ -306,7 +309,8 @@ final class SourceGenerator {
         var components = new StringJoiner(", ");
         var enums = new StringBuilder();
         for (var input : inputs) {
-            components.add(input.javaType() + " " + input.member());
+            // any input may be missing
+            components.add(TypedSources.nullable(input.javaType(), nullMarked) + " " + input.member());
             if (input.isEnum()) {
                 enums.append(valueEnum(input));
             }
@@ -335,7 +339,8 @@ final class SourceGenerator {
         for (int c = 0; c < table.outputs().size(); c++) {
             var column = table.outputs().get(c);
             var converter = outputConverter(column);
-            components.add(converter.javaType() + " " + outputMembers.get(c));
+            // an output is missing where a rule leaves it empty or it reads a missing input
+            components.add(TypedSources.nullable(converter.javaType(), nullMarked) + " " + outputMembers.get(c));
             var value = "values.get(" + stringLiteral(column.name()) + ")";
             arguments.add(converter.parser() == null ? value : converter.method() + "(" + value + ")");
         }
@@ -354,7 +359,7 @@ final class SourceGenerator {
                 .distinct()
                 .sorted(Comparator.comparing(Converter::method))
                 .forEach(converter -> parsers.append(fill(OUTPUT_PARSER, Map.of(
-                        "Type", converter.javaType(),
+                        "Type", TypedSources.nullable(converter.javaType(), nullMarked),
                         "method", converter.method(),
                         "parser", converter.parser()))));
         return parsers.toString();
@@ -485,6 +490,7 @@ final class SourceGenerator {
             case "Decision" -> className;
             case "Input" -> inputType;
             case "Output" -> outputType;
+            case "N" -> nullMarked ? TypedSources.NULLABLE : "";
             default -> Objects.requireNonNull(slots.get(slot.group(1)), slot.group());
         }));
     }
