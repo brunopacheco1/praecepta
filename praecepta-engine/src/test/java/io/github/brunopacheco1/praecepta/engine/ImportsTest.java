@@ -12,7 +12,6 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -236,7 +235,8 @@ class ImportsTest {
         DmnReader.ImportResolver resolver = (namespace, location) -> stream(namespace.endsWith("/a") ? a : b);
         var graph = DecisionGraph.builder().model(DmnReader.readModel(stream(a), resolver)).logValidationReport(false).build();
 
-        assertThat(List.of(a, b)).allSatisfy(model -> assertThat(model).contains("<import name=\"\" "));
+        assertThat(a).as("model A imports B without a name").contains("<import name=\"\" ");
+        assertThat(b).as("model B imports A without a name").contains("<import name=\"\" ");
         assertThat(graph.validationReport().issues()).isEmpty();
         assertThat(graph.evaluate("Total", Map.of())).isEqualTo(new java.math.BigDecimal("21"));
         assertThat(graph.type("Double")).as("a type of the model that imports it").isEqualTo(FeelType.of(ColumnType.NUMBER));
@@ -291,7 +291,7 @@ class ImportsTest {
         assertThat(graph.validationReport().issues()).isEmpty();
         assertThat(graph.evaluate("V", Map.of())).isEqualTo(new java.math.BigDecimal("7"));
         assertThat(model.importedModels().values()).as("every imported model is the one read, with its decision")
-                .allSatisfy(imported -> assertThat(imported.decisions()).hasSize(1));
+                .hasSize(6).allSatisfy(imported -> assertThat(imported.decisions()).hasSize(1));
         assertThat(model.importedModels().keySet()).containsExactly("https://example.com/a", "https://example.com/b", "https://example.com/a2",
                 "https://example.com/y", "https://example.com/a3", "https://example.com/x");
     }
