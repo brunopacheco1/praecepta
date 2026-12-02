@@ -206,15 +206,21 @@ checks that all engines give the same answers.
 
 | On an Apple M2 Pro | Praecepta | Camunda 8 | Drools |
 |---|---:|---:|---:|
-| One decision, a real table of 119 rules | 0.19 µs | 19.3 µs | 43.5 µs |
-| One decision, 1,000 mixed rules | 0.64 µs | 263 µs | 256 µs |
-| Heap retained, 10,000 mixed rules | 5.0 MB | 133 MB | 108 MB |
-| First decision in a fresh JVM | 76 ms | 469 ms | 379 ms |
+| One decision, a real table of 119 rules | 0.21 µs | 17.4 µs | 40.6 µs |
+| One decision, 1,000 mixed rules | 0.49 µs | 278 µs | 234 µs |
+| One decision of a decision requirement graph | 0.38 µs | 4.72 µs | 5.82 µs |
+| Heap retained, 10,000 mixed rules | 5.8 MB | 147 MB | 116 MB |
+| First decision in a fresh JVM | 101 ms | 480 ms | 372 ms |
 
-These numbers come from the [run of 2026-11-07](praecepta-benchmarks/results/2026-11-07-apple-m2-pro-full/summary.md),
-on Praecepta 0.2, and cover decision tables with literal cells. A quick run of the current code on another
-machine gives the same ratios. For one decision of a decision requirement graph (`GraphBenchmark`), that quick
-run puts Praecepta about ten times ahead of both engines.
+These numbers come from the [run of
+2026-12-01](praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/summary.md) on the code of Praecepta 0.14
+(commit `fb211d9`), with Java 25. On decision tables Praecepta is 28 to 2,000 times faster than both engines, from
+10 to 10,000 rules, and 3,600 to 4,400 times on a lookup table of 10,000 codes; on a decision requirement graph, 12
+to 15 times. Beyond decision tables the lead is smaller: on business knowledge models, boxed contexts and
+relations, FEEL over lists, string and date built-ins, and the boxed expressions of DMN 1.4, the [feature
+models](praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/features/summary.md) put Praecepta 2 to 51 times
+ahead. The narrowest gap is a loan formula in a business knowledge model, where Praecepta is twice as fast as
+Camunda. Camunda does not read the boxed expressions of DMN 1.4.
 
 [praecepta-benchmarks/README.md](praecepta-benchmarks/README.md) explains the tables, the benchmarks and
 how to run them. Every published run is kept whole under

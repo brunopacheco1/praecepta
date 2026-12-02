@@ -83,6 +83,13 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   stops at the bound instead of holding the thread.
 
 ### Changed
+- **Benchmark numbers from the 0.14 code** ([#147](https://github.com/brunopacheco1/praecepta/issues/147)). The
+  README and the website quote the [run of 2026-12-01](praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/summary.md)
+  on an Apple M2 Pro with Java 25, instead of the run of 2026-11-07 on Praecepta 0.2. One decision of the real
+  119-rule table takes 0.21 µs (0.19 µs on 0.2), one of 1,000 mixed rules 0.49 µs (0.64 µs), and the first decision
+  in a fresh JVM 101 ms (76 ms). Both now also give the decision requirement graph (12–15× ahead of Camunda and
+  Drools) and the [feature models](praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/features/summary.md)
+  (2–51× ahead), where the lead is smaller than on decision tables.
 - **Stricter code scanning** ([#193](https://github.com/brunopacheco1/praecepta/issues/193)). CodeQL runs
   GitHub's `security-and-quality` queries instead of the default ones. Beyond SonarCloud's quality gate, a pull
   request with any open SonarCloud issue now fails, with each issue shown at its line; one whose rule does not
