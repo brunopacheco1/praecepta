@@ -77,23 +77,23 @@ class KotlinNullnessTest {
         Assertions.assertThat(diagnostics(log, file)).as("the Kotlin compiler's diagnostics:\n%s", log).isEqualTo(expected(source));
     }
 
-    /** The diagnostic each line gets, error or warning, by line number. */
-    private static Map<Integer, String> diagnostics(String log, String file) {
-        var found = new TreeMap<Integer, String>();
+    /** The diagnostic each line gets, error or warning, by line number (as text: it is only compared). */
+    private static Map<String, String> diagnostics(String log, String file) {
+        var found = new TreeMap<String, String>();
         log.lines().map(DIAGNOSTIC::matcher).filter(diagnostic -> diagnostic.find() && diagnostic.group(1).equals(file))
-                .forEach(diagnostic -> found.merge(Integer.valueOf(diagnostic.group(2)), diagnostic.group(3).toUpperCase(Locale.ROOT),
+                .forEach(diagnostic -> found.merge(diagnostic.group(2), diagnostic.group(3).toUpperCase(Locale.ROOT),
                         (first, second) -> first + "," + second));
         return found;
     }
 
     /** The diagnostic each line is marked with, by line number. */
-    private static Map<Integer, String> expected(Path source) throws IOException {
-        var expected = new TreeMap<Integer, String>();
+    private static Map<String, String> expected(Path source) throws IOException {
+        var expected = new TreeMap<String, String>();
         var lines = Files.readAllLines(source);
         for (int i = 0; i < lines.size(); i++) {
             var line = lines.get(i);
             if (line.endsWith("// ERROR") || line.endsWith("// WARNING")) {
-                expected.put(i + 1, line.substring(line.lastIndexOf("// ") + 3));
+                expected.put(String.valueOf(i + 1), line.substring(line.lastIndexOf("// ") + 3));
             }
         }
         return expected;
