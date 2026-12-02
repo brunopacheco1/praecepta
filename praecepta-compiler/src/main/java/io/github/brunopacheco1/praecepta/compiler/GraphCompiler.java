@@ -9,7 +9,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -148,7 +147,7 @@ final class GraphCompiler {
         var graph = graph(model, options);
         var naming = naming(definition, model, graph);
         checkClassNames(model, naming.modelClass(), naming.decisionClasses());
-        var imports = Imports.of(naming.modelClass(), imported(model));
+        var imports = Imports.of(naming.modelClass(), model);
         var sources = new GraphSourceGenerator(options, definition.source().getFileName().toString(), graph, naming.modelClass(),
                 naming.decisionClasses(), imports.resources()).generate();
         var reports = new LinkedHashMap<String, ValidationReport>();
@@ -213,33 +212,22 @@ final class GraphCompiler {
      */
     private record Imports(Map<String, String> resources, Map<String, String> dmn) {
 
-        static Imports of(String modelClass, List<DecisionModel> imported) {
+        static Imports of(String modelClass, DecisionModel model) {
             var resources = new LinkedHashMap<String, String>();
             var dmn = new LinkedHashMap<String, String>();
+            // every model of the imports by namespace, the root's too: an imported model on a cycle holds, for the import that
+            // closes it, a model without elements, and its file names the elements of the model read (#211)
+            var models = new LinkedHashMap<String, DecisionModel>();
+            models.put(model.namespace(), model);
+            models.putAll(model.importedModels());
             int k = 0;
-            for (var importedModel : imported) {
+            for (var importedModel : model.importedModels().values()) {
                 var resource = modelClass + "-" + k++ + ".dmn";
                 resources.put(importedModel.namespace(), resource);
-                dmn.put(resource, DmnWriter.write(importedModel));
+                dmn.put(resource, DmnWriter.write(importedModel, models));
             }
             return new Imports(resources, dmn);
         }
-    }
-
-    /**
-     * The models a model imports, directly or not, each once, by namespace, in the order first imported; not the model
-     * itself, which an import that closes a cycle back to it names (#211).
-     */
-    private static List<DecisionModel> imported(DecisionModel model) {
-        var byNamespace = new LinkedHashMap<String, DecisionModel>();
-        var pending = new ArrayDeque<>(model.imports());
-        while (!pending.isEmpty()) {
-            var next = pending.poll().model();
-            if (!next.namespace().equals(model.namespace()) && byNamespace.putIfAbsent(next.namespace(), next) == null) {
-                pending.addAll(next.imports());
-            }
-        }
-        return List.copyOf(byNamespace.values());
     }
 
     /** Fails if a decision to compile does not exist or cannot be evaluated, saying why. */
@@ -255,6 +243,7 @@ final class GraphCompiler {
     private static void checkClassNames(DecisionModel model, String modelClass, Map<String, String> decisionClasses) {
         var owners = new HashMap<String, String>();
         owners.put(modelClass, "the model class");
+        owners.put(modelClass + TypedSources.PROVIDER_SUFFIX, "the typed decisions' provider");
         decisionClasses.forEach((decision, className) -> {
             for (var name : List.of(className, className + "Input", className + "Output")) {
                 var previous = owners.putIfAbsent(name, "decision '" + decision + "'");

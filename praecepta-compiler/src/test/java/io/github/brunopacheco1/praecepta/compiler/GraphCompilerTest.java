@@ -508,6 +508,40 @@ class GraphCompilerTest {
         Assertions.assertThat(result.imports()).isEmpty();
     }
 
+    /**
+     * Two models that import each other compile: the imported one is written with its import of the first naming the
+     * elements of the model read, not of the import that closes the cycle, and the classes read both at run time (#211).
+     */
+    @Test
+    void models_that_import_each_other_compile_and_their_classes_read_both() throws Exception {
+        var rules = Files.createDirectories(out.resolve("rules"));
+        var a = rules.resolve("a.dmn");
+        Files.writeString(a, """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="a" name="A" namespace="https://example.com/a">
+                  <import name="b" namespace="https://example.com/b" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
+                  <decision id="base" name="Base"><literalExpression typeRef="number"><text>10</text></literalExpression></decision>
+                  <decision id="total" name="Total">
+                    <informationRequirement><requiredDecision href="https://example.com/b#double"/></informationRequirement>
+                    <literalExpression typeRef="number"><text>b.Double + 1</text></literalExpression></decision>
+                </definitions>""");
+        Files.writeString(rules.resolve("b.dmn"), """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="b" name="B" namespace="https://example.com/b">
+                  <import name="a" namespace="https://example.com/a" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
+                  <decision id="double" name="Double">
+                    <informationRequirement><requiredDecision href="https://example.com/a#base"/></informationRequirement>
+                    <literalExpression typeRef="number"><text>a.Base * 2</text></literalExpression></decision>
+                </definitions>""");
+
+        var result = compile(TableDefinition.dmn(a), Severity.ERROR);
+
+        Assertions.assertThat(result.imports()).containsOnlyKeys("AModel-0.dmn");
+        Assertions.assertThat(result.imports().get("AModel-0.dmn")).contains("https://example.com/a#decision_0");
+        try (var loader = compileAndLoad(result)) {
+            Assertions.assertThat(decision(loader, "Total").evaluate()).asInstanceOf(InstanceOfAssertFactories.BIG_DECIMAL)
+                    .isEqualByComparingTo("21");
+        }
+    }
+
     /** A decision table whose model imports one that cannot be found compiles alone, the table needing nothing of it (#151). */
     @Test
     void a_table_whose_model_imports_what_cannot_be_found_compiles_alone() throws IOException {

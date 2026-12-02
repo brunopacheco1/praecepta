@@ -37,7 +37,7 @@ SPDX-License-Identifier: Apache-2.0
         <ul>
           <li><a href="#start">Get started</a></li>
           <li><a href="#how">How it works</a></li>
-          <li><a href="#numbers">Benchmarks</a></li>
+          <li><a href="performance/">Benchmarks</a></li>
           <li><a href="#roadmap">Roadmap</a></li>
           <li><a href="api/engine/">API</a></li>
           <li><a href="https://github.com/brunopacheco1/praecepta">GitHub</a></li>
@@ -103,6 +103,8 @@ engine.validationReport();  // overlaps, unreachable rules, gaps</code></pre>
           built-ins. Every log and raw result is
           <a href="https://github.com/brunopacheco1/praecepta/tree/main/praecepta-benchmarks/results">published</a>.
         </p>
+        <p class="more"><a href="performance/">The full performance report</a>: latency, memory, threads and start-up,
+          with charts and every number.</p>
       </div>
     </section>
 
@@ -489,15 +491,8 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
               (<a href="https://github.com/brunopacheco1/praecepta/blob/main/praecepta-tck/RESULTS.md">results</a>)</li>
             <li>Modules for Spring Boot 4, Micronaut 4 and 5, and Quarkus 3 and 4, each named after the framework
               major it supports</li>
-          </ul>
-        </li>
-        <li>
-          <h3>0.14 · quality, speed and the TCK site</h3>
-          <ul class="plain">
-            <li>A listing on the <a href="https://dmn-tck.github.io/tck/">DMN TCK results site</a>
-              (<a href="https://github.com/brunopacheco1/praecepta/issues/149">#149</a>) and fresh benchmark numbers (<a href="https://github.com/brunopacheco1/praecepta/issues/147">#147</a>)</li>
-            <li>More mutation testing and an API compatibility check
-              (<a href="https://github.com/brunopacheco1/praecepta/issues/150">#150</a>, <a href="https://github.com/brunopacheco1/praecepta/issues/159">#159</a>)</li>
+            <li>Tens to thousands of times faster than Camunda 8 and Drools on decision tables
+              (<a href="performance/">performance report</a>)</li>
           </ul>
         </li>
         <li>

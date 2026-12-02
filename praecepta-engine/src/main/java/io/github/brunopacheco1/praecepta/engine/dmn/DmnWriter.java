@@ -14,6 +14,7 @@ import static io.github.brunopacheco1.praecepta.engine.dmn.XmlText.identifier;
 import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -140,6 +141,23 @@ public final class DmnWriter {
      *                                       or if a boxed expression nests more than 100 levels, which no reader reads back
      */
     public static String write(DecisionModel model) {
+        var models = new LinkedHashMap<String, DecisionModel>(model.importedModels());
+        models.put(model.namespace(), model);
+        return write(model, models);
+    }
+
+    /**
+     * One model of several that import one another, as {@link #write(DecisionModel)} writes it, its imports naming the
+     * elements of the models given: an import that closes a cycle holds a model of that namespace without elements
+     * ({@link DecisionModel.Import#model()}), and the file must name the elements of the model that was read (#211).
+     *
+     * @param model  the model to write
+     * @param models the models of the imports by namespace, as {@link DecisionModel#importedModels()} of the model that
+     *               imports the others gives them, together with that model; an import of a namespace not among them
+     *               names the elements of the model it holds
+     * @throws InvalidDecisionTableException as {@link #write(DecisionModel)} does
+     */
+    public static String write(DecisionModel model, Map<String, DecisionModel> models) {
         checkLevels(model);
         var id = identifier(model.name());
         var xml = new StringBuilder(XML_DECLARATION);
@@ -147,7 +165,7 @@ public final class DmnWriter {
            .append(attribute(NAMESPACE_ATTRIBUTE, model.namespace().isEmpty() ? OWN_NAMESPACE + id : model.namespace())).append(">\n");
         var ids = new HashMap<String, String>();
         for (var imported : model.imports()) {
-            imports(xml, imported, ids);
+            imports(xml, imported, models.getOrDefault(imported.model().namespace(), imported.model()), ids);
         }
         // the item definitions come first: those of the model's own types, then those the elements need, each given its id
         model.types().forEach((name, type) -> TypeWriter.namedType(xml, name, type));
@@ -299,8 +317,7 @@ public final class DmnWriter {
      *
      * @throws InvalidDecisionTableException if the imported model has no namespace, by which the import names it
      */
-    private static void imports(StringBuilder xml, DecisionModel.Import imported, Map<String, String> ids) {
-        var model = imported.model();
+    private static void imports(StringBuilder xml, DecisionModel.Import imported, DecisionModel model, Map<String, String> ids) {
         if (model.namespace().isEmpty()) {
             throw new InvalidDecisionTableException("The model imports model '%s', which has no namespace to import it by".formatted(model.name()));
         }

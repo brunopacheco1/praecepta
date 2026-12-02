@@ -248,6 +248,36 @@ class FixedOffsetZoneTimesTest {
         Assertions.assertThat(engine.evaluate(input("2018-12-08T00:00:01Z"))).containsExactly("3");
     }
 
+    /** A time in a zone with one fixed offset has that offset and its zone id, as a date and time in that zone has (#211). */
+    @Test
+    void a_time_in_a_fixed_offset_zone_has_that_offset_and_its_zone() {
+        Assertions.assertThat(evaluate("time(\"10:30:00@Etc/UTC\").time offset")).isEqualTo(Duration.ZERO);
+        Assertions.assertThat(evaluate("time(\"10:30:00@Etc/GMT-2\").time offset")).isEqualTo(Duration.ofHours(2));
+        Assertions.assertThat(evaluate("time(\"10:30:00@Etc/UTC\").timezone")).isEqualTo("Etc/UTC");
+        Assertions.assertThat(evaluate("date and time(\"2026-01-01T10:30:00@Etc/UTC\").time offset")).isEqualTo(Duration.ZERO);
+        Assertions.assertThat(evaluate("time(\"10:30:00@Europe/Paris\").time offset")).as("a zone whose offset changes").isNull();
+    }
+
+    /** ANY takes a time in a zone with one fixed offset as the time at that offset, which it equals (#211). */
+    @Test
+    void any_takes_a_time_in_a_fixed_offset_zone_as_the_time_at_that_offset() {
+        var engine = PraeceptaEngine.<Map<String, String>, Map<String, String>>builder()
+                .hitPolicy(HitPolicy.ANY)
+                .inputs(PraeceptaInput::new)
+                .columnType("at", ColumnType.TIME)
+                .output(PraeceptaOutput::values)
+                .rules(List.of(
+                        new Praeceptum(1, new PraeceptaInput(Map.of("at", "-")),
+                                new PraeceptaOutput(Map.of(), Map.of(), Map.of("when", "time(\"23:59:00@Etc/UTC\") + duration(\"PT2M\")"))),
+                        new Praeceptum(2, new PraeceptaInput(Map.of("at", "-")), new PraeceptaOutput(Map.of(), Map.of("when", "at")))))
+                .build();
+
+        Assertions.assertThat(engine.evaluate(input("00:01:00Z"))).hasSize(1);
+        var later = input("00:02:00Z");
+        Assertions.assertThatThrownBy(() -> engine.evaluate(later))
+                .isInstanceOf(io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException.class);
+    }
+
     private static Object evaluate(String expression) {
         return FeelExpression.parse(expression).evaluate(name -> null);
     }
