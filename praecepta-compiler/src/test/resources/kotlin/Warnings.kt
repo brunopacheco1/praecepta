@@ -2,10 +2,11 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 //
-// Compiled by KotlinNullnessTest (#104) against the engine and generated classes: the lines it must accept, alone, as errors in a file may hide its warnings. A line marked
-// ERROR or WARNING must get that diagnostic from the Kotlin compiler, and every other line none. A platform type
-// (String!), which Kotlin gives a Java type whose nullness it does not know, gets neither, so the test fails when an
-// annotation is lost.
+// Compiled by KotlinNullnessTest (#104) against the engine and generated classes: the lines Kotlin must accept, in a file
+// of their own, as errors may hide warnings.
+// A line marked ERROR or WARNING must get that diagnostic from the Kotlin compiler, and every other line none. A
+// platform type (String!), which Kotlin gives a Java type whose nullness it does not know, gets neither, so the test
+// fails when an annotation is lost.
 package com.acme.app
 
 import com.acme.typed.Discount

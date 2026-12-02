@@ -99,6 +99,15 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter
     private String fileHeader;
 
+    /**
+     * Whether the generated classes carry JSpecify's nullness annotations: {@code @NullMarked}, and {@code @Nullable}
+     * on what may be missing (inputs, outputs, a decision's value), so that Kotlin and nullness checkers see which
+     * values may be null. When true, the project needs {@code org.jspecify:jspecify} as a dependency (scope
+     * {@code provided} is enough), which the engine does not bring.
+     */
+    @Parameter(defaultValue = "false")
+    private boolean nullMarked;
+
     @Parameter(property = "praecepta.skip", defaultValue = "false")
     private boolean skip;
 
@@ -114,6 +123,7 @@ public class GenerateMojo extends AbstractMojo {
         // a DMN file compiled as its decision table alone, as its model uses what Praecepta does not evaluate: once per file
         var logged = new HashSet<String>();
         var options = new CompilerOptions(packageName, severity(failOn), fileHeader, GENERATOR, CompilerOptions.XML_ELEMENTS)
+                .withNullMarked(nullMarked)
                 .withLog(line -> {
                     if (logged.add(line)) {
                         getLog().info(line);

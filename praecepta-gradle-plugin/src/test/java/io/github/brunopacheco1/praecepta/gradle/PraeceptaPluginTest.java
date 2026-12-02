@@ -82,6 +82,20 @@ class PraeceptaPluginTest {
     }
 
     @Test
+    void null_marked_adds_jspecify_annotations_to_the_generated_classes_which_have_none_by_default() {
+        fees("fees");
+        var fees = projectDir.resolve("build/generated/sources/praecepta/java/main/com/acme/rules/FeesInput.java");
+
+        task().generate();
+        Assertions.assertThat(fees).content().doesNotContain("org.jspecify");
+
+        extension.getNullMarked().set(true);
+        task().generate();
+        Assertions.assertThat(fees).content().contains("@org.jspecify.annotations.NullMarked\npublic record FeesInput(")
+                .contains("@org.jspecify.annotations.Nullable String zone");
+    }
+
+    @Test
     void generates_the_maven_plugin_golden_files_but_for_the_tool_they_name() throws IOException {
         // the compiler's golden tables: fees in a package with a two-line header, discount in the default package
         fees("fees");

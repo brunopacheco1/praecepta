@@ -107,6 +107,14 @@ public abstract class GeneratePraecepta extends DefaultTask {
     public abstract Property<String> getFileHeader();
 
     /**
+     * Whether the generated classes carry JSpecify's nullness annotations.
+     *
+     * @return whether to annotate
+     */
+    @Input
+    public abstract Property<Boolean> getNullMarked();
+
+    /**
      * Whether to write nothing.
      *
      * @return whether to skip
@@ -166,6 +174,7 @@ public abstract class GeneratePraecepta extends DefaultTask {
         var options = CompilerOptions.of(packageName, GENERATOR)
                 .withFailOn(severity(getFailOn().get()))
                 .withFileHeader(getFileHeader().getOrNull())
+                .withNullMarked(getNullMarked().get())
                 .withSettingNames(SETTING_NAMES)
                 .withLog(line -> {
                     if (logged.add(line)) {

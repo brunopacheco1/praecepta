@@ -55,6 +55,16 @@ public abstract class PraeceptaExtension {
     public abstract Property<String> getFileHeader();
 
     /**
+     * Whether the generated classes carry JSpecify's nullness annotations: {@code @NullMarked}, and {@code @Nullable}
+     * on what may be missing (inputs, outputs, a decision's value), so that Kotlin and nullness checkers see which
+     * values may be null. False by default. When true, the project needs {@code org.jspecify:jspecify} on its compile
+     * class path ({@code compileOnly("org.jspecify:jspecify:1.0.1")}), which the engine does not bring.
+     *
+     * @return whether to annotate
+     */
+    public abstract Property<Boolean> getNullMarked();
+
+    /**
      * Whether to skip generation: the task then writes nothing. Defaults to the Gradle property
      * {@code praecepta.skip} ({@code -Ppraecepta.skip=true}), or false.
      *
