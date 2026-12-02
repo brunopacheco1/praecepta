@@ -4,14 +4,15 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Builds the fuzz targets for ClusterFuzzLite, inside the image from the Dockerfile. The engine has
-# no dependencies, so javac is enough: the engine and the targets (shared with the JUnit fuzz tests)
-# go into one jar, and each target gets a launcher script that runs Jazzer on the bundled JDK.
+# no runtime dependencies, so javac is enough, with JSpecify's annotations to compile against: the
+# engine and the targets (shared with the JUnit fuzz tests) go into one jar, and each target gets a
+# launcher script that runs Jazzer on the bundled JDK.
 
 engine=praecepta-engine/src
 classes=$WORK/classes
 mkdir -p "$classes"
 
-"$SRC/jdk/bin/javac" --release 21 -nowarn -d "$classes" -cp "$SRC/jazzer-api.jar" \
+"$SRC/jdk/bin/javac" --release 21 -nowarn -d "$classes" -cp "$SRC/jazzer-api.jar:$SRC/jspecify.jar" \
   $(find "$engine/main/java" -name '*.java' ! -name module-info.java) \
   "$engine/test/java/io/github/brunopacheco1/praecepta/engine/feel/CellParserFuzzer.java" \
   "$engine/test/java/io/github/brunopacheco1/praecepta/engine/dmn/DmnReaderFuzzer.java" \
