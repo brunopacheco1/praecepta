@@ -12,6 +12,14 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 ## [Unreleased]
 
 ### Added
+- **`FeatureBenchmark`** in `praecepta-benchmarks` ([#147](https://github.com/brunopacheco1/praecepta/issues/147)):
+  the latency and allocation of one decision of seven models of decision logic beyond a decision table, in
+  Praecepta, Camunda and Drools. The models cover business knowledge models, a boxed context, a boxed relation,
+  FEEL over a list of structured input, string and date built-ins, and the boxed filter, iterator, quantifiers and
+  conditional of DMN 1.4. Each engine is checked against the model's answers computed in plain Java before it is
+  timed; an engine that cannot evaluate a model (Camunda on the DMN 1.4 boxed expressions) is shown as not
+  supported. `run-benchmarks.sh` runs it as the `features` suite, and `SUITES=...` now limits a run to the suites
+  it names. A full run takes about 3 hours instead of 2.5.
 - **An API compatibility check in the build** ([#159](https://github.com/brunopacheco1/praecepta/issues/159)).
   `mvn verify` compares each published module's public API with the same module of the last release
   (`praecepta.api.baseline` in the parent POM, 0.13.0 now) using [japicmp](https://siom79.github.io/japicmp/),

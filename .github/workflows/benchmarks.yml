@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: 'quick (about 15 minutes) or full (about 2.5 hours)'
+        description: 'quick (about 20 minutes) or full (about 3 hours)'
         required: true
         default: quick
         type: choice

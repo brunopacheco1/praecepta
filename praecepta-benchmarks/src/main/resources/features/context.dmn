@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+A boxed context (DMN 1.5, 10.2.1) whose entries read one another, with a nested context and a final result:
+Quote prices an order line with a volume discount, shipping and the VAT of the customer's country.
+-->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="context" name="Quote" namespace="https://bruno.pacheco.lu/praecepta/benchmarks/context">
+  <inputData id="quantity" name="Quantity">
+    <variable id="quantity_variable" name="Quantity" typeRef="number"/>
+  </inputData>
+  <inputData id="price" name="UnitPrice">
+    <variable id="price_variable" name="UnitPrice" typeRef="number"/>
+  </inputData>
+  <inputData id="country" name="Country">
+    <variable id="country_variable" name="Country" typeRef="string"/>
+  </inputData>
+  <decision id="quote" name="Quote">
+    <variable id="quote_variable" name="Quote" typeRef="number"/>
+    <informationRequirement id="quote_quantity"><requiredInput href="#quantity"/></informationRequirement>
+    <informationRequirement id="quote_price"><requiredInput href="#price"/></informationRequirement>
+    <informationRequirement id="quote_country"><requiredInput href="#country"/></informationRequirement>
+    <context id="quote_context">
+      <contextEntry id="quote_subtotal">
+        <variable id="quote_subtotal_variable" name="Subtotal" typeRef="number"/>
+        <literalExpression id="quote_subtotal_expression"><text>Quantity * UnitPrice</text></literalExpression>
+      </contextEntry>
+      <contextEntry id="quote_discount">
+        <variable id="quote_discount_variable" name="Discount" typeRef="number"/>
+        <literalExpression id="quote_discount_expression">
+          <text>if Subtotal &gt;= 10000 then 0.15 else if Subtotal &gt;= 1000 then 0.05 else 0</text>
+        </literalExpression>
+      </contextEntry>
+      <contextEntry id="quote_net">
+        <variable id="quote_net_variable" name="Net" typeRef="number"/>
+        <literalExpression id="quote_net_expression"><text>Subtotal * (1 - Discount)</text></literalExpression>
+      </contextEntry>
+      <contextEntry id="quote_rates">
+        <variable id="quote_rates_variable" name="VatRates"/>
+        <context id="quote_rates_context">
+          <contextEntry id="quote_rate_lu">
+            <variable id="quote_rate_lu_variable" name="LU" typeRef="number"/>
+            <literalExpression id="quote_rate_lu_expression"><text>0.17</text></literalExpression>
+          </contextEntry>
+          <contextEntry id="quote_rate_de">
+            <variable id="quote_rate_de_variable" name="DE" typeRef="number"/>
+            <literalExpression id="quote_rate_de_expression"><text>0.19</text></literalExpression>
+          </contextEntry>
+          <contextEntry id="quote_rate_fr">
+            <variable id="quote_rate_fr_variable" name="FR" typeRef="number"/>
+            <literalExpression id="quote_rate_fr_expression"><text>0.2</text></literalExpression>
+          </contextEntry>
+        </context>
+      </contextEntry>
+      <contextEntry id="quote_shipping">
+        <variable id="quote_shipping_variable" name="Shipping" typeRef="number"/>
+        <literalExpression id="quote_shipping_expression"><text>if Net &gt;= 500 then 0 else 25</text></literalExpression>
+      </contextEntry>
+      <contextEntry id="quote_vat">
+        <variable id="quote_vat_variable" name="Vat" typeRef="number"/>
+        <literalExpression id="quote_vat_expression"><text>(Net + Shipping) * get value(VatRates, Country)</text></literalExpression>
+      </contextEntry>
+      <contextEntry id="quote_result">
+        <literalExpression id="quote_result_expression"><text>Net + Shipping + Vat</text></literalExpression>
+      </contextEntry>
+    </context>
+  </decision>
+</definitions>

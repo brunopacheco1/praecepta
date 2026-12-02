@@ -5,13 +5,10 @@
  */
 package io.github.brunopacheco1.praecepta.benchmarks;
 
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.StringReader;
-import java.io.UncheckedIOException;
+import static io.github.brunopacheco1.praecepta.benchmarks.DmnEngines.number;
+
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -22,8 +19,6 @@ import org.camunda.dmn.DmnEngine;
 import org.camunda.dmn.parser.ParsedDmn;
 import org.kie.dmn.api.core.DMNModel;
 import org.kie.dmn.api.core.DMNRuntime;
-import org.kie.dmn.core.internal.utils.DMNRuntimeBuilder;
-import org.kie.internal.io.ResourceFactory;
 
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 
@@ -56,14 +51,7 @@ public sealed interface GraphContender permits GraphContender.Praecepta, GraphCo
 
     /** The DMN document every engine reads. */
     static String model() {
-        try (var stream = GraphContender.class.getResourceAsStream(MODEL)) {
-            if (stream == null) {
-                throw new IllegalStateException("No " + MODEL + " on the class path");
-            }
-            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return DmnEngines.resource(MODEL);
     }
 
     /** Input data that reach every rule of both tables: ages from 18 to 80, incomes from 0 to 200,000. */
@@ -114,21 +102,12 @@ public sealed interface GraphContender permits GraphContender.Praecepta, GraphCo
         }
     }
 
-    /** A number as any of the engines returns it. */
-    private static BigDecimal number(Object value) {
-        return switch (value) {
-            case null -> null;
-            case BigDecimal decimal -> decimal;
-            default -> new BigDecimal(value.toString());
-        };
-    }
-
     /** Praecepta through its public API. */
     final class Praecepta implements GraphContender {
         private final DecisionGraph graph;
 
         Praecepta(String dmn) {
-            graph = DecisionGraph.read(new ByteArrayInputStream(dmn.getBytes(StandardCharsets.UTF_8)));
+            graph = DmnEngines.praecepta(dmn);
         }
 
         @Override
@@ -144,11 +123,7 @@ public sealed interface GraphContender permits GraphContender.Praecepta, GraphCo
 
         Camunda(String document) {
             engine = new DmnEngine.Builder().build();
-            var parsed = engine.parse(new ByteArrayInputStream(document.getBytes(StandardCharsets.UTF_8)));
-            if (parsed.isLeft()) {
-                throw new IllegalStateException("Camunda could not parse the DMN model: " + parsed.swap().toOption().get());
-            }
-            dmn = parsed.toOption().get();
+            dmn = DmnEngines.camunda(engine, document);
         }
 
         @Override
@@ -167,16 +142,9 @@ public sealed interface GraphContender permits GraphContender.Praecepta, GraphCo
         private final DMNModel model;
 
         Drools(String dmn) {
-            var resource = ResourceFactory.newReaderResource(new StringReader(dmn), "UTF-8");
-            resource.setSourcePath("credit.dmn");
-            runtime = DMNRuntimeBuilder.fromDefaults()
-                    .buildConfiguration()
-                    .fromResources(List.of(resource))
-                    .getOrElseThrow(cause -> new IllegalStateException("Drools could not compile the DMN model", cause));
-            model = runtime.getModels().getFirst();
-            if (model.hasErrors()) {
-                throw new IllegalStateException("Drools DMN model has errors: " + model.getMessages());
-            }
+            var drools = DmnEngines.Drools.read(dmn, "credit.dmn");
+            runtime = drools.runtime();
+            model = drools.model();
         }
 
         @Override

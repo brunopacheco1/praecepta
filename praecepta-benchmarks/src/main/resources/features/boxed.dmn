@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+The boxed expressions DMN 1.4 added (DMN 1.5, 10.2.1): a filter, an iterator (for), quantifiers (some, every) and
+conditionals. Score reads sensor values: the readings above the threshold, scaled by 1.1, summed, and doubled when one
+is above twice the threshold.
+-->
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="boxed" name="Sensors" namespace="https://bruno.pacheco.lu/praecepta/benchmarks/boxed">
+  <itemDefinition id="numbers" name="tNumbers" isCollection="true"><typeRef>number</typeRef></itemDefinition>
+  <inputData id="readings" name="Readings">
+    <variable id="readings_variable" name="Readings" typeRef="tNumbers"/>
+  </inputData>
+  <inputData id="threshold" name="Threshold">
+    <variable id="threshold_variable" name="Threshold" typeRef="number"/>
+  </inputData>
+  <decision id="high" name="High">
+    <variable id="high_variable" name="High" typeRef="tNumbers"/>
+    <informationRequirement id="high_readings"><requiredInput href="#readings"/></informationRequirement>
+    <informationRequirement id="high_threshold"><requiredInput href="#threshold"/></informationRequirement>
+    <filter id="high_filter">
+      <in><literalExpression id="high_in"><text>Readings</text></literalExpression></in>
+      <match><literalExpression id="high_match"><text>item &gt; Threshold</text></literalExpression></match>
+    </filter>
+  </decision>
+  <decision id="scaled" name="Scaled">
+    <variable id="scaled_variable" name="Scaled" typeRef="tNumbers"/>
+    <informationRequirement id="scaled_high"><requiredDecision href="#high"/></informationRequirement>
+    <for id="scaled_for" iteratorVariable="r">
+      <in><literalExpression id="scaled_in"><text>High</text></literalExpression></in>
+      <return><literalExpression id="scaled_return"><text>r * 1.1</text></literalExpression></return>
+    </for>
+  </decision>
+  <decision id="score" name="Score">
+    <variable id="score_variable" name="Score" typeRef="number"/>
+    <informationRequirement id="score_readings"><requiredInput href="#readings"/></informationRequirement>
+    <informationRequirement id="score_threshold"><requiredInput href="#threshold"/></informationRequirement>
+    <informationRequirement id="score_scaled"><requiredDecision href="#scaled"/></informationRequirement>
+    <conditional id="score_conditional">
+      <if>
+        <every id="score_valid" iteratorVariable="r">
+          <in><literalExpression id="score_valid_in"><text>Readings</text></literalExpression></in>
+          <satisfies><literalExpression id="score_valid_test"><text>r &gt;= 0</text></literalExpression></satisfies>
+        </every>
+      </if>
+      <then>
+        <conditional id="score_peak_conditional">
+          <if>
+            <some id="score_peak" iteratorVariable="r">
+              <in><literalExpression id="score_peak_in"><text>Readings</text></literalExpression></in>
+              <satisfies><literalExpression id="score_peak_test"><text>r &gt; Threshold * 2</text></literalExpression></satisfies>
+            </some>
+          </if>
+          <then><literalExpression id="score_peak_value"><text>sum(Scaled) * 2</text></literalExpression></then>
+          <else><literalExpression id="score_plain_value"><text>if count(Scaled) &gt; 0 then sum(Scaled) else 0</text></literalExpression></else>
+        </conditional>
+      </then>
+      <else><literalExpression id="score_invalid"><text>-1</text></literalExpression></else>
+    </conditional>
+  </decision>
+</definitions>
