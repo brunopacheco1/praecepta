@@ -214,6 +214,140 @@ class GraphAnalysisTest {
         }
     }
 
+    /**
+     * A decision table, its own decision's logic or within a boxed expression, whose cells read a property of a date:
+     * an input entry {@code >= Start.year} and an output entry {@code Birth.year} (DMN 1.5, Table 65) (#179, #219).
+     */
+    private static final String CELLS_READ_A_PROPERTY = """
+            <decisionTable hitPolicy="FIRST">
+              <input><inputExpression typeRef="number"><text>Year</text></inputExpression></input>
+              <output typeRef="number"/>
+              <rule><inputEntry><text>&gt;= Start.year</text></inputEntry><outputEntry><text>Birth.year</text></outputEntry></rule>
+              <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>0</text></outputEntry></rule>
+            </decisionTable>""";
+
+    private static final String CELLS_INPUTS = """
+            <inputData id="y" name="Year"><variable name="Year" typeRef="number"/></inputData>
+            <inputData id="s" name="Start"><variable name="Start" typeRef="date"/></inputData>
+            <inputData id="b" name="Birth"><variable name="Birth" typeRef="date"/></inputData>
+            <decision id="d" name="D"><variable name="D" typeRef="number"/>
+              <informationRequirement><requiredInput href="#y"/></informationRequirement>
+              <informationRequirement><requiredInput href="#s"/></informationRequirement>
+              <informationRequirement><requiredInput href="#b"/></informationRequirement>
+              %s
+            </decision>""";
+
+    /** The cells of a table may read a property of a date, in a decision's own table and in one within a boxed expression (#219). */
+    @Test
+    void the_cells_of_a_table_may_read_a_property_of_a_date() {
+        var topLevel = graph(read(CELLS_INPUTS.formatted(CELLS_READ_A_PROPERTY)));
+        var embedded = graph(read(CELLS_INPUTS.formatted("""
+                <context>
+                  <contextEntry><variable name="t"/>%s</contextEntry>
+                  <contextEntry><literalExpression><text>t</text></literalExpression></contextEntry>
+                </context>""".formatted(CELLS_READ_A_PROPERTY))));
+
+        for (var graph : List.of(topLevel, embedded)) {
+            assertThat(graph.validationReport().issues()).isEmpty();
+            var inputs = Map.<String, Object>of("Year", 2026, "Start", LocalDate.of(2020, 1, 1), "Birth", LocalDate.of(1990, 5, 1));
+            assertThat(graph.evaluate("D", inputs)).isEqualTo(new java.math.BigDecimal(1990));
+            var before = Map.<String, Object>of("Year", 2019, "Start", LocalDate.of(2020, 1, 1), "Birth", LocalDate.of(1990, 5, 1));
+            assertThat(graph.evaluate("D", before)).isEqualTo(java.math.BigDecimal.ZERO);
+        }
+    }
+
+    /**
+     * A decision whose context holds a decision table that reads {@code %s} of input data {@code V} of type {@code %s}
+     * into a column of type {@code %s}, and gives "yes" where it is {@code %s}.
+     */
+    private static final String EMBEDDED_PROPERTY_TABLE = """
+            <inputData id="v" name="V"><variable name="V"%s/></inputData>
+            <decision id="d" name="D"><variable name="D" typeRef="string"/>
+              <informationRequirement><requiredInput href="#v"/></informationRequirement>
+              <context>
+                <contextEntry><variable name="t"/>
+                  <decisionTable hitPolicy="FIRST">
+                    <input><inputExpression typeRef="%s"><text>%s</text></inputExpression></input>
+                    <output typeRef="string"/>
+                    <rule><inputEntry><text>%s</text></inputEntry><outputEntry><text>"yes"</text></outputEntry></rule>
+                    <rule><inputEntry><text>null</text></inputEntry><outputEntry><text>"null"</text></outputEntry></rule>
+                    <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"no"</text></outputEntry></rule>
+                  </decisionTable>
+                </contextEntry>
+                <contextEntry><literalExpression><text>t</text></literalExpression></contextEntry>
+              </context>
+            </decision>""";
+
+    private static DecisionGraph embeddedProperty(String typeRef, String columnType, String path, String entry) {
+        var type = typeRef == null ? "" : " typeRef=\"%s\"".formatted(typeRef);
+        return graph(read(EMBEDDED_PROPERTY_TABLE.formatted(type, columnType, path, entry)));
+    }
+
+    /** A table within a boxed expression reads a property of a null date as null, as FEEL does (DMN 1.5, 10.3.2.15) (#219). */
+    @Test
+    void a_table_within_a_boxed_expression_reads_a_property_of_a_null_date_as_null() {
+        var graph = embeddedProperty("date", "number", "V.year", "2000");
+
+        assertThat(graph.validationReport().issues()).isEmpty();
+        var inputs = new java.util.HashMap<String, Object>();
+        inputs.put("V", null);
+        assertThat(graph.evaluate("D", inputs)).isEqualTo("null");
+        assertThat(graph.evaluate("D", Map.of())).isEqualTo("null");
+    }
+
+    /**
+     * A table within a boxed expression reads the properties of a time, a duration and the two-word {@code time offset}
+     * of a time (DMN 1.5, Table 65) (#219).
+     */
+    @Test
+    void a_table_within_a_boxed_expression_reads_properties_of_times_and_durations() {
+        var hour = embeddedProperty("time", "number", "V.hour", "10");
+        var days = embeddedProperty("dayTimeDuration", "number", "V.days", "3");
+        var offset = embeddedProperty("time", "dayTimeDuration", "V.time offset", "duration(\"PT2H\")");
+
+        for (var graph : List.of(hour, days, offset)) {
+            assertThat(graph.validationReport().issues()).isEmpty();
+        }
+        assertThat(hour.evaluate("D", Map.of("V", java.time.LocalTime.of(10, 30)))).isEqualTo("yes");
+        assertThat(hour.evaluate("D", Map.of("V", java.time.LocalTime.of(11, 30)))).isEqualTo("no");
+        assertThat(days.evaluate("D", Map.of("V", java.time.Duration.ofHours(75)))).isEqualTo("yes");
+        assertThat(days.evaluate("D", Map.of("V", java.time.Duration.ofHours(30)))).isEqualTo("no");
+        assertThat(offset.evaluate("D", Map.of("V", java.time.OffsetTime.of(10, 0, 0, 0, java.time.ZoneOffset.ofHours(2))))).isEqualTo("yes");
+        assertThat(offset.evaluate("D", Map.of("V", java.time.OffsetTime.of(10, 0, 0, 0, java.time.ZoneOffset.UTC)))).isEqualTo("no");
+        assertThat(offset.evaluate("D", Map.of("V", java.time.LocalTime.of(10, 0)))).as("a local time has no offset").isEqualTo("null");
+    }
+
+    /**
+     * An input data of no declared type given a date: a table, within a boxed expression or its decision's own, reads its
+     * property ({@code V.year}) as FEEL does, as its value tells (DMN 1.5, Table 65), and a context's entry of that name
+     * as its entry (#219).
+     */
+    @Test
+    void a_table_reads_a_property_of_a_date_given_to_an_untyped_input() {
+        var embedded = embeddedProperty(null, "number", "V.year", "2001");
+        var topLevel = graph(read("""
+                <inputData id="v" name="V"><variable name="V"/></inputData>
+                <decision id="d" name="D"><variable name="D" typeRef="string"/>
+                  <informationRequirement><requiredInput href="#v"/></informationRequirement>
+                  <decisionTable hitPolicy="FIRST">
+                    <input><inputExpression typeRef="number"><text>V.year</text></inputExpression></input>
+                    <output typeRef="string"/>
+                    <rule><inputEntry><text>2001</text></inputEntry><outputEntry><text>"yes"</text></outputEntry></rule>
+                    <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"no"</text></outputEntry></rule>
+                  </decisionTable>
+                </decision>"""));
+
+        for (var graph : List.of(embedded, topLevel)) {
+            assertThat(graph.validationReport().issues()).isEmpty();
+            assertThat(graph.evaluate("D", Map.of("V", LocalDate.of(2001, 5, 1)))).isEqualTo("yes");
+            assertThat(graph.evaluate("D", Map.of("V", LocalDate.of(1999, 5, 1)))).isEqualTo("no");
+            assertThat(graph.evaluate("D", Map.of("V", Map.of("year", 2001)))).as("a context's entry 'year'").isEqualTo("yes");
+        }
+        var hour = embeddedProperty(null, "number", "V.hour", "10");
+        assertThat(hour.evaluate("D", Map.of("V", java.time.LocalTime.of(10, 30)))).isEqualTo("yes");
+        assertThat(hour.evaluate("D", Map.of("V", "10:30"))).as("a string has no property 'hour'").isEqualTo("null");
+    }
+
     /** A resolution is a value: equal to another with the same slot, path, type, error and kind, though its path is an array. */
     @Test
     void a_resolution_is_equal_to_another_of_the_same_parts() {

@@ -1285,6 +1285,40 @@ class TableCompilerTest {
     }
 
     /**
+     * An output whose entry computes a time in a zone with one fixed offset, which FEEL keeps with its zone id (#211):
+     * the generated code reads it back as the {@code OffsetTime} at that offset, its component's type (#219).
+     */
+    @Test
+    void a_computed_time_in_a_zone_with_one_fixed_offset_is_an_offset_time_in_generated_code() throws Exception {
+        var dmn = out.resolve("computed-utc.dmn");
+        Files.writeString(dmn, """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="d" name="d" namespace="n">
+                  <decision id="later" name="later"><decisionTable hitPolicy="FIRST">
+                    <input><inputExpression typeRef="number"><text>minutes</text></inputExpression></input>
+                    <output name="at" typeRef="time"/>
+                    <rule><inputEntry><text>&gt;= 0</text></inputEntry>
+                      <outputEntry><text>time("23:59:00@Etc/UTC") + duration("PT1M") * minutes</text></outputEntry></rule>
+                    <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>time("12:00:00@Etc/GMT-2")</text></outputEntry></rule>
+                  </decisionTable></decision>
+                </definitions>""");
+        var result = compile(new TableDefinition(dmn, "Later", null, null, null, List.of(), List.of()), PACKAGE, Severity.ERROR);
+        Assertions.assertThat(result.sources().get("LaterOutput")).contains("public record LaterOutput(java.time.OffsetTime at)");
+        var decision = Decision.of("later", DmnReader.read(Files.newInputStream(dmn)));
+
+        try (var loader = compileAndLoad(result)) {
+            var input = loader.loadClass(PACKAGE + ".LaterInput");
+            var evaluate = loader.loadClass(PACKAGE + ".Later").getMethod("evaluate", input);
+            var constructor = input.getDeclaredConstructors()[0];
+            var twoLater = ((Optional<?>) evaluate.invoke(null, constructor.newInstance(new BigDecimal(2)))).orElseThrow();
+            Assertions.assertThat(twoLater.getClass().getMethod("at").invoke(twoLater)).isEqualTo(OffsetTime.of(0, 1, 0, 0, ZoneOffset.UTC));
+            var before = ((Optional<?>) evaluate.invoke(null, constructor.newInstance(new BigDecimal(-1)))).orElseThrow();
+            Assertions.assertThat(before.getClass().getMethod("at").invoke(before)).isEqualTo(OffsetTime.of(12, 0, 0, 0, ZoneOffset.ofHours(2)));
+            // the map-based engine writes the time with its zone id, which the generated code reads as the offset time
+            Assertions.assertThat(decision.evaluate(Map.of("minutes", "2"))).containsExactly(Map.of("at", "00:01:00@Etc/UTC"));
+        }
+    }
+
+    /**
      * A time column whose cells mix zone ids with and without a fixed offset is a {@code ZonedTime}, as before: a time
      * given in {@code Etc/UTC} matches as the time at offset zero (DMN 1.5, Table 72), and the generated code reads back
      * the times the engine writes at an offset.

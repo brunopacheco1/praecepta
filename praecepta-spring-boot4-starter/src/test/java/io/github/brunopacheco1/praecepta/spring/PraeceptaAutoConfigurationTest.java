@@ -131,6 +131,26 @@ class PraeceptaAutoConfigurationTest {
         });
     }
 
+    /**
+     * A typed decision the build plugins compiled may share its name with a map engine (docs/INTEGRATIONS.md, #191):
+     * qualified by that name, each engine is injected by its generic type, and the typed decision beside them (#219).
+     */
+    @Test
+    void a_typed_decision_sharing_its_name_with_a_map_engine_is_a_bean_of_its_own() {
+        runner.withUserConfiguration(SharedNameConfiguration.class).run(context -> {
+            Assertions.assertThat(context).hasNotFailed();
+            var shared = context.getBean(SharedName.class);
+            Assertions.assertThat(shared.map()).isSameAs(context.getBean(Decisions.class).engine("Discount"));
+            Assertions.assertThat(shared.map().evaluate(Map.of("country", "PT", "customer.age", "30", "since", "2019-01-01"))).hasSize(2);
+            Assertions.assertThat(shared.typed()).isSameAs(ZoneDecisions.DISCOUNT_ENGINE);
+            Assertions.assertThat(shared.typed().evaluate(new ZoneDecisions.DiscountInput("PT")))
+                    .containsExactly(new ZoneDecisions.DiscountOutput("0.10"));
+            Assertions.assertThat(shared.decision()).isSameAs(ZoneDecisions.DISCOUNT);
+            Assertions.assertThat(context.getBean(PraeceptaAutoConfiguration.TYPED_BEAN_PREFIX + "Discount")).isSameAs(ZoneDecisions.DISCOUNT);
+            Assertions.assertThat(context.getBean("praecepta.Discount")).isSameAs(shared.map());
+        });
+    }
+
     @Test
     void praecepta_enabled_false_registers_nothing() {
         runner.withPropertyValues("praecepta.enabled=false", "praecepta.locations=classpath:nowhere/*.dmn").run(context -> {
@@ -332,7 +352,7 @@ class PraeceptaAutoConfigurationTest {
             // the typed decisions the build plugins compiled, beside them (#191)
             @SuppressWarnings("unchecked")
             var typed = (Map<String, Map<String, Object>>) endpoint.decisions().get("typed");
-            Assertions.assertThat(typed).containsOnlyKeys("Zone", "Limit");
+            Assertions.assertThat(typed).containsOnlyKeys("Zone", "Limit", "Discount");
             Assertions.assertThat(typed.get("Zone"))
                     .containsEntry("input", ZoneDecisions.Order.class.getName())
                     .containsEntry("output", "java.util.Optional<" + ZoneDecisions.Zone.class.getName() + ">")
@@ -340,6 +360,8 @@ class PraeceptaAutoConfigurationTest {
                             + ZoneDecisions.Zone.class.getName() + ">")
                     .containsEntry("issues", List.of());
             Assertions.assertThat(endpoint.decision("Limit")).containsEntry("output", "java.math.BigDecimal").containsEntry("engine", null);
+            // a name both kinds share describes the decision the module loaded (#219)
+            Assertions.assertThat(endpoint.decision("Discount")).isEqualTo(described.get("Discount"));
         });
         // not exposed: the endpoint is not available, so no bean
         withActuator.run(context -> Assertions.assertThat(context).hasNotFailed().doesNotHaveBean(PraeceptaEndpoint.class));
@@ -394,6 +416,23 @@ class PraeceptaAutoConfigurationTest {
                 @Qualifier("Zone") PraeceptaEngine<ZoneDecisions.Order, ZoneDecisions.Zone> zoneEngine,
                 TypedDecision<ZoneDecisions.Order, BigDecimal> limit, @Qualifier("Limit") TypedDecision<?, ?> namedLimit) {
             return new GeneratedPricing(zone, zoneEngine, limit, namedLimit);
+        }
+    }
+
+    record SharedName(PraeceptaEngine<Map<String, String>, Map<String, String>> map,
+            PraeceptaEngine<ZoneDecisions.DiscountInput, ZoneDecisions.DiscountOutput> typed,
+            TypedDecision<ZoneDecisions.DiscountInput, Optional<ZoneDecisions.DiscountOutput>> decision) {
+    }
+
+    /** The map engine and the typed engine of the same name, each qualified by it (#219). */
+    @Configuration(proxyBeanMethods = false)
+    static class SharedNameConfiguration {
+
+        @Bean
+        SharedName sharedName(@Qualifier("Discount") PraeceptaEngine<Map<String, String>, Map<String, String>> map,
+                @Qualifier("Discount") PraeceptaEngine<ZoneDecisions.DiscountInput, ZoneDecisions.DiscountOutput> typed,
+                @Qualifier("Discount") TypedDecision<ZoneDecisions.DiscountInput, Optional<ZoneDecisions.DiscountOutput>> decision) {
+            return new SharedName(map, typed, decision);
         }
     }
 
