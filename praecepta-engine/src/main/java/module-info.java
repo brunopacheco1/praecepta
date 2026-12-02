@@ -6,12 +6,16 @@
 
 /**
  * Praecepta: DMN decision tables with strict hit policies, bitset matching and build-time
- * validation, and the decision requirement graphs around them. Needs nothing beyond the JDK; {@code java.xml}
- * reads DMN files.
+ * validation, and the decision requirement graphs around them. Needs nothing beyond the JDK at runtime; {@code java.xml}
+ * reads DMN files. The API is annotated with JSpecify's nullness annotations: a type is non-null unless
+ * marked {@code @Nullable}.
  */
 @SuppressWarnings("module") // the trailing digit comes from the groupId, io.github.brunopacheco1
 module io.github.brunopacheco1.praecepta.engine {
     requires java.xml;
+    // JSpecify's nullness annotations (#104), read from the class files by Kotlin and nullness checkers: needed to
+    // compile the engine, not to run it
+    requires static org.jspecify;
 
     exports io.github.brunopacheco1.praecepta.engine;
     exports io.github.brunopacheco1.praecepta.engine.beans;

@@ -65,6 +65,11 @@
              (#167, #94) -->
         <sonar.cpd.exclusions>**/praecepta/quarkus4/**/*,**/praecepta/micronaut5/**/*</sonar.cpd.exclusions>
 
+        <!-- nullness annotations of the published API (#104): JSpecify, an optional dependency of every module that
+             annotates its API, so that the engine keeps no runtime dependency; Kotlin and nullness checkers read the
+             annotations from the class files -->
+        <jspecify.version>1.0.1</jspecify.version>
+
         <!-- test libraries -->
         <junit.version>6.1.3</junit.version>
         <assertj-core.version>3.27.7</assertj-core.version>
@@ -188,6 +193,12 @@
                 <groupId>org.junit.platform</groupId>
                 <artifactId>junit-platform-launcher</artifactId>
                 <version>${junit.version}</version>
+            </dependency>
+            <dependency>
+                <!-- optional in each module that declares it (#104): annotations only, nothing reads them at runtime -->
+                <groupId>org.jspecify</groupId>
+                <artifactId>jspecify</artifactId>
+                <version>${jspecify.version}</version>
             </dependency>
             <!-- Converge Apache POI's transitive dependencies (poi vs commons-compress disagree). -->
             <dependency>
