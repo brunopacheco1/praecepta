@@ -129,7 +129,7 @@ jobs:
     with:
       download-artifact: sbom
       # the components of every published module, merged into one SBOM by the build job
-      # (the engine has none; the loader, compiler and build plugins carry Apache POI's tree)
+      # (the engine has only JSpecify's annotations, optional; the loader, compiler and build plugins carry Apache POI's tree)
       scan-args: |-
         -L target/published-sbom/bom.json
       # advisory for now: findings go to Security > Code scanning without blocking merges

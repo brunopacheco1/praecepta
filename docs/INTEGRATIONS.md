@@ -98,7 +98,7 @@ Optional<DiscountOutput> discount = Discount.evaluate(new DiscountInput(Discount
 - `Discount.validationReport()` gives the build-time findings, and `Discount.engine()` the engine.
 - Generated code carries no licence header. Set `<fileHeader>` to add your own.
 
-Settings: `packageName`, `failOn`, `fileHeader`, `skip`; per table `source`, `name`, `decision`,
+Settings: `packageName`, `failOn`, `fileHeader`, `nullMarked` ([null safety](#null-safety-in-generated-code)), `skip`; per table `source`, `name`, `decision`,
 `hitPolicy`, `aggregation`; per column `name`, `type`, `allowedValues`, `priority`, `list`.
 
 Generated Java types:
@@ -176,6 +176,26 @@ DecisionGraph graph = CreditModel.graph();     // the whole graph
 - The plugins find imported models beside the file, by `locationURI` or by namespace.
 - A file that defines an external function is not a graph Praecepta evaluates. The plugins compile its
   decision table alone and log one line that says so. Without a table, the build fails.
+
+### Null safety in generated code
+Praecepta's API is annotated with [JSpecify](https://jspecify.dev): every package is `@NullMarked`, and a value
+that may be null is `@Nullable` (a missing input, a decision's value, a FEEL value). Kotlin sees `String?` where a
+value may be null and `String` where it may not, instead of the platform type `String!`, and NullAway or IntelliJ
+check your Java code the same way. JSpecify is an optional dependency of the engine: your application does not
+get the jar, and does not need it. Kotlin and javac read the annotations from Praecepta's class files without it.
+
+The generated classes carry the annotations only when you ask, because they then need the jar to compile:
+
+| | Maven | Gradle |
+|---|---|---|
+| Setting | `<nullMarked>true</nullMarked>` | `nullMarked = true` |
+| Dependency | `org.jspecify:jspecify:1.0.1`, scope `provided` | `compileOnly("org.jspecify:jspecify:1.0.1")` |
+
+With it, each generated class is `@NullMarked`, and every input and output record component, a decision's
+value and a list's elements are `@Nullable`, as each may be missing: `DiscountInput(null, null)` compiles in
+Kotlin, and `Discount.evaluate(input).get().discount()` is a `BigDecimal?`. A table's `Optional` and `List`
+results are never null. Without it, the generated code references nothing beyond the engine. A Spring Boot 4
+application already has JSpecify through Spring Framework.
 
 ## Frameworks
 The three framework integrations share one core, `praecepta-integration`, so they behave alike:

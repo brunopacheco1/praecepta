@@ -11,6 +11,23 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+### Added
+- **A null-safe API for Kotlin and other tools** ([#104](https://github.com/brunopacheco1/praecepta/issues/104)).
+  Every package of `praecepta-engine`, `praecepta-loader`, `praecepta-compiler` and `praecepta-integration` is
+  `@NullMarked` with [JSpecify](https://jspecify.dev), and what may be null is `@Nullable`: a missing input (a
+  binding's getter may return null), a decision's value and every FEEL value, a table's aggregation and an output's
+  default value, `Severity.failOn`'s result, `Decisions.load`'s `failOn`, a validation issue's detail, an exception's
+  report. Kotlin now sees `Any?` and `String` where it saw the platform types `Any!` and `String!`, so it reports a
+  missing null check and a needless one; NullAway and IntelliJ check Java code the same way. JSpecify is an optional
+  dependency, needed to compile Praecepta, not to run it: the engine still has no runtime dependencies, and an
+  application does not get the jar, nor needs it, as Kotlin and javac read the annotations from the class files.
+  The build plugins' new `nullMarked` setting (false by default) annotates the generated classes too: input and
+  output record components and a decision's value are `@Nullable`. It needs `org.jspecify:jspecify` on the
+  project's compile class path ([Null safety in generated code](docs/INTEGRATIONS.md#null-safety-in-generated-code)).
+  A test compiles Kotlin code against the engine and the generated classes, with and without the JSpecify jar, and
+  fails if a type becomes a platform type again. **Upgrade note for Kotlin:** code that used a nullable value as
+  non-null, such as `val value: Any = graph.evaluate(...)`, no longer compiles; Java code is unaffected.
+
 ## [0.14.0] - 2026-12-02
 
 Quality and speed: the build plugins' typed decisions as beans of the framework modules, a decision graph 2.5 times

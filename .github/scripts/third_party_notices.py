@@ -50,7 +50,8 @@ def main(argv):
     print(f"Praecepta {version} - third-party components")
     print()
     print("The published Praecepta modules depend on the following components (they are not bundled;")
-    print("Maven downloads them). praecepta-engine has no dependencies.")
+    print("Maven downloads them). praecepta-engine has no runtime dependencies: JSpecify's nullness annotations are")
+    print("an optional dependency, needed to compile it, not to run it.")
     print()
     for key in sorted(components):
         licence, page = describe(components[key]["component"])
@@ -59,6 +60,8 @@ def main(argv):
         if page:
             print(f"    Project: {page}")
         print(f"    Used by: {', '.join(sorted(components[key]['modules']))}")
+        if components[key]["component"].get("scope") == "optional":
+            print("    Optional: not needed at runtime")
         print()
     return 0
 
