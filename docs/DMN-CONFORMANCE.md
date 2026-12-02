@@ -173,7 +173,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   expression keeps the zone id, as the TCK expects ([#211](https://github.com/brunopacheco1/praecepta/issues/211)):
   `string(time("00:01:00@Etc/UTC"))` is `"00:01:00@Etc/UTC"` (`1116-feel-time-function`),
   `is(@"23:00:50@Etc/GMT", @"23:00:50Z")` is false though the two are equal (`0103-feel-is-function`), and an output
-  that computes such a time gives it with its zone id, as an output written as text does. The generated classes give an `OffsetTime`
+  that computes such a time gives it with its zone id, as an output written as text does. Its `time offset` is that
+  offset (`PT0S` in `Etc/UTC`) and its `timezone` the zone id, as for a date and time in that zone, on which DMN 1.5
+  (Table 65) is silent. With the ANY hit policy, two rules that give `00:01:00@Etc/UTC` and `00:01:00Z` give the same
+  output. A cell or an input loses the zone id: in a model, `string` of such an input is `"00:01:00Z"`, of the same
+  time written in an expression `"00:01:00@Etc/UTC"`. The generated classes give an `OffsetTime`
   to a time column whose zone ids all have a fixed offset, and a `ZonedTime`, which may be in a zone with a fixed
   offset, to one that mixes zone ids with offsets.
 

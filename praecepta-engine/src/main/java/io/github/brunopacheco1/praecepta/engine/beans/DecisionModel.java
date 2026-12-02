@@ -5,9 +5,11 @@
  */
 package io.github.brunopacheco1.praecepta.engine.beans;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -137,6 +139,36 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
     /** The decision of that name, if the model has one. */
     public Optional<Decision> decision(String name) {
         return decisions.stream().filter(decision -> decision.name().equals(name)).findFirst();
+    }
+
+    /**
+     * Every model this one imports, directly or through the models it imports, once each, by namespace, in the order the
+     * imports first reach them (breadth first); not this model's own namespace. An import that closes a cycle holds a model
+     * of that namespace without elements or imports (see {@link Import#model()}): this gives, for each namespace, the
+     * model that was read, wherever in the imports the cycle closes (#211).
+     *
+     * @return the imported models by namespace, unmodifiable; empty if this model imports none
+     */
+    public Map<String, DecisionModel> importedModels() {
+        var byNamespace = new LinkedHashMap<String, DecisionModel>();
+        var seen = Collections.newSetFromMap(new IdentityHashMap<DecisionModel, Boolean>());
+        var pending = new ArrayDeque<DecisionModel>();
+        pending.add(this);
+        while (!pending.isEmpty()) {
+            var model = pending.poll();
+            if (seen.add(model)) {
+                if (!model.namespace.isEmpty() && !model.namespace.equals(namespace)) {
+                    byNamespace.merge(model.namespace, model, (known, other) -> known.holdsNothing() ? other : known);
+                }
+                model.imports.forEach(imported -> pending.add(imported.model()));
+            }
+        }
+        return Collections.unmodifiableMap(byNamespace);
+    }
+
+    /** Whether the model has no elements and imports none, as the model an import that closes a cycle holds. */
+    private boolean holdsNothing() {
+        return inputData.isEmpty() && decisions.isEmpty() && knowledgeModels.isEmpty() && decisionServices.isEmpty() && imports.isEmpty();
     }
 
     /**
@@ -296,7 +328,8 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
      * @param name  the import's name, the prefix of the names it gives the imported elements; empty for none
      * @param model the imported model, which may import others in turn. An import that closes a cycle (a model that
      *              imports itself, directly or through the models it imports) holds a model of that namespace with no
-     *              elements or imports, which a {@code DecisionGraph} takes as the model of that namespace it already has
+     *              elements or imports, which stands for the model of that namespace that was read: see
+     *              {@link DecisionModel#importedModels()}
      */
     public record Import(String name, DecisionModel model) {
         public Import {

@@ -58,7 +58,7 @@ framework module: see [typed decisions in a framework application](#typed-decisi
 <plugin>
   <groupId>io.github.brunopacheco1</groupId>
   <artifactId>praecepta-maven-plugin</artifactId>
-  <version>0.13.0</version>
+  <version>0.14.0</version>
   <executions><execution><goals><goal>generate</goal></goals></execution></executions>
   <configuration>
     <packageName>com.acme.pricing</packageName>
@@ -122,11 +122,11 @@ The Gradle plugin does what the Maven plugin does, with the same settings and th
 // build.gradle.kts
 plugins {
     java
-    id("io.github.brunopacheco1.praecepta") version "0.13.0"
+    id("io.github.brunopacheco1.praecepta") version "0.14.0"
 }
 
 dependencies {
-    implementation("io.github.brunopacheco1:praecepta-engine:0.13.0")
+    implementation("io.github.brunopacheco1:praecepta-engine:0.14.0")
 }
 
 praecepta {
@@ -296,7 +296,7 @@ requests: the decisions are beans your code calls. The sections below have the d
 <dependency>
   <groupId>io.github.brunopacheco1</groupId>
   <artifactId>praecepta-spring-boot4-starter</artifactId>
-  <version>0.13.0</version>
+  <version>0.14.0</version>
 </dependency>
 ```
 
@@ -329,7 +329,7 @@ class Pricing {
 <dependency>
   <groupId>io.github.brunopacheco1</groupId>
   <artifactId>praecepta-micronaut4</artifactId> <!-- or praecepta-micronaut5, for Micronaut 5 -->
-  <version>0.13.0</version>
+  <version>0.14.0</version>
 </dependency>
 ```
 
@@ -347,7 +347,7 @@ major. `praecepta-micronaut5` is new in 0.13.0, and needs Java 25, as Micronaut 
 <dependency>
   <groupId>io.github.brunopacheco1</groupId>
   <artifactId>praecepta-quarkus3</artifactId> <!-- or praecepta-quarkus4, for Quarkus 4 -->
-  <version>0.13.0</version>
+  <version>0.14.0</version>
 </dependency>
 ```
 
@@ -404,7 +404,7 @@ quarkus.praecepta.tables.discount.outputs[0].type=NUMBER
 <dependency>
   <groupId>io.github.brunopacheco1</groupId>
   <artifactId>praecepta-integration</artifactId>
-  <version>0.13.0</version>
+  <version>0.14.0</version>
 </dependency>
 ```
 

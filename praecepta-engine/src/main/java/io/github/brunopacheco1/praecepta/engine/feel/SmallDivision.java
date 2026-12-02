@@ -11,9 +11,10 @@ import java.math.BigInteger;
 /**
  * FEEL's division of a number of up to 18 digits by one of up to 9, as business rules divide by 12, 100 or 365,
  * worked out with longs: the JDK divides to 34 digits through {@code BigInteger}s, which is most of what such a
- * division allocates (#157). The quotient is the one {@code a.divide(b, MathContext.DECIMAL128)} gives, scale
- * included: rounded to 34 digits, ties to the even neighbour, or, if exact, with no trailing zeros below the
- * scale {@code a.scale() - b.scale()}.
+ * division allocates (#157). Reading each operand's digits ({@link BigDecimal#unscaledValue()}) still makes a small
+ * {@code BigInteger}, and so does a quotient of more than 18 digits, which most are. The quotient is the one
+ * {@code a.divide(b, MathContext.DECIMAL128)} gives, scale included: rounded to 34 digits, ties to the even
+ * neighbour, or, if exact, with no trailing zeros below the scale {@code a.scale() - b.scale()}.
  */
 final class SmallDivision {
 
@@ -70,7 +71,7 @@ final class SmallDivision {
 
     /**
      * The quotient's leading significant digits, N = high * 10^18 + low, of which {@code fraction} are after the point:
-     * 35 as {@link #fill} gives them, 34 once {@link #round}ed. Never leaves {@link #divide}, so it is not allocated.
+     * 35 as {@link #fill} gives them, 34 once {@link #round}ed. Never leaves {@link #divide}, so the JIT's escape analysis may keep it off the heap.
      */
     private static final class Digits {
         private long high;

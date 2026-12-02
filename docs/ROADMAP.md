@@ -13,22 +13,14 @@ project decides. The [changelog](../CHANGELOG.md) lists what each release brough
 ## Where it stands
 Praecepta evaluates all of DMN 1.5 except external functions, which it rejects by design. It passes
 3,514 of the 3,541 checks of the DMN TCK ([results](../praecepta-tck/RESULTS.md)). It has modules for Spring Boot 4,
-Micronaut 4 and 5, and Quarkus 3 and 4.
+Micronaut 4 and 5, and Quarkus 3 and 4. The results of 0.14 are to be listed on the
+[DMN TCK results site](https://dmn-tck.github.io/tck/) ([#149](https://github.com/brunopacheco1/praecepta/issues/149)), and the
+[performance report](https://bruno.pacheco.lu/praecepta/performance/) compares it with Camunda 8 and Drools.
 
 ## Before 1.0
-Everything planned comes before 1.0, in two releases. The milestones list every issue. The project's
+Everything planned comes before 1.0, in one release. The milestones list every issue. The project's
 baselines do not change before 1.0: Java 21, and the oldest framework and build-tool versions supported
 today.
-
-**[0.14](https://github.com/brunopacheco1/praecepta/milestone/13): quality, speed and the TCK site**
-- A listing on the [DMN TCK results site](https://dmn-tck.github.io/tck/) ([#149](https://github.com/brunopacheco1/praecepta/issues/149);
-  [how](../praecepta-tck/README.md#publishing-results-on-the-dmn-tck-site)).
-- Fresh benchmark numbers from the current code ([#147](https://github.com/brunopacheco1/praecepta/issues/147)), after reducing what a decision graph
-  allocates ([#157](https://github.com/brunopacheco1/praecepta/issues/157)).
-- More mutation testing and tests where coverage is thin ([#150](https://github.com/brunopacheco1/praecepta/issues/150), [#151](https://github.com/brunopacheco1/praecepta/issues/151)).
-- An API compatibility check in the build ([#159](https://github.com/brunopacheco1/praecepta/issues/159)).
-- Each framework module tested at the oldest and the latest version of its line ([#165](https://github.com/brunopacheco1/praecepta/issues/165)).
-- Simpler code where it is still dense ([#152](https://github.com/brunopacheco1/praecepta/issues/152)).
 
 **[0.15](https://github.com/brunopacheco1/praecepta/milestone/14): the playground and Kotlin**
 - An online playground ([#21](https://github.com/brunopacheco1/praecepta/issues/21)): paste a table, see its validation report and evaluate inputs,

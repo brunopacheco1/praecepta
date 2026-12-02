@@ -11,6 +11,15 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-02
+
+Quality and speed: the build plugins' typed decisions as beans of the framework modules, a decision graph 2.5 times
+faster, models that import one another in a cycle, the DMN TCK at 3,514 of its 3,541 result nodes, an API
+compatibility check in the build, framework modules tested at both ends of their lines, and stricter code scanning.
+The benchmarks now cover decision logic beyond a decision table, and the website has a performance report.
+**Upgrade note:** a FEEL expression's time in a zone with one fixed offset (`Etc/UTC`) is now a `ZonedTime`; see
+the first entry under *Fixed*.
+
 ### Added
 - **`FeatureBenchmark`** in `praecepta-benchmarks` ([#147](https://github.com/brunopacheco1/praecepta/issues/147)):
   the latency and allocation of one decision of seven models of decision logic beyond a decision table, in
@@ -51,8 +60,11 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   name and injectable by type alone, beside the map engines. Spring AOT and Quarkus register them at build time, and
   the native test applications inject them. The report endpoints list them under `typed`. New public API in the
   engine: `TypedDecision` and `TypedDecisions`; in `praecepta-compiler`: `CompiledTable.providerClass()` and
-  `TypedDecisionsServices`; in `praecepta-integration`: `TypedDescriptions`; a constructor of each module's
-  `PraeceptaEndpoint` that takes the typed decisions. See
+  `TypedDecisionsServices`; in `praecepta-integration`: `TypedDescriptions`; in the Spring Boot starter,
+  `PraeceptaAutoConfiguration.TYPED_BEAN_PREFIX` and `TYPED_ENGINE_BEAN_PREFIX`, and a constructor of its
+  `PraeceptaEndpoint` that takes the typed decisions; in the Micronaut modules, a constructor of `PraeceptaEndpoint`
+  that takes the `BeanContext` they are read from. A decision whose class would take the name of its file's provider
+  is refused when it is compiled, as two decisions of one class name are. See
   [typed decisions in a framework application](docs/INTEGRATIONS.md#typed-decisions-in-a-framework-application).
 - **Tests where coverage was thin** ([#151](https://github.com/brunopacheco1/praecepta/issues/151)). The Spring Boot
   starter's AOT processor showed no coverage although a test exercises it: the test runs in Spring's forked class
@@ -89,7 +101,9 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   119-rule table takes 0.21 µs (0.19 µs on 0.2), one of 1,000 mixed rules 0.49 µs (0.64 µs), and the first decision
   in a fresh JVM 101 ms (76 ms). Both now also give the decision requirement graph (12–15× ahead of Camunda and
   Drools) and the [feature models](praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/features/summary.md)
-  (2–51× ahead), where the lead is smaller than on decision tables.
+  (2–51× ahead), where the lead is smaller than on decision tables. The website has a new
+  [performance report](https://bruno.pacheco.lu/praecepta/performance/): the run's latency, memory, threads and
+  start-up as charts and tables, which `site/performance/make_page.py` generates from its results.
 - **Stricter code scanning** ([#193](https://github.com/brunopacheco1/praecepta/issues/193)). CodeQL runs
   GitHub's `security-and-quality` queries instead of the default ones. Beyond SonarCloud's quality gate, a pull
   request with any open SonarCloud issue now fails, with each issue shown at its line; one whose rule does not
@@ -125,12 +139,16 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   - **Models that import one another in a cycle are read.** A model that imports itself, directly or through the
     models it imports, was rejected; DMN 1.5 allows it (the TCK's `1159-prefix-imports`, tests 16 to 18). Each model
     reads the others' elements and types; a cycle of *decisions* across models is still reported. The import that
-    closes the cycle holds a model of that namespace with no elements (`DecisionModel.Import`), which a graph takes
-    as the model it already has.
+    closes the cycle holds a model of that namespace with no elements (`DecisionModel.Import`), which stands for the
+    model read: the new `DecisionModel.importedModels()` gives, by namespace, every model the imports reach, the model
+    read for each, wherever the cycle closes. The Maven and Gradle plugins compile such models too, each imported
+    model's file naming the elements of the model read (the new `DmnWriter.write(DecisionModel, Map)`).
   - **A time in a zone with one fixed offset keeps its zone id in FEEL** (`1116-feel-time-function`,
     `0103-feel-is-function`). `string(time("00:01:00@Etc/UTC"))` is `"00:01:00@Etc/UTC"`, and
     `is(@"23:00:50@Etc/GMT", @"23:00:50Z")` is false. Such a time still equals, compares and subtracts as the time
-    at its offset (DMN 1.5, Table 72), and cells and inputs are still read at their offset.
+    at its offset (DMN 1.5, Table 72), and cells and inputs are still read at their offset. Its `time offset` is that
+    offset (`PT0S` in `Etc/UTC`) and its `timezone` the zone id, as for a date and time in that zone, and a table
+    with the ANY hit policy takes `00:01:00@Etc/UTC` and `00:01:00Z` from two rules as the same output.
     **Upgrade note:** a FEEL expression's time in such a zone (`time("…@Etc/UTC")`, `@"…@Etc/UTC"`, one plus a
     duration, `time(date and time(…@Etc/UTC))`) is now a `ZonedTime`, not an `OffsetTime`, and an output that
     computes one is written `00:01:00@Etc/UTC`, not `00:01:00Z`. Generated classes still read it as an `OffsetTime`.
@@ -1939,7 +1957,8 @@ Code written against the prototype needs the changes listed under *Changed*.
 - **`MissingOutputException`** (no match now yields an empty result), **`InvalidPraeceptaException`**
   and the trie visitor API.
 
-[Unreleased]: https://github.com/brunopacheco1/praecepta/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/brunopacheco1/praecepta/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/brunopacheco1/praecepta/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/brunopacheco1/praecepta/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/brunopacheco1/praecepta/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/brunopacheco1/praecepta/compare/v0.10.0...v0.11.0

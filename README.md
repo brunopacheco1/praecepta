@@ -55,14 +55,14 @@ Praecepta needs Java 21 or later. CI tests it on Java 21 and on Java 25, the lat
 <dependency>
   <groupId>io.github.brunopacheco1</groupId>
   <artifactId>praecepta-engine</artifactId>
-  <version>0.13.0</version>
+  <version>0.14.0</version>
 </dependency>
 
 <!-- optional: load rules from Excel or CSV at runtime (brings Apache POI) -->
 <dependency>
   <groupId>io.github.brunopacheco1</groupId>
   <artifactId>praecepta-loader</artifactId>
-  <version>0.13.0</version>
+  <version>0.14.0</version>
 </dependency>
 ```
 
@@ -222,7 +222,8 @@ models](praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/features/summa
 ahead. The narrowest gap is a loan formula in a business knowledge model, where Praecepta is twice as fast as
 Camunda. Camunda does not read the boxed expressions of DMN 1.4.
 
-[praecepta-benchmarks/README.md](praecepta-benchmarks/README.md) explains the tables, the benchmarks and
+The website's [performance report](https://bruno.pacheco.lu/praecepta/performance/) shows the whole run as
+charts. [praecepta-benchmarks/README.md](praecepta-benchmarks/README.md) explains the tables, the benchmarks and
 how to run them. Every published run is kept whole under
 [praecepta-benchmarks/results](praecepta-benchmarks/results), with its logs and raw results.
 

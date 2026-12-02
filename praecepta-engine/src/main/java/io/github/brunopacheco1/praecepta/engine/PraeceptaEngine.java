@@ -45,6 +45,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 import io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
 import io.github.brunopacheco1.praecepta.engine.feel.ZonedTime;
@@ -449,7 +450,7 @@ public final class PraeceptaEngine<I, O> {
     private <T> boolean sameOutputs(long[] matches, T input, BitsetIndex.ColumnReader<T> reader) {
         Map<String, String> first = null;
         for (int bit = BitsetIndex.first(matches); bit >= 0; bit = BitsetIndex.next(matches, bit + 1)) {
-            var output = computedByBit[bit] == null ? ruleOutputByBit[bit] : output(bit, input, reader, null).text();
+            var output = computedByBit[bit] == null ? ruleOutputByBit[bit] : output(bit, input, reader, null, true).text();
             var values = OutputText.comparable(output, numericOutputs).values();
             if (first == null) {
                 first = values;
@@ -514,6 +515,17 @@ public final class PraeceptaEngine<I, O> {
 
     /** The outputs of a rule that reads inputs, computed: the value of the input each names, or of its expression. */
     private <T> ComputedOutputs.Output output(int bit, T input, BitsetIndex.ColumnReader<T> reader, Consumer<String> errors) {
+        return output(bit, input, reader, errors, false);
+    }
+
+    /**
+     * The rule's computed outputs for this input.
+     *
+     * @param atOffset whether to give a time in a zone with one fixed offset as the time at that offset, which it equals
+     *                 ({@code 00:01:00@Etc/UTC} as {@code 00:01:00Z}, DMN 1.5, Table 72), as ANY compares outputs (#211)
+     */
+    private <T> ComputedOutputs.Output output(int bit, T input, BitsetIndex.ColumnReader<T> reader, Consumer<String> errors,
+            boolean atOffset) {
         var computedOutputs = computedByBit[bit];
         var values = new Object[computedOutputs.computed.length];
         for (int i = 0; i < values.length; i++) {
@@ -521,7 +533,7 @@ public final class PraeceptaEngine<I, O> {
             var value = computed.reference()
                     ? valueOf(computed.column(), input, reader)
                     : computed.expression().evaluate(name -> read(name, input, reader), errors);
-            values[i] = ComputedOutputs.bound(value, computed, errors);
+            values[i] = ComputedOutputs.bound(atOffset ? FeelTemporals.withFixedOffset(value) : value, computed, errors);
         }
         return new ComputedOutputs.Output(computedOutputs, values);
     }

@@ -40,8 +40,9 @@ final class ImportedModels {
 
     /** Each model's prefix: what precedes its elements' names in the graph; empty for the root model. */
     private final Map<DecisionModel, String> prefixes = new IdentityHashMap<>();
-    /** The one instance of each model that has a namespace. */
-    private final Map<String, DecisionModel> byNamespace = new LinkedHashMap<>();
+    /** The root model, and the one instance of each model it imports, by namespace: the model read, not a placeholder. */
+    private DecisionModel root;
+    private Map<String, DecisionModel> byNamespace = Map.of();
     /** The models, the root first, then the others as the imports first reach them, breadth first. */
     private final List<DecisionModel> order = new ArrayList<>();
 
@@ -73,7 +74,8 @@ final class ImportedModels {
     /** Finds every model the root imports, directly or not, each once, and gives each its prefix; with a queue of its own. */
     private void reach(DecisionModel root) {
         var pending = new ArrayDeque<DecisionModel>();
-        canonical(root); // an import that closes a cycle back to the root holds a model of its namespace: the root (#211)
+        this.root = root;
+        byNamespace = root.importedModels();
         prefixes.put(root, "");
         order.add(root);
         pending.add(root);
@@ -123,12 +125,15 @@ final class ImportedModels {
         }
     }
 
-    /** The one instance of a model of that namespace, so a model two others import is one. */
+    /**
+     * The one instance of a model of that namespace, so a model two others import is one; for an import that closes a cycle,
+     * which holds a model of that namespace without elements, the model that was read (#211).
+     */
     private DecisionModel canonical(DecisionModel model) {
         if (model.namespace().isEmpty()) {
             return model;
         }
-        return byNamespace.computeIfAbsent(model.namespace(), namespace -> model);
+        return model.namespace().equals(root.namespace()) ? root : byNamespace.getOrDefault(model.namespace(), model);
     }
 
     /**

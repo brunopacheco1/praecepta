@@ -43,9 +43,11 @@ import java.time.temporal.Temporal;
  * without a zone, and the TCK leaves those cases out, so such a pair is not {@linkplain #comparable comparable}: a
  * comparison of it is null in FEEL's terms. A zone id with one fixed offset ({@code Etc/UTC}, {@code Etc/GMT-2},
  * {@code UTC}) is the exception: DMN 1.5's example of {@code time(from)} (Table 72) has
- * {@code time("23:59:00z") + duration("PT2M") = time("00:01:00@Etc/UTC")} true, so such a time is the time at that
- * offset, an {@link OffsetTime} ({@link #timeIn}, {@link #withFixedOffset}): {@link #parseTime} reads it as one, and
- * every comparison here takes a {@link ZonedTime} in such a zone as one.
+ * {@code time("23:59:00z") + duration("PT2M") = time("00:01:00@Etc/UTC")} true, so such a time equals the time at
+ * that offset, an {@link OffsetTime}: a FEEL expression keeps its zone id ({@link #timeIn}, {@link #parseFeelTime}),
+ * which its string writes, {@link #parseTime} reads a cell's or an input's text as the {@code OffsetTime}
+ * ({@link #withFixedOffset}), and every comparison here takes a {@link ZonedTime} in such a zone as that
+ * {@code OffsetTime}.
  *
  * <p>Times and date-times are kept to the nanosecond, and FEEL's expressions compare them, equality included, to the
  * millisecond ({@link #compareToTheMillisecond}): a fraction of a second below it is not looked at
@@ -141,7 +143,7 @@ public final class FeelTemporals {
     }
 
     /** The offset of a zone that has one fixed offset, whatever the date; null for a zone whose offset changes. */
-    private static ZoneOffset fixedOffset(ZoneId zone) {
+    static ZoneOffset fixedOffset(ZoneId zone) {
         if (zone instanceof ZoneOffset offset) {
             return offset;
         }

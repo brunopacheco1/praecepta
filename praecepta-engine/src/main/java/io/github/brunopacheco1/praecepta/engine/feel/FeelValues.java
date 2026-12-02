@@ -342,7 +342,8 @@ final class FeelValues {
             case ZonedDateTime dateTime -> dateTimeProperty(dateTime.toLocalDateTime(), dateTime, name);
             case LocalTime time -> timeProperty(time, null, null, name);
             case OffsetTime time -> timeProperty(time.toLocalTime(), time.getOffset(), null, name);
-            case ZonedTime(var time, var zone) -> timeProperty(time, null, zone.getId(), name);
+            // a zone with one fixed offset (Etc/UTC) has that offset, as a date and time in it has (#211)
+            case ZonedTime(var time, var zone) -> timeProperty(time, FeelTemporals.fixedOffset(zone), zone.getId(), name);
             case Duration duration -> durationProperty(duration, name);
             case YearsAndMonths(var months) -> switch (name) {
                 case "years" -> BigDecimal.valueOf(months / 12);

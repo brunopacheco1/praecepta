@@ -248,4 +248,52 @@ class ImportsTest {
 
         assertThat(graph.evaluate("Two", Map.of())).isEqualTo(new java.math.BigDecimal("2"));
     }
+
+    /**
+     * A model on a cycle that the imports reach through the cycle before they reach it by another path (#211): the
+     * import that closes the cycle holds a model without elements, which must not stand for the model read. R imports A,
+     * then B; A reaches X through A2 and A3; X and Y import each other; B imports Y. Reading X reads Y, whose import of X
+     * closes the cycle, and B gets that Y; breadth first, Y's import of X comes before A3's.
+     */
+    @Test
+    void a_model_reached_first_through_a_cycle_keeps_its_elements() {
+        var models = Map.of(
+                "r", chained("r", "a.V + b.V", "a", "b"),
+                "a", chained("a", "a2.V + 1", "a2"),
+                "a2", chained("a2", "a3.V + 1", "a3"),
+                "a3", chained("a3", "x.V + 1", "x"),
+                "x", chained("x", "1", "y"),
+                "y", chained("y", "x.V + 1", "x"),
+                "b", chained("b", "y.V + 1", "y"));
+        DmnReader.ImportResolver resolver = (namespace, location) -> stream(models.get(namespace.substring(namespace.lastIndexOf('/') + 1)));
+        var model = DmnReader.readModel(stream(models.get("r")), resolver);
+        var graph = DecisionGraph.builder().model(model).logValidationReport(false).build();
+
+        assertThat(graph.validationReport().issues()).isEmpty();
+        assertThat(graph.evaluate("V", Map.of())).isEqualTo(new java.math.BigDecimal("7"));
+        assertThat(model.importedModels().values()).as("every imported model is the one read, with its decision")
+                .allSatisfy(imported -> assertThat(imported.decisions()).hasSize(1));
+        assertThat(model.importedModels().keySet()).containsExactly("https://example.com/a", "https://example.com/b", "https://example.com/a2",
+                "https://example.com/y", "https://example.com/a3", "https://example.com/x");
+    }
+
+    /**
+     * A model of the namespace {@code https://example.com/<name>} that imports the models named, each under its name; its
+     * one decision, {@code V}, is the text given, and requires each imported {@code V} the text reads.
+     */
+    private static String chained(String name, String text, String... imports) {
+        var xml = new StringBuilder(("<definitions xmlns=\"https://www.omg.org/spec/DMN/20230324/MODEL/\" id=\"%s\" name=\"%s\""
+                + " namespace=\"https://example.com/%s\">%n").formatted(name, name, name));
+        for (var imported : imports) {
+            xml.append("  <import name=\"%s\" namespace=\"https://example.com/%s\" %s/>%n".formatted(imported, imported, IMPORT));
+        }
+        xml.append("  <decision id=\"v\" name=\"V\">%n".formatted());
+        for (var imported : imports) {
+            if (text.contains(imported + ".V")) {
+                xml.append("    <informationRequirement><requiredDecision href=\"https://example.com/%s#v\"/></informationRequirement>%n"
+                        .formatted(imported));
+            }
+        }
+        return xml.append("    <literalExpression><text>%s</text></literalExpression></decision>%n</definitions>".formatted(text)).toString();
+    }
 }
