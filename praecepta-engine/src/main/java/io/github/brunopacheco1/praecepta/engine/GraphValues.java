@@ -26,6 +26,7 @@ import java.util.Map;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelFunction;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLiterals;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelRange;
@@ -195,8 +196,10 @@ final class GraphValues {
      * The value at a path in a value ({@code Pricing.discount} is the path {@code discount} in {@code Pricing}): a
      * context's component, null if it has none, and of a list, the list of each element's (DMN 1.5, 10.3.2.5: "a
      * selection using the "." operator with a list of contexts on its left hand side returns a list of selections"),
-     * null for an element that is not a context. The path into a missing value is missing. It loops over the path, so
-     * however long the path, it takes no stack.
+     * null for an element that is not a context; of a date, time, duration or range, its property as FEEL reads it
+     * ({@code Birth.year}, DMN 1.5, Table 65), null if it has none, as where the model does not declare the value's
+     * type, only the value tells it is a date (#219). The path into a missing value is missing. It loops over the path,
+     * so however long the path, it takes no stack.
      */
     static Object read(Object value, String[] path) {
         var current = value;
@@ -211,7 +214,7 @@ final class GraphValues {
                     }
                     yield Collections.unmodifiableList(components);
                 }
-                default -> null;
+                default -> FeelExpression.property(current, component);
             };
         }
         return current;

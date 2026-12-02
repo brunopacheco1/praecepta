@@ -22,7 +22,8 @@ import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 
 /**
  * Typed decisions as a build plugin generates them (#191), listed in this module's test
- * {@code META-INF/services}: a decision table, Zone, with its engine, and a decision of a graph, Limit.
+ * {@code META-INF/services}: a decision table, Zone, with its engine, a decision of a graph, Limit, and a decision table,
+ * Discount, with its engine, which shares its name with a map engine of this module's tables (#219).
  */
 public final class ZoneDecisions implements TypedDecisions {
 
@@ -41,32 +42,55 @@ public final class ZoneDecisions implements TypedDecisions {
             .rules(List.of(new Praeceptum(1, new PraeceptaInput(Map.of("country", "PT")), new PraeceptaOutput(Map.of("zone", "EU")))))
             .build();
 
-    static final TypedDecision<Order, Optional<Zone>> ZONE = new TypedDecision<>("Zone", Order.class) {
-        @Override
-        public Type outputType() {
-            return parameterized(Optional.class, Zone.class);
-        }
+    static final TypedDecision<Order, Optional<Zone>> ZONE = table("Zone", Order.class, Zone.class, ENGINE);
 
-        @Override
-        public Optional<Zone> evaluate(Order input) {
-            return ENGINE.evaluate(input).stream().findFirst();
-        }
+    /** The input record of the typed Discount table, which shares its name with the map engine of the Discount table (#219). */
+    public record DiscountInput(String country) {
+    }
 
-        @Override
-        public ValidationReport validationReport() {
-            return ENGINE.validationReport();
-        }
+    /** The output record of the typed Discount table. */
+    public record DiscountOutput(String discount) {
+    }
 
-        @Override
-        public Optional<PraeceptaEngine<Order, ?>> engine() {
-            return Optional.of(ENGINE);
-        }
+    static final PraeceptaEngine<DiscountInput, DiscountOutput> DISCOUNT_ENGINE = PraeceptaEngine.<DiscountInput, DiscountOutput>builder()
+            .hitPolicy(HitPolicy.FIRST)
+            .input("country", DiscountInput::country)
+            .output(output -> new DiscountOutput(output.values().get("discount")))
+            .rules(List.of(new Praeceptum(1, new PraeceptaInput(Map.of("country", "PT")), new PraeceptaOutput(Map.of("discount", "0.10")))))
+            .build();
 
-        @Override
-        public Optional<Type> engineType() {
-            return Optional.of(parameterized(PraeceptaEngine.class, Order.class, Zone.class));
-        }
-    };
+    static final TypedDecision<DiscountInput, Optional<DiscountOutput>> DISCOUNT = table("Discount", DiscountInput.class, DiscountOutput.class,
+            DISCOUNT_ENGINE);
+
+    /** A decision table's typed decision, as a build plugin generates it: its first result, evaluated by its engine. */
+    private static <I, O> TypedDecision<I, Optional<O>> table(String name, Class<I> input, Class<O> output, PraeceptaEngine<I, O> engine) {
+        return new TypedDecision<>(name, input) {
+            @Override
+            public Type outputType() {
+                return parameterized(Optional.class, output);
+            }
+
+            @Override
+            public Optional<O> evaluate(I value) {
+                return engine.evaluate(value).stream().findFirst();
+            }
+
+            @Override
+            public ValidationReport validationReport() {
+                return engine.validationReport();
+            }
+
+            @Override
+            public Optional<PraeceptaEngine<I, ?>> engine() {
+                return Optional.of(engine);
+            }
+
+            @Override
+            public Optional<Type> engineType() {
+                return Optional.of(parameterized(PraeceptaEngine.class, input, output));
+            }
+        };
+    }
 
     static final TypedDecision<Order, BigDecimal> LIMIT = new TypedDecision<>("Limit", Order.class) {
         @Override
@@ -87,6 +111,6 @@ public final class ZoneDecisions implements TypedDecisions {
 
     @Override
     public List<TypedDecision<?, ?>> decisions() {
-        return List.of(ZONE, LIMIT);
+        return List.of(ZONE, LIMIT, DISCOUNT);
     }
 }

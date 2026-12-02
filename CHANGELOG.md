@@ -166,6 +166,18 @@ the first entry under *Fixed*.
   `UNSUPPORTED_FEATURE` error that kept the decision from being evaluated. A property FEEL does not give the value
   (`Birth.hour` of a date) is a `TYPE_MISMATCH` in both places, and its message now says that the value has no such
   property, instead of that FEEL reads it.
+- **A table reads a property of a date, time or duration given to an input of no declared type**
+  ([#219](https://github.com/brunopacheco1/praecepta/issues/219)). Where the model does not declare an input's
+  type, a column or a cell that read `Birth.year`, in a decision's own table or in one within a boxed expression,
+  read null from a `LocalDate`: only a context's entry `year` was found. It now reads the property as FEEL does
+  (DMN 1.5, Table 65), and still a context's entry of that name. The new `FeelExpression.property(value, name)`
+  gives such a property.
+- **A generated class reads a computed time in a zone with one fixed offset as an `OffsetTime`**
+  ([#219](https://github.com/brunopacheco1/praecepta/issues/219)). Since FEEL keeps the zone id of such a time
+  (#211, above), the Maven and Gradle plugins gave a time output a `ZonedTime` component where an output entry
+  computed it from a literal in such a zone
+  (`time("23:59:00@Etc/UTC") + duration("PT1M") * minutes`). Such a literal now counts as the time at its offset,
+  as it already did in a cell or an output value, so the component is an `OffsetTime`.
 
 ## [0.13.0] - 2026-11-29
 

@@ -258,6 +258,18 @@ public final class FeelExpression {
     }
 
     /**
+     * The property {@code value.name} reads of a date, time, date and time, duration or range, as FEEL's path does (DMN
+     * 1.5, Table 65): {@code year} of a date, {@code time offset} of a time, {@code days} of a duration... A decision
+     * graph reads it where a path goes into a value whose type the model does not declare.
+     *
+     * @return the property's value; null if the value has no such property, or is null
+     */
+    public static Object property(Object value, String name) {
+        var property = value == null ? FeelValues.NO_PROPERTY : FeelValues.property(value, name);
+        return property == FeelValues.NO_PROPERTY ? null : property;
+    }
+
+    /**
      * Names and the types a model defines, in scope for parsing expressions ({@link #parse(String, Scope)}): indexed once,
      * so that each expression parsed against many names costs no more than one parsed against few.
      *

@@ -38,7 +38,7 @@ class PraeceptaEndpointTest {
                     .containsOnlyKeys("Carrier", "Discount", "Fee");
             // the typed decisions the build plugins compiled (#191)
             Assertions.assertThat(all.get("typed")).asInstanceOf(InstanceOfAssertFactories.map(String.class, Object.class))
-                    .containsOnlyKeys("Zone", "Limit");
+                    .containsOnlyKeys("Zone", "Limit", "Discount");
             Assertions.assertThat(http.retrieve(HttpRequest.GET("/praecepta/Limit"), JSON))
                     .containsEntry("name", "Limit").containsEntry("output", "java.math.BigDecimal");
 
@@ -82,7 +82,8 @@ class PraeceptaEndpointTest {
             // and the typed decisions the build plugins compiled, under "typed" (#191)
             Assertions.assertThat(endpoint.decisions()).containsEntry("decisions", decisions.describe().get("decisions"))
                     .containsOnlyKeys("decisions", "typed");
-            Assertions.assertThat(endpoint.decisions().get("typed")).asInstanceOf(InstanceOfAssertFactories.MAP).containsOnlyKeys("Zone", "Limit");
+            Assertions.assertThat(endpoint.decisions().get("typed")).asInstanceOf(InstanceOfAssertFactories.MAP)
+                    .containsOnlyKeys("Zone", "Limit", "Discount");
             Assertions.assertThat(endpoint.decision("Discount")).isEqualTo(decisions.get("Discount").describe());
             Assertions.assertThat(endpoint.decision("Zone")).isEqualTo(TypedDescriptions.describe(ZoneDecisions.ZONE));
             Assertions.assertThat(endpoint.decision("Nope")).isNull();
