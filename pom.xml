@@ -75,6 +75,9 @@
         <assertj-core.version>3.27.7</assertj-core.version>
         <jqwik.version>1.10.2</jqwik.version>
         <jazzer.version>0.30.0</jazzer.version>
+        <!-- the Kotlin compiler, which a test of the compiler module runs on Kotlin code using the engine and the generated
+             classes, to check that Kotlin reads their nullness annotations (#104); tests only -->
+        <kotlin.version>2.5.0</kotlin.version>
         <!-- the engine's package layering test (LayeringTest) -->
         <archunit.version>1.5.1</archunit.version>
         <!-- mutation testing of the engine, only with -P mutation (CONTRIBUTING.md, "Mutation testing") -->
@@ -240,6 +243,12 @@
                 <groupId>com.code-intelligence</groupId>
                 <artifactId>jazzer-junit</artifactId>
                 <version>${jazzer.version}</version>
+            </dependency>
+            <dependency>
+                <!-- KotlinNullnessTest (#104): tests only, never published -->
+                <groupId>org.jetbrains.kotlin</groupId>
+                <artifactId>kotlin-compiler-embeddable</artifactId>
+                <version>${kotlin.version}</version>
             </dependency>
             <dependency>
                 <!-- the engine's package layering test (LayeringTest), which reads the compiled classes -->
