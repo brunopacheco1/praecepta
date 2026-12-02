@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 import io.github.brunopacheco1.praecepta.loader.BaseLoader;
 import io.github.brunopacheco1.praecepta.loader.beans.FileRow;
@@ -58,7 +60,7 @@ public final class CsvLoader extends BaseLoader {
     /**
      * @param source the classpath resource to read if {@code stream} is null; else names the stream in error messages
      */
-    private List<Praeceptum> read(String source, InputStream stream) {
+    private List<Praeceptum> read(String source, @Nullable InputStream stream) {
         try {
             var lines = readLines(source, stream);
             var headers = readHeaders(lines.get(0));

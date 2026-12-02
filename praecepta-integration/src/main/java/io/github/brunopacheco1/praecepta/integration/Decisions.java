@@ -20,6 +20,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
@@ -66,7 +68,7 @@ public final class Decisions {
      *                            table that is not valid DMN or cannot be built, two decisions with the same
      *                            name, and validation issues at least as severe as {@code failOn}
      */
-    public static Decisions load(Collection<TableSource> sources, Severity failOn) {
+    public static Decisions load(Collection<TableSource> sources, @Nullable Severity failOn) {
         return load(sources, failOn, true);
     }
 
@@ -97,7 +99,7 @@ public final class Decisions {
      *                            built, two decisions with the same name, and validation issues at least as
      *                            severe as {@code failOn}, a graph's included
      */
-    public static Decisions load(Collection<TableSource> sources, Severity failOn, boolean logReports) {
+    public static Decisions load(Collection<TableSource> sources, @Nullable Severity failOn, boolean logReports) {
         return load(sources, failOn, logReports, logReports ? message -> LOG.log(Level.INFO, message) : message -> {
             // the caller does not log
         });
@@ -297,7 +299,7 @@ public final class Decisions {
      * @throws NoSuchElementException if there is no decision by this name, or it has no table (a literal expression of
      *                                a decision model)
      */
-    public PraeceptaEngine<Map<String, String>, Map<String, String>> engine(String name) {
+    public PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engine(String name) {
         var decision = get(name);
         if (decision.engine() == null) {
             throw new NoSuchElementException(("Decision '%s' is a literal expression, which has no engine of its own; evaluate it "
@@ -318,7 +320,7 @@ public final class Decisions {
      * Evaluates the decision with this name: a table read alone from its columns, a decision of a model from the
      * model's input data; see {@link Decision#evaluate(Map)} and {@link #get(String)}.
      */
-    public List<Map<String, String>> evaluate(String name, Map<String, String> input) {
+    public List<Map<String, @Nullable String>> evaluate(String name, Map<String, @Nullable String> input) {
         return get(name).evaluate(input);
     }
 
@@ -361,7 +363,7 @@ public final class Decisions {
      * @throws IllegalArgumentException for any other value, null included:
      *                                  {@code fail-on must be ERROR, WARNING or NONE, not <value>}
      */
-    public static Severity failOn(String value) {
+    public static @Nullable Severity failOn(@Nullable String value) {
         try {
             return Severity.failOn(value);
         } catch (IllegalArgumentException e) {

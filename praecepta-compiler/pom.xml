@@ -28,6 +28,12 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
+            <!-- JSpecify's nullness annotations on the API (#104): optional, as in the engine -->
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
             <groupId>io.github.brunopacheco1</groupId>
             <artifactId>praecepta-loader</artifactId>
             <version>${project.version}</version>

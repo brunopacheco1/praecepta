@@ -16,6 +16,8 @@ import java.util.Objects;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
@@ -135,7 +137,7 @@ public final class GraphModel {
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException if a table's hit policy
      *         is violated
      */
-    public List<Map<String, String>> evaluate(String decision, Map<String, String> inputData) {
+    public List<Map<String, @Nullable String>> evaluate(String decision, Map<String, @Nullable String> inputData) {
         var needed = graph.requiredInputData(decision);
         var types = graph.inputData();
         var values = new HashMap<String, Object>();
@@ -150,8 +152,8 @@ public final class GraphModel {
      * {@code decisions} (their names, in the model's order), {@code inputData} (each {@code name} and {@code type}, as
      * FEEL writes it) and {@code issues}, as {@link Decision#describe()} describes a table's.
      */
-    public Map<String, Object> describe() {
-        var description = new LinkedHashMap<String, Object>();
+    public Map<String, @Nullable Object> describe() {
+        var description = new LinkedHashMap<String, @Nullable Object>();
         description.put("name", name());
         description.put("location", location);
         description.put("decisions", graph.decisions());

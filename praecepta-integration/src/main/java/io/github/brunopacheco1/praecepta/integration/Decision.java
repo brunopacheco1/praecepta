@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.OutputStrategy;
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
@@ -64,8 +66,9 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals;
  * @param model    the decision requirements graph the decision belongs to, which {@link #evaluate} evaluates it
  *                 through; null for a decision table read alone
  */
-public record Decision(String name, String location, DecisionTable table, PraeceptaEngine<Map<String, String>, Map<String, String>> engine,
-        ValidationReport report, GraphModel model) {
+public record Decision(String name, String location, @Nullable DecisionTable table,
+        @Nullable PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engine, ValidationReport report,
+        @Nullable GraphModel model) {
 
     /**
      * A decision.
@@ -87,8 +90,8 @@ public record Decision(String name, String location, DecisionTable table, Praece
     }
 
     /** A decision table read alone: evaluated by its engine, from its columns. */
-    public Decision(String name, String location, DecisionTable table, PraeceptaEngine<Map<String, String>, Map<String, String>> engine,
-            ValidationReport report) {
+    public Decision(String name, String location, DecisionTable table,
+            PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engine, ValidationReport report) {
         this(name, location, Objects.requireNonNull(table, "table"), Objects.requireNonNull(engine, "engine"), report, null);
     }
 
@@ -115,12 +118,12 @@ public record Decision(String name, String location, DecisionTable table, Praece
      *                                  that DMN does not define for its outputs ({@link AggregationOperator#check})
      */
     public static Decision of(String location, DecisionTable table, boolean logReport) {
-        PraeceptaEngine<Map<String, String>, Map<String, String>> engine;
+        PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engine;
         try {
             if (table.aggregation() != null) {
                 table.aggregation().check(table.outputs());
             }
-            engine = PraeceptaEngine.<Map<String, String>, Map<String, String>>builder()
+            engine = PraeceptaEngine.<Map<String, @Nullable String>, Map<String, @Nullable String>>builder()
                     .table(table)
                     .inputs(PraeceptaInput::new)
                     .output(new MapOutput(table.aggregation() == null ? null : table.outputs().getFirst()))
@@ -157,7 +160,7 @@ public record Decision(String name, String location, DecisionTable table, Praece
      * {@linkplain #model() model} from the model's input data by name, as text, through the decisions it requires
      * ({@link GraphModel#evaluate}).
      */
-    public List<Map<String, String>> evaluate(Map<String, String> input) {
+    public List<Map<String, @Nullable String>> evaluate(Map<String, @Nullable String> input) {
         return model == null ? engine.evaluate(input) : model.evaluate(name, input);
     }
 
@@ -170,8 +173,8 @@ public record Decision(String name, String location, DecisionTable table, Praece
      * adds {@code model}, {@code logic}, {@code expression} (for a literal expression), {@code type},
      * {@code requiredDecisions}, {@code inputData} and {@code canEvaluate} ({@link GraphModel}).
      */
-    public Map<String, Object> describe() {
-        var description = new LinkedHashMap<String, Object>();
+    public Map<String, @Nullable Object> describe() {
+        var description = new LinkedHashMap<String, @Nullable Object>();
         description.put("name", name);
         description.put("location", location);
         if (table != null) {

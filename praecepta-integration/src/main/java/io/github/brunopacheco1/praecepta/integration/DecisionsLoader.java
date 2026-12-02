@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.integration.TableLocations.Location;
 
@@ -72,7 +74,7 @@ public final class DecisionsLoader {
     }
 
     private final String prefix;
-    private final List<String> locations;
+    private final @Nullable List<String> locations;
     private final String failOn;
     private final List<TableSource> declared = new ArrayList<>();
     private final List<String> declaredProblems = new ArrayList<>();
@@ -83,7 +85,7 @@ public final class DecisionsLoader {
      *                  list; null if it is not set, which is {@link TableLocations#DEFAULT}
      * @param failOn    the {@code fail-on} setting, as {@link Severity#failOn} reads it
      */
-    public DecisionsLoader(String prefix, List<String> locations, String failOn) {
+    public DecisionsLoader(String prefix, @Nullable List<String> locations, @Nullable String failOn) {
         this.prefix = Objects.requireNonNull(prefix, "prefix");
         this.locations = locations == null ? null : List.copyOf(locations);
         this.failOn = failOn;

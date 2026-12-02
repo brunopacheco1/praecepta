@@ -7,6 +7,8 @@ package io.github.brunopacheco1.praecepta.compiler;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 
 /**
@@ -26,7 +28,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
  *                      input record gets a {@code java.util.List} component, and {@code allowedValues} apply
  *                      to the elements
  */
-public record ColumnDefinition(String name, ColumnType type, String allowedValues, List<String> priority, boolean list) {
+public record ColumnDefinition(String name, ColumnType type, @Nullable String allowedValues, List<String> priority, boolean list) {
 
     /** A null type is STRING, and a null priority list empty. */
     public ColumnDefinition {
@@ -35,7 +37,7 @@ public record ColumnDefinition(String name, ColumnType type, String allowedValue
     }
 
     /** A column of single values. */
-    public ColumnDefinition(String name, ColumnType type, String allowedValues, List<String> priority) {
+    public ColumnDefinition(String name, ColumnType type, @Nullable String allowedValues, List<String> priority) {
         this(name, type, allowedValues, priority, false);
     }
 
@@ -45,7 +47,7 @@ public record ColumnDefinition(String name, ColumnType type, String allowedValue
     }
 
     /** An input column that holds lists of {@code type}. */
-    public static ColumnDefinition listInput(String name, ColumnType type, String allowedValues) {
+    public static ColumnDefinition listInput(String name, ColumnType type, @Nullable String allowedValues) {
         return new ColumnDefinition(name, type, allowedValues, List.of(), true);
     }
 }

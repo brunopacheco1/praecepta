@@ -8,6 +8,8 @@ package io.github.brunopacheco1.praecepta.compiler;
 import java.nio.file.Path;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.AggregationOperator;
 import io.github.brunopacheco1.praecepta.engine.beans.HitPolicy;
 
@@ -28,7 +30,8 @@ import io.github.brunopacheco1.praecepta.engine.beans.HitPolicy;
  * @param inputs      Excel and CSV only: the input columns, in order
  * @param outputs     Excel and CSV only: the output columns, in order
  */
-public record TableDefinition(Path source, String name, String decision, HitPolicy hitPolicy, AggregationOperator aggregation,
+public record TableDefinition(@Nullable Path source, @Nullable String name, @Nullable String decision, @Nullable HitPolicy hitPolicy,
+        @Nullable AggregationOperator aggregation,
         List<ColumnDefinition> inputs, List<ColumnDefinition> outputs) {
 
     /** Copies the column lists; null lists are empty. */
