@@ -13,6 +13,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
@@ -129,7 +132,7 @@ final class BoxedTypes {
         return switch (type) {
             case FeelType.Simple(var simple) -> attribute(TYPE_REF, typeName(simple));
             case FeelType.Any any -> "";
-            default -> attribute(TYPE_REF, written.get(type));
+            default -> attribute(TYPE_REF, Objects.requireNonNull(written.get(type), "a type is declared before it is written"));
         };
     }
 

@@ -442,7 +442,7 @@ final class ModelReader {
         }
 
         @Override
-        public Object evaluate(Function<String, Object> values, Consumer<String> errors) {
+        public @Nullable Object evaluate(Function<String, @Nullable Object> values, @Nullable Consumer<String> errors) {
             return null;
         }
     };

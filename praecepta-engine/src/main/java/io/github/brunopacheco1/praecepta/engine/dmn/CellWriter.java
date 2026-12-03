@@ -11,6 +11,8 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
@@ -60,7 +62,7 @@ final class CellWriter {
      *
      * @param list whether the column holds lists, whose cells test the elements
      */
-    static String standardFeel(String cell, ColumnType type, boolean feel, boolean list, String where) {
+    static String standardFeel(@Nullable String cell, ColumnType type, boolean feel, boolean list, String where) {
         try {
             if (list) {
                 return renderList(feel ? CellParser.parseFeelList(cell, type) : CellParser.parse(cell, type));
@@ -70,7 +72,7 @@ final class CellWriter {
             if (!feel) {
                 throw new InvalidDecisionTableException(where + ": " + e.getMessage());
             }
-            return beyondSimple(cell, e, where);
+            return beyondSimple(e.getCell(), e, where);
         }
     }
 
@@ -124,7 +126,7 @@ final class CellWriter {
     }
 
     /** An output value (plain text) as a FEEL literal of its column type. */
-    static String outputLiteral(String value, ColumnType type, String where) {
+    static String outputLiteral(@Nullable String value, ColumnType type, String where) {
         if (value == null) {
             return "null";
         }

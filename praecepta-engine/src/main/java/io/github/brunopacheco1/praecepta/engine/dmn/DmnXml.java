@@ -14,6 +14,7 @@ import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
+import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.xml.sax.SAXException;
@@ -102,7 +103,7 @@ final class DmnXml {
     }
 
     /** The first child element of that local name, or null if there is none. */
-    static Element child(Element parent, String localName) {
+    static @Nullable Element child(Element parent, String localName) {
         var found = children(parent, localName);
         return found.isEmpty() ? null : found.getFirst();
     }
@@ -120,7 +121,7 @@ final class DmnXml {
     }
 
     /** The text of a child such as {@code <inputValues>}, or null if there is none or it is blank. */
-    static String nonBlankText(Element parent, String localName) {
+    static @Nullable String nonBlankText(Element parent, String localName) {
         var element = child(parent, localName);
         if (element == null) {
             return null;

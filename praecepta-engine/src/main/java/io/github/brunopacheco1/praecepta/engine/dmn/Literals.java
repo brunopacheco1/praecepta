@@ -8,6 +8,8 @@ package io.github.brunopacheco1.praecepta.engine.dmn;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
@@ -29,7 +31,7 @@ final class Literals {
     }
 
     /** A literal output entry's value as plain text ({@link FeelLiterals#text}), null for {@code null}. */
-    record LiteralOutput(String text) {
+    record LiteralOutput(@Nullable String text) {
     }
 
     /** Parses strict FEEL unary tests, naming {@code where} they are if they are invalid. */
@@ -45,7 +47,7 @@ final class Literals {
      * A literal output entry, or null if the entry is not one. An unquoted entry of a string output may
      * still be a number, boolean, date, time or date-time literal.
      */
-    static LiteralOutput literalOutput(String text, ColumnType type) {
+    static @Nullable LiteralOutput literalOutput(String text, ColumnType type) {
         var literal = text.strip();
         if (isNullEntry(literal, type)) {
             return new LiteralOutput(null);

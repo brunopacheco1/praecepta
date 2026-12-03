@@ -27,9 +27,11 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Element;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
@@ -126,7 +128,7 @@ final class ModelTypes {
     record Entries(List<Element> rules, List<InputColumn> inputs, Set<String> lists, TableScope scope) {
 
         /** The type of a name an entry reads: a column's, else an input data's or a decision's; null if unknown. */
-        FeelType type(String name, Map<String, FeelType> model) {
+        @Nullable FeelType type(String name, Map<String, FeelType> model) {
             for (var input : inputs) {
                 if (input.name().equals(name)) {
                     return lists.contains(name) ? FeelType.listOf(input.type()) : FeelType.of(input.type());
@@ -151,7 +153,7 @@ final class ModelTypes {
         if (declared.isPresent()) {
             return declared;
         }
-        var table = child(decision, DECISION_TABLE);
+        var table = tableOf(decision);
         if (COUNT.equalsIgnoreCase(table.getAttribute(AGGREGATION).strip())) {
             return Optional.of(ColumnType.STRING);
         }
@@ -180,8 +182,8 @@ final class ModelTypes {
      *
      * @param index the output's position among the table's outputs
      */
-    private static List<String> entryTexts(List<Element> rules, int index, Element output) {
-        var texts = new ArrayList<String>();
+    private static List<@Nullable String> entryTexts(List<Element> rules, int index, Element output) {
+        var texts = new ArrayList<@Nullable String>();
         for (var rule : rules) {
             var entries = children(rule, OUTPUT_ENTRY);
             texts.add(index < entries.size() ? textOf(entries.get(index)) : null);
@@ -194,7 +196,7 @@ final class ModelTypes {
     }
 
     /** An entry's type: a literal's, else its expression's; null for a {@code null} or blank entry, and one that is no FEEL. */
-    private FeelType entryType(String text, Entries entries) {
+    private @Nullable FeelType entryType(String text, Entries entries) {
         if (Literals.isNullEntry(text, ColumnType.STRING)) {
             return null;
         }
@@ -218,7 +220,7 @@ final class ModelTypes {
      * value.
      */
     private Optional<ColumnType> declaredOutputType(Element decision, Element output, ItemDefinitions items, String where) {
-        var table = child(decision, DECISION_TABLE);
+        var table = tableOf(decision);
         boolean single = children(table, "output").size() == 1;
         if (!output.getAttribute(TYPE_REF).isBlank() || single && COUNT.equalsIgnoreCase(table.getAttribute(AGGREGATION).strip())) {
             return Optional.empty();
@@ -247,12 +249,11 @@ final class ModelTypes {
      * @param index the output's position among the table's outputs
      */
     private static Optional<ColumnType> literalType(List<Element> rules, int index, Element output) {
-        var texts = entryTexts(rules, index, output);
-        if (texts.contains(null)) {
-            return Optional.empty();
-        }
         var found = new HashSet<ColumnType>();
-        for (var text : texts) {
+        for (var text : entryTexts(rules, index, output)) {
+            if (text == null) {
+                return Optional.empty();
+            }
             var literal = text.strip();
             if (Literals.isNullEntry(literal, ColumnType.STRING)) {
                 continue;
@@ -264,5 +265,10 @@ final class ModelTypes {
             found.add(type.get());
         }
         return found.size() == 1 ? Optional.of(found.iterator().next()) : Optional.empty();
+    }
+
+    /** The decision table of a decision whose outputs are typed, which it has. */
+    private static Element tableOf(Element decision) {
+        return Objects.requireNonNull(child(decision, DECISION_TABLE), "a decision with outputs has a decision table");
     }
 }
