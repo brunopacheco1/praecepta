@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -114,7 +115,7 @@ public final class CsvLoader extends BaseLoader {
         var position = 0;
         // split drops trailing empty cells, so a row ending in empty cells lacks those columns and is rejected
         for (var cell : line.split(SEPARATOR)) {
-            row.set(headers.get(position++), cell.trim());
+            row.set(Objects.requireNonNull(headers.get(position++), "a row has more cells than the header"), cell.trim());
         }
         return row;
     }
