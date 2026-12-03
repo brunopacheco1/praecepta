@@ -303,12 +303,12 @@ public final class FeelExpression {
     /** Names, and the types a model defines, in scope for parsing expressions; immutable and thread-safe. */
     public static final class Scope {
         final List<String> given;
-        final Map<String, FeelType> types;
+        final @Nullable Map<String, FeelType> types;
         final boolean closed;
         /** The names, indexed when the first expression is parsed, so a scope no expression is parsed in costs nothing. */
         private final AtomicReference<FeelParser.Names> names = new AtomicReference<>();
 
-        private Scope(List<String> given, Map<String, FeelType> types, boolean closed) {
+        private Scope(List<String> given, @Nullable Map<String, FeelType> types, boolean closed) {
             this.given = given;
             this.types = types;
             this.closed = closed;

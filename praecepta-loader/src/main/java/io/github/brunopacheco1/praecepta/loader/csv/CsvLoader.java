@@ -71,7 +71,7 @@ public final class CsvLoader extends BaseLoader {
         }
     }
 
-    private List<String> readLines(String source, InputStream stream) {
+    private List<String> readLines(String source, @Nullable InputStream stream) {
         var lines = new ArrayList<String>();
         try (
             var inputStream = stream != null ? stream : getClass().getClassLoader().getResourceAsStream(source);

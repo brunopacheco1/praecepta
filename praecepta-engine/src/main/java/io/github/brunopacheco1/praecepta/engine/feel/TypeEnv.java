@@ -9,6 +9,8 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The scope an expression is typed in, as {@link Env} is the one it is evaluated in: the types of the names its
  * constructs bind, innermost first, then those of the names it is given. It carries where the reasons an expression is
@@ -17,11 +19,12 @@ import java.util.function.Function;
 final class TypeEnv {
 
     private final Map<String, FeelType> frame;
-    private final TypeEnv parent;
-    private final Function<String, FeelType> names;
-    private final Consumer<String> warnings;
+    private final @Nullable TypeEnv parent;
+    private final Function<String, @Nullable FeelType> names;
+    private final @Nullable Consumer<String> warnings;
 
-    private TypeEnv(Map<String, FeelType> frame, TypeEnv parent, Function<String, FeelType> names, Consumer<String> warnings) {
+    private TypeEnv(Map<String, FeelType> frame, @Nullable TypeEnv parent, Function<String, @Nullable FeelType> names,
+            @Nullable Consumer<String> warnings) {
         this.frame = frame;
         this.parent = parent;
         this.names = names;
@@ -32,7 +35,7 @@ final class TypeEnv {
      * @param names    the type of each name the expression is given; null for a name of unknown type
      * @param warnings receives why a part of the expression is always null; null to ignore it
      */
-    static TypeEnv root(Function<String, FeelType> names, Consumer<String> warnings) {
+    static TypeEnv root(Function<String, @Nullable FeelType> names, @Nullable Consumer<String> warnings) {
         return new TypeEnv(Map.of(), null, names, warnings);
     }
 

@@ -92,7 +92,7 @@ public final class ExcelLoader extends BaseLoader {
         }
     }
 
-    private Workbook openWorkbook(String source, InputStream stream) {
+    private Workbook openWorkbook(String source, @Nullable InputStream stream) {
         try (var inputStream = stream != null ? stream : getClass().getClassLoader().getResourceAsStream(source)) {
             return WorkbookFactory.create(inputStream);
         } catch (Exception e) {

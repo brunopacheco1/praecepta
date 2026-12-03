@@ -19,6 +19,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLexer.Kind;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLexer.Token;
@@ -178,7 +180,7 @@ final class FeelParser {
     private final List<Token> tokens;
     private final Names given;
     /** The types the model names (its item definitions); null to read any unknown type name as {@code Any}. */
-    private final Map<String, FeelType> types;
+    private final @Nullable Map<String, FeelType> types;
     private final Deque<Names> locals = new ArrayDeque<>();
     private final Set<String> free = new LinkedHashSet<>();
     private final Set<FeelExpression.Unsupported> unsupported = new LinkedHashSet<>();
@@ -192,7 +194,7 @@ final class FeelParser {
     /** The first type name read that is neither FEEL's nor one the model defines; null if none was. */
     private String unknownType;
 
-    private FeelParser(String text, Names names, Map<String, FeelType> types) {
+    private FeelParser(String text, Names names, @Nullable Map<String, FeelType> types) {
         this.text = text;
         this.tokens = FeelLexer.tokens(text);
         this.given = names;
@@ -207,7 +209,7 @@ final class FeelParser {
      * @throws ExpressionSyntaxException if it is not a FEEL expression, or nests too deeply ({@link #MAX_DEPTH},
      *                                   {@link #MAX_CALLS})
      */
-    static Parsed parse(String text, Names names, Map<String, FeelType> types) {
+    static Parsed parse(String text, Names names, @Nullable Map<String, FeelType> types) {
         return parse(text, names, types, List.of(), false);
     }
 
@@ -220,7 +222,7 @@ final class FeelParser {
      * @param filter whether it is a filter's match, where a name in no scope may name an entry of the element tested
      * @throws ExpressionSyntaxException if it is not a FEEL expression, or nests too deeply
      */
-    static Parsed parse(String text, Names names, Map<String, FeelType> types, List<String> locals, boolean filter) {
+    static Parsed parse(String text, Names names, @Nullable Map<String, FeelType> types, List<String> locals, boolean filter) {
         var parser = new FeelParser(text, names, types);
         if (!locals.isEmpty()) {
             parser.locals.push(new Names(locals));
@@ -244,7 +246,7 @@ final class FeelParser {
      *
      * @throws ExpressionSyntaxException if it is not unary tests, or nests too deeply
      */
-    static ParsedTests parseUnaryTests(String text, Names names, Map<String, FeelType> types) {
+    static ParsedTests parseUnaryTests(String text, Names names, @Nullable Map<String, FeelType> types) {
         var negation = new FeelParser(text, names, types);
         if (negation.peek().isWord("not") && negation.peek(1).is("(")) {
             try {

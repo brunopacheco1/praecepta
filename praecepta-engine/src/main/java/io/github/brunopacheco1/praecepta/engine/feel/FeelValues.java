@@ -19,6 +19,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 
 /**
@@ -71,7 +73,7 @@ final class FeelValues {
      * The simple type of a value: a string, a number, a boolean, a date, a time, a date and time or a duration; null for
      * null, a list, a context, a range or a function.
      */
-    static ColumnType simpleType(Object value) {
+    static @Nullable ColumnType simpleType(@Nullable Object value) {
         return switch (value) {
             case null -> null;
             case String text -> ColumnType.STRING;
@@ -91,7 +93,7 @@ final class FeelValues {
     }
 
     /** A value's type as FEEL knows it from the value alone: lists and contexts by their elements and entries. */
-    static FeelType typeOf(Object value) {
+    static FeelType typeOf(@Nullable Object value) {
         if (value == null) {
             return FeelType.NULL;
         }
@@ -448,7 +450,7 @@ final class FeelValues {
      * A value as messages name it: a simple value's text, a string quoted (its first 64 characters and an ellipsis if
      * it is longer), null as {@code null}, a short list of simple values in full, any other list by its size.
      */
-    static String text(Object value) {
+    static String text(@Nullable Object value) {
         return switch (value) {
             case null -> "null";
             case String text when text.length() > MAX_QUOTED -> "\"" + text.substring(0, MAX_QUOTED) + "…\"";

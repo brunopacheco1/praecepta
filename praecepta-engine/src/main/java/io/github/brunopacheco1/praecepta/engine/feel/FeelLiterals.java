@@ -52,7 +52,7 @@ public final class FeelLiterals {
                     ? year(DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(dateTime)) : text(dateTime));
             case Duration duration -> invocation("duration", text(duration));
             case YearsAndMonths duration -> invocation("duration", duration.toString());
-            default -> text(value); // numbers and booleans
+            case Object other -> text(other); // numbers and booleans
         };
     }
 

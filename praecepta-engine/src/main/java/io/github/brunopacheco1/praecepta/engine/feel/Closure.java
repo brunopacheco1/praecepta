@@ -62,7 +62,7 @@ final class Closure implements FeelFunction {
 
     @Override
     public @Nullable Object invoke(List<@Nullable Object> arguments, @Nullable Consumer<String> errors) {
-        var values = new ArrayList<>(arguments.size());
+        var values = new ArrayList<@Nullable Object>(arguments.size());
         arguments.forEach(argument -> values.add(FeelNumbers.normalise(argument)));
         var env = Env.detached(errors);
         try {
@@ -73,12 +73,12 @@ final class Closure implements FeelFunction {
     }
 
     /** Invokes it from an evaluation, whose limits it counts against and to which it reports its errors. */
-    Object call(List<Object> arguments, Env caller) {
+    @Nullable Object call(List<@Nullable Object> arguments, Env caller) {
         var parameters = definition.parameters();
         if (arguments.size() != parameters.size()) {
             return caller.error(() -> "the function takes %d arguments, not %d".formatted(parameters.size(), arguments.size()));
         }
-        var bound = new LinkedHashMap<String, Object>();
+        var bound = new LinkedHashMap<String, @Nullable Object>();
         for (int i = 0; i < parameters.size(); i++) {
             var argument = arguments.get(i);
             var declared = definition.types().get(i);
@@ -103,7 +103,7 @@ final class Closure implements FeelFunction {
     }
 
     /** An argument bound to a parameter's declared type (DMN 1.5, 10.3.2.9.4), or {@link #NOT_BOUND}. */
-    static Object bind(Object value, FeelType type, Env budget) {
+    static @Nullable Object bind(@Nullable Object value, FeelType type, Env budget) {
         if (value == null || type instanceof FeelType.Any || FeelValues.isInstance(value, type, budget)) {
             return value;
         }

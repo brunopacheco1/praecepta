@@ -37,6 +37,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Element;
 
 import io.github.brunopacheco1.praecepta.engine.beans.AggregationOperator;
@@ -74,7 +75,7 @@ final class TableReader {
     }
 
     /** The named decision, or the model's only decision with a table if no name is given. */
-    static Element decisionToRead(Element root, String decisionName) {
+    static Element decisionToRead(Element root, @Nullable String decisionName) {
         var decisions = decisionsWithTables(root);
         var names = decisions.stream().map(decision -> decision.getAttribute("name")).toList();
         if (decisionName != null) {
@@ -98,7 +99,7 @@ final class TableReader {
      * @param model the types of the model's input data and decisions, which type the columns and outputs that declare
      *              none, when the table is read as part of a model; null when it is read alone
      */
-    static DecisionTable decisionTable(Element decision, ItemDefinitions types, ModelTypes model) {
+    static DecisionTable decisionTable(Element decision, ItemDefinitions types, @Nullable ModelTypes model) {
         var name = nameOr(decision, "id");
         return decisionTable(decision, child(decision, DECISION_TABLE), name, decisionWhere(name), types, model, Set.of());
     }
@@ -114,7 +115,7 @@ final class TableReader {
      *               model's input data and decisions
      */
     static DecisionTable decisionTable(Element decision, Element table, String name, String where, ItemDefinitions types,
-            ModelTypes model, Set<String> locals) {
+            @Nullable ModelTypes model, Set<String> locals) {
         var hitPolicy = hitPolicy(table.getAttribute("hitPolicy"), where);
         var aggregation = aggregation(table.getAttribute(AGGREGATION), where);
 
@@ -209,7 +210,7 @@ final class TableReader {
      * declares no type, as FEEL types it in a model; the names of the model's input data and decisions are in scope for
      * it.
      */
-    private static InputColumn inputColumn(Element input, ItemDefinitions types, ModelTypes model, Set<String> lists,
+    private static InputColumn inputColumn(Element input, ItemDefinitions types, @Nullable ModelTypes model, Set<String> lists,
             String where) {
         var expression = child(input, "inputExpression");
         var column = expression == null ? "" : textOf(expression).strip();
@@ -245,7 +246,7 @@ final class TableReader {
      *
      * @param computed its input expression, if it is an expression rather than a name; else null
      */
-    private static Optional<Type> untypedColumnType(String column, FeelExpression computed, ModelTypes model,
+    private static Optional<Type> untypedColumnType(String column, @Nullable FeelExpression computed, @Nullable ModelTypes model,
             ItemDefinitions types) {
         if (model != null) {
             return computed == null ? model.columnType(column) : model.expressionType(computed);

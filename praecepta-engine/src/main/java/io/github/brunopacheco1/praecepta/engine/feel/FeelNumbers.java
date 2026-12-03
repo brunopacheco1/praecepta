@@ -9,6 +9,8 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * FEEL's arithmetic on numbers (DMN 1.5, 10.3.2.3.1 and Tables 57, 59 and 60): decimals with 34 digits of
  * precision, rounded to the nearest neighbour with ties to the even one (IEEE 754-2008 decimal128). A
@@ -153,7 +155,7 @@ final class FeelNumbers {
      * {@link #PRECISION}; a {@code Double} or {@code Float} that is not finite, which is no FEEL number, and any other
      * value as it is.
      */
-    static Object normalise(Object value) {
+    static @Nullable Object normalise(@Nullable Object value) {
         if (value instanceof Number number && !(value instanceof BigDecimal)) {
             var decimal = decimal(number);
             return decimal != null ? decimal : value;

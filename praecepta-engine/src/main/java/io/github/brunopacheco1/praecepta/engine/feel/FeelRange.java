@@ -89,7 +89,8 @@ public record FeelRange(@Nullable Object start, boolean startIncluded, @Nullable
         }
     }
 
-    private static boolean isShapeOf(Comparison comparison, Object start, boolean startIncluded, Object end, boolean endIncluded) {
+    private static boolean isShapeOf(Comparison comparison, @Nullable Object start, boolean startIncluded, @Nullable Object end,
+            boolean endIncluded) {
         return switch (comparison) {
             case LESS -> start == null && !startIncluded && !endIncluded;
             case LESS_OR_EQUAL -> start == null && !startIncluded && endIncluded;
@@ -119,7 +120,7 @@ public record FeelRange(@Nullable Object start, boolean startIncluded, @Nullable
 
     /** An endpoint as {@link #toString} writes it: a simple value's text, or the kind of any other value. */
     private static String endpoint(@Nullable Object value) {
-        return value == null || FeelValues.simpleType(value) != null ? FeelValues.text(value) : FeelValues.typeName(value);
+        return value != null && FeelValues.simpleType(value) == null ? FeelValues.typeName(value) : FeelValues.text(value);
     }
 
     /** The range as FEEL writes it: {@code [1..10)}, {@code < 10}. */
