@@ -270,7 +270,8 @@ final class FeelArithmetic {
 
     /**
      * A duration multiplied or divided by a number: a days and time duration to the nanosecond, ties to the even one;
-     * a years and months duration to the whole month, toward zero. Null for a division by zero.
+     * a years and months duration to the whole month, toward zero. Null for a division by zero, and for a quotient
+     * beyond what a number holds ({@code duration("PT1H") / 1e-6170}).
      */
     private static Object scale(Object duration, BigDecimal by, boolean divide) {
         if (divide && by.signum() == 0) {
@@ -280,6 +281,9 @@ final class FeelArithmetic {
             case Duration length -> {
                 var seconds = seconds(length);
                 var scaled = divide ? FeelNumbers.divide(seconds, by) : seconds.multiply(by);
+                if (scaled == null) {
+                    yield null;
+                }
                 var nanos = scaled.multiply(NANOS_PER_SECOND).setScale(0, RoundingMode.HALF_EVEN).toBigIntegerExact();
                 var whole = nanos.divideAndRemainder(NANOS_PER_SECOND.toBigIntegerExact());
                 yield Duration.ofSeconds(whole[0].longValueExact(), whole[1].longValueExact());
