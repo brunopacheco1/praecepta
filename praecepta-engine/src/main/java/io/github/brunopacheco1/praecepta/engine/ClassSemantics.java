@@ -8,6 +8,8 @@ package io.github.brunopacheco1.praecepta.engine;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals;
 import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
 import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests.Compare;
@@ -112,7 +114,7 @@ final class ClassSemantics {
     private static final ZoneId OTHER_ZONE = ZoneOffset.UTC;
 
     /** Whether a literal is a time with a zone id in {@code zone}, or, for a null zone, is not a time with a zone id. */
-    private static boolean inZone(Comparable<?> literal, ZoneId zone) {
+    private static boolean inZone(@Nullable Comparable<?> literal, @Nullable ZoneId zone) {
         if (literal instanceof ZonedTime time) {
             return time.zone().equals(zone);
         }

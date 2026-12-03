@@ -7,6 +7,8 @@ package io.github.brunopacheco1.praecepta.engine;
 
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 
 /**
@@ -25,5 +27,5 @@ interface ValueOutputs<O> extends OutputStrategy<O> {
      * @param values the values of the outputs that read inputs, by output name, each bound to its output's type; null
      *               for one whose value is null
      */
-    O transform(PraeceptaOutput output, Map<String, Object> values);
+    O transform(PraeceptaOutput output, Map<String, @Nullable Object> values);
 }

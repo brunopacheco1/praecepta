@@ -57,7 +57,7 @@ final class GraphNodes {
     }
 
     /** A value a reader reads from the slots: the value at a path in a requirement's value. */
-    private static Function<Object[], Object> reader(Resolution resolution) {
+    private static Function<@Nullable Object[], @Nullable Object> reader(Resolution resolution) {
         int slot = resolution.slot();
         var path = resolution.path();
         return path.length == 0 ? values -> values[slot] : values -> GraphValues.read(values[slot], path);
@@ -80,7 +80,7 @@ final class GraphNodes {
     /** A decision table, evaluated by a {@link PraeceptaEngine} whose inputs are the graph's slots. */
     static final class TableNode implements Node {
 
-        private final PraeceptaEngine<Object[], Object> engine;
+        private final PraeceptaEngine<@Nullable Object[], Object> engine;
         /** Whether the table's value is a list: a hit policy with several results, and no aggregation. */
         private final boolean listResult;
         private final GraphValues.Binding binding;
@@ -124,7 +124,7 @@ final class GraphNodes {
                 if (table.aggregation() != null) {
                     table.aggregation().check(table.outputs());
                 }
-                var builder = PraeceptaEngine.<Object[], Object>builder()
+                var builder = PraeceptaEngine.<@Nullable Object[], Object>builder()
                         .table(read)
                         .output(new TableOutputs(table.outputs()))
                         .types(types)
@@ -142,7 +142,7 @@ final class GraphNodes {
          * Binds the columns that name what they read and the inputs simple cells compare with, each to a getter of its
          * slot and path, or, for a path to a property of a date, time or duration, to the property as FEEL reads it.
          */
-        private static void bindColumns(PraeceptaEngine.Builder<Object[], Object> builder, TableReads reads,
+        private static void bindColumns(PraeceptaEngine.Builder<@Nullable Object[], Object> builder, TableReads reads,
                 Map<String, Resolution> names, Map<String, GraphAnalysis.PropertyColumn> properties, Set<String> lists) {
             for (var column : reads.columns()) {
                 var list = lists.contains(column.name());
@@ -157,7 +157,7 @@ final class GraphNodes {
          * Binds what the table's FEEL reads: the names its cells, input expressions and output entries read beside its
          * columns, given as their values are. The columns its input expressions compute, the engine computes from them.
          */
-        private static void bindExpressions(PraeceptaEngine.Builder<Object[], Object> builder, TableReads reads,
+        private static void bindExpressions(PraeceptaEngine.Builder<@Nullable Object[], Object> builder, TableReads reads,
                 Map<String, Resolution> names) {
             for (var name : reads.expressions()) {
                 var resolution = names.get(name);
@@ -174,8 +174,9 @@ final class GraphNodes {
          * of the names it reads, made a value of the column's type as a column's value of no declared type is, or
          * rejected.
          */
-        private static Function<Object[], Object> computed(FeelExpression expression, ColumnRead column, Map<String, Resolution> names) {
-            var readers = new HashMap<String, Function<Object[], Object>>();
+        private static Function<@Nullable Object[], @Nullable Object> computed(FeelExpression expression, ColumnRead column,
+                Map<String, Resolution> names) {
+            var readers = new HashMap<String, Function<@Nullable Object[], @Nullable Object>>();
             names.forEach((name, resolution) -> readers.put(name, reader(resolution)));
             return values -> {
                 var value = expression.evaluate(name -> {
@@ -192,7 +193,7 @@ final class GraphNodes {
          * made a value of the column's type as a declared input data's is ({@link GraphValues#normalise}: text, an
          * {@code Integer}, an {@code OffsetDateTime}...), or rejected.
          */
-        private static @Nullable Function<Object[], Object> getter(Resolution resolution, ColumnRead column, boolean list) {
+        private static Function<@Nullable Object[], @Nullable Object> getter(@Nullable Resolution resolution, ColumnRead column, boolean list) {
             if (resolution == null) {
                 return values -> null; // a name none of the decision's requirements provides: it is never evaluated
             }
@@ -205,11 +206,11 @@ final class GraphNodes {
         }
 
         /** Whether values of this type may be of any type, so a column checks what it is given. */
-        private static boolean unchecked(FeelType type) {
+        private static boolean unchecked(@Nullable FeelType type) {
             return type instanceof FeelType.Any || type instanceof FeelType.ListOf(FeelType.Any any);
         }
 
-        private static @Nullable Object asList(Object value, ColumnRead column, boolean check) {
+        private static @Nullable Object asList(@Nullable Object value, ColumnRead column, boolean check) {
             if (value == null) {
                 return null;
             }
@@ -224,7 +225,7 @@ final class GraphNodes {
             return List.of(check ? checked(value, column) : value);
         }
 
-        private static @Nullable Object checked(Object value, ColumnRead column) {
+        private static @Nullable Object checked(@Nullable Object value, ColumnRead column) {
             return GraphValues.normalise(value, FeelType.of(column.type()), column.name());
         }
 
@@ -316,7 +317,7 @@ final class GraphNodes {
 
         @Override
         public @Nullable Object evaluate(Function<String, @Nullable Object> values, @Nullable Consumer<String> errors) {
-            var slots = new Object[keys.length];
+            var slots = new @Nullable Object[keys.length];
             for (int i = 0; i < keys.length; i++) {
                 slots[i] = values.apply(keys[i]);
             }
@@ -360,19 +361,19 @@ final class GraphNodes {
          * an output of no declared type, which keeps its own, DMN 1.5, 10.3.2.10, step 3c), the others from their text.
          */
         @Override
-        public Object transform(PraeceptaOutput output, Map<String, Object> values) {
-            Object value;
+        public Object transform(PraeceptaOutput output, Map<String, @Nullable Object> values) {
+            @Nullable Object value;
             if (columns.size() == 1) {
                 value = value(columns.getFirst(), output, values);
             } else {
-                var context = new LinkedHashMap<String, Object>();
+                var context = new LinkedHashMap<String, @Nullable Object>();
                 columns.forEach(column -> context.put(column.name(), value(column, output, values)));
                 value = Collections.unmodifiableMap(context);
             }
             return value == null ? Missing.NULL : value;
         }
 
-        private static Object value(OutputColumn column, PraeceptaOutput output, Map<String, Object> values) {
+        private static @Nullable Object value(OutputColumn column, PraeceptaOutput output, Map<String, @Nullable Object> values) {
             return values.containsKey(column.name())
                     ? values.get(column.name())
                     : GraphValues.outputValue(output.values().get(column.name()), column.type());
@@ -415,7 +416,7 @@ final class GraphNodes {
     /** A literal expression, parsed once, whose names read the graph's slots. */
     static final class LiteralNode implements Node {
         private final FeelExpression expression;
-        private final Map<String, Function<Object[], Object>> readers = new HashMap<>();
+        private final Map<String, Function<@Nullable Object[], @Nullable Object>> readers = new HashMap<>();
         private final GraphValues.Binding binding;
         private final FeelType declared;
 
@@ -438,7 +439,8 @@ final class GraphNodes {
          * as FEEL does from that value, the one name its expression reads; or else the value at a path in a
          * requirement's value.
          */
-        private static @Nullable Function<Object[], Object> reader(Resolution resolution, GraphAnalysis.PropertyColumn property) {
+        private static Function<@Nullable Object[], @Nullable Object> reader(Resolution resolution,
+                GraphAnalysis.@Nullable PropertyColumn property) {
             if (property == null) {
                 return GraphNodes.reader(resolution);
             }
@@ -452,7 +454,7 @@ final class GraphNodes {
             if (binding == GraphValues.Binding.NULL && errors == null) {
                 return null; // DMN 1.5 defines its value as null whatever its inputs
             }
-            Function<String, Object> inputs = name -> {
+            Function<String, @Nullable Object> inputs = name -> {
                 var reader = readers.get(name);
                 return reader == null ? null : reader.apply(values);
             };
@@ -479,7 +481,7 @@ final class GraphNodes {
      * @param decision the decision's name
      * @param reason   why the decision cannot be evaluated
      */
-    record Unevaluable(String decision, String reason) implements Node {
+    record Unevaluable(String decision, @Nullable String reason) implements Node {
 
         @Override
         public @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors) {

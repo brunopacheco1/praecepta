@@ -138,9 +138,9 @@ public final class DecisionGraph {
      * The value of each business knowledge model, then of each decision service: a function made once when the graph is
      * built, which the last slots of every evaluation hold; null for one that cannot be evaluated.
      */
-    private final Object[] knowledge;
+    private final @Nullable Object[] knowledge;
     /** Why each business knowledge model, then each decision service, cannot be evaluated; null where it can. */
-    private final String[] knowledgeBlocked;
+    private final @Nullable String[] knowledgeBlocked;
     /** The decision services, by index in the model. */
     private final Service[] services;
     private final Map<String, Integer> serviceIndexes = new HashMap<>();
@@ -239,9 +239,9 @@ public final class DecisionGraph {
      * whose body reads the others it invokes, and itself, when it is invoked: a closure over them all. The array has
      * room for the decision services' functions, after them.
      */
-    private static Object[] knowledgeFunctions(GraphAnalysis analysis) {
+    private static @Nullable Object[] knowledgeFunctions(GraphAnalysis analysis) {
         var slots = analysis.slots;
-        var functions = new Object[slots.knowledgeCount + slots.serviceCount];
+        var functions = new @Nullable Object[slots.knowledgeCount + slots.serviceCount];
         for (int k = 0; k < slots.knowledgeCount; k++) {
             var expression = analysis.knowledgeExpressions[k];
             if (expression == null || analysis.knowledgeBlocked[k] != null) {
@@ -465,7 +465,7 @@ public final class DecisionGraph {
             throw new InvalidDecisionTableException("Business knowledge model '%s' cannot be evaluated: %s".formatted(knowledgeModel,
                     Objects.requireNonNullElse(knowledgeBlocked[k], "its logic is not a function")));
         }
-        var values = new ArrayList<>();
+        var values = new ArrayList<@Nullable Object>();
         function.parameters().forEach(parameter -> values.add(arguments.get(parameter)));
         var messages = new ArrayList<String>();
         var value = function.invoke(values, messages::add);
@@ -502,10 +502,12 @@ public final class DecisionGraph {
         if (target.blocked() != null) {
             throw new InvalidDecisionTableException("Decision service '%s' cannot be evaluated: %s".formatted(service, target.blocked()));
         }
-        var values = new ArrayList<>();
+        var values = new ArrayList<@Nullable Object>();
         target.declared().forEach(parameter -> values.add(arguments.get(parameter.name())));
         var messages = new ArrayList<String>();
-        var value = ((FeelFunction) knowledge[model.knowledgeModels().size() + index]).invoke(values, messages::add);
+        var function = (FeelFunction) Objects.requireNonNull(knowledge[model.knowledgeModels().size() + index],
+                "a decision service that is not blocked has its function");
+        var value = function.invoke(values, messages::add);
         var outputs = new LinkedHashMap<String, Object>();
         for (int d : target.outputs()) {
             var name = model.decisions().get(d).name();
@@ -695,12 +697,12 @@ public final class DecisionGraph {
 
     /** The slots of an evaluation: empty, but for the functions of the business knowledge models and decision services. */
     private @Nullable Object[] slots() {
-        var values = new Object[slotCount];
+        var values = new @Nullable Object[slotCount];
         System.arraycopy(knowledge, 0, values, slotCount - knowledge.length, knowledge.length);
         return values;
     }
 
-    private void assign(int[] inputs, Object[] values, Map<String, ?> inputData) {
+    private void assign(int[] inputs, @Nullable Object[] values, Map<String, ?> inputData) {
         for (int slot : inputs) {
             values[slot] = GraphValues.normalise(inputData.get(inputNames[slot]), inputTypes[slot], inputNames[slot]);
         }

@@ -40,13 +40,13 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
  */
 final class ComputedOutputs {
 
-    final Map<String, String> values;
+    final Map<String, @Nullable String> values;
     /** The outputs that read no input, as {@link ValueOutputs} takes them beside the values of the others. */
     final PraeceptaOutput literals;
     final Computed[] computed;
 
     /** A rule's outputs: those that read no input, as text, and those that do; package-private for tests. */
-    ComputedOutputs(Map<String, String> values, Computed[] computed) {
+    ComputedOutputs(Map<String, @Nullable String> values, Computed[] computed) {
         this.values = values;
         this.literals = new PraeceptaOutput(values);
         this.computed = computed;
@@ -68,7 +68,7 @@ final class ComputedOutputs {
      * @param column     the input it names, by position in the evaluation order; -1 for an expression
      * @param type       the output's type, for {@link OutputBinding#CONFORM}
      */
-    record Computed(String output, FeelExpression expression, int column, OutputBinding binding, FeelType type) {
+    record Computed(String output, @Nullable FeelExpression expression, int column, OutputBinding binding, FeelType type) {
 
         /** Whether the output names an input, so it takes that input's value as its text, a number keeping its scale. */
         boolean reference() {
@@ -130,14 +130,15 @@ final class ComputedOutputs {
         var reasons = new ArrayList<String>();
         var type = expression.type(context.nameTypes()::get, reasons::add);
         var where = "rule %s, output '%s': '%s'".formatted(rule.priority(), output, expression.text().strip());
+        var outputType = context.outputTypes().get(output); // declared where the output binding is CONFORM
         if (type instanceof FeelType.Null) {
             var reason = reasons.isEmpty() ? "it is null" : reasons.getFirst();
             context.issues().add(new Issue(ValidationReport.Kind.ALWAYS_NULL, List.of(rule.priority()),
                     "%s is null whatever its inputs: %s (DMN 1.5, 10.3.2.15)".formatted(where, reason), Map.of()));
-        } else if (binding == OutputBinding.CONFORM && !mayConform(type, context.outputTypes().get(output))) {
+        } else if (binding == OutputBinding.CONFORM && outputType != null && !mayConform(type, outputType)) {
             context.issues().add(new Issue(ValidationReport.Kind.ALWAYS_NULL, List.of(rule.priority()),
                     "%s gives a %s, but the output is a %s, so its value is null (DMN 1.5, 10.3.2.9.4)".formatted(where, type.feelName(),
-                            context.outputTypes().get(output).feelName()), Map.of()));
+                            outputType.feelName()), Map.of()));
         }
     }
 
@@ -233,10 +234,10 @@ final class ComputedOutputs {
     static final class Output {
         final ComputedOutputs outputs;
         /** By computed output: its value, bound to its output. */
-        private final Object[] values;
-        private PraeceptaOutput text;
+        private final @Nullable Object[] values;
+        private @Nullable PraeceptaOutput text;
 
-        Output(ComputedOutputs outputs, Object[] values) {
+        Output(ComputedOutputs outputs, @Nullable Object[] values) {
             this.outputs = outputs;
             this.values = values;
         }
@@ -248,7 +249,7 @@ final class ComputedOutputs {
          */
         PraeceptaOutput text() {
             if (text == null) {
-                var texts = new HashMap<>(outputs.values);
+                var texts = new HashMap<String, @Nullable String>(outputs.values);
                 for (int i = 0; i < values.length; i++) {
                     var computed = outputs.computed[i];
                     texts.put(computed.output(), values[i] == null ? null : ComputedOutputs.text(values[i], computed));
@@ -262,7 +263,7 @@ final class ComputedOutputs {
          * The values of the computed outputs, by output; null for one that is null. A view of this output's values, not
          * a copy: a table computes few outputs, and its graph node looks each up once per evaluation (#157).
          */
-        Map<String, Object> values() {
+        Map<String, @Nullable Object> values() {
             return new ValuesView(this);
         }
 
@@ -288,7 +289,7 @@ final class ComputedOutputs {
     }
 
     /** The values of an output's computed outputs, by output, read only. */
-    private static final class ValuesView extends AbstractMap<String, Object> {
+    private static final class ValuesView extends AbstractMap<String, @Nullable Object> {
         private final Output output;
 
         ValuesView(Output output) {
@@ -313,7 +314,7 @@ final class ComputedOutputs {
 
         /** Equal to any map of the same entries, as {@link AbstractMap} compares them: the output is no part of it. */
         @Override
-        public boolean equals(Object other) {
+        public boolean equals(@Nullable Object other) {
             return super.equals(other);
         }
 
@@ -323,8 +324,8 @@ final class ComputedOutputs {
         }
 
         @Override
-        public Set<Entry<String, Object>> entrySet() {
-            var entries = new LinkedHashSet<Entry<String, Object>>();
+        public Set<Entry<String, @Nullable Object>> entrySet() {
+            var entries = new LinkedHashSet<Entry<String, @Nullable Object>>();
             for (int i = 0; i < output.values.length; i++) {
                 entries.add(new SimpleImmutableEntry<>(output.outputs.computed[i].output(), output.values[i]));
             }

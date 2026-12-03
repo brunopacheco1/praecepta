@@ -86,8 +86,9 @@ record TableColumns(Map<String, ColumnType> types, Set<String> lists, TableExpre
         var enumValues = enumValuesByColumn(builder.bindings);
         return evaluationOrder.stream()
                 .map(column -> {
-                    var type = types.get(column);
-                    var columnCells = new ColumnIndex.Cells(inBitOrder(cells.get(column), bitToRule), words, builder.maskForm);
+                    var type = Objects.requireNonNull(types.get(column), "each column has a type");
+                    var columnCells = new ColumnIndex.Cells(inBitOrder(Objects.requireNonNull(cells.get(column), "each column has cells"), bitToRule),
+                            words, builder.maskForm);
                     var allowed = parseAllowedValues(column, type, allowedValues.get(column));
                     return lists.contains(column)
                             ? ColumnIndex.ofLists(column, type, columnCells, allowed, zoning(builder, column))
@@ -272,7 +273,7 @@ record TableColumns(Map<String, ColumnType> types, Set<String> lists, TableExpre
     }
 
     /** A column's declared input values as unary tests of its type, or null if none are declared. */
-    private static @Nullable UnaryTests parseAllowedValues(String column, ColumnType type, String declared) {
+    private static @Nullable UnaryTests parseAllowedValues(String column, ColumnType type, @Nullable String declared) {
         if (declared == null) {
             return null;
         }
@@ -298,7 +299,8 @@ record TableColumns(Map<String, ColumnType> types, Set<String> lists, TableExpre
     private static List<String> orderByWildcards(List<String> columns, Map<String, List<UnaryTests>> cells, Set<String> lists) {
         var wildcards = new LinkedHashMap<String, Long>();
         for (var column : columns) {
-            wildcards.put(column, cells.get(column).stream().filter(UnaryTests.Any.class::isInstance).count());
+            var columnCells = Objects.requireNonNull(cells.get(column), "each column has cells");
+            wildcards.put(column, columnCells.stream().filter(UnaryTests.Any.class::isInstance).count());
         }
         Comparator<Map.Entry<String, Long>> byWildcards = Map.Entry.comparingByValue();
         return wildcards.entrySet().stream()

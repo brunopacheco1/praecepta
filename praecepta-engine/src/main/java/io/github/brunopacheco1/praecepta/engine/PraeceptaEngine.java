@@ -536,9 +536,10 @@ public final class PraeceptaEngine<I, O> {
         var values = new @Nullable Object[computedOutputs.computed.length];
         for (int i = 0; i < values.length; i++) {
             var computed = computedOutputs.computed[i];
-            var value = computed.reference()
+            var expression = computed.expression(); // null for an output that names an input
+            var value = expression == null
                     ? valueOf(computed.column(), input, reader)
-                    : computed.expression().evaluate(name -> read(name, input, reader), errors);
+                    : expression.evaluate(name -> read(name, input, reader), errors);
             values[i] = ComputedOutputs.bound(atOffset ? FeelTemporals.withFixedOffset(value) : value, computed, errors);
         }
         return new ComputedOutputs.Output(computedOutputs, values);
@@ -584,7 +585,7 @@ public final class PraeceptaEngine<I, O> {
     private static <I> BitsetIndex.ColumnReader<I> extractorReader(Map<String, Builder.Binding<I>> bindings,
                                                                    List<String> evaluationOrder) {
         Function<? super I, ? extends @Nullable Object> computed = input -> null;
-        Function<? super I, ?>[] byColumn = evaluationOrder.stream()
+        Function<? super I, ? extends @Nullable Object>[] byColumn = evaluationOrder.stream()
                 .map(column -> bindings.containsKey(column) ? bindings.get(column).extractor() : computed)
                 .toArray(Function[]::new);
         return (input, column) -> byColumn[column].apply(input);
@@ -717,7 +718,7 @@ public final class PraeceptaEngine<I, O> {
         /** Whether the rules' cells are strict FEEL, as a DMN table's are. */
         boolean feelCells;
         /** For {@link DecisionGraph}: the getters of the values the table's FEEL reads beside its columns, by name. */
-        final Map<String, Function<? super I, ?>> expressionInputs = new LinkedHashMap<>();
+        final Map<String, Function<? super I, ? extends @Nullable Object>> expressionInputs = new LinkedHashMap<>();
         /** For {@link DecisionGraph}: the types its model defines (item definitions), which the table's FEEL may name. */
         Map<String, FeelType> types = Map.of();
         /** For {@link DecisionGraph}: the table's FEEL as its analysis parsed it, and the scope it parsed it in. */
@@ -1071,7 +1072,7 @@ public final class PraeceptaEngine<I, O> {
          * of them, as a map-based input reads them from text, so the analysis looks at the same values as for a table
          * bound with {@link #inputs(InputStrategy)}.
          */
-        Builder<I, O> valueInput(String column, ColumnType type, boolean list, Function<? super I, ?> extractor) {
+        Builder<I, O> valueInput(String column, ColumnType type, boolean list, Function<? super I, ? extends @Nullable Object> extractor) {
             return bind(column, type, extractor, null, Zoning.EITHER, list);
         }
 
@@ -1080,7 +1081,7 @@ public final class PraeceptaEngine<I, O> {
          * entries) reads beside its columns, such as a requirement a cell reads a path into ({@code > Applicant.limit}):
          * given as it is, a FEEL value of {@code type}, and in scope when those are parsed.
          */
-        Builder<I, O> expressionInput(String name, FeelType type, Function<? super I, ?> getter) {
+        Builder<I, O> expressionInput(String name, FeelType type, Function<? super I, ? extends @Nullable Object> getter) {
             expressionInputs.put(Objects.requireNonNull(name, "name"), Objects.requireNonNull(getter, "getter"));
             expressionInputTypes.put(name, Objects.requireNonNull(type, "type"));
             return this;
@@ -1135,12 +1136,12 @@ public final class PraeceptaEngine<I, O> {
             return new PraeceptaEngine<>(this, policy, strategy, tableRules);
         }
 
-        private Builder<I, O> bind(String column, ColumnType type, Function<? super I, ?> extractor) {
+        private Builder<I, O> bind(String column, ColumnType type, Function<? super I, ? extends @Nullable Object> extractor) {
             return bind(column, type, extractor, null, Zoning.LOCAL, false);
         }
 
-        private Builder<I, O> bind(String column, ColumnType type, Function<? super I, ?> extractor, @Nullable List<String> enumValues,
-                Zoning zoning, boolean list) {
+        private Builder<I, O> bind(String column, ColumnType type, Function<? super I, ? extends @Nullable Object> extractor,
+                @Nullable List<String> enumValues, Zoning zoning, boolean list) {
             Objects.requireNonNull(column, COLUMN);
             Objects.requireNonNull(extractor, "extractor");
             if (bindings.putIfAbsent(column, new Binding<>(type, extractor, enumValues, zoning, list)) != null) {
@@ -1226,8 +1227,8 @@ public final class PraeceptaEngine<I, O> {
          * @param zoning     whether the getter's times and date-times (or a list's elements) have a time zone
          * @param list       whether the getter returns lists ({@code listInput(...)})
          */
-        record Binding<I>(ColumnType type, Function<? super I, ?> extractor, @Nullable List<String> enumValues, Zoning zoning,
-                boolean list) {
+        record Binding<I>(ColumnType type, Function<? super I, ? extends @Nullable Object> extractor, @Nullable List<String> enumValues,
+                Zoning zoning, boolean list) {
         }
     }
 }

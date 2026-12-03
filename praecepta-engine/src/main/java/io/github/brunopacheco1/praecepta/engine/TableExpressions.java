@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
@@ -38,7 +40,7 @@ final class TableExpressions {
     /** The types the model defines (its item definitions), which {@code instance of} and parameters may name. */
     private final Map<String, FeelType> types;
     /** The names in scope, indexed when the first expression is parsed: a table of simple cells parses none. */
-    private FeelExpression.Scope scope;
+    private FeelExpression.@Nullable Scope scope;
     /** What was parsed already, by text, in the same scope ({@link Parsed}); nothing for a table built alone. */
     private final Parsed parsed;
     /** By rule (index in rule order), by column: its input entry in the full FEEL language. */
@@ -58,7 +60,7 @@ final class TableExpressions {
      * tables' entries once: its input entries beyond the simple unary tests, and its input expressions and output
      * entries, parsed in {@link #scope}, which the engine then parses in, too.
      */
-    record Parsed(FeelExpression.Scope scope, Map<String, FeelUnaryTests> cells, Map<String, FeelExpression> expressions) {
+    record Parsed(FeelExpression.@Nullable Scope scope, Map<String, FeelUnaryTests> cells, Map<String, FeelExpression> expressions) {
 
         static final Parsed NONE = new Parsed(null, Map.of(), Map.of());
     }

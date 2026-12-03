@@ -8,9 +8,12 @@ package io.github.brunopacheco1.praecepta.engine;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.IntFunction;
 import java.util.function.IntPredicate;
 import java.util.stream.IntStream;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.ColumnIndex.ValueClass;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLiterals;
@@ -77,13 +80,13 @@ final class ClassDescriptions {
         var zoned = sorted.stream().filter(this::hasZone).map(k -> k - index.zonedBase).toList(); // numbered from the first class with a zone
         boolean bothKinds = index.localLine != null && index.zonedLine != null;
         // without boundaries with a zone, the index.classes with a zone mirror those without: same local times, same rules
-        boolean mirrored = bothKinds && index.zonedLine.boundaries.length == 0 && zoned.equals(local);
+        boolean mirrored = bothKinds && zonedLine().boundaries.length == 0 && zoned.equals(local);
         var localWhole = bothKinds && !mirrored ? whole(false) : null;
         // in a column that also takes times with a zone id (zonedTimeInput), "any time with a time zone" too
         var zonedWhole = bothKinds || index.zonedLine != null && index.takesZoneIds ? whole(true) : null;
         var parts = new ArrayList<String>();
         if (!local.isEmpty()) {
-            parts.addAll(runs(local, index.classes::get, k -> index.empty[k], index.localLine.classCount(), localWhole));
+            parts.addAll(runs(local, index.classes::get, k -> index.empty[k], localLine().classCount(), localWhole));
         }
         if (!zoned.isEmpty() && !mirrored) {
             parts.addAll(zonedRuns(zoned, zonedWhole));
@@ -92,6 +95,21 @@ final class ClassDescriptions {
             parts.add(plain(index.classes.get(index.nullClass)));
         }
         return parts;
+    }
+
+    /** The line of values without a zone, which a column that has classes of such values has. */
+    private ColumnIndex.Line localLine() {
+        return Objects.requireNonNull(index.localLine, "a column with classes of values without a zone has their line");
+    }
+
+    /** The line of instants, which a column that has classes of values with a zone has. */
+    private ColumnIndex.Line zonedLine() {
+        return Objects.requireNonNull(index.zonedLine, "a column with classes of values with a zone has their line");
+    }
+
+    /** The line of the local times of values with a zone, which comes with {@link #zonedLine}. */
+    private ColumnIndex.Line wallLine() {
+        return Objects.requireNonNull(index.wallLine, "a column with classes of values with a zone has their local times");
     }
 
     /** Whether a class is one of values with a time zone that has an offset. */
@@ -109,7 +127,7 @@ final class ClassDescriptions {
         var runs = new ArrayList<String>();
         for (var zone : index.zoneBases.entrySet()) {
             int base = zone.getValue();
-            int count = index.zoneLines.get(zone.getKey()).classCount();
+            int count = Objects.requireNonNull(index.zoneLines.get(zone.getKey()), "a zone id has a line").classCount();
             var inZone = zoneIdClasses.stream().filter(k -> k >= base && k < base + count).map(k -> k - base).toList();
             if (!inZone.isEmpty()) {
                 runs.addAll(runs(inZone, i -> ((ValueClass.InZone) index.classes.get(base + i)).part(), i -> index.empty[base + i], count,
@@ -146,12 +164,12 @@ final class ClassDescriptions {
      *
      * @param whole how all of them are described, or null to describe them as an interval
      */
-    private List<String> zonedRuns(List<Integer> zoned, String whole) {
-        int walls = index.wallLine.classCount();
+    private List<String> zonedRuns(List<Integer> zoned, @Nullable String whole) {
+        int walls = wallLine().classCount();
         if (walls == 1) { // no boundary without a zone: instants only
-            return runs(zoned, i -> instantPart(i * walls), i -> index.empty[index.zonedBase + i], index.zonedLine.classCount(), whole);
+            return runs(zoned, i -> instantPart(i * walls), i -> index.empty[index.zonedBase + i], zonedLine().classCount(), whole);
         }
-        if (index.zonedLine.boundaries.length == 0) { // no boundary with a zone: local times only
+        if (zonedLine().boundaries.length == 0) { // no boundary with a zone: local times only
             var runs = runs(zoned, this::wallPart, w -> index.empty[index.zonedBase + w], walls, whole);
             if (whole == null) {
                 return runs;
@@ -168,8 +186,8 @@ final class ClassDescriptions {
      *
      * @param whole how all of them are described, or null to describe them as an interval
      */
-    private List<String> instantByInstantRuns(List<Integer> zoned, String whole) {
-        int walls = index.wallLine.classCount();
+    private List<String> instantByInstantRuns(List<Integer> zoned, @Nullable String whole) {
+        int walls = wallLine().classCount();
         var wholeInstants = new ArrayList<Integer>();
         var partial = new ArrayList<String>();
         int at = 0;
@@ -191,7 +209,7 @@ final class ClassDescriptions {
         var runs = new ArrayList<String>();
         if (!wholeInstants.isEmpty()) {
             IntPredicate noValueAt = instant -> IntStream.range(0, walls).allMatch(w -> index.empty[index.zonedBase + instant * walls + w]);
-            runs.addAll(runs(wholeInstants, i -> instantPart(i * walls), noValueAt, index.zonedLine.classCount(), whole));
+            runs.addAll(runs(wholeInstants, i -> instantPart(i * walls), noValueAt, zonedLine().classCount(), whole));
         }
         runs.addAll(partial);
         return runs;
@@ -216,7 +234,7 @@ final class ClassDescriptions {
      * @param count   the number of index.classes of the line
      * @param whole   how a run that leaves out only index.empty index.classes is described, or null for {@code (-inf..+inf)}
      */
-    private static List<String> runs(List<Integer> sorted, IntFunction<ValueClass> part, IntPredicate isEmpty, int count, String whole) {
+    private static List<String> runs(List<Integer> sorted, IntFunction<ValueClass> part, IntPredicate isEmpty, int count, @Nullable String whole) {
         if (whole != null && coversAll(sorted, isEmpty, count)) {
             return List.of(whole);
         }

@@ -51,9 +51,9 @@ final class GraphAnalysis {
      * component may be a property of a date, time or duration ({@code Birth.year}, DMN 1.5, Table 65), which the decision
      * then reads as FEEL does ({@link GraphAnalysis#readProperty}).
      */
-    record Resolution(int slot, String[] path, FeelType type, String error, boolean property) {
+    record Resolution(int slot, String[] path, @Nullable FeelType type, @Nullable String error, boolean property) {
 
-        Resolution(int slot, String[] path, FeelType type) {
+        Resolution(int slot, String[] path, @Nullable FeelType type) {
             this(slot, path, type, null, false);
         }
 
@@ -152,7 +152,7 @@ final class GraphAnalysis {
     /** By business knowledge model: the decision tables within its logic, each with its validation report. */
     final List<List<GraphNodes.EmbeddedTable>> knowledgeTables;
     /** By invocable: why it cannot be evaluated, or null if it can. */
-    final String[] knowledgeBlocked;
+    final @Nullable String[] knowledgeBlocked;
     /** By decision service: the slots of its parameters, its input data then its input decisions; -1 for one the model has not. */
     final int[][] serviceParameters;
     /** By decision service: the decisions it evaluates, by index, required ones first; its input decisions are not among them. */
@@ -192,7 +192,7 @@ final class GraphAnalysis {
         knowledgeExpressions = new FeelExpression[slots.knowledgeCount];
         knowledgeReads = each(slots.knowledgeCount, LinkedHashMap::new);
         knowledgeTables = each(slots.knowledgeCount, ArrayList::new);
-        knowledgeBlocked = new String[slots.knowledgeCount + slots.serviceCount];
+        knowledgeBlocked = new @Nullable String[slots.knowledgeCount + slots.serviceCount];
         serviceParameters = new int[slots.serviceCount][];
         serviceDecisions = new int[slots.serviceCount][];
         serviceOutputs = new int[slots.serviceCount][];

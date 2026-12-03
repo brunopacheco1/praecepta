@@ -12,8 +12,11 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.GraphAnalysis.Resolution;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
@@ -164,7 +167,7 @@ final class GraphRequirements {
                 graph.reportKnowledge(invocable, Kind.MISSING_REQUIREMENT, "%s takes input data '%s', which is %s"
                         .formatted(where, name, fault(slot, "input data")));
             }
-            parameters.add(slots.isInputData(slot) ? slot : -1);
+            parameters.add(slot != null && slots.isInputData(slot) ? slot : -1);
         }
         for (var name : service.inputDecisions()) {
             var slot = slots.of(name);
@@ -172,7 +175,7 @@ final class GraphRequirements {
                 graph.reportKnowledge(invocable, Kind.MISSING_REQUIREMENT, "%s takes decision '%s', which is %s"
                         .formatted(where, name, fault(slot, A_DECISION)));
             }
-            parameters.add(slots.isDecision(slot) ? slot : -1);
+            parameters.add(slot != null && slots.isDecision(slot) ? slot : -1);
         }
         return GraphAnalysis.ints(parameters);
     }
@@ -208,7 +211,7 @@ final class GraphRequirements {
         var decisions = new ArrayList<Integer>();
         for (var name : names) {
             var slot = slots.of(name);
-            if (slots.isDecision(slot)) {
+            if (slot != null && slots.isDecision(slot)) {
                 decisions.add(slots.decisionAt(slot));
             }
         }
@@ -239,7 +242,7 @@ final class GraphRequirements {
         }
         for (var name : decision.requiredKnowledge()) {
             var slot = slots.of(name);
-            if (!slots.isInvocable(slot)) {
+            if (slot == null || !slots.isInvocable(slot)) {
                 graph.report(d, Kind.MISSING_REQUIREMENT, "%s requires business knowledge model '%s', which is %s"
                         .formatted(who, name, fault(slot, "a business knowledge model")));
             } else if (graph.knowledgeBlocked[slots.invocableAt(slot)] != null) {
@@ -270,7 +273,8 @@ final class GraphRequirements {
                 graph.report(d, Kind.MISSING_REQUIREMENT, ("decision '%s' reads '%s', which none of its information requirements provides "
                         + "(DMN 1.5, 7.3.4)").formatted(decision.name(), name));
             } else if (valid.contains(global(decision.name(), requirement))) {
-                resolved.put(name, new Resolution(slots.of(global(decision.name(), requirement)), Resolution.pathOf(name, requirement), null));
+                var slot = Objects.requireNonNull(slots.of(global(decision.name(), requirement)), "a valid requirement is in the model");
+                resolved.put(name, new Resolution(slot, Resolution.pathOf(name, requirement), null));
             }
             // else a requirement the model does not have, or of the other kind, which is reported already
         }
@@ -358,7 +362,7 @@ final class GraphRequirements {
     }
 
     /** What is wrong with a requirement that is not of the kind required, as messages end: {@code which is ...}. */
-    private String fault(Integer slot, String kind) {
+    private String fault(@Nullable Integer slot, String kind) {
         return slot == null ? "not in the model" : slots.kindOf(slot) + ", not " + kind;
     }
 

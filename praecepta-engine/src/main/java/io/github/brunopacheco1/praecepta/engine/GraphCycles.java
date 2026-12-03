@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -164,7 +165,7 @@ final class GraphCycles {
             for (int r : required[d]) {
                 if (r == start) {
                     var cycle = new ArrayList<Integer>();
-                    for (int at = d; at != start; at = previous.get(at)) {
+                    for (int at = d; at != start; at = Objects.requireNonNull(previous.get(at), "each decision found has a previous one")) {
                         cycle.add(at);
                     }
                     cycle.add(start);

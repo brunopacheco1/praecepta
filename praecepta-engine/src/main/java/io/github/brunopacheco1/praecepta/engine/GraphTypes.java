@@ -154,7 +154,7 @@ final class GraphTypes {
      * The type a business knowledge model reads a name of its own with, at a slot ({@code null} if it names none), and
      * the first business knowledge model it reads that is not typed yet, kept in {@code untyped}.
      */
-    private @Nullable FeelType knowledgeReadType(Integer read, int[] state, int[] untyped) {
+    private @Nullable FeelType knowledgeReadType(@Nullable Integer read, int[] state, int[] untyped) {
         if (read == null) {
             return null;
         }
@@ -258,7 +258,7 @@ final class GraphTypes {
         var services = new ArrayList<Integer>();
         for (var name : model.decisions().get(d).requiredKnowledge()) {
             var slot = slots.of(name);
-            if (slots.isService(slot)) {
+            if (slot != null && slots.isService(slot)) {
                 services.add(slots.serviceAt(slot));
             }
         }
