@@ -11,9 +11,12 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BinaryOperator;
 import java.util.stream.IntStream;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.beans.AggregationOperator;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
@@ -99,7 +102,7 @@ final class HitPolicies {
         maskByOutput.replaceAll((output, mask) -> Masks.compact(mask, form));
         var masks = new long[bitToRule.length][];
         for (int bit = 0; bit < bitToRule.length; bit++) {
-            masks[bit] = maskByOutput.get(outputs[bit]);
+            masks[bit] = Objects.requireNonNull(maskByOutput.get(outputs[bit]), "each rule's outputs have a mask");
         }
         return masks;
     }
@@ -109,7 +112,7 @@ final class HitPolicies {
      * compound outputs do not support aggregation"). The outputs are those a {@linkplain PraeceptaEngine.Builder#table table}
      * declares, or else those the rules give; null if there are several, whose aggregation the strategy defines.
      */
-    static String onlyOutput(Map<String, ColumnType> declared, List<Praeceptum> rules) {
+    static @Nullable String onlyOutput(Map<String, ColumnType> declared, List<Praeceptum> rules) {
         var outputs = new HashSet<>(declared.keySet());
         if (outputs.isEmpty()) {
             for (var rule : rules) {
@@ -121,7 +124,7 @@ final class HitPolicies {
         return outputs.size() == 1 ? outputs.iterator().next() : null;
     }
 
-    static <O> BinaryOperator<O> reducer(AggregationOperator aggregation, OutputStrategy<O> strategy) {
+    static <O> @Nullable BinaryOperator<O> reducer(@Nullable AggregationOperator aggregation, OutputStrategy<O> strategy) {
         if (aggregation == null) {
             return null;
         }
@@ -137,7 +140,7 @@ final class HitPolicies {
      * By bit, for a SUM, MIN or MAX of the {@code aggregatedOutput} (null for none), whether a rule whose output reads no
      * input leaves that output missing.
      */
-    static boolean[] missingAggregates(List<Praeceptum> rules, int[] bitToRule, String aggregatedOutput,
+    static boolean[] missingAggregates(List<Praeceptum> rules, int[] bitToRule, @Nullable String aggregatedOutput,
             ComputedOutputs[] computedByBit) {
         var missing = new boolean[rules.size()];
         for (int bit = 0; bit < rules.size(); bit++) {

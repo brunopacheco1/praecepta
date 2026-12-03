@@ -20,6 +20,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine.Builder;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
@@ -270,7 +272,7 @@ record TableColumns(Map<String, ColumnType> types, Set<String> lists, TableExpre
     }
 
     /** A column's declared input values as unary tests of its type, or null if none are declared. */
-    private static UnaryTests parseAllowedValues(String column, ColumnType type, String declared) {
+    private static @Nullable UnaryTests parseAllowedValues(String column, ColumnType type, String declared) {
         if (declared == null) {
             return null;
         }

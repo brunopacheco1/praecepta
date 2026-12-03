@@ -18,6 +18,8 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.beans.HitPolicy;
@@ -462,7 +464,7 @@ final class TableAnalysis {
     }
 
     /** The step a branch adds to a gap's path; null if the column does not discriminate here ("any value"), so is left out. */
-    private static Step stepOf(Branch branch, int column, int branchCount) {
+    private static @Nullable Step stepOf(Branch branch, int column, int branchCount) {
         if (branch.lists) {
             return branch.listStep;
         }
@@ -491,7 +493,7 @@ final class TableAnalysis {
     }
 
     /** The lists of a region as a step of a gap's path; null if they are every list (the column is then left out). */
-    private Step listStep(int column, ListAnalysis.Region region) {
+    private @Nullable Step listStep(int column, ListAnalysis.Region region) {
         var detail = lists(column).describe(region);
         if (detail == null) {
             return null;

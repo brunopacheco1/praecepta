@@ -12,6 +12,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.GraphAnalysis.Resolution;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.beans.AggregationOperator;
@@ -152,7 +154,7 @@ final class GraphTypes {
      * The type a business knowledge model reads a name of its own with, at a slot ({@code null} if it names none), and
      * the first business knowledge model it reads that is not typed yet, kept in {@code untyped}.
      */
-    private FeelType knowledgeReadType(Integer read, int[] state, int[] untyped) {
+    private @Nullable FeelType knowledgeReadType(Integer read, int[] state, int[] untyped) {
         if (read == null) {
             return null;
         }

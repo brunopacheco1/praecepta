@@ -16,6 +16,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
@@ -130,8 +132,8 @@ final class ListColumn {
      *                               outside the declared input values or not a valid value of the type, or
      *                               the text is not a list
      */
-    long[] maskFor(Object raw) {
-        if (isMissing(raw)) {
+    long[] maskFor(@Nullable Object raw) {
+        if (raw == null || isMissing(raw)) {
             return missingMask;
         }
         var values = elementsOf(raw);
@@ -215,7 +217,7 @@ final class ListColumn {
     }
 
     /** Whether a raw list is missing: null or blank text. */
-    static boolean isMissing(Object raw) {
+    static boolean isMissing(@Nullable Object raw) {
         return raw == null || raw instanceof String text && text.isBlank();
     }
 
@@ -284,7 +286,7 @@ final class ListColumn {
      * An element, null if missing (null or blank text), else of a Java type the column takes: what a getter
      * of a single value of its type returns, or text, which the element index parses.
      */
-    private Object element(Object value, Object list) {
+    private @Nullable Object element(Object value, Object list) {
         if (value == null || value instanceof String text && text.isBlank()) {
             return null;
         }

@@ -98,7 +98,7 @@ final class GraphAnalysis {
      * 65), which it computes as FEEL does from the value of the requirement the name resolves to, and gives the
      * property's type; null, noting nothing, if FEEL has no such property there.
      */
-    FeelType readProperty(int d, String name, Resolution resolution) {
+    @Nullable FeelType readProperty(int d, String name, Resolution resolution) {
         var root = resolution.root(name);
         var expression = FeelExpression.parse(name, FeelExpression.scope(List.of(root), Map.of()));
         var type = expression.type(read -> types[resolution.slot()]); // it reads the root alone

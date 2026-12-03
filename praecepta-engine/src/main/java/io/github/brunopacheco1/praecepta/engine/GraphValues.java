@@ -82,7 +82,7 @@ final class GraphValues {
      * @param depth how many lists and contexts enclose it, checked before going deeper, so that no value recurses
      *              without limit
      */
-    private static Object anyValue(Object raw, String name, int depth) {
+    private static @Nullable Object anyValue(Object raw, String name, int depth) {
         if (depth > MAX_DEPTH) {
             throw new InvalidInputException(name, null, "nests more than %d lists and contexts".formatted(MAX_DEPTH));
         }
@@ -105,7 +105,7 @@ final class GraphValues {
         };
     }
 
-    private static Object simple(Object raw, ColumnType type, String name) {
+    private static @Nullable Object simple(Object raw, ColumnType type, String name) {
         if (raw instanceof String text && type != ColumnType.STRING) {
             if (text.isBlank()) {
                 return null;
@@ -133,7 +133,7 @@ final class GraphValues {
         return value;
     }
 
-    private static Object dateTime(Object raw) {
+    private static @Nullable Object dateTime(Object raw) {
         return switch (raw) {
             case LocalDateTime dateTime -> dateTime;
             case ZonedDateTime dateTime -> dateTime;
@@ -142,7 +142,7 @@ final class GraphValues {
         };
     }
 
-    private static Object yearsAndMonths(Object raw, String name) {
+    private static @Nullable Object yearsAndMonths(Object raw, String name) {
         return switch (raw) {
             case YearsAndMonths duration -> duration;
             case Period period -> {
@@ -203,7 +203,7 @@ final class GraphValues {
      * type, only the value tells it is a date (#219). The path into a missing value is missing. It loops over the path,
      * so however long the path, it takes no stack.
      */
-    static Object read(Object value, String[] path) {
+    static @Nullable Object read(Object value, String[] path) {
         var current = value;
         for (var component : path) {
             current = switch (current) {
@@ -260,7 +260,7 @@ final class GraphValues {
      *
      * @param declared the type the decision declares, which {@link Binding#CHECKED} checks the value against
      */
-    static Object bind(Object value, Binding binding, FeelType declared) {
+    static @Nullable Object bind(Object value, Binding binding, FeelType declared) {
         if (value == null || binding == Binding.NULL) {
             return null;
         }
@@ -295,7 +295,7 @@ final class GraphValues {
      *
      * @param depth how many lists and contexts of the declared type enclose it, bounded as the type is
      */
-    static Object conform(Object value, FeelType declared, int depth) {
+    static @Nullable Object conform(Object value, FeelType declared, int depth) {
         if (value == null || declared instanceof FeelType.Any) {
             return value;
         }
@@ -343,7 +343,7 @@ final class GraphValues {
     }
 
     /** A value of a table's output from its text ({@link FeelLiterals#value}), null for a missing one. */
-    static Object outputValue(String text, ColumnType type) {
+    static @Nullable Object outputValue(String text, ColumnType type) {
         if (text == null) {
             return null;
         }

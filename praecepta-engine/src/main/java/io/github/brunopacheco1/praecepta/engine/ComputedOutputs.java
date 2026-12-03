@@ -301,7 +301,7 @@ final class ComputedOutputs {
         }
 
         @Override
-        public Object get(Object key) {
+        public @Nullable Object get(Object key) {
             int i = output.indexOf(key);
             return i < 0 ? null : output.values[i];
         }

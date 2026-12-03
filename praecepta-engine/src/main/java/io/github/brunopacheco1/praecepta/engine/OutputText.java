@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLiterals;
@@ -123,7 +125,7 @@ final class OutputText {
     }
 
     /** Whether two texts of an output are the same value: for a number output, the same number ({@code 1.50} is {@code 1.5}). */
-    static boolean sameValue(String a, String b, boolean number) {
+    static boolean sameValue(@Nullable String a, @Nullable String b, boolean number) {
         return number && a != null && b != null ? Objects.equals(normalisedNumber(a), normalisedNumber(b)) : Objects.equals(a, b);
     }
 
@@ -136,7 +138,7 @@ final class OutputText {
         if (numericOutputs.isEmpty()) {
             return output;
         }
-        var values = new HashMap<>(output.values());
+        var values = new HashMap<String, @Nullable String>(output.values());
         values.replaceAll((column, text) -> numericOutputs.contains(column) && text != null ? normalisedNumber(text) : text);
         return new PraeceptaOutput(values, output.references(), output.expressions());
     }

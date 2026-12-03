@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -40,7 +41,8 @@ record ComputedColumn(String name, FeelExpression expression, FeelType type) {
         }
         var byColumn = new ComputedColumn[evaluationOrder.size()];
         computed.forEach((column, expression) -> {
-            var type = lists.contains(column) ? FeelType.listOf(types.get(column)) : FeelType.of(types.get(column));
+            var columnType = Objects.requireNonNull(types.get(column), "a computed column has a type");
+            var type = lists.contains(column) ? FeelType.listOf(columnType) : FeelType.of(columnType);
             byColumn[evaluationOrder.indexOf(column)] = new ComputedColumn(column, expression, type);
         });
         return byColumn;
@@ -57,11 +59,11 @@ record ComputedColumn(String name, FeelExpression expression, FeelType type) {
 
         final T input;
         /** By column (evaluation order): a computed column's value, or {@link #NOT_COMPUTED}. */
-        final Object[] values;
+        final @Nullable Object[] values;
 
         Computing(T input, int columns) {
             this.input = input;
-            this.values = new Object[columns];
+            this.values = new @Nullable Object[columns];
             Arrays.fill(values, NOT_COMPUTED);
         }
     }

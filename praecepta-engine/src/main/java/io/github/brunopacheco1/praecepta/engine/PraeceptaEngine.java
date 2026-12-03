@@ -137,11 +137,11 @@ public final class PraeceptaEngine<I, O> {
     /** Reads a column with its bound getter; null with an {@link InputStrategy}. */
     private final BitsetIndex.@Nullable ColumnReader<I> extractorReader;
     /** Reads a column from the input strategy's map; null with per-column bindings. */
-    private final BitsetIndex.@Nullable ColumnReader<Map<String, String>> mapReader;
+    private final BitsetIndex.@Nullable ColumnReader<Map<String, @Nullable String>> mapReader;
     /** {@link #extractorReader}, computing each computed column once per evaluation; null if none is computed. */
     private final BitsetIndex.@Nullable ColumnReader<Computing<I>> computingExtractorReader;
     /** {@link #mapReader}, computing each computed column once per evaluation; null if none is computed. */
-    private final BitsetIndex.@Nullable ColumnReader<Computing<Map<String, String>>> computingMapReader;
+    private final BitsetIndex.@Nullable ColumnReader<Computing<Map<String, @Nullable String>>> computingMapReader;
 
     private final OutputStrategy<O> outputStrategy;
 
@@ -171,7 +171,7 @@ public final class PraeceptaEngine<I, O> {
      */
     private final Map<String, Integer> nameReads;
     /** The values a graph gives, by {@link #nameReads}' index. */
-    private final List<Function<Object, Object>> givenValues;
+    private final List<Function<Object, @Nullable Object>> givenValues;
     /**
      * By column (evaluation order): how its value is computed from other inputs, or null for one read from the input;
      * empty if none is computed.
@@ -180,19 +180,19 @@ public final class PraeceptaEngine<I, O> {
     /** The rule's identifier, for violation messages. */
     private final Integer[] idByBit;
     /** ANY only: the mask of the rules whose outputs equal this rule's. */
-    private final long[][] sameOutputsByBit;
+    private final long @Nullable [][] sameOutputsByBit;
 
     /** The COLLECT aggregation combining outputs (SUM, MIN, MAX), or null. */
-    private final BinaryOperator<O> reduce;
+    private final @Nullable BinaryOperator<O> reduce;
     /**
      * SUM, MIN and MAX of a table with one output: that output, whose being missing in a matching rule makes
      * the aggregate missing (see {@link #aggregate}); null otherwise.
      */
-    private final String aggregatedOutput;
+    private final @Nullable String aggregatedOutput;
     /** By bit, for a rule whose output reads no input: whether its {@link #aggregatedOutput} is missing. */
     private final boolean[] missingAggregateByBit;
     /** COUNT only: the output for each number of matching rules; null otherwise. */
-    private final IntFunction<O> count;
+    private final @Nullable IntFunction<O> count;
     /** The result when no rule matches: the default output if there is one, else empty, whatever the aggregation. */
     private final List<O> noMatch;
     private final ValidationReport report;
@@ -201,9 +201,9 @@ public final class PraeceptaEngine<I, O> {
      * Builds the engine from the builder's settings, in the order below; each step may reject the table with an
      * {@link InvalidDecisionTableException}.
      */
-    private PraeceptaEngine(Builder<I, O> builder) {
-        hitPolicy = builder.hitPolicy;
-        var rules = List.copyOf(builder.rules);
+    private PraeceptaEngine(Builder<I, O> builder, HitPolicy hitPolicy, OutputStrategy<O> outputStrategy, List<Praeceptum> tableRules) {
+        this.hitPolicy = hitPolicy;
+        var rules = List.copyOf(tableRules);
 
         // 1. the columns: their types and parsed cells, and what the table's FEEL reads
         var columns = TableColumns.read(builder, rules);
@@ -228,7 +228,7 @@ public final class PraeceptaEngine<I, O> {
         computingMapReader = computingReader(mapReader);
 
         // 4. the outputs of each rule: converted once, or computed on every evaluation if they read inputs
-        outputStrategy = builder.outputStrategy;
+        this.outputStrategy = outputStrategy;
         int ruleCount = rules.size();
         outputByBit = new Object[ruleCount];
         @SuppressWarnings({"rawtypes", "unchecked"}) // a generic array cannot be created otherwise
@@ -329,12 +329,12 @@ public final class PraeceptaEngine<I, O> {
     List<O> evaluate(I input, @Nullable Consumer<String> errors) {
         if (inputStrategy == null) {
             return computingExtractorReader == null
-                    ? evaluate(input, extractorReader, errors)
+                    ? evaluate(input, Objects.requireNonNull(extractorReader, "inputs bound per column have a reader"), errors)
                     : evaluate(new Computing<>(input, computedColumns.length), computingExtractorReader, errors);
         }
         var values = inputStrategy.transform(input).values();
         return computingMapReader == null
-                ? evaluate(values, mapReader, errors)
+                ? evaluate(values, Objects.requireNonNull(mapReader, "inputs bound with a strategy have a reader"), errors)
                 : evaluate(new Computing<>(values, computedColumns.length), computingMapReader, errors);
     }
 
@@ -372,7 +372,7 @@ public final class PraeceptaEngine<I, O> {
 
     /** Evaluates an input read column by column with {@code reader}, which also fills in outputs that name inputs. */
     @SuppressWarnings("unchecked")
-    private <T> List<O> evaluate(T input, BitsetIndex.ColumnReader<T> reader, Consumer<String> errors) {
+    private <T> List<O> evaluate(T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors) {
         long[] matches = index.match(input, reader);
         if (matches.length == 0 || hasVariableCells && !keepVariableMatches(matches, input, reader)) {
             return noMatch;
@@ -389,7 +389,8 @@ public final class PraeceptaEngine<I, O> {
             }
             case ANY -> {
                 int bit = BitsetIndex.first(matches);
-                if (readsInputs ? !sameOutputs(matches, input, reader) : !Masks.isSubset(matches, sameOutputsByBit[bit])) {
+                if (readsInputs ? !sameOutputs(matches, input, reader)
+                        : !Masks.isSubset(matches, Objects.requireNonNull(sameOutputsByBit, "ANY without computed outputs has them")[bit])) {
                     throw violation(matches);
                 }
                 yield single(bit, input, reader, errors);
@@ -398,8 +399,9 @@ public final class PraeceptaEngine<I, O> {
                 if (count != null) {
                     yield List.of(count.apply(BitsetIndex.count(matches)));
                 }
-                if (reduce != null) {
-                    yield aggregate(matches, input, reader, errors);
+                var reducer = reduce;
+                if (reducer != null) {
+                    yield aggregate(matches, input, reader, errors, reducer);
                 }
                 var selected = new Object[BitsetIndex.count(matches)];
                 int i = 0;
@@ -412,7 +414,7 @@ public final class PraeceptaEngine<I, O> {
     }
 
     /** The single-hit result of the rule at {@code bit}: ready-made, unless it reads inputs. */
-    private <T> List<O> single(int bit, T input, BitsetIndex.ColumnReader<T> reader, Consumer<String> errors) {
+    private <T> List<O> single(int bit, T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors) {
         var ready = singleByBit[bit];
         return ready != null ? ready : List.of(transform(output(bit, input, reader, errors)));
     }
@@ -424,8 +426,9 @@ public final class PraeceptaEngine<I, O> {
      * converted, and the strategy combines nothing.
      */
     @SuppressWarnings("unchecked")
-    private <T> List<O> aggregate(long[] matches, T input, BitsetIndex.ColumnReader<T> reader, Consumer<String> errors) {
-        O total = null;
+    private <T> List<O> aggregate(long[] matches, T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors,
+            BinaryOperator<O> reducer) {
+        @Nullable O total = null;
         for (int bit = BitsetIndex.first(matches); bit >= 0; bit = BitsetIndex.next(matches, bit + 1)) {
             O output;
             if (computedByBit[bit] == null) {
@@ -440,9 +443,9 @@ public final class PraeceptaEngine<I, O> {
                     return List.of(output);
                 }
             }
-            total = total == null ? output : reduce.apply(total, output);
+            total = total == null ? output : reducer.apply(total, output);
         }
-        return List.of(total);
+        return List.of(Objects.requireNonNull(total, "an aggregate is of one match at least"));
     }
 
     /**
@@ -450,7 +453,7 @@ public final class PraeceptaEngine<I, O> {
      * outputs compared by value.
      */
     private <T> boolean sameOutputs(long[] matches, T input, BitsetIndex.ColumnReader<T> reader) {
-        Map<String, String> first = null;
+        Map<String, @Nullable String> first = null;
         for (int bit = BitsetIndex.first(matches); bit >= 0; bit = BitsetIndex.next(matches, bit + 1)) {
             var output = computedByBit[bit] == null ? ruleOutputByBit[bit] : output(bit, input, reader, null, true).text();
             var values = OutputText.comparable(output, numericOutputs).values();
@@ -496,7 +499,8 @@ public final class PraeceptaEngine<I, O> {
     private <T> boolean acceptsAll(VariableCell[] cells, T input, BitsetIndex.ColumnReader<T> reader) {
         for (var cell : cells) {
             var value = valueOf(cell.column(), input, reader);
-            if (!VariableCells.accepts(cell.cell(), value, name -> valueOf(cell.names().get(name), input, reader))) {
+            if (!VariableCells.accepts(cell.cell(), value,
+                    name -> valueOf(Objects.requireNonNull(cell.names().get(name), "a cell's names are read"), input, reader))) {
                 return false;
             }
         }
@@ -516,7 +520,7 @@ public final class PraeceptaEngine<I, O> {
     // ---- outputs that read inputs -------------------------------------------------------------------
 
     /** The outputs of a rule that reads inputs, computed: the value of the input each names, or of its expression. */
-    private <T> ComputedOutputs.Output output(int bit, T input, BitsetIndex.ColumnReader<T> reader, Consumer<String> errors) {
+    private <T> ComputedOutputs.Output output(int bit, T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors) {
         return output(bit, input, reader, errors, false);
     }
 
@@ -529,7 +533,7 @@ public final class PraeceptaEngine<I, O> {
     private <T> ComputedOutputs.Output output(int bit, T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors,
             boolean atOffset) {
         var computedOutputs = computedByBit[bit];
-        var values = new Object[computedOutputs.computed.length];
+        var values = new @Nullable Object[computedOutputs.computed.length];
         for (int i = 0; i < values.length; i++) {
             var computed = computedOutputs.computed[i];
             var value = computed.reference()
@@ -579,7 +583,7 @@ public final class PraeceptaEngine<I, O> {
     @SuppressWarnings("unchecked") // a generic array cannot be created otherwise
     private static <I> BitsetIndex.ColumnReader<I> extractorReader(Map<String, Builder.Binding<I>> bindings,
                                                                    List<String> evaluationOrder) {
-        Function<? super I, ?> computed = input -> null;
+        Function<? super I, ? extends @Nullable Object> computed = input -> null;
         Function<? super I, ?>[] byColumn = evaluationOrder.stream()
                 .map(column -> bindings.containsKey(column) ? bindings.get(column).extractor() : computed)
                 .toArray(Function[]::new);
@@ -588,14 +592,14 @@ public final class PraeceptaEngine<I, O> {
 
     /** The getters of the values a graph gives the table's FEEL ({@link Builder#expressionInput}), in the order bound. */
     @SuppressWarnings("unchecked") // each is applied to the engine's own input
-    private static List<Function<Object, Object>> givenValues(Builder<?, ?> builder) {
-        var getters = new ArrayList<Function<Object, Object>>();
-        builder.expressionInputs.values().forEach(getter -> getters.add((Function<Object, Object>) getter));
+    private static List<Function<Object, @Nullable Object>> givenValues(Builder<?, ?> builder) {
+        var getters = new ArrayList<Function<Object, @Nullable Object>>();
+        builder.expressionInputs.values().forEach(getter -> getters.add((Function<Object, @Nullable Object>) getter));
         return List.copyOf(getters);
     }
 
     /** Reads a column, by its position in the evaluation order, from the input's map of values. */
-    private static BitsetIndex.ColumnReader<Map<String, String>> mapReader(List<String> evaluationOrder) {
+    private static BitsetIndex.ColumnReader<Map<String, @Nullable String>> mapReader(List<String> evaluationOrder) {
         var names = evaluationOrder.toArray(String[]::new);
         return (values, column) -> values.get(names[column]);
     }
@@ -614,7 +618,7 @@ public final class PraeceptaEngine<I, O> {
         }
 
         @Override
-        public Object read(Computing<T> computing, int column) {
+        public @Nullable Object read(Computing<T> computing, int column) {
             var computedColumn = computedColumns[column];
             if (computedColumn == null) {
                 return reader.read(computing.input, column);
@@ -773,17 +777,19 @@ public final class PraeceptaEngine<I, O> {
          * Whether an input holds single values in the {@link #table(DecisionTable)}: it is one of its
          * columns, or an input its cells compare with, and not one of its lists.
          */
-        private boolean tableHoldsSingles(String input) {
+        private boolean tableHoldsSingles(String input, Map<String, ColumnType> types) {
             if (tableLists.contains(input)) {
                 return false;
             }
-            if (tableTypes.containsKey(input)) {
+            if (types.containsKey(input)) {
                 return true;
             }
-            if (tableNamedInputs == null) {
-                tableNamedInputs = namedInputs(table);
+            var named = tableNamedInputs;
+            if (named == null) {
+                named = namedInputs(Objects.requireNonNull(table, "a table's column types come with the table"));
+                tableNamedInputs = named;
             }
-            return tableNamedInputs.contains(input);
+            return named.contains(input);
         }
 
         /** The inputs a table's cells compare with; none if a cell is invalid, which {@link #build()} reports. */
@@ -1112,12 +1118,21 @@ public final class PraeceptaEngine<I, O> {
          *                                       the {@link #failOn} severity
          */
         public PraeceptaEngine<I, O> build() {
-            require(hitPolicy != null, "a hit policy is required");
-            require(outputStrategy != null, "an output strategy is required");
-            require(rules != null, "rules are required");
+            var policy = hitPolicy;
+            var strategy = outputStrategy;
+            var tableRules = rules;
+            if (policy == null) {
+                throw new IllegalStateException("a hit policy is required");
+            }
+            if (strategy == null) {
+                throw new IllegalStateException("an output strategy is required");
+            }
+            if (tableRules == null) {
+                throw new IllegalStateException("rules are required");
+            }
             checkInputBindings();
-            checkHitPolicyOptions();
-            return new PraeceptaEngine<>(this);
+            checkHitPolicyOptions(policy);
+            return new PraeceptaEngine<>(this, policy, strategy, tableRules);
         }
 
         private Builder<I, O> bind(String column, ColumnType type, Function<? super I, ?> extractor) {
@@ -1137,44 +1152,47 @@ public final class PraeceptaEngine<I, O> {
         private void checkInputBindings() {
             // a table without input columns, or only with computed ones, which a graph gives what its expressions read,
             // needs no binding
-            boolean noColumns = tableTypes != null && tableTypes.keySet().stream().allMatch(TableExpressions::isExpression)
+            var types = tableTypes;
+            boolean noColumns = types != null && types.keySet().stream().allMatch(TableExpressions::isExpression)
                     && inputStrategy == null;
             require(bindings.isEmpty() != (inputStrategy == null) || noColumns,
                     "bind inputs either per column with input(...) or with inputs(...), not both and not neither");
             require(columnTypes.isEmpty() || inputStrategy != null,
                     "columnType(...) and listColumnType(...) only apply with inputs(...); per-column bindings carry their type");
-            if (tableTypes == null) {
+            if (types == null) {
                 return;
             }
             if (inputStrategy != null) {
                 for (var column : listColumns) {
-                    require(!tableHoldsSingles(column), "input '%s' holds single values in the table; listColumnType(...) cannot make it a list"
-                            .formatted(column));
+                    require(!tableHoldsSingles(column, types),
+                            "input '%s' holds single values in the table; listColumnType(...) cannot make it a list".formatted(column));
                 }
                 return;
             }
-            checkBindingsMatchTable();
+            checkBindingsMatchTable(types);
         }
 
         /**
          * Checks that each of the table's columns, but those its input expressions compute, has a binding of its type,
          * and that each input the table holds is bound as a list or as single values, as the table holds it.
          */
-        private void checkBindingsMatchTable() {
-            for (var tableColumn : tableTypes.entrySet()) {
+        private void checkBindingsMatchTable(Map<String, ColumnType> types) {
+            for (var tableColumn : types.entrySet()) {
                 var column = tableColumn.getKey();
                 var type = tableColumn.getValue();
                 var binding = bindings.get(column);
                 if (binding == null && TableExpressions.isExpression(column)) {
                     continue; // computed from the inputs its expression reads
                 }
-                require(binding != null, "column '%s' of the table has no input binding".formatted(column));
+                if (binding == null) {
+                    throw new IllegalStateException("column '%s' of the table has no input binding".formatted(column));
+                }
                 require(binding.type() == type, "column '%s' is a %s column in the table but is bound as %s"
                         .formatted(column, type, binding.type()));
             }
             bindings.forEach((input, binding) -> {
                 // the table's columns, and the inputs its cells compare with
-                if (tableHoldsSingles(input) || tableLists.contains(input)) {
+                if (tableHoldsSingles(input, types) || tableLists.contains(input)) {
                     boolean list = tableLists.contains(input);
                     require(binding.list() == list, list
                             ? "input '%s' holds lists in the table; bind it with listInput(...)".formatted(input)
@@ -1183,10 +1201,10 @@ public final class PraeceptaEngine<I, O> {
             });
         }
 
-        private void checkHitPolicyOptions() {
-            require(aggregation == null || hitPolicy == HitPolicy.COLLECT, "aggregation is only allowed with the COLLECT hit policy");
-            if (usesOutputPriority(hitPolicy)) {
-                require(!outputPriority.isEmpty(), "%s requires outputPriority(...) lists".formatted(hitPolicy));
+        private void checkHitPolicyOptions(HitPolicy policy) {
+            require(aggregation == null || policy == HitPolicy.COLLECT, "aggregation is only allowed with the COLLECT hit policy");
+            if (usesOutputPriority(policy)) {
+                require(!outputPriority.isEmpty(), "%s requires outputPriority(...) lists".formatted(policy));
             } else {
                 require(outputPriority.isEmpty(), "outputPriority(...) only applies to PRIORITY and OUTPUT_ORDER");
             }

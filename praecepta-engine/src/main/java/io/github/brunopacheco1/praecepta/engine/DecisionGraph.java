@@ -585,7 +585,7 @@ public final class DecisionGraph {
      */
     public FeelType type(String decision) {
         index(decision);
-        return types.get(decision);
+        return Objects.requireNonNull(types.get(decision), "every decision has a type");
     }
 
     /**
@@ -627,7 +627,7 @@ public final class DecisionGraph {
             return knowledgeReport;
         }
         index(decision);
-        return tableReports.get(decision);
+        return Objects.requireNonNull(tableReports.get(decision), "every decision has a validation report");
     }
 
     // ---- evaluation -----------------------------------------------------------------------------------

@@ -192,7 +192,7 @@ final class GraphNodes {
          * made a value of the column's type as a declared input data's is ({@link GraphValues#normalise}: text, an
          * {@code Integer}, an {@code OffsetDateTime}...), or rejected.
          */
-        private static Function<Object[], Object> getter(Resolution resolution, ColumnRead column, boolean list) {
+        private static @Nullable Function<Object[], Object> getter(Resolution resolution, ColumnRead column, boolean list) {
             if (resolution == null) {
                 return values -> null; // a name none of the decision's requirements provides: it is never evaluated
             }
@@ -209,7 +209,7 @@ final class GraphNodes {
             return type instanceof FeelType.Any || type instanceof FeelType.ListOf(FeelType.Any any);
         }
 
-        private static Object asList(Object value, ColumnRead column, boolean check) {
+        private static @Nullable Object asList(Object value, ColumnRead column, boolean check) {
             if (value == null) {
                 return null;
             }
@@ -224,7 +224,7 @@ final class GraphNodes {
             return List.of(check ? checked(value, column) : value);
         }
 
-        private static Object checked(Object value, ColumnRead column) {
+        private static @Nullable Object checked(Object value, ColumnRead column) {
             return GraphValues.normalise(value, FeelType.of(column.type()), column.name());
         }
 
@@ -252,7 +252,7 @@ final class GraphNodes {
             return GraphValues.bind(value(results.getFirst()), binding, declared);
         }
 
-        private static Object value(Object result) {
+        private static @Nullable Object value(Object result) {
             return result instanceof Missing ? null : result;
         }
 
@@ -315,7 +315,7 @@ final class GraphNodes {
         }
 
         @Override
-        public Object evaluate(Function<String, Object> values, Consumer<String> errors) {
+        public @Nullable Object evaluate(Function<String, @Nullable Object> values, @Nullable Consumer<String> errors) {
             var slots = new Object[keys.length];
             for (int i = 0; i < keys.length; i++) {
                 slots[i] = values.apply(keys[i]);
@@ -438,7 +438,7 @@ final class GraphNodes {
          * as FEEL does from that value, the one name its expression reads; or else the value at a path in a
          * requirement's value.
          */
-        private static Function<Object[], Object> reader(Resolution resolution, GraphAnalysis.PropertyColumn property) {
+        private static @Nullable Function<Object[], Object> reader(Resolution resolution, GraphAnalysis.PropertyColumn property) {
             if (property == null) {
                 return GraphNodes.reader(resolution);
             }

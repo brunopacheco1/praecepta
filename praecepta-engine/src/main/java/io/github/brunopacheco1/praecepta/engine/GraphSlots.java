@@ -8,6 +8,8 @@ package io.github.brunopacheco1.praecepta.engine;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 
 /**
@@ -49,7 +51,7 @@ final class GraphSlots {
     }
 
     /** The slot of the element of that name; null if the model has none. */
-    Integer of(String name) {
+    @Nullable Integer of(String name) {
         return byName.get(name);
     }
 

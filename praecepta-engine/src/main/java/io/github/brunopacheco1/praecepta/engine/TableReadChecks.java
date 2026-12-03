@@ -7,6 +7,8 @@ package io.github.brunopacheco1.praecepta.engine;
 
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.GraphAnalysis.Resolution;
 import io.github.brunopacheco1.praecepta.engine.TableReads.ColumnRead;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
@@ -76,7 +78,7 @@ final class TableReadChecks {
      * which the table reads as FEEL does ({@link GraphAnalysis#readProperty}); else null, the path reported as a type
      * mismatch.
      */
-    private FeelType pathType(int d, ColumnRead read, Resolution resolution) {
+    private @Nullable FeelType pathType(int d, ColumnRead read, Resolution resolution) {
         var property = resolution.property() ? graph.readProperty(d, read.name(), resolution) : null;
         if (property == null) {
             graph.report(d, Kind.TYPE_MISMATCH, "decision '%s' reads '%s', but %s".formatted(name(d), read.name(), resolution.error()));
