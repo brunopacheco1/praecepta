@@ -15,6 +15,8 @@ import java.util.StringJoiner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
@@ -340,7 +342,7 @@ final class GraphSourceGenerator {
         var members = members(needed, inputDataWhere(decision));
         for (int i = 0; i < needed.size(); i++) {
             // any input data may be missing
-            components.add(TypedSources.nullable(inputType(needed.get(i)).javaType(), nullMarked) + " " + members.get(i));
+            components.add(TypedSources.nullableType(inputType(needed.get(i)).javaType(), nullMarked) + " " + members.get(i));
         }
         return fill(INPUT_RECORD, Map.of("Decision", className, INPUT, className + INPUT, "components", components.toString()));
     }
@@ -387,7 +389,7 @@ final class GraphSourceGenerator {
         slots.put("noMatch", noMatch);
         slots.put("Exceptions", EXCEPTIONS);
         // a decision's value may be FEEL's null
-        slots.put("Value", TypedSources.nullable(value.javaType(), nullMarked));
+        slots.put("Value", TypedSources.nullableType(value.javaType(), nullMarked));
         slots.put("puts", puts.toString());
         slots.put("result", value.fromValue(modelClass + ".graph().evaluate(DECISION, inputData)", 0));
         slots.put("Report", REPORT_TYPE);
@@ -410,7 +412,7 @@ final class GraphSourceGenerator {
      * @param qualified its name as other classes of the package write it
      * @param enclosing the simple names of the classes it is nested in, outermost first; null for a top-level record
      */
-    private record Name(String simple, String qualified, List<String> enclosing) {
+    private record Name(String simple, String qualified, @Nullable List<String> enclosing) {
     }
 
     /**
@@ -422,7 +424,7 @@ final class GraphSourceGenerator {
      * @param records  the source of the records its contexts need
      * @param model    the model class, whose helpers the conversions call
      */
-    private record TypeCode(String javaType, Kind kind, TypeCode element, String records, String model) {
+    private record TypeCode(String javaType, Kind kind, @Nullable TypeCode element, String records, String model) {
 
         enum Kind {
             /** The graph's value as it is: the Java type is {@code Object}. */
@@ -435,13 +437,18 @@ final class GraphSourceGenerator {
             CONTEXT
         }
 
+        /** A list's element type, which every type of kind {@link Kind#LIST} has. */
+        private TypeCode listElement() {
+            return Objects.requireNonNull(element, "a list's element type");
+        }
+
         /** The code that turns {@code value}, an {@code Object} of the graph, into the Java type. */
         String fromValue(String value, int depth) {
             return switch (kind) {
                 case AS_IS -> value;
                 case CAST -> "(" + javaType + ") " + value;
                 case PERIOD -> "%s.period(%s)".formatted(model, value);
-                case LIST -> "%s.list(%s, e%d -> %s)".formatted(model, value, depth, element.fromValue("e" + depth, depth + 1));
+                case LIST -> "%s.list(%s, e%d -> %s)".formatted(model, value, depth, listElement().fromValue("e" + depth, depth + 1));
                 case CONTEXT -> javaType + ".of(" + value + ")";
             };
         }
@@ -450,8 +457,8 @@ final class GraphSourceGenerator {
         String toValue(String value, int depth) {
             return switch (kind) {
                 case AS_IS, CAST, PERIOD -> value;
-                case LIST -> element.kind == Kind.LIST || element.kind == Kind.CONTEXT
-                        ? "%s.values(%s, e%d -> %s)".formatted(model, value, depth, element.toValue("e" + depth, depth + 1))
+                case LIST -> listElement().kind == Kind.LIST || listElement().kind == Kind.CONTEXT
+                        ? "%s.values(%s, e%d -> %s)".formatted(model, value, depth, listElement().toValue("e" + depth, depth + 1))
                         : value;
                 case CONTEXT -> value + " == null ? null : " + value + ".toMap()";
             };
@@ -511,7 +518,7 @@ final class GraphSourceGenerator {
             var nested = nested(typeNames.get(i), nestedIn);
             var code = type(component.getValue(), new Name(nested, name.qualified() + "." + nested, List.copyOf(nestedIn)), depth + 1);
             var member = members.get(i++);
-            recordComponents.add(TypedSources.nullable(code.javaType(), nullMarked) + " " + member);
+            recordComponents.add(TypedSources.nullableType(code.javaType(), nullMarked) + " " + member);
             arguments.add(code.fromValue("context.get(" + SourceGenerator.stringLiteral(component.getKey()) + ")", 0));
             puts.append('\n').append(indent).append("        context.put(").append(SourceGenerator.stringLiteral(component.getKey()))
                 .append(", ").append(code.toValue(member, 0)).append(");");
@@ -560,7 +567,7 @@ final class GraphSourceGenerator {
             case "N" -> nullMarked ? TypedSources.NULLABLE : "";
             // the bound of a list's element type, whose elements may be null
             case "Function" -> "java.util.function.Function";
-            case "Element" -> nullMarked ? " extends " + TypedSources.NULLABLE + "Object" : "";
+            case "Element" -> nullMarked ? " extends " + TypedSources.NULLABLE + OBJECT : "";
             default -> Objects.requireNonNull(slots.get(slot.group(1)), slot.group());
         }));
     }

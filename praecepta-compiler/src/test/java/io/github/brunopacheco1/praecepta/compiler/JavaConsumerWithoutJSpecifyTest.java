@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -126,6 +127,8 @@ class JavaConsumerWithoutJSpecifyTest {
         Files.writeString(source, CONSUMER);
 
         // the engine and the generated classes, both annotated, but not the JSpecify jar
+        // javac's messages are empty and its status zero (NullMarkedClasses.javac), and the class is written
         NullMarkedClasses.javac(List.of(NullMarkedClasses.engine(), generated), directory.resolve("classes"), List.of(source.toString()));
+        Assertions.assertThat(directory.resolve("classes/com/acme/app/Consumer.class")).isRegularFile();
     }
 }

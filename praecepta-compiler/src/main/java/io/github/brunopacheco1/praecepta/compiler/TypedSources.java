@@ -49,7 +49,7 @@ final class TypedSources {
      * may hold null; the type itself when {@code annotate} is false. Only for declarations: a class literal or a
      * qualified name in an expression takes no annotation.
      */
-    static String nullable(String javaType, boolean annotate) {
+    static String nullableType(String javaType, boolean annotate) {
         if (!annotate) {
             return javaType;
         }
@@ -60,7 +60,7 @@ final class TypedSources {
         }
         var arguments = new StringJoiner(", ", "<", ">");
         for (var argument : arguments(type.substring(open + 1, type.lastIndexOf('>')))) {
-            arguments.add(nullable(argument, true));
+            arguments.add(nullableType(argument, true));
         }
         return annotated(type.substring(0, open).strip()) + arguments;
     }

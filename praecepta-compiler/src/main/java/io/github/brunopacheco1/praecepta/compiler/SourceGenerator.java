@@ -16,6 +16,8 @@ import java.util.StringJoiner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable.InputColumn;
@@ -310,7 +312,7 @@ final class SourceGenerator {
         var enums = new StringBuilder();
         for (var input : inputs) {
             // any input may be missing
-            components.add(TypedSources.nullable(input.javaType(), nullMarked) + " " + input.member());
+            components.add(TypedSources.nullableType(input.javaType(), nullMarked) + " " + input.member());
             if (input.isEnum()) {
                 enums.append(valueEnum(input));
             }
@@ -327,7 +329,7 @@ final class SourceGenerator {
         }
         return fill(VALUE_ENUM, Map.of(
                 "column", javadoc(input.column().name()),
-                "Enum", input.enumName(),
+                "Enum", input.enumType(),
                 "constants", constants.toString()));
     }
 
@@ -340,9 +342,9 @@ final class SourceGenerator {
             var column = table.outputs().get(c);
             var converter = outputConverter(column);
             // an output is missing where a rule leaves it empty or it reads a missing input
-            components.add(TypedSources.nullable(converter.javaType(), nullMarked) + " " + outputMembers.get(c));
+            components.add(TypedSources.nullableType(converter.javaType(), nullMarked) + " " + outputMembers.get(c));
             var value = "values.get(" + stringLiteral(column.name()) + ")";
-            arguments.add(converter.parser() == null ? value : converter.method() + "(" + value + ")");
+            arguments.add(converter.parser() == null ? value : converter.helper() + "(" + value + ")");
         }
         return fill(OUTPUT_RECORD, Map.of(
                 "components", components.toString(),
@@ -357,11 +359,11 @@ final class SourceGenerator {
                 .map(this::outputConverter)
                 .filter(converter -> converter.parser() != null)
                 .distinct()
-                .sorted(Comparator.comparing(Converter::method))
+                .sorted(Comparator.comparing(Converter::helper))
                 .forEach(converter -> parsers.append(fill(OUTPUT_PARSER, Map.of(
-                        "Type", TypedSources.nullable(converter.javaType(), nullMarked),
-                        "method", converter.method(),
-                        "parser", converter.parser()))));
+                        "Type", TypedSources.nullableType(converter.javaType(), nullMarked),
+                        "method", converter.helper(),
+                        "parser", Objects.requireNonNull(converter.parser(), "parser")))));
         return parsers.toString();
     }
 
@@ -442,7 +444,7 @@ final class SourceGenerator {
         if (!input.isEnum()) {
             return BINDING_LINE + ".%s(%s, %s)".formatted(input.converter().binding(), column, getter);
         }
-        var enumType = inputType + "." + input.enumName();
+        var enumType = inputType + "." + input.enumType();
         return BINDING_LINE + ".enumInput(%s, %s.class, %s::value, %s)".formatted(column, enumType, enumType, getter);
     }
 
@@ -455,7 +457,7 @@ final class SourceGenerator {
 
     // ---- helpers --------------------------------------------------------------------------------
 
-    static List<String> headerLines(String text, String setting) {
+    static List<String> headerLines(@Nullable String text, String setting) {
         if (text == null || text.isBlank()) {
             return List.of();
         }
@@ -533,7 +535,7 @@ final class SourceGenerator {
      * @param zoned      for a time or date-time, whether its values (a list's elements) have a time zone
      * @param list       whether it holds lists, a {@code java.util.List} component (of strings, even with a value list)
      */
-    private record InputField(InputColumn column, String member, String enumName, List<String> enumValues, TimeZones.Kind zoned,
+    private record InputField(InputColumn column, String member, @Nullable String enumName, List<String> enumValues, TimeZones.Kind zoned,
             boolean list) {
 
         static InputField of(InputColumn column, String member, TimeZones.Kind zoned, boolean list) {
@@ -547,6 +549,11 @@ final class SourceGenerator {
 
         boolean isEnum() {
             return !enumValues.isEmpty();
+        }
+
+        /** The nested enum of a column that {@link #isEnum() is one}. */
+        String enumType() {
+            return Objects.requireNonNull(enumName, "enumName");
         }
 
         /**
@@ -569,7 +576,7 @@ final class SourceGenerator {
             if (list) {
                 return "java.util.List<" + converter().javaType() + ">";
             }
-            return isEnum() ? enumName : converter().javaType();
+            return enumName != null ? enumName : converter().javaType();
         }
     }
 
@@ -578,10 +585,15 @@ final class SourceGenerator {
      *
      * @param javaType the Java type of its record components
      * @param binding  the engine builder method that binds an input column of the type
-     * @param method   the name of the generated helper that parses an output value
+     * @param method   the name of the generated helper that parses an output value, or null for strings
      * @param parser   the expression that parses a non-null output value, or null for strings
      */
-    private record Converter(String javaType, String binding, String method, String parser) {
+    private record Converter(String javaType, String binding, @Nullable String method, @Nullable String parser) {
+
+        /** The name of the generated helper of a type whose outputs are parsed ({@link #parser} not null). */
+        String helper() {
+            return Objects.requireNonNull(method, "method");
+        }
 
         /** @param zoned for a time or date-time, whether its values have a time zone, or for a time a zone id */
         static Converter of(ColumnType type, TimeZones.Kind zoned) {
