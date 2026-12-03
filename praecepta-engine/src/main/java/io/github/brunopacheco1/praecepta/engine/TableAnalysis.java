@@ -555,8 +555,9 @@ final class TableAnalysis {
 
     /** {@code age = 18}, {@code age in [18..65)} or {@code age in {[0..18), [65..+inf)}}. */
     private String describe(Step step) {
-        if (step.listDetail() != null) {
-            return step.listDetail();
+        var listDetail = step.listDetail();
+        if (listDetail != null) {
+            return listDetail;
         }
         var col = column(step.column());
         var parts = col.describe(step.classes());
