@@ -75,7 +75,7 @@ public final class DecisionsLoader {
 
     private final String prefix;
     private final @Nullable List<String> locations;
-    private final String failOn;
+    private final @Nullable String failOn;
     private final List<TableSource> declared = new ArrayList<>();
     private final List<String> declaredProblems = new ArrayList<>();
 
@@ -138,7 +138,7 @@ public final class DecisionsLoader {
     }
 
     /** The severity {@code fail-on} names; ERROR, with a problem, if it names none. */
-    private Severity severity(List<String> problems) {
+    private @Nullable Severity severity(List<String> problems) {
         try {
             return Severity.failOn(failOn);
         } catch (IllegalArgumentException e) {

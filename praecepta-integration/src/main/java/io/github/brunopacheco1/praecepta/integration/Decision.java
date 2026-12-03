@@ -120,13 +120,14 @@ public record Decision(String name, String location, @Nullable DecisionTable tab
     public static Decision of(String location, DecisionTable table, boolean logReport) {
         PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engine;
         try {
-            if (table.aggregation() != null) {
-                table.aggregation().check(table.outputs());
+            var aggregation = table.aggregation();
+            if (aggregation != null) {
+                aggregation.check(table.outputs());
             }
             engine = PraeceptaEngine.<Map<String, @Nullable String>, Map<String, @Nullable String>>builder()
                     .table(table)
                     .inputs(PraeceptaInput::new)
-                    .output(new MapOutput(table.aggregation() == null ? null : table.outputs().getFirst()))
+                    .output(new MapOutput(aggregation == null ? null : table.outputs().getFirst()))
                     .logValidationReport(logReport)
                     .build();
         } catch (RuntimeException e) {
@@ -234,7 +235,7 @@ public record Decision(String name, String location, @Nullable DecisionTable tab
      *
      * @param aggregated the output a COLLECT aggregation aggregates, or null for none
      */
-    private record MapOutput(OutputColumn aggregated) implements OutputStrategy<Map<String, String>> {
+    private record MapOutput(@Nullable OutputColumn aggregated) implements OutputStrategy<Map<String, String>> {
 
         @Override
         public Map<String, String> transform(PraeceptaOutput output) {
@@ -261,13 +262,13 @@ public record Decision(String name, String location, @Nullable DecisionTable tab
          * compare, and then for every output after, as the result is null once two values are outside FEEL's order.
          */
         private Map<String, String> extreme(Map<String, String> a, Map<String, String> b, int sign) {
-            if (a.get(aggregated.name()) == null) {
+            if (a.get(column().name()) == null) {
                 return a; // two values before did not compare
             }
             var x = value(a);
             var y = value(b);
             if (!FeelTemporals.comparable(x, y)) {
-                return Collections.singletonMap(aggregated.name(), null);
+                return Collections.singletonMap(column().name(), null);
             }
             return Integer.signum(FeelTemporals.compare(x, y)) == -sign ? b : a;
         }
@@ -279,11 +280,16 @@ public record Decision(String name, String location, @Nullable DecisionTable tab
 
         /** The aggregated output's value, of the output's type; the engine never aggregates a missing one. */
         private Object value(Map<String, String> output) {
-            return FeelLiterals.value(output.get(aggregated.name()), aggregated.type());
+            return FeelLiterals.value(output.get(column().name()), column().type());
+        }
+
+        /** The output aggregated: sum, min, max and count are called only under an aggregation, which has one. */
+        private OutputColumn column() {
+            return Objects.requireNonNull(aggregated, "aggregated");
         }
 
         private Map<String, String> single(String value) {
-            return Map.of(aggregated.name(), value);
+            return Map.of(column().name(), value);
         }
     }
 }
