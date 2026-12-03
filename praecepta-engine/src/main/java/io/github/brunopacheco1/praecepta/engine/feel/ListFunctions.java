@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
@@ -155,7 +156,9 @@ final class ListFunctions {
         if (numbers.size() % 2 == 1) {
             return numbers.get(middle);
         }
-        return defined(FeelNumbers.divide(defined(FeelNumbers.add((BigDecimal) numbers.get(middle - 1), (BigDecimal) numbers.get(middle))),
+        var lower = (BigDecimal) Objects.requireNonNull(numbers.get(middle - 1), "numbers() holds numbers only");
+        var upper = (BigDecimal) Objects.requireNonNull(numbers.get(middle), "numbers() holds numbers only");
+        return defined(FeelNumbers.divide(defined(FeelNumbers.add(lower, upper)),
                 BigDecimal.valueOf(2)));
     }
 
@@ -415,7 +418,7 @@ final class ListFunctions {
     /** Whether one value comes before another. */
     @FunctionalInterface
     private interface Precedes {
-        boolean test(Object x, Object y);
+        boolean test(@Nullable Object x, @Nullable Object y);
     }
 
     /**

@@ -164,7 +164,8 @@ final class GraphNodes {
                 if (resolution == null) {
                     builder.expressionInput(name, FeelType.ANY, values -> null); // no requirement provides it: reported
                 } else {
-                    builder.expressionInput(name, resolution.type() == null ? FeelType.ANY : resolution.type(), reader(resolution));
+                    var type = resolution.type();
+                    builder.expressionInput(name, type == null ? FeelType.ANY : type, reader(resolution));
                 }
             }
         }

@@ -93,7 +93,8 @@ public final class TableCompiler {
             return GraphCompiler.compile(definition, source, model, options);
         }
         var table = load(definition, source, options);
-        var className = JavaNames.type(definition.name() != null ? definition.name() : table.name());
+        var name = definition.name();
+        var className = JavaNames.type(name != null ? name : table.name());
         var report = validate(table, options.failOn());
         var dmn = DmnWriter.write(table);
         var sources = new SourceGenerator(options, className, table, fileName(source)).generate();
@@ -195,10 +196,11 @@ public final class TableCompiler {
     }
 
     private static String requiredName(ColumnDefinition column, String where, CompilerOptions options) {
-        if (column.name() == null || column.name().isBlank()) {
+        var name = column.name();
+        if (name == null || name.isBlank()) {
             throw new IllegalArgumentException(where + ": every column needs a %s".formatted(options.setting("name")));
         }
-        return column.name();
+        return name;
     }
 
     // ---- validation ---------------------------------------------------------------------------

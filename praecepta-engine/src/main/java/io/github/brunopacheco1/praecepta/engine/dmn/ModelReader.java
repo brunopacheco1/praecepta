@@ -259,7 +259,7 @@ final class ModelReader {
             }
             if (requiredDecision != null) {
                 requiredDecisions.add(required(requiredDecision, elements, where));
-            } else {
+            } else if (requiredInput != null) {
                 requiredInputs.add(required(requiredInput, elements, where));
             }
         }

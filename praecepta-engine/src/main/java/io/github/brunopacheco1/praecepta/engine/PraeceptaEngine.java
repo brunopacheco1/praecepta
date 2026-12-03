@@ -1153,24 +1153,24 @@ public final class PraeceptaEngine<I, O> {
         private void checkInputBindings() {
             // a table without input columns, or only with computed ones, which a graph gives what its expressions read,
             // needs no binding
-            var types = tableTypes;
-            boolean noColumns = types != null && types.keySet().stream().allMatch(TableExpressions::isExpression)
+            var tableColumns = tableTypes;
+            boolean noColumns = tableColumns != null && tableColumns.keySet().stream().allMatch(TableExpressions::isExpression)
                     && inputStrategy == null;
             require(bindings.isEmpty() != (inputStrategy == null) || noColumns,
                     "bind inputs either per column with input(...) or with inputs(...), not both and not neither");
             require(columnTypes.isEmpty() || inputStrategy != null,
                     "columnType(...) and listColumnType(...) only apply with inputs(...); per-column bindings carry their type");
-            if (types == null) {
+            if (tableColumns == null) {
                 return;
             }
             if (inputStrategy != null) {
                 for (var column : listColumns) {
-                    require(!tableHoldsSingles(column, types),
+                    require(!tableHoldsSingles(column, tableColumns),
                             "input '%s' holds single values in the table; listColumnType(...) cannot make it a list".formatted(column));
                 }
                 return;
             }
-            checkBindingsMatchTable(types);
+            checkBindingsMatchTable(tableColumns);
         }
 
         /**

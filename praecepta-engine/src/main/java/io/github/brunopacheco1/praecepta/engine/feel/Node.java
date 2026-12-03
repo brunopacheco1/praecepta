@@ -897,10 +897,10 @@ sealed interface Node {
                     list.forEach(element -> values.add(element instanceof Map<?, ?> context ? context.get(name) : null));
                     yield Collections.unmodifiableList(values);
                 }
-                default -> {
-                    var property = FeelValues.property(value, name);
+                case Object other -> {
+                    var property = FeelValues.property(other, name);
                     yield property == FeelValues.NO_PROPERTY
-                            ? env.error(() -> "a %s has no property '%s'".formatted(FeelValues.typeName(value), name)) : property;
+                            ? env.error(() -> "a %s has no property '%s'".formatted(FeelValues.typeName(other), name)) : property;
                 }
             };
         }

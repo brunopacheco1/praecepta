@@ -350,7 +350,7 @@ public final class GraphModel {
             case Map<?, ?> context -> context.entrySet().stream()
                     .map(component -> component.getKey() + ": " + FeelLiterals.literal(component.getValue()))
                     .collect(Collectors.joining(", ", "{", "}"));
-            default -> FeelLiterals.text(value);
+            case Object other -> FeelLiterals.text(other);
         };
     }
 }

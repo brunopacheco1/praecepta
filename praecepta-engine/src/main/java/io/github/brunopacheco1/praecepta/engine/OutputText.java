@@ -63,7 +63,7 @@ final class OutputText {
      *
      * @return false if the text reached {@link #MAX_TEXT_LENGTH} characters before the value was written out
      */
-    private static boolean appendLiteral(StringBuilder text, Object value, int depth) {
+    private static boolean appendLiteral(StringBuilder text, @Nullable Object value, int depth) {
         if (text.length() >= MAX_TEXT_LENGTH) {
             return false;
         }

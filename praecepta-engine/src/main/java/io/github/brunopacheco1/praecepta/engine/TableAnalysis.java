@@ -72,7 +72,7 @@ final class TableAnalysis {
     /** The columns in the order the searches fix them, as positions in the index: those of single values, then those of lists. */
     private final int[] order;
     /** Per column of the index, its analysis if it holds lists; else null. */
-    private final ListAnalysis[] lists;
+    private final @Nullable ListAnalysis[] lists;
     /** Whether a gap search met a list column with more outcomes than it searches: no gap is then reported. */
     private boolean undecidedGaps;
 
@@ -102,7 +102,7 @@ final class TableAnalysis {
     }
 
     /** The analysis of the column at {@code position} if it holds lists; else null. */
-    private ListAnalysis lists(int position) {
+    private @Nullable ListAnalysis lists(int position) {
         return lists[order[position]];
     }
 
@@ -282,8 +282,9 @@ final class TableAnalysis {
          * {@code decidable}, if those sets are too many to search.
          */
         private List<long[]> masksAcceptedIn(int c, long[] candidates) {
-            if (lists(c) != null) {
-                var outcomes = lists(c).outcomes(candidates, bit, true);
+            var listColumn = lists(c);
+            if (listColumn != null) {
+                var outcomes = listColumn.outcomes(candidates, bit, true);
                 decidable = outcomes.isPresent();
                 return outcomes.orElse(List.of()).stream().map(ListAnalysis.Outcome::matches).toList();
             }
@@ -445,8 +446,9 @@ final class TableAnalysis {
         if (gaps.size() >= MAX_GAPS || column == index.columnCount() || undecidedGaps) {
             return;
         }
-        if (column == index.columnCount() - 1 && lists(column) != null) {
-            lastListGap(column, candidates, path, gaps);
+        var lastColumnLists = column == index.columnCount() - 1 ? lists(column) : null;
+        if (lastColumnLists != null) {
+            lastListGap(column, lastColumnLists, candidates, path, gaps);
             return;
         }
         var branches = branches(column, candidates);
@@ -485,29 +487,29 @@ final class TableAnalysis {
      * The last column the search fixes, which holds lists: a gap if some list of values escapes the candidates,
      * described as every such list.
      */
-    private void lastListGap(int column, long[] candidates, List<Step> path, List<Issue> gaps) {
-        var region = lists(column).escape(candidates, -1, false);
+    private void lastListGap(int column, ListAnalysis analysis, long[] candidates, List<Step> path, List<Issue> gaps) {
+        var region = analysis.escape(candidates, -1, false);
         if (region != null) {
-            gaps.add(gapIssue(withStep(path, listStep(column, region))));
+            gaps.add(gapIssue(withStep(path, listStep(column, analysis, region))));
         }
     }
 
     /** The lists of a region as a step of a gap's path; null if they are every list (the column is then left out). */
-    private @Nullable Step listStep(int column, ListAnalysis.Region region) {
-        var detail = lists(column).describe(region);
+    private @Nullable Step listStep(int column, ListAnalysis analysis, ListAnalysis.Region region) {
+        var detail = analysis.describe(region);
         if (detail == null) {
             return null;
         }
         // the missing list's example is a missing value
-        return new Step(column, List.of(), detail, region.missing() ? null : lists(column).example(region));
+        return new Step(column, List.of(), detail, region.missing() ? null : analysis.example(region));
     }
 
     /**
      * A column that holds lists, before the last: one branch per minimal set of candidates its lists of values
      * leave ({@link ListAnalysis#outcomes}), with the lists that leave no more than that set.
      */
-    private Collection<Branch> listBranches(int column, long[] candidates) {
-        var outcomes = lists(column).outcomes(candidates, -1, false);
+    private Collection<Branch> listBranches(int column, ListAnalysis analysis, long[] candidates) {
+        var outcomes = analysis.outcomes(candidates, -1, false);
         if (outcomes.isEmpty()) {
             undecidedGaps = true;
             return List.of();
@@ -518,8 +520,8 @@ final class TableAnalysis {
             var left = candidates.clone();
             BitsetIndex.andNot(left, outcome.matches()); // the candidates these lists match none of
             branch.lists = true;
-            var escaping = Objects.requireNonNull(lists(column).escape(left, -1, false), "an outcome's lists escape the other candidates");
-            branch.listStep = listStep(column, escaping);
+            var escaping = Objects.requireNonNull(analysis.escape(left, -1, false), "an outcome's lists escape the other candidates");
+            branch.listStep = listStep(column, analysis, escaping);
             branches.add(branch);
         }
         return branches;
@@ -527,8 +529,9 @@ final class TableAnalysis {
 
     /** The column's valid, non-missing classes, grouped by the candidates each leaves, in class order. */
     private Collection<Branch> branches(int column, long[] candidates) {
-        if (lists(column) != null) {
-            return listBranches(column, candidates);
+        var analysis = lists(column);
+        if (analysis != null) {
+            return listBranches(column, analysis, candidates);
         }
         var col = column(column);
         var byCandidates = new LinkedHashMap<List<Long>, Branch>();

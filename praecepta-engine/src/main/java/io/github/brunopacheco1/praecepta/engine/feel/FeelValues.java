@@ -469,7 +469,7 @@ final class FeelValues {
             case FeelFunction function -> "a function";
             case FeelRange range -> range.toString();
             case Boolean bool -> FeelLiterals.text(bool.toString());
-            default -> simpleType(value) != null ? FeelLiterals.text(value) : value.toString();
+            case Object other -> simpleType(other) != null ? FeelLiterals.text(other) : other.toString();
         };
     }
 

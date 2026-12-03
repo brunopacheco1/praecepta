@@ -162,8 +162,9 @@ final class GraphCompiler {
     /** The model's graph, failing at the options' severity; a model the graph rejects is a compile error. */
     private static DecisionGraph graph(DecisionModel model, CompilerOptions options) {
         var builder = DecisionGraph.builder().model(model).logValidationReport(false);
-        if (options.failOn() != null) {
-            builder.failOn(options.failOn());
+        var failOn = options.failOn();
+        if (failOn != null) {
+            builder.failOn(failOn);
         }
         try {
             return builder.build();
@@ -187,10 +188,11 @@ final class GraphCompiler {
      */
     private static Naming naming(TableDefinition definition, DecisionModel model, DecisionGraph graph) {
         var decisionClasses = new LinkedHashMap<String, String>();
-        if (definition.decision() != null) {
-            var decision = definition.decision();
+        var decision = definition.decision();
+        var name = definition.name();
+        if (decision != null) {
             requireEvaluable(graph, decision);
-            var className = JavaNames.type(definition.name() != null ? definition.name() : decision);
+            var className = JavaNames.type(name != null ? name : decision);
             decisionClasses.put(decision, className);
             return new Naming(className + "Model", decisionClasses);
         }
@@ -203,7 +205,7 @@ final class GraphCompiler {
         for (int i = 0; i < evaluable.size(); i++) {
             decisionClasses.put(evaluable.get(i), names.get(i));
         }
-        return new Naming(JavaNames.type(definition.name() != null ? definition.name() : model.name()) + "Model", decisionClasses);
+        return new Naming(JavaNames.type(name != null ? name : model.name()) + "Model", decisionClasses);
     }
 
     /**

@@ -135,10 +135,11 @@ final class ExpressionWriter {
         xml.append(indent).append("<invocation").append(type).append(">\n").append(inner).append("<literalExpression><text>")
            .append(escapeText(invocation.function())).append("</text></literalExpression>\n");
         for (var binding : invocation.bindings()) {
+            var value = binding.value();
             xml.append(inner).append("<binding>\n").append(inner).append("  <parameter").append(attribute("name", binding.parameter()))
-               .append(binding.value() == null ? "" : types.attributeOf(binding.value().type())).append("/>\n");
-            if (binding.value() != null) {
-                boxed(xml, binding.value(), "", inner + "  ", types);
+               .append(value == null ? "" : types.attributeOf(value.type())).append("/>\n");
+            if (value != null) {
+                boxed(xml, value, "", inner + "  ", types);
             }
             xml.append(inner).append("</binding>\n");
         }

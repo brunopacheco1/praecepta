@@ -129,10 +129,11 @@ final class BoxedComposer {
             keys.add(entry.name());
             values.add(node(entry.value(), List.copyOf(inner), false, where + " in context entry '" + entry.name() + "'"));
         }
-        if (context.result() == null) {
+        var result = context.result();
+        if (result == null) {
             return new Node.ContextLiteral(keys, values);
         }
-        return new Node.ContextResult(keys, values, node(context.result(), List.copyOf(inner), false, where + " in the context's result"));
+        return new Node.ContextResult(keys, values, node(result, List.copyOf(inner), false, where + " in the context's result"));
     }
 
     /** An invocation by named parameters; a binding without a value gives its parameter null. */
@@ -142,8 +143,9 @@ final class BoxedComposer {
         var arguments = new ArrayList<Node>();
         for (var binding : invocation.bindings()) {
             names.add(binding.parameter());
-            arguments.add(binding.value() == null ? new Node.Constant(null)
-                    : node(binding.value(), locals, false, where + " in the binding of '" + binding.parameter() + "'"));
+            var value = binding.value();
+            arguments.add(value == null ? new Node.Constant(null)
+                    : node(value, locals, false, where + " in the binding of '" + binding.parameter() + "'"));
         }
         return new Node.Invocation(callee, arguments, names);
     }

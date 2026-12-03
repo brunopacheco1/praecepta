@@ -235,8 +235,9 @@ final class TimeZones {
     private static Set<Kind> outputKinds(Context context, DecisionTable.OutputColumn output, Map<String, Kind> inputKinds) {
         var table = context.table();
         var kinds = EnumSet.noneOf(Kind.class);
-        if (output.defaultValue() != null) {
-            kinds.add(kind(parse(output.defaultValue(), output.type(), table, output.name())));
+        var defaultValue = output.defaultValue();
+        if (defaultValue != null) {
+            kinds.add(kind(parse(defaultValue, output.type(), table, output.name())));
         }
         for (var rule : table.rules()) {
             var input = rule.output().references().get(output.name());

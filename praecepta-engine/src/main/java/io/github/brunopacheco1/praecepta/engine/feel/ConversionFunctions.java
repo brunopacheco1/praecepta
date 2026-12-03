@@ -238,7 +238,7 @@ final class ConversionFunctions {
      * 10.3.4.2): of the same type, and equal as values of it, so that a time at an offset is not the same as one in a
      * zone, nor as one at another offset, though they are equal, and a date is not the date and time of its midnight.
      */
-    private static Object same(Object value1, Object value2, Env env) {
+    private static Object same(@Nullable Object value1, @Nullable Object value2, Env env) {
         if (value1 == null || value2 == null) {
             return value1 == null && value2 == null;
         }

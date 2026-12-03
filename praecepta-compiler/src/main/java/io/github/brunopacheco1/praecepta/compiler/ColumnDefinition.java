@@ -28,7 +28,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
  *                      input record gets a {@code java.util.List} component, and {@code allowedValues} apply
  *                      to the elements
  */
-public record ColumnDefinition(String name, ColumnType type, @Nullable String allowedValues, List<String> priority, boolean list) {
+public record ColumnDefinition(@Nullable String name, ColumnType type, @Nullable String allowedValues, List<String> priority, boolean list) {
 
     /** A null type is STRING, and a null priority list empty. */
     public ColumnDefinition {
@@ -37,7 +37,7 @@ public record ColumnDefinition(String name, ColumnType type, @Nullable String al
     }
 
     /** A column of single values. */
-    public ColumnDefinition(String name, ColumnType type, @Nullable String allowedValues, List<String> priority) {
+    public ColumnDefinition(@Nullable String name, ColumnType type, @Nullable String allowedValues, List<String> priority) {
         this(name, type, allowedValues, priority, false);
     }
 

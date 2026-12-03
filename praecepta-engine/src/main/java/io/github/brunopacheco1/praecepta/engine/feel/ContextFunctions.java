@@ -103,7 +103,7 @@ final class ContextFunctions {
     }
 
     /** A context with a value put at a path of keys: each key but the last names a context, or none, in the one before. */
-    private static Map<String, Object> put(Map<?, ?> context, List<?> keys, Object value, Env env) {
+    private static Map<String, Object> put(Map<?, ?> context, List<?> keys, @Nullable Object value, Env env) {
         steps(env, context.size());
         var copy = new LinkedHashMap<String, Object>();
         context.forEach((key, entry) -> copy.put(String.valueOf(key), entry));

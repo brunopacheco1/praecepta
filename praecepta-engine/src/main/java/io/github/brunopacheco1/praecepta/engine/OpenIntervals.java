@@ -122,7 +122,7 @@ final class OpenIntervals {
         }
 
         /** The boundary a {@link #point} span is. */
-        Comparable<?> boundary() {
+        Object boundary() {
             return Objects.requireNonNull(low, "a point has its boundary as its low end");
         }
     }
@@ -177,19 +177,21 @@ final class OpenIntervals {
 
         /** The first nanosecond of a span: its value, or the one after its lower bound; null if unbounded. */
         private static @Nullable BigInteger lowest(Span span) {
-            if (span.low() == null) {
+            var boundary = span.low();
+            if (boundary == null) {
                 return null;
             }
-            var low = nanos(span.low());
+            var low = nanos(boundary);
             return span.point() ? low : low.add(BigInteger.ONE);
         }
 
         /** The last nanosecond of a span: its value, or the one before its upper bound; null if unbounded. */
         private static @Nullable BigInteger highest(Span span) {
-            if (span.high() == null) {
+            var boundary = span.high();
+            if (boundary == null) {
                 return null;
             }
-            var high = nanos(span.high());
+            var high = nanos(boundary);
             return span.point() ? high : high.subtract(BigInteger.ONE);
         }
 

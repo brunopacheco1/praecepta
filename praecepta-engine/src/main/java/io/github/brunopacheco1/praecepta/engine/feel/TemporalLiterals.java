@@ -17,6 +17,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
@@ -493,7 +494,8 @@ final class TemporalLiterals {
     }
 
     /** A whole number, as an int. */
-    private static int whole(Object number) {
-        return ((BigDecimal) number).intValueExact();
+    /** A number argument as an int, of an argument already checked to be a number. */
+    private static int whole(@Nullable Object number) {
+        return ((BigDecimal) Objects.requireNonNull(number, "a number argument")).intValueExact();
     }
 }

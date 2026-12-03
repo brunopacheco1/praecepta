@@ -286,7 +286,7 @@ final class ListColumn {
      * An element, null if missing (null or blank text), else of a Java type the column takes: what a getter
      * of a single value of its type returns, or text, which the element index parses.
      */
-    private @Nullable Object element(Object value, Object list) {
+    private @Nullable Object element(@Nullable Object value, Object list) {
         if (value == null || value instanceof String text && text.isBlank()) {
             return null;
         }

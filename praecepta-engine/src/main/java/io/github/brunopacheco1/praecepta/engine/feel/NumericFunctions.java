@@ -15,7 +15,6 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 
@@ -56,13 +55,22 @@ final class NumericFunctions {
         add.accept(BuiltInFunction.of("abs", FeelType.ANY, fixed(1), (arguments, env) -> abs(arguments.getFirst()), N));
         add.accept(BuiltInFunction.of("modulo", NUMBER, fixed(2), NumericFunctions::modulo, "dividend", "divisor"));
         add.accept(BuiltInFunction.of("sqrt", NUMBER, fixed(1),
-                (arguments, env) -> defined(FeelNumbers::sqrt, number(arguments.getFirst(), NUMBER_PARAMETER), "a number of 0 or more"),
+                (arguments, env) -> {
+                    var number = number(arguments.getFirst(), NUMBER_PARAMETER);
+                    return defined(FeelNumbers.sqrt(number), number, "a number of 0 or more");
+                },
                 NUMBER_PARAMETER));
         add.accept(BuiltInFunction.of("log", NUMBER, fixed(1),
-                (arguments, env) -> defined(FeelNumbers::log, number(arguments.getFirst(), NUMBER_PARAMETER), "a number above 0"),
+                (arguments, env) -> {
+                    var number = number(arguments.getFirst(), NUMBER_PARAMETER);
+                    return defined(FeelNumbers.log(number), number, "a number above 0");
+                },
                 NUMBER_PARAMETER));
         add.accept(BuiltInFunction.of("exp", NUMBER, fixed(1),
-                (arguments, env) -> defined(FeelNumbers::exp, number(arguments.getFirst(), NUMBER_PARAMETER), "a number e can be raised to"),
+                (arguments, env) -> {
+                    var number = number(arguments.getFirst(), NUMBER_PARAMETER);
+                    return defined(FeelNumbers.exp(number), number, "a number e can be raised to");
+                },
                 NUMBER_PARAMETER));
         add.accept(BuiltInFunction.of("odd", BOOLEAN, fixed(1),
                 (arguments, env) -> whole(arguments.getFirst()).remainder(TWO).signum() != 0, NUMBER_PARAMETER));
@@ -123,8 +131,8 @@ final class NumericFunctions {
         return number;
     }
 
-    private static BigDecimal defined(Function<BigDecimal, @Nullable BigDecimal> function, BigDecimal argument, String what) {
-        var value = function.apply(argument);
+    /** A function's value of a number argument, which must be defined ({@code what} the argument must be). */
+    private static BigDecimal defined(@Nullable BigDecimal value, BigDecimal argument, String what) {
         if (value == null) {
             throw Arguments.invalid(what, argument, NUMBER_PARAMETER);
         }

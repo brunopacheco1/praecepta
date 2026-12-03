@@ -208,7 +208,7 @@ record TableColumns(Map<String, ColumnType> types, Set<String> lists, TableExpre
      * Whether a cell matches any value. The column has no type to parse the cell with, and a cell that is
      * not even valid as text (a comparison, an interval) still tests the column, so it is no wildcard.
      */
-    private static boolean isWildcard(String cell) {
+    private static boolean isWildcard(@Nullable String cell) {
         try {
             return CellParser.parse(cell, ColumnType.STRING) instanceof UnaryTests.Any;
         } catch (CellSyntaxException e) {
