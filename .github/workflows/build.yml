@@ -49,6 +49,14 @@ jobs:
         # out of date, so a pull request that changes what passes regenerates them (tck.strict).
         # retry_downloads.py runs the build once more if it failed on a download only.
         run: python3 .github/scripts/retry_downloads.py mvn -B verify -Dtck.strict=${{ env.PRIMARY }}
+      - name: Check where null flows (NullAway)
+        if: ${{ env.PRIMARY == 'true' }}
+        # the null-marked packages (JSpecify, #104) must say where null flows: NullAway, in Error Prone, fails
+        # the compilation on a value that may be null where the code says it may not (the nullaway profile)
+        run: >
+          python3 .github/scripts/retry_downloads.py
+          mvn -B -P nullaway -pl praecepta-engine,praecepta-loader,praecepta-compiler,praecepta-integration -am
+          compile -Dcheckstyle.skip -Dlicense.skip
       - name: Show the API changes
         if: ${{ env.PRIMARY == 'true' }}
         # each published module's API against the baseline release (#159): report only until 1.0; an
