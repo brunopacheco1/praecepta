@@ -118,16 +118,16 @@ final class FeelValues {
      * {@code range<T>} when its endpoints are of T; a function of {@code function<T...>->R} when it takes as many
      * parameters, each of a type the corresponding T conforms to, and its value's type conforms to R.
      */
-    static boolean isInstance(Object value, FeelType type) {
+    static boolean isInstance(@Nullable Object value, FeelType type) {
         return isInstance(value, type, 0, new Work());
     }
 
     /** Whether a value is an instance of a type, as {@link #isInstance(Object, FeelType)}, spending a budget. */
-    static boolean isInstance(Object value, FeelType type, Budget budget) {
+    static boolean isInstance(@Nullable Object value, FeelType type, Budget budget) {
         return isInstance(value, type, 0, budget);
     }
 
-    private static boolean isInstance(Object value, FeelType type, int depth, Budget work) {
+    private static boolean isInstance(@Nullable Object value, FeelType type, int depth, Budget work) {
         if (value == null) {
             return type instanceof FeelType.Null;
         }
@@ -163,16 +163,16 @@ final class FeelValues {
      * have the same parameters and body and were defined in the same scope, Table 53). Lists and contexts are equal
      * when every element or entry is; false if one is not; null if none is not but one is null.
      */
-    static Object equality(Object a, Object b) {
+    static @Nullable Object equality(@Nullable Object a, @Nullable Object b) {
         return equality(a, b, 0, new Work());
     }
 
     /** {@code a = b}, as {@link #equality(Object, Object)}, spending a budget. */
-    static Object equality(Object a, Object b, Budget budget) {
+    static @Nullable Object equality(@Nullable Object a, @Nullable Object b, Budget budget) {
         return equality(a, b, 0, budget);
     }
 
-    private static Object equality(Object a, Object b, int depth, Budget work) {
+    private static @Nullable Object equality(@Nullable Object a, @Nullable Object b, int depth, Budget work) {
         if (a == null || b == null) {
             return a == null && b == null;
         }
@@ -188,7 +188,7 @@ final class FeelValues {
         };
     }
 
-    private static Object simpleEqual(Object a, Object b) {
+    private static @Nullable Object simpleEqual(Object a, Object b) {
         var typeA = simpleType(a);
         var typeB = simpleType(b);
         if (typeA == null || typeA != typeB) {
@@ -196,7 +196,7 @@ final class FeelValues {
         }
         return switch (typeA) {
             case STRING, BOOLEAN, DATE, YEAR_MONTH_DURATION, DAY_TIME_DURATION -> a.equals(b);
-            case NUMBER -> FeelNumbers.decimal((Number) a).compareTo(FeelNumbers.decimal((Number) b)) == 0;
+            case NUMBER -> number(a).compareTo(number(b)) == 0;
             default -> FeelTemporals.comparable(a, b) ? FeelTemporals.compareToTheMillisecond(a, b) == 0 : null;
         };
     }
@@ -205,7 +205,7 @@ final class FeelValues {
         return value instanceof Duration duration && duration.isZero() || value instanceof YearsAndMonths(var months) && months == 0;
     }
 
-    private static Object listsEqual(List<?> x, List<?> y, int depth, Budget work) {
+    private static @Nullable Object listsEqual(List<?> x, List<?> y, int depth, Budget work) {
         if (x.size() != y.size()) {
             return false;
         }
@@ -223,7 +223,7 @@ final class FeelValues {
         return unknown ? null : Boolean.TRUE;
     }
 
-    private static Object contextsEqual(Map<?, ?> x, Map<?, ?> y, int depth, Budget work) {
+    private static @Nullable Object contextsEqual(Map<?, ?> x, Map<?, ?> y, int depth, Budget work) {
         if (!x.keySet().equals(y.keySet())) {
             return false;
         }
@@ -241,7 +241,7 @@ final class FeelValues {
         return unknown ? null : Boolean.TRUE;
     }
 
-    private static Object rangesEqual(FeelRange x, FeelRange y, int depth, Budget work) {
+    private static @Nullable Object rangesEqual(FeelRange x, FeelRange y, int depth, Budget work) {
         if (x.startIncluded() != y.startIncluded() || x.endIncluded() != y.endIncluded()
                 || !Objects.equals(x.comparison(), y.comparison())) {
             return false;
@@ -266,15 +266,23 @@ final class FeelValues {
      * @return a negative number, zero or a positive number as {@code a} is before, at or after {@code b}; null if they
      *         are not ordered
      */
-    static Integer compare(Object a, Object b) {
+    static @Nullable Integer compare(@Nullable Object a, @Nullable Object b) {
+        if (a == null || b == null) {
+            return null;
+        }
         var type = simpleType(a);
         if (type == null || type == ColumnType.BOOLEAN || type != simpleType(b) || !FeelTemporals.comparable(a, b)) {
             return null;
         }
         if (type == ColumnType.NUMBER) {
-            return FeelNumbers.decimal((Number) a).compareTo(FeelNumbers.decimal((Number) b));
+            return number(a).compareTo(number(b));
         }
         return FeelTemporals.compareToTheMillisecond(a, b);
+    }
+
+    /** The decimal of a value whose simple type is a number, which {@link #simpleType} has found it to have. */
+    private static BigDecimal number(Object value) {
+        return Objects.requireNonNull(FeelNumbers.decimal((Number) value), "a number has a decimal");
     }
 
     /**
@@ -282,19 +290,19 @@ final class FeelValues {
      * and below its end, or at it if the end is included; for {@code = e} and {@code != e}, whether it equals {@code e}
      * or not. Null where a comparison is: an endpoint or the value null, or of another type.
      */
-    static Object inRange(Object value, FeelRange range) {
+    static @Nullable Object inRange(@Nullable Object value, FeelRange range) {
         if (range.comparison() == FeelRange.Comparison.EQUAL) {
             return equality(value, range.start());
         }
         if (range.comparison() == FeelRange.Comparison.NOT_EQUAL) {
             return not(equality(value, range.start()));
         }
-        Object above = Boolean.TRUE;
+        @Nullable Object above = Boolean.TRUE;
         if (range.comparison() == null || range.start() != null) {
             var order = compare(value, range.start());
             above = order == null ? null : order > 0 || order == 0 && range.startIncluded();
         }
-        Object below = Boolean.TRUE;
+        @Nullable Object below = Boolean.TRUE;
         if (range.comparison() == null || range.end() != null) {
             var order = compare(value, range.end());
             below = order == null ? null : order < 0 || order == 0 && range.endIncluded();
@@ -305,7 +313,7 @@ final class FeelValues {
     // ---- three-valued logic -----------------------------------------------------------------------
 
     /** {@code a and b} (DMN 1.5, Table 50): false if either is false, true if both are true, else null. */
-    static Object and(Object a, Object b) {
+    static @Nullable Object and(@Nullable Object a, @Nullable Object b) {
         if (a instanceof Boolean left && b instanceof Boolean right) {
             return left && right;
         }
@@ -313,7 +321,7 @@ final class FeelValues {
     }
 
     /** {@code a or b} (DMN 1.5, Table 50): true if either is true, false if both are false, else null. */
-    static Object or(Object a, Object b) {
+    static @Nullable Object or(@Nullable Object a, @Nullable Object b) {
         if (a instanceof Boolean left && b instanceof Boolean right) {
             return left || right;
         }
@@ -321,7 +329,7 @@ final class FeelValues {
     }
 
     /** The negation of a test's value: true for false, false for true, null otherwise. */
-    static Object not(Object value) {
+    static @Nullable Object not(@Nullable Object value) {
         return value instanceof Boolean bool ? !bool : null;
     }
 
@@ -337,7 +345,7 @@ final class FeelValues {
      *
      * @return the property's value, or {@link #NO_PROPERTY} if the value has no such property
      */
-    static Object property(Object value, String name) {
+    static @Nullable Object property(Object value, String name) {
         return switch (value) {
             case LocalDate date -> dateProperty(date, name);
             case LocalDateTime dateTime -> dateTimeProperty(dateTime, null, name);
@@ -377,7 +385,7 @@ final class FeelValues {
     }
 
     /** The type of a property of a value of a simple type or a range, as {@link #property} gives it; null if it has none. */
-    static FeelType propertyType(FeelType type, String name) {
+    static @Nullable FeelType propertyType(FeelType type, String name) {
         return switch (type) {
             case FeelType.Simple(var simple) when PROPERTIES.getOrDefault(simple, Set.of()).contains(name) -> switch (name) {
                 case TIME_OFFSET -> FeelType.of(ColumnType.DAY_TIME_DURATION);
@@ -403,7 +411,7 @@ final class FeelValues {
         };
     }
 
-    private static Object dateTimeProperty(LocalDateTime local, ZonedDateTime zoned, String name) {
+    private static @Nullable Object dateTimeProperty(LocalDateTime local, @Nullable ZonedDateTime zoned, String name) {
         var date = dateProperty(local.toLocalDate(), name);
         if (date != NO_PROPERTY) {
             return date;
@@ -412,7 +420,7 @@ final class FeelValues {
         return timeProperty(local.toLocalTime(), zoned == null ? null : zoned.getOffset(), zone, name);
     }
 
-    private static Object timeProperty(LocalTime time, ZoneOffset offset, String zone, String name) {
+    private static @Nullable Object timeProperty(LocalTime time, @Nullable ZoneOffset offset, @Nullable String zone, String name) {
         return switch (name) {
             case "hour" -> BigDecimal.valueOf(time.getHour());
             case "minute" -> BigDecimal.valueOf(time.getMinute());
@@ -434,7 +442,7 @@ final class FeelValues {
         };
     }
 
-    private static Object rangeProperty(FeelRange range, String name) {
+    private static @Nullable Object rangeProperty(FeelRange range, String name) {
         return switch (name) {
             case "start" -> range.start();
             case "end" -> range.end();
@@ -466,7 +474,7 @@ final class FeelValues {
     }
 
     /** The name of a value's type, as messages give it: {@code number}, {@code list}, {@code null}. */
-    static String typeName(Object value) {
+    static String typeName(@Nullable Object value) {
         return switch (value) {
             case null -> "null";
             case List<?> list -> "list";

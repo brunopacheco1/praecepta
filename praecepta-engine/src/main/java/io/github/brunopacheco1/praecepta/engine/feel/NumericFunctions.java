@@ -15,7 +15,9 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.UnaryOperator;
+import java.util.function.Function;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 
@@ -73,7 +75,7 @@ final class NumericFunctions {
      * mode: {@code decimal(1/3, 2)} is {@code .33}; one of a scale not above it as it is. The scale is 0 if it is not
      * given.
      */
-    private static BigDecimal round(List<Object> arguments, RoundingMode mode) {
+    private static BigDecimal round(List<@Nullable Object> arguments, RoundingMode mode) {
         var n = number(arguments.getFirst(), N);
         int scale = arguments.size() > 1 ? Arguments.whole(arguments.get(1), SCALE) : 0;
         if (scale < MIN_SCALE || scale > MAX_SCALE) {
@@ -100,7 +102,7 @@ final class NumericFunctions {
      * {@code modulo(dividend, divisor)}: {@code dividend - divisor * floor(dividend / divisor)}, which has the
      * divisor's sign; null for a divisor of zero.
      */
-    private static Object modulo(List<Object> arguments, Env env) {
+    private static @Nullable Object modulo(List<@Nullable Object> arguments, Env env) {
         var dividend = number(arguments.get(0), "dividend");
         var divisor = number(arguments.get(1), "divisor");
         if (divisor.signum() == 0) {
@@ -121,7 +123,7 @@ final class NumericFunctions {
         return number;
     }
 
-    private static BigDecimal defined(UnaryOperator<BigDecimal> function, BigDecimal argument, String what) {
+    private static BigDecimal defined(Function<BigDecimal, @Nullable BigDecimal> function, BigDecimal argument, String what) {
         var value = function.apply(argument);
         if (value == null) {
             throw Arguments.invalid(what, argument, NUMBER_PARAMETER);

@@ -229,7 +229,7 @@ final class BoxedComposer {
         try {
             parsed = FeelParser.parse(text, scope.names(), scope.types, locals, filter);
         } catch (ExpressionSyntaxException e) {
-            throw new ExpressionSyntaxException(where.isEmpty() ? e.getMessage() : where.substring(1) + ": " + e.getMessage());
+            throw new ExpressionSyntaxException(where.isEmpty() ? String.valueOf(e.getMessage()) : where.substring(1) + ": " + e.getMessage());
         }
         free.addAll(parsed.names());
         unsupported.addAll(parsed.unsupported());

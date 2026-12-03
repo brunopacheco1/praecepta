@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelArithmetic.Operator;
 
@@ -28,7 +30,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelArithmetic.Operator;
 sealed interface Node {
 
     /** The node's value in a scope; null, with an error reported, where FEEL defines none. */
-    Object evaluate(Env env);
+    @Nullable Object evaluate(Env env);
 
     /** The type of the node's values in a scope of types; {@link FeelType#NULL} where it is always null. */
     FeelType type(TypeEnv env);
@@ -46,7 +48,7 @@ sealed interface Node {
         return 1;
     }
 
-    private static Object test(Object value) {
+    private static @Nullable Object test(@Nullable Object value) {
         return value instanceof Boolean ? value : null;
     }
 
@@ -144,9 +146,9 @@ sealed interface Node {
     // ---- literals and names ------------------------------------------------------------------------
 
     /** A literal value: a string, a number, a boolean, a date and time literal, {@code null}. */
-    record Constant(Object value) implements Node {
+    record Constant(@Nullable Object value) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             return value;
         }
 
@@ -159,7 +161,7 @@ sealed interface Node {
     /** A literal FEEL gives null for, such as {@code date("2025-13-01")}: null, with an error saying why. */
     record Invalid(String message) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             return env.error(message);
         }
 
@@ -177,7 +179,7 @@ sealed interface Node {
      */
     record Unsupported(FeelExpression.Unsupported what, List<Node> arguments) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             return env.error(what + ": not evaluated");
         }
 
@@ -195,7 +197,7 @@ sealed interface Node {
     /** A name, looked up in scope (DMN 1.5, 10.3.2.11). */
     record Name(String name) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             return env.lookup(name);
         }
 
@@ -210,10 +212,10 @@ sealed interface Node {
     /** {@code -operand}: a number or a duration times -1 (DMN 1.5, Table 62). */
     record Negation(Node operand) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var value = FeelNumbers.normalise(operand.evaluate(env));
             var type = FeelValues.simpleType(value);
-            if (type == null || FeelArithmetic.negationType(type) == null) {
+            if (value == null || type == null || FeelArithmetic.negationType(type) == null) {
                 return env.error(() -> "-%s: FEEL negates numbers and durations, not a %s"
                         .formatted(FeelValues.text(value), FeelValues.typeName(value)));
             }
@@ -244,12 +246,12 @@ sealed interface Node {
      */
     record Arithmetic(Operator operator, Node left, Node right) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var a = FeelNumbers.normalise(left.evaluate(env));
             var b = FeelNumbers.normalise(right.evaluate(env));
             var typeA = FeelValues.simpleType(a);
             var typeB = FeelValues.simpleType(b);
-            if (typeA == null || typeB == null || FeelArithmetic.type(operator, typeA, typeB) == null) {
+            if (a == null || b == null || typeA == null || typeB == null || FeelArithmetic.type(operator, typeA, typeB) == null) {
                 return env.error(() -> "%s %s %s: FEEL's arithmetic does not combine a %s and a %s".formatted(
                         FeelValues.text(a), operator.symbol(), FeelValues.text(b), FeelValues.typeName(a), FeelValues.typeName(b)));
             }
@@ -300,7 +302,7 @@ sealed interface Node {
      */
     record Comparison(String operator, Node left, Node right) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var a = left.evaluate(env);
             var b = right.evaluate(env);
             var value = switch (operator) {
@@ -347,7 +349,7 @@ sealed interface Node {
      */
     record Logical(boolean and, Node left, Node right) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var a = test(left.evaluate(env));
             if (Boolean.valueOf(!and).equals(a)) {
                 return a;
@@ -377,7 +379,7 @@ sealed interface Node {
      */
     record Equality(boolean negated, Node value) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var equals = FeelValues.equality(env.lookup("?"), value.evaluate(env), env);
             return negated ? FeelValues.not(equals) : equals;
         }
@@ -400,7 +402,7 @@ sealed interface Node {
      */
     record Between(Node value, Node low, Node high) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var v = value.evaluate(env);
             var result = within(v, low.evaluate(env), true, high.evaluate(env), true);
             return result == null ? env.error(() -> "between compares values FEEL does not order: " + FeelValues.text(v)) : result;
@@ -410,7 +412,7 @@ sealed interface Node {
          * {@code value >= from and value <= to}, or {@code >} and {@code <} where an endpoint is excluded, with FEEL's
          * three-valued {@code and}: a comparison with null, or of values FEEL does not order, is null.
          */
-        static Object within(Object value, Object from, boolean fromIncluded, Object to, boolean toIncluded) {
+        static @Nullable Object within(@Nullable Object value, @Nullable Object from, boolean fromIncluded, @Nullable Object to, boolean toIncluded) {
             var above = FeelValues.compare(value, from);
             var below = FeelValues.compare(value, to);
             return FeelValues.and(above == null ? null : above > 0 || above == 0 && fromIncluded,
@@ -455,7 +457,7 @@ sealed interface Node {
          *
          * @param cell whether it is a decision table's cell, in which a range's missing endpoint makes it null
          */
-        Object holds(Object value, Env env, boolean cell) {
+        @Nullable Object holds(@Nullable Object value, Env env, boolean cell) {
             if (questionMark) {
                 return test(expression.evaluate(env.with(Collections.singletonMap("?", value))));
             }
@@ -472,7 +474,7 @@ sealed interface Node {
             };
         }
 
-        private static Object inList(Object value, List<?> list, Env env) {
+        private static @Nullable Object inList(@Nullable Object value, List<?> list, Env env) {
             for (var element : list) {
                 if (!env.step()) {
                     return null;
@@ -489,7 +491,7 @@ sealed interface Node {
     /** {@code value in tests}: whether one of the positive unary tests holds (DMN 1.5, Table 55), as FEEL's {@code or}. */
     record In(Node value, List<Test> tests) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var v = value.evaluate(env);
             Object result = false;
             for (var test : tests) {
@@ -525,7 +527,7 @@ sealed interface Node {
     /** {@code value instance of type} (DMN 1.5, 10.3.2.9), as {@link FeelValues#isInstance} has it. */
     record InstanceOf(Node value, FeelType of) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             return FeelValues.isInstance(value.evaluate(env), of, env);
         }
 
@@ -544,7 +546,7 @@ sealed interface Node {
     /** {@code if condition then a else b}: {@code a} when the condition is true, else {@code b} (DMN 1.5, Table 52). */
     record If(Node condition, Node then, Node otherwise) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             return Boolean.TRUE.equals(condition.evaluate(env)) ? then.evaluate(env) : otherwise.evaluate(env);
         }
 
@@ -565,7 +567,7 @@ sealed interface Node {
     /** {@code [a, b, c]}: a list (DMN 1.5, 10.3.2.5). */
     record ListLiteral(List<Node> elements) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var values = new ArrayList<>(elements.size());
             elements.forEach(element -> values.add(element.evaluate(env)));
             return Collections.unmodifiableList(values);
@@ -592,7 +594,7 @@ sealed interface Node {
      */
     record ContextLiteral(List<String> keys, List<Node> values) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var context = new LinkedHashMap<String, Object>();
             var scope = env.with(context);
             for (int i = 0; i < keys.size(); i++) {
@@ -629,7 +631,7 @@ sealed interface Node {
      */
     record ContextResult(List<String> keys, List<Node> values, Node result) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var context = new LinkedHashMap<String, Object>();
             var scope = env.with(context);
             for (int i = 0; i < keys.size(); i++) {
@@ -667,7 +669,7 @@ sealed interface Node {
      */
     record Row(List<String> keys, List<Node> values) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var context = new LinkedHashMap<String, Object>();
             for (int i = 0; i < keys.size(); i++) {
                 context.put(keys.get(i), values.get(i).evaluate(env));
@@ -698,7 +700,7 @@ sealed interface Node {
      */
     record Bound(Node value, FeelType declared) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var result = value.evaluate(env);
             var bound = Closure.bind(result, declared, env);
             if (bound == Closure.NOT_BOUND) {
@@ -740,7 +742,7 @@ sealed interface Node {
         private static final NotBoolean NOT_BOOLEAN = new NotBoolean();
 
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var value = condition.evaluate(env);
             if (value != null && !(value instanceof Boolean)) {
                 env.error(() -> "the condition is %s, not a boolean (DMN 1.5, 10.2)".formatted(FeelValues.text(value)));
@@ -763,7 +765,7 @@ sealed interface Node {
     /** A boxed conditional, filter or iterator whose {@link Strict} condition makes it null when it is not a boolean. */
     record Checked(Node construct) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             try {
                 return construct.evaluate(env);
             } catch (Strict.NotBoolean e) {
@@ -788,7 +790,7 @@ sealed interface Node {
      */
     record Embedded(FeelExpression.Embedded expression) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             Consumer<String> errors = env.reporting() ? env::error : null;
             return env.embedding(() -> expression.evaluate(env::lookup, errors));
         }
@@ -811,7 +813,7 @@ sealed interface Node {
      */
     record RangeLiteral(Node start, boolean startIncluded, Node end, boolean endIncluded) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var from = start.evaluate(env);
             var to = end.evaluate(env);
             if (from == null && startIncluded || to == null && endIncluded) {
@@ -833,7 +835,7 @@ sealed interface Node {
          *
          * @param cell whether it is a decision table's cell, in which a missing endpoint makes it null (case 3)
          */
-        Object holds(Object value, Env env, boolean cell) {
+        @Nullable Object holds(@Nullable Object value, Env env, boolean cell) {
             var from = start.evaluate(env);
             var to = end.evaluate(env);
             if (cell && (from == null || to == null)) {
@@ -856,7 +858,7 @@ sealed interface Node {
     /** {@code < e}, {@code <= e}, {@code > e}, {@code >= e}, {@code = e}, {@code != e}: a range of one endpoint (DMN 1.5, 10.3.2.7). */
     record UnaryRange(FeelRange.Comparison operator, Node endpoint) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var value = endpoint.evaluate(env);
             return value == null ? env.error(() -> "the endpoint of " + operator.symbol() + " is null") : FeelRange.comparison(operator, value);
         }
@@ -881,7 +883,7 @@ sealed interface Node {
      */
     record Path(Node target, String name) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var value = target.evaluate(env);
             return switch (value) {
                 case null -> env.error(() -> "null has no '" + name + "'");
@@ -937,7 +939,7 @@ sealed interface Node {
      */
     record Filter(Node target, Node condition) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var value = target.evaluate(env);
             if (value == null) {
                 return env.error("null cannot be filtered");
@@ -954,7 +956,7 @@ sealed interface Node {
          * The element at the position the condition gives for the first element, when it gives a number; else the
          * elements of a non-empty list for which the condition is true.
          */
-        private Object select(List<?> list, Env env) {
+        private @Nullable Object select(List<?> list, Env env) {
             var selected = new ArrayList<>();
             for (int i = 0; i < list.size(); i++) {
                 if (!env.step()) {
@@ -984,7 +986,7 @@ sealed interface Node {
         }
 
         /** The element at a position, counted from 1, or from the end when negative; null where there is none. */
-        private static Object element(List<?> list, BigDecimal index) {
+        private static @Nullable Object element(List<?> list, BigDecimal index) {
             int size = list.size();
             if (index.signum() != 0 && index.stripTrailingZeros().scale() <= 0 && index.abs().compareTo(BigDecimal.valueOf(size)) <= 0) {
                 int position = index.intValueExact();
@@ -1031,7 +1033,7 @@ sealed interface Node {
      */
     record FunctionDefinition(List<String> parameters, List<FeelType> types, Node body, int depth) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             return new Closure(this, env.scope());
         }
 
@@ -1061,13 +1063,13 @@ sealed interface Node {
      */
     record Invocation(Node callee, List<Node> arguments, List<String> names) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var function = callee.evaluate(env);
             if (!(function instanceof FeelFunction f)) {
                 return env.error(() -> FeelValues.text(function) + " is not a function, and cannot be invoked");
             }
             if (names.isEmpty()) {
-                var values = new ArrayList<>(arguments.size());
+                var values = new ArrayList<@Nullable Object>(arguments.size());
                 for (var argument : arguments) {
                     values.add(argument.evaluate(env));
                 }
@@ -1089,7 +1091,7 @@ sealed interface Node {
                 case Closure closure -> parameters.size();
                 case BuiltInFunction builtIn -> Math.max(highest + 1, builtIn.arity().required());
             };
-            var values = new ArrayList<>(Collections.nCopies(count, null));
+            var values = new ArrayList<@Nullable Object>(Collections.nCopies(count, null));
             for (int i = 0; i < names.size(); i++) {
                 values.set(positions[i], arguments.get(i).evaluate(env));
             }
@@ -1097,7 +1099,7 @@ sealed interface Node {
         }
 
         /** Invokes a function from an evaluation, which it counts against and reports its errors to. */
-        static Object call(FeelFunction function, List<Object> arguments, Env env) {
+        static @Nullable Object call(FeelFunction function, List<@Nullable Object> arguments, Env env) {
             return switch (function) {
                 case Closure closure -> closure.call(arguments, env);
                 case BuiltInFunction builtIn -> builtIn.call(arguments, env);
@@ -1138,7 +1140,7 @@ sealed interface Node {
      */
     record IterationRange(Node from, Node to) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             return Iteration.range(from.evaluate(env), to.evaluate(env), env);
         }
 
@@ -1162,7 +1164,7 @@ sealed interface Node {
      */
     record For(List<String> variables, List<Node> domains, Node body) implements Node {
         @Override
-        public Object evaluate(Env env) {
+        public @Nullable Object evaluate(Env env) {
             var results = new ArrayList<>();
             boolean complete = Iteration.over(variables, domains, env, scope -> {
                 var value = body.evaluate(scope.with(Collections.singletonMap("partial", new Prefix(results, results.size()))));
@@ -1238,8 +1240,8 @@ sealed interface Node {
      */
     record Quantified(boolean every, List<String> variables, List<Node> domains, Node condition) implements Node {
         @Override
-        public Object evaluate(Env env) {
-            Object[] result = {every};
+        public @Nullable Object evaluate(Env env) {
+            @Nullable Object[] result = {every};
             boolean complete = Iteration.over(variables, domains, env, scope -> {
                 var holds = test(condition.evaluate(scope));
                 result[0] = every ? FeelValues.and(result[0], holds) : FeelValues.or(result[0], holds);

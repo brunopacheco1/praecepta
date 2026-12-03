@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * FEEL's built-in functions (DMN 1.5, 10.3.4): their names, which are in every expression's scope, and the functions,
  * each a {@link BuiltInFunction}
@@ -75,7 +77,7 @@ final class BuiltInFunctions {
     }
 
     /** The built-in function of that name, or null if there is none. */
-    static FeelFunction lookup(String name) {
+    static @Nullable FeelFunction lookup(String name) {
         return FUNCTIONS.get(name);
     }
 }

@@ -12,6 +12,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.feel.BuiltInFunction.Invalid;
 
 /**
@@ -26,19 +28,19 @@ final class Arguments {
     }
 
     /** The value of a parameter of a simple type: the element of a list of one ("from singleton list"). */
-    static Object single(Object value) {
+    static @Nullable Object single(@Nullable Object value) {
         return value instanceof List<?> list && list.size() == 1 ? list.getFirst() : value;
     }
 
-    static String string(Object value, String parameter) {
+    static String string(@Nullable Object value, String parameter) {
         return single(value) instanceof String text ? text : reject("a string", value, parameter);
     }
 
-    static BigDecimal number(Object value, String parameter) {
+    static BigDecimal number(@Nullable Object value, String parameter) {
         return single(value) instanceof BigDecimal number ? number : reject("a number", value, parameter);
     }
 
-    static boolean bool(Object value, String parameter) {
+    static boolean bool(@Nullable Object value, String parameter) {
         return single(value) instanceof Boolean bool ? bool : Arguments.<Boolean>reject("a boolean", value, parameter);
     }
 
@@ -46,7 +48,7 @@ final class Arguments {
      * The whole part of a number, as an int: a position, a length or a scale, which FEEL takes as the number's whole
      * part ({@code substring("foobar", 3, 3.8)} is {@code "oba"}, the DMN TCK's {@code 1103-feel-substring-function}).
      */
-    static int whole(Object value, String parameter) {
+    static int whole(@Nullable Object value, String parameter) {
         var number = number(value, parameter);
         try {
             return number.setScale(0, RoundingMode.DOWN).intValueExact();
@@ -57,21 +59,21 @@ final class Arguments {
 
     /** A list; a single value, but null, as the list of it ("to singleton list"). */
     @SuppressWarnings("unchecked") // FEEL's lists are read, never written to
-    static List<Object> list(Object value, String parameter) {
+    static List<@Nullable Object> list(@Nullable Object value, String parameter) {
         if (value instanceof List<?> list) {
-            return (List<Object>) list;
+            return (List<@Nullable Object>) list;
         }
         return value == null ? reject("a list", null, parameter) : Collections.singletonList(value);
     }
 
     /** A context. */
     @SuppressWarnings("unchecked") // FEEL's contexts are read, never written to
-    static Map<Object, Object> context(Object value, String parameter) {
+    static Map<Object, Object> context(@Nullable Object value, String parameter) {
         return single(value) instanceof Map<?, ?> context ? (Map<Object, Object>) context : reject("a context", value, parameter);
     }
 
     /** A function. */
-    static FeelFunction function(Object value, String parameter) {
+    static FeelFunction function(@Nullable Object value, String parameter) {
         return single(value) instanceof FeelFunction function ? function : reject("a function", value, parameter);
     }
 
@@ -79,7 +81,7 @@ final class Arguments {
      * The values of a function of a list or of its values ({@code min(list)}, {@code min(c1, c2, ...)}): the list,
      * if it is given one argument (a single value as the list of it), else the arguments.
      */
-    static List<Object> items(List<Object> arguments, String parameter) {
+    static List<@Nullable Object> items(List<@Nullable Object> arguments, String parameter) {
         return arguments.size() == 1 ? list(arguments.getFirst(), parameter) : arguments;
     }
 
@@ -99,17 +101,17 @@ final class Arguments {
     }
 
     /** A list FEEL gives: unmodifiable, and it may hold null. */
-    static List<Object> result(List<?> values) {
+    static List<@Nullable Object> result(List<?> values) {
         return Collections.unmodifiableList(new ArrayList<>(values));
     }
 
     /** No value: the parameter is given what it does not take. */
-    static <T> T reject(String what, Object value, String parameter) {
+    static <T> T reject(String what, @Nullable Object value, String parameter) {
         throw invalid(what, value, parameter);
     }
 
     /** That a parameter takes values of a kind, not the one it is given. */
-    static Invalid invalid(String what, Object value, String parameter) {
+    static Invalid invalid(String what, @Nullable Object value, String parameter) {
         return new Invalid("takes %s as its '%s', not %s".formatted(what, parameter, FeelValues.text(value)));
     }
 

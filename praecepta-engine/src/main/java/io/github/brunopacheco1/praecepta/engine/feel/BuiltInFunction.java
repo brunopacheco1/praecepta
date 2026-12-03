@@ -79,7 +79,7 @@ final class BuiltInFunction implements FeelFunction {
          * @param env       the evaluation that invokes it: its errors and limits
          * @return its value; or it throws {@link Invalid}, for null with an error
          */
-        Object apply(List<Object> arguments, Env env);
+        @Nullable Object apply(List<@Nullable Object> arguments, Env env);
     }
 
     /**
@@ -92,7 +92,7 @@ final class BuiltInFunction implements FeelFunction {
         /**
          * @param signature the index of the signature that named the arguments, or {@link #POSITIONAL}
          */
-        Object apply(List<Object> arguments, int signature, Env env);
+        @Nullable Object apply(List<@Nullable Object> arguments, int signature, Env env);
     }
 
     /** The signature of a positional invocation, which names none. */
@@ -106,7 +106,7 @@ final class BuiltInFunction implements FeelFunction {
     static final class Invalid extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
-        Invalid(String message) {
+        Invalid(@Nullable String message) {
             super(message, null, false, false);
         }
     }
@@ -127,7 +127,7 @@ final class BuiltInFunction implements FeelFunction {
 
     private static Overloaded overloaded(Body body) {
         Objects.requireNonNull(body, "body");
-        return (arguments, signature, env) -> body.apply(arguments, env);
+        return (List<@Nullable Object> arguments, int signature, Env env) -> body.apply(arguments, env);
     }
 
     /**

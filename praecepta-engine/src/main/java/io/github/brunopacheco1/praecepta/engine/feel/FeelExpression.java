@@ -306,7 +306,7 @@ public final class FeelExpression {
         final @Nullable Map<String, FeelType> types;
         final boolean closed;
         /** The names, indexed when the first expression is parsed, so a scope no expression is parsed in costs nothing. */
-        private final AtomicReference<FeelParser.Names> names = new AtomicReference<>();
+        private final AtomicReference<FeelParser.@Nullable Names> names = new AtomicReference<>();
 
         private Scope(List<String> given, @Nullable Map<String, FeelType> types, boolean closed) {
             this.given = given;

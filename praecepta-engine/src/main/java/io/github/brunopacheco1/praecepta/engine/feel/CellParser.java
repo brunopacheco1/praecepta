@@ -174,7 +174,7 @@ public final class CellParser {
      * @throws CellSyntaxException if the cell is not valid for the column type
      */
     public static UnaryTests parse(@Nullable String cell, ColumnType type) {
-        return new Parser(type, cell, false).parse();
+        return new Parser(type, written(cell), false).parse();
     }
 
     /**
@@ -186,7 +186,7 @@ public final class CellParser {
      * @throws CellSyntaxException if the cell is not valid for the column type
      */
     public static UnaryTests parseFeel(@Nullable String cell, ColumnType type) {
-        return new Parser(type, cell, true).parse();
+        return new Parser(type, written(cell), true).parse();
     }
 
     /**
@@ -214,7 +214,12 @@ public final class CellParser {
      * @throws CellSyntaxException if a part of the cell is none of these forms, or a value is not valid for the type
      */
     public static UnaryTests parseFeelList(@Nullable String cell, ColumnType type) {
-        return new Parser(type, cell, true).parseList();
+        return new Parser(type, written(cell), true).parseList();
+    }
+
+    /** A cell as written; an empty one for null, which, as an empty one, tests nothing. */
+    private static String written(@Nullable String cell) {
+        return cell == null ? "" : cell;
     }
 
     /**
@@ -223,7 +228,7 @@ public final class CellParser {
      * literal, and each literal as a value of the column type. The scanners that find where a test
      * ends come last.
      */
-    private record Parser(ColumnType type, @Nullable String cell, boolean strictFeel) {
+    private record Parser(ColumnType type, String cell, boolean strictFeel) {
 
         UnaryTests parse() {
             var text = text();
@@ -244,16 +249,13 @@ public final class CellParser {
          * {@code //}, as a URL does.
          */
         private String text() {
-            if (cell == null) {
-                return "";
-            }
             if (!strictFeel && type == ColumnType.STRING) {
                 return cell.strip();
             }
             try {
                 return FeelStrings.withoutComments(cell).strip();
             } catch (IllegalArgumentException e) {
-                throw new CellSyntaxException(cell, e.getMessage());
+                throw new CellSyntaxException(cell, String.valueOf(e.getMessage()));
             }
         }
 
@@ -639,7 +641,7 @@ public final class CellParser {
             try {
                 read = TemporalLiterals.read(text, 0, type);
             } catch (IllegalArgumentException e) {
-                throw new CellSyntaxException(cell, e.getMessage());
+                throw new CellSyntaxException(cell, String.valueOf(e.getMessage()));
             }
             if (read.end() < text.length()) {
                 throw new CellSyntaxException(cell, "unexpected '" + text.substring(read.end()).strip() + "' after a " + type.feelName());
@@ -649,7 +651,7 @@ public final class CellParser {
                 throw new CellSyntaxException(cell, "'" + text + "' is a " + literalType.feelName() + ", not a " + type.feelName());
             }
             // a cell's time in a zone with one fixed offset is the time at that offset, as the index reads it (Table 72)
-            return (Comparable<?>) FeelTemporals.withFixedOffset(read.value());
+            return (Comparable<?>) FeelTemporals.atFixedOffset(read.value());
         }
 
         // ---- scanners: where tests, strings and intervals end ------------------------------------

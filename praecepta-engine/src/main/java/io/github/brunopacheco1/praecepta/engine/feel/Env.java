@@ -160,7 +160,7 @@ final class Env implements FeelValues.Budget {
      * Evaluates an embedded expression ({@link FeelExpression.Embedded}, a decision table within a boxed expression) in
      * this evaluation: the evaluations it starts on this thread count against this one's limits.
      */
-    Object embedding(Supplier<Object> evaluation) {
+    @Nullable Object embedding(Supplier<@Nullable Object> evaluation) {
         if (!enter(EMBEDDED_WEIGHT)) {
             return error("functions invoke one another more deeply than Praecepta evaluates (" + MAX_NESTING + " levels)");
         }

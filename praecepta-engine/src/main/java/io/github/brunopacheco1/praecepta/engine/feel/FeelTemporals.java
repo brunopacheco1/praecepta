@@ -87,7 +87,7 @@ public final class FeelTemporals {
      */
     public static Object parseTime(String text) {
         if (text.indexOf('@') >= 0) {
-            return withFixedOffset(ZonedTime.parse(text));
+            return atFixedOffset(ZonedTime.parse(text));
         }
         var parsed = DateTimeFormatter.ISO_TIME.parse(text);
         if (!parsed.isSupported(ChronoField.OFFSET_SECONDS)) {
@@ -137,6 +137,11 @@ public final class FeelTemporals {
      * through it, so that a time bound as {@code ZonedTime(00:01, Etc/UTC)} matches as {@code 00:01Z}.
      */
     public static @Nullable Object withFixedOffset(@Nullable Object value) {
+        return value == null ? null : atFixedOffset(value);
+    }
+
+    /** {@link #withFixedOffset} of a value that is not null. */
+    static Object atFixedOffset(Object value) {
         if (value instanceof ZonedTime time) {
             var offset = fixedOffset(time.zone());
             return offset != null ? OffsetTime.of(time.time(), offset) : time;
@@ -145,7 +150,7 @@ public final class FeelTemporals {
     }
 
     /** The offset of a zone that has one fixed offset, whatever the date; null for a zone whose offset changes. */
-    static ZoneOffset fixedOffset(ZoneId zone) {
+    static @Nullable ZoneOffset fixedOffset(ZoneId zone) {
         if (zone instanceof ZoneOffset offset) {
             return offset;
         }
@@ -161,7 +166,7 @@ public final class FeelTemporals {
      * @throws DateTimeParseException if the text is not such a time
      */
     public static OffsetTime parseOffsetTime(String text) {
-        if (withFixedOffset(parseTime(text)) instanceof OffsetTime time) {
+        if (atFixedOffset(parseTime(text)) instanceof OffsetTime time) {
             return time;
         }
         throw new DateTimeParseException("a time without a time zone, or in a zone whose offset changes", text, text.length());
@@ -284,7 +289,7 @@ public final class FeelTemporals {
      * other {@link ZonedTime} has none, as its zone id gives no offset without a date.
      */
     public static boolean hasZone(Object value) {
-        var fixed = withFixedOffset(value);
+        var fixed = atFixedOffset(value);
         return fixed instanceof OffsetTime || fixed instanceof ZonedDateTime;
     }
 
@@ -294,7 +299,7 @@ public final class FeelTemporals {
      * compared by it when the other value has none.
      */
     public static Object local(Object value) {
-        return switch (withFixedOffset(value)) {
+        return switch (atFixedOffset(value)) {
             case OffsetTime time -> time.toLocalTime();
             case ZonedDateTime dateTime -> dateTime.toLocalDateTime();
             default -> value;
@@ -317,8 +322,8 @@ public final class FeelTemporals {
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static int compare(Object first, Object second) {
-        var a = withFixedOffset(first);
-        var b = withFixedOffset(second);
+        var a = atFixedOffset(first);
+        var b = atFixedOffset(second);
         if (a instanceof ZonedTime || b instanceof ZonedTime) {
             if (!comparable(a, b)) {
                 throw new IllegalArgumentException("FEEL does not define how %s compares with %s".formatted(a, b));
@@ -349,8 +354,8 @@ public final class FeelTemporals {
      * ({@link #withFixedOffset}), which compares with every time.
      */
     public static boolean comparable(Object first, Object second) {
-        var a = withFixedOffset(first);
-        var b = withFixedOffset(second);
+        var a = atFixedOffset(first);
+        var b = atFixedOffset(second);
         if (a instanceof ZonedTime x) {
             return b instanceof ZonedTime y && x.zone().equals(y.zone());
         }
@@ -364,7 +369,7 @@ public final class FeelTemporals {
      * @throws IllegalArgumentException if the two are not {@linkplain #comparable comparable}
      */
     public static int compareToTheMillisecond(Object first, Object second) {
-        return compare(toMillisecond(withFixedOffset(first)), toMillisecond(withFixedOffset(second)));
+        return compare(toMillisecond(atFixedOffset(first)), toMillisecond(atFixedOffset(second)));
     }
 
     /** A time or date and time without its fraction of a second below the millisecond; any other value as it is. */

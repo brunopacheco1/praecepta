@@ -34,20 +34,20 @@ final class FeelNumbers {
     private FeelNumbers() {
     }
 
-    static BigDecimal add(BigDecimal a, BigDecimal b) {
+    static @Nullable BigDecimal add(BigDecimal a, BigDecimal b) {
         return inRange(a.add(b, PRECISION));
     }
 
-    static BigDecimal subtract(BigDecimal a, BigDecimal b) {
+    static @Nullable BigDecimal subtract(BigDecimal a, BigDecimal b) {
         return inRange(a.subtract(b, PRECISION));
     }
 
-    static BigDecimal multiply(BigDecimal a, BigDecimal b) {
+    static @Nullable BigDecimal multiply(BigDecimal a, BigDecimal b) {
         return inRange(a.multiply(b, PRECISION));
     }
 
     /** {@code a / b}, or null if {@code b} is zero. */
-    static BigDecimal divide(BigDecimal a, BigDecimal b) {
+    static @Nullable BigDecimal divide(BigDecimal a, BigDecimal b) {
         if (b.signum() == 0) {
             return null;
         }
@@ -65,7 +65,7 @@ final class FeelNumbers {
      * -999,999,999 to 999,999,999, zero to a negative power, a negative base with an exponent that is not
      * whole, or a result out of range.
      */
-    static BigDecimal power(BigDecimal base, BigDecimal exponent) {
+    static @Nullable BigDecimal power(BigDecimal base, BigDecimal exponent) {
         if (exponent.abs().compareTo(MAX_EXPONENT) > 0) {
             return null;
         }
@@ -88,7 +88,7 @@ final class FeelNumbers {
     }
 
     /** The natural logarithm of a number ({@code log}, DMN 1.5, 10.3.4.5); null for zero or a negative one. */
-    static BigDecimal log(BigDecimal number) {
+    static @Nullable BigDecimal log(BigDecimal number) {
         return number.signum() <= 0 ? null : inRange(ln(number).round(PRECISION));
     }
 
@@ -96,7 +96,7 @@ final class FeelNumbers {
      * Euler's number to a power ({@code exp}, DMN 1.5, 10.3.4.5); null where that is beyond what a decimal128 holds,
      * either way, as {@code exp(-20000)} is.
      */
-    static BigDecimal exp(BigDecimal exponent) {
+    static @Nullable BigDecimal exp(BigDecimal exponent) {
         // e ** 14,200 is about 10 ** 6,167, beyond the largest decimal128; e ** -14,200 below the smallest
         if (exponent.abs().compareTo(BigDecimal.valueOf(14_200)) > 0) {
             return null;
@@ -105,12 +105,12 @@ final class FeelNumbers {
     }
 
     /** The square root of a number ({@code sqrt}, DMN 1.5, 10.3.4.5); null for a negative one. */
-    static BigDecimal sqrt(BigDecimal number) {
+    static @Nullable BigDecimal sqrt(BigDecimal number) {
         return number.signum() < 0 ? null : inRange(number.sqrt(PRECISION));
     }
 
     /** {@code 0 ** exponent}: 1 for a zero exponent, 0 for a positive one, null for a negative one. */
-    private static BigDecimal zeroToThe(BigDecimal exponent) {
+    private static @Nullable BigDecimal zeroToThe(BigDecimal exponent) {
         return switch (exponent.signum()) {
             case 0 -> BigDecimal.ONE;
             case 1 -> BigDecimal.ZERO;
@@ -164,7 +164,7 @@ final class FeelNumbers {
     }
 
     /** A number as a {@code BigDecimal}, rounded to {@link #PRECISION}; null for a value that is not finite or no number. */
-    static BigDecimal decimal(Number number) {
+    static @Nullable BigDecimal decimal(Number number) {
         try {
             var decimal = switch (number) {
                 case BigDecimal d -> d;
@@ -184,7 +184,7 @@ final class FeelNumbers {
     }
 
     /** A result, or null if it is beyond what a decimal128 holds. */
-    private static BigDecimal inRange(BigDecimal result) {
+    private static @Nullable BigDecimal inRange(BigDecimal result) {
         if (result.signum() == 0) {
             return result;
         }
