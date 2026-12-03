@@ -11,6 +11,13 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+### Fixed
+- **A model written as DMN reads back as it was written**, when a FEEL text of the model holds a name that `DmnWriter`
+  would give an item definition of its own, such as `decision_3_input_0_list` for a decision table's list column.
+  Read back, that item definition became a type of the model, which the text named, so writing the model again gave
+  other ids and item definitions. The writer now leaves such names to the texts and takes the next free one
+  (`decision_3_1_input_0_list`). Found by the scheduled fuzzing run.
+
 ## [0.14.0] - 2026-12-02
 
 Quality and speed: the build plugins' typed decisions as beans of the framework modules, a decision graph 2.5 times

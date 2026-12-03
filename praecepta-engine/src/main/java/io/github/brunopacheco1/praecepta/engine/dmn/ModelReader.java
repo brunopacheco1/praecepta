@@ -476,7 +476,7 @@ final class ModelReader {
         return false;
     }
 
-    private static boolean isNamePart(char c) {
+    static boolean isNamePart(char c) {
         return Character.isLetterOrDigit(c) || c == '_';
     }
 
@@ -484,7 +484,7 @@ final class ModelReader {
      * The FEEL texts of a decision's logic: a literal expression, a table's input expressions, input and output entries,
      * and those of every part of a boxed expression.
      */
-    private static Stream<String> texts(DecisionLogic logic) {
+    static Stream<String> texts(DecisionLogic logic) {
         return switch (logic) {
             case DecisionLogic.LiteralExpression literal -> Stream.of(literal.text());
             case DecisionLogic.Table(var table, var type) -> Stream.concat(
