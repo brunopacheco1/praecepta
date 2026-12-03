@@ -493,8 +493,7 @@ final class TemporalLiterals {
         return new IllegalArgumentException(function + "(...) takes " + what);
     }
 
-    /** A whole number, as an int. */
-    /** A number argument as an int, of an argument already checked to be a number. */
+    /** A whole number, as an int, of an argument already checked to be a number. */
     private static int whole(@Nullable Object number) {
         return ((BigDecimal) Objects.requireNonNull(number, "a number argument")).intValueExact();
     }
