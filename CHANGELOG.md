@@ -28,6 +28,18 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   fails if a type becomes a platform type again. **Upgrade note for Kotlin:** code that used a nullable value as
   non-null, such as `val value: Any = graph.evaluate(...)`, no longer compiles; Java code is unaffected.
 
+### Fixed
+- **A model written as DMN reads back as it was written**, when a FEEL text of the model holds a name that `DmnWriter`
+  would give an item definition of its own, such as `decision_3_input_0_list` for a decision table's list column.
+  Read back, that item definition became a type of the model, which the text named, so writing the model again gave
+  other ids and item definitions. The writer now leaves such names to the texts and takes the next free one
+  (`decision_3_1_input_0_list`). Found by the scheduled fuzzing run.
+- **A duration divided by a number so small that the quotient is beyond what a number holds** (`duration("PT1H") /
+  1e-6170`) gives null, as FEEL's arithmetic does for any result out of range; it threw a `NullPointerException`.
+  Found while making the engine's internals null-correct
+  ([#104](https://github.com/brunopacheco1/praecepta/issues/104)).
+
+
 ## [0.14.0] - 2026-12-02
 
 Quality and speed: the build plugins' typed decisions as beans of the framework modules, a decision graph 2.5 times

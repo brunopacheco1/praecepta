@@ -384,6 +384,37 @@ class DecisionModelDmnTest {
         assertThat(written).contains(principal.equals("number") ? "typeRef=\"input_data_0_type\"" : "typeRef=\"input_data_0_type_1\"");
     }
 
+    /**
+     * A name the writer would give an item definition of its own, which a text of the model holds, is not given: read back,
+     * that item definition would be a type of the model, which a text names, and the model would write otherwise.
+     */
+    @Test
+    void a_name_a_text_holds_is_not_given_to_an_item_definition() {
+        var xml = dmn("""
+                <itemDefinition name="tCodes" isCollection="true"><typeRef>string</typeRef></itemDefinition>
+                <inputData id="c" name="Codes"><variable name="Codes" typeRef="tCodes"/></inputData>
+                <decision id="a" name="Check">
+                  <informationRequirement><requiredInput href="#c"/></informationRequirement>
+                  <decisionTable hitPolicy="FIRST">
+                    <input><inputExpression typeRef="tCodes"><text>Codes</text></inputExpression></input>
+                    <output name="Check" typeRef="string"/>
+                    <rule><inputEntry><text>list contains(?, "AML")</text></inputEntry><outputEntry><text>"Enhanced"</text></outputEntry></rule>
+                  </decisionTable>
+                </decision>
+                <decision id="b" name="Note">
+                  <literalExpression><text>"see decision_0_input_0_list"</text></literalExpression>
+                </decision>""");
+        var model = read(xml);
+
+        var written = DmnWriter.write(model);
+        var read = read(written);
+
+        assertThat(written).contains("<itemDefinition name=\"decision_0_1_input_0_list\"").doesNotContain("\"decision_0_input_0_list\"");
+        assertThat(read.types()).isEmpty();
+        assertThat(read).isEqualTo(model);
+        assertThat(DmnWriter.write(read)).isEqualTo(written);
+    }
+
     /** The model, without the decision whose requirement refers to no element, which DMN cannot write. */
     private static DecisionModel withoutMissing(DecisionModel model) {
         return new DecisionModel(model.name(), model.inputData(),
