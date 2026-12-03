@@ -307,7 +307,7 @@ public final class CellParser {
          * missing (DMN 1.5, Table 75: the element is "any element of the semantic domain including null");
          * null if the text is not that.
          */
-        private Test containsTest(String text) {
+        private @Nullable Test containsTest(String text) {
             var contains = after(text, "list contains(");
             if (contains == null || !contains.endsWith(")")) {
                 return null;
@@ -323,7 +323,7 @@ public final class CellParser {
          * {@code some x in ? satisfies x < value} or {@code some x in ? satisfies x in [low..high]}: an element
          * passes the comparison or lies in the interval; null if the text is not that.
          */
-        private Test someTest(String text) {
+        private @Nullable Test someTest(String text) {
             var some = after(text, "some");
             var element = some == null ? "" : firstWord(some);
             if (!isName(element) || KEYWORDS.contains(element)) {
@@ -357,7 +357,7 @@ public final class CellParser {
          * The text after {@code prefix}, both stripped, or null if the text is null or does not start with
          * it. A prefix ending in a letter must end a word: {@code in} does not match {@code inside}.
          */
-        private static String after(String text, String prefix) {
+        private static @Nullable String after(@Nullable String text, String prefix) {
             if (text == null) {
                 return null;
             }

@@ -19,6 +19,8 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.GraphAnalysis.Resolution;
 import io.github.brunopacheco1.praecepta.engine.TableReads.ColumnRead;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
@@ -48,7 +50,7 @@ final class GraphNodes {
          *
          * @param errors receives the errors FEEL reports on the way (DMN 1.5, 10.3.2.15); null to ignore them
          */
-        Object evaluate(Object[] values, Consumer<String> errors);
+        @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors);
 
         /** The validation report of its decision table; empty for other logic. */
         ValidationReport report();
@@ -227,7 +229,7 @@ final class GraphNodes {
         }
 
         @Override
-        public Object evaluate(Object[] values, Consumer<String> errors) {
+        public @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors) {
             var results = engine.evaluate(values, errors);
             if (results.isEmpty()) {
                 return null; // DMN 1.5, 10.3.2.10, step 2: no rule matches and no default output
@@ -446,7 +448,7 @@ final class GraphNodes {
         }
 
         @Override
-        public Object evaluate(Object[] values, Consumer<String> errors) {
+        public @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors) {
             if (binding == GraphValues.Binding.NULL && errors == null) {
                 return null; // DMN 1.5 defines its value as null whatever its inputs
             }
@@ -480,7 +482,7 @@ final class GraphNodes {
     record Unevaluable(String decision, String reason) implements Node {
 
         @Override
-        public Object evaluate(Object[] values, Consumer<String> errors) {
+        public @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors) {
             throw new IllegalStateException("decision '%s' cannot be evaluated: %s".formatted(decision, reason));
         }
 

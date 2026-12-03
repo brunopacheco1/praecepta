@@ -17,6 +17,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
@@ -134,7 +136,7 @@ final class GraphAnalysis {
     /** By decision: how its logic's value is bound to it (DMN 1.5, 10.3.2.9.4). */
     final GraphValues.Binding[] bindings;
     /** By decision: why it cannot be evaluated, or null if it can. */
-    final String[] blocked;
+    final @Nullable String[] blocked;
     /** The decisions that can be ordered, required ones first, as their indexes: those in no cycle and requiring none in one. */
     final int[] order;
 

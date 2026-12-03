@@ -17,6 +17,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
@@ -200,7 +202,7 @@ final class ComputedOutputs {
     // ---- on every evaluation that selects the rule --------------------------------------------------
 
     /** A computed output's value, given as its output takes it ({@link OutputBinding}). */
-    static Object bound(Object value, Computed computed, Consumer<String> errors) {
+    static @Nullable Object bound(@Nullable Object value, Computed computed, @Nullable Consumer<String> errors) {
         if (value == null) {
             return null;
         }

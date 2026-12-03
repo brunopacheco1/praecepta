@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
@@ -25,7 +27,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 record ComputedColumn(String name, FeelExpression expression, FeelType type) {
 
     /** The column's value, given the expression's. */
-    Object value(Object computed) {
+    @Nullable Object value(@Nullable Object computed) {
         var value = computed == null || computed instanceof Collection<?> || !(type instanceof FeelType.ListOf) ? computed : List.of(computed);
         return GraphValues.normalise(value, type, name);
     }

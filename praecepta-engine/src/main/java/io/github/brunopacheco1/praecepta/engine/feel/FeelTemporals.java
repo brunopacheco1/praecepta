@@ -20,6 +20,8 @@ import java.time.temporal.ChronoField;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.Temporal;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Times and date-times with or without a time zone, as FEEL reads and orders them.
  *
@@ -134,7 +136,7 @@ public final class FeelTemporals {
      * to be (DMN 1.5, Table 72; see {@link #timeIn}); any other value as it is. The engine reads every time it is given
      * through it, so that a time bound as {@code ZonedTime(00:01, Etc/UTC)} matches as {@code 00:01Z}.
      */
-    public static Object withFixedOffset(Object value) {
+    public static @Nullable Object withFixedOffset(@Nullable Object value) {
         if (value instanceof ZonedTime time) {
             var offset = fixedOffset(time.zone());
             return offset != null ? OffsetTime.of(time.time(), offset) : time;

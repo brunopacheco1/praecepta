@@ -133,15 +133,15 @@ public final class PraeceptaEngine<I, O> {
     private final HitPolicy hitPolicy;
     private final List<String> inputs;
     private final BitsetIndex index;
-    private final InputStrategy<I> inputStrategy;
+    private final @Nullable InputStrategy<I> inputStrategy;
     /** Reads a column with its bound getter; null with an {@link InputStrategy}. */
-    private final BitsetIndex.ColumnReader<I> extractorReader;
+    private final BitsetIndex.@Nullable ColumnReader<I> extractorReader;
     /** Reads a column from the input strategy's map; null with per-column bindings. */
-    private final BitsetIndex.ColumnReader<Map<String, String>> mapReader;
+    private final BitsetIndex.@Nullable ColumnReader<Map<String, String>> mapReader;
     /** {@link #extractorReader}, computing each computed column once per evaluation; null if none is computed. */
-    private final BitsetIndex.ColumnReader<Computing<I>> computingExtractorReader;
+    private final BitsetIndex.@Nullable ColumnReader<Computing<I>> computingExtractorReader;
     /** {@link #mapReader}, computing each computed column once per evaluation; null if none is computed. */
-    private final BitsetIndex.ColumnReader<Computing<Map<String, String>>> computingMapReader;
+    private final BitsetIndex.@Nullable ColumnReader<Computing<Map<String, String>>> computingMapReader;
 
     private final OutputStrategy<O> outputStrategy;
 
@@ -326,7 +326,7 @@ public final class PraeceptaEngine<I, O> {
      *
      * @param errors receives each error's message; null to ignore them
      */
-    List<O> evaluate(I input, Consumer<String> errors) {
+    List<O> evaluate(I input, @Nullable Consumer<String> errors) {
         if (inputStrategy == null) {
             return computingExtractorReader == null
                     ? evaluate(input, extractorReader, errors)
@@ -526,7 +526,7 @@ public final class PraeceptaEngine<I, O> {
      * @param atOffset whether to give a time in a zone with one fixed offset as the time at that offset, which it equals
      *                 ({@code 00:01:00@Etc/UTC} as {@code 00:01:00Z}, DMN 1.5, Table 72), as ANY compares outputs (#211)
      */
-    private <T> ComputedOutputs.Output output(int bit, T input, BitsetIndex.ColumnReader<T> reader, Consumer<String> errors,
+    private <T> ComputedOutputs.Output output(int bit, T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors,
             boolean atOffset) {
         var computedOutputs = computedByBit[bit];
         var values = new Object[computedOutputs.computed.length];
@@ -552,7 +552,7 @@ public final class PraeceptaEngine<I, O> {
 
     // ---- reading the input ----------------------------------------------------------------------------
 
-    private <T> Object valueOf(int column, T input, BitsetIndex.ColumnReader<T> reader) {
+    private <T> @Nullable Object valueOf(int column, T input, BitsetIndex.ColumnReader<T> reader) {
         return index.column(column).value(reader.read(input, column));
     }
 
@@ -560,7 +560,7 @@ public final class PraeceptaEngine<I, O> {
      * The value of a name the FEEL language reads: a column's, as its index reads it, or a value the graph gives; null
      * for a name the engine does not read, which is never asked for.
      */
-    private <T> Object read(String name, T input, BitsetIndex.ColumnReader<T> reader) {
+    private <T> @Nullable Object read(String name, T input, BitsetIndex.ColumnReader<T> reader) {
         var at = nameReads.get(name);
         if (at == null) {
             return null;
@@ -601,7 +601,7 @@ public final class PraeceptaEngine<I, O> {
     }
 
     /** A reader that also computes the computed columns, over {@code reader}; null without one or without computed columns. */
-    private <T> BitsetIndex.ColumnReader<Computing<T>> computingReader(BitsetIndex.ColumnReader<T> reader) {
+    private <T> BitsetIndex.@Nullable ColumnReader<Computing<T>> computingReader(BitsetIndex.@Nullable ColumnReader<T> reader) {
         return reader == null || computedColumns.length == 0 ? null : new ComputingReader<>(reader);
     }
 
@@ -653,7 +653,7 @@ public final class PraeceptaEngine<I, O> {
      * Fails if a finding of the report is at least as severe as {@code failOn}; otherwise logs the findings as a
      * warning, unless {@code log} is false.
      */
-    private static ValidationReport enforce(ValidationReport report, Severity failOn, boolean log) {
+    private static ValidationReport enforce(ValidationReport report, @Nullable Severity failOn, boolean log) {
         if (failOn != null && report.hasIssuesAtLeast(failOn)) {
             throw new InvalidDecisionTableException(report);
         }
@@ -675,14 +675,14 @@ public final class PraeceptaEngine<I, O> {
 
         // ---- settings that only the engine's constructor and this builder read
 
-        private HitPolicy hitPolicy;
-        private AggregationOperator aggregation;
-        private List<Praeceptum> rules;
-        private Severity failOn;
+        private @Nullable HitPolicy hitPolicy;
+        private @Nullable AggregationOperator aggregation;
+        private @Nullable List<Praeceptum> rules;
+        private @Nullable Severity failOn;
         private boolean logValidationReport = true;
         /** The output when no rule matches, or null. */
-        private PraeceptaOutput defaultOutput;
-        private OutputStrategy<O> outputStrategy;
+        private @Nullable PraeceptaOutput defaultOutput;
+        private @Nullable OutputStrategy<O> outputStrategy;
         private final Map<String, List<String>> outputPriority = new LinkedHashMap<>();
         /** The outputs a {@link #table(DecisionTable)} gives no type, whose computed values keep their own. */
         private Set<String> untypedOutputs = Set.of();
@@ -691,21 +691,21 @@ public final class PraeceptaEngine<I, O> {
         /** The inputs a {@link #table(DecisionTable)} declares as lists, checked against the bindings. */
         private Set<String> tableLists = Set.of();
         /** The {@link #table(DecisionTable)}, whose cells name the inputs they compare with. */
-        private DecisionTable table;
+        private @Nullable DecisionTable table;
         /**
          * The inputs a {@link #table(DecisionTable)}'s cells compare with; null until a binding that is not
          * one of its columns asks, since finding them parses every cell.
          */
-        private Set<String> tableNamedInputs;
+        private @Nullable Set<String> tableNamedInputs;
 
         // ---- settings that TableColumns reads too, to work out the table's columns: hence not private
 
         final Map<String, Binding<I>> bindings = new LinkedHashMap<>();
-        InputStrategy<I> inputStrategy;
+        @Nullable InputStrategy<I> inputStrategy;
         final Map<String, ColumnType> columnTypes = new LinkedHashMap<>();
         final Map<String, String> allowedValues = new LinkedHashMap<>();
         /** Column types of a {@link #table(DecisionTable)}, checked against the bindings. */
-        Map<String, ColumnType> tableTypes;
+        @Nullable Map<String, ColumnType> tableTypes;
         /** Output column types of a {@link #table(DecisionTable)}: its number outputs are compared by value. */
         Map<String, ColumnType> tableOutputTypes = Map.of();
         /** With {@link #inputs(InputStrategy)}: the inputs that hold lists. */
@@ -734,15 +734,17 @@ public final class PraeceptaEngine<I, O> {
         public Builder<I, O> table(DecisionTable table) {
             Objects.requireNonNull(table, "table");
             hitPolicy(table.hitPolicy());
-            if (table.aggregation() != null) {
-                aggregation(table.aggregation());
+            var operator = table.aggregation();
+            if (operator != null) {
+                aggregation(operator);
             }
             rules(table.rules());
             var inputTypes = new LinkedHashMap<String, ColumnType>();
             for (var input : table.inputs()) {
                 inputTypes.put(input.name(), input.type());
-                if (input.allowedValues() != null) {
-                    allowedValues(input.name(), input.allowedValues());
+                var values = input.allowedValues();
+                if (values != null) {
+                    allowedValues(input.name(), values);
                 }
             }
             tableTypes = inputTypes;

@@ -24,6 +24,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
@@ -56,7 +58,7 @@ final class GraphValues {
      *
      * @throws InvalidInputException if the value is not one of the type
      */
-    static Object normalise(Object raw, FeelType type, String name) {
+    static @Nullable Object normalise(@Nullable Object raw, FeelType type, String name) {
         if (raw == null) {
             return null;
         }
