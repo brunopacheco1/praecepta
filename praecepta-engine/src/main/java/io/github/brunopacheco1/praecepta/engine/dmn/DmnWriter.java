@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
@@ -169,9 +170,10 @@ public final class DmnWriter {
         }
         // the item definitions come first: those of the model's own types, then those the elements need, each given its id
         model.types().forEach((name, type) -> TypeWriter.namedType(xml, name, type));
-        var boxedTypes = new BoxedTypes(xml, model.types());
-        var inputTypes = declareInputData(xml, model, ids);
-        var decisionTypes = declareDecisions(xml, model, ids, boxedTypes);
+        var taken = takenNames(model);
+        var boxedTypes = new BoxedTypes(xml, taken);
+        var inputTypes = declareInputData(xml, model, ids, taken);
+        var decisionTypes = declareDecisions(xml, model, ids, boxedTypes, taken);
         declareDecisionServices(model, ids, boxedTypes);
         declareKnowledgeModels(model, ids, boxedTypes);
         // then the elements
@@ -181,7 +183,7 @@ public final class DmnWriter {
         }
         var decisions = model.decisions();
         for (int d = 0; d < decisions.size(); d++) {
-            decision(xml, d, decisions.get(d), decisionTypes[d], tablePrefix(d, model.types()), ids, boxedTypes);
+            decision(xml, d, decisions.get(d), decisionTypes[d], tablePrefix(d, taken), ids, boxedTypes);
         }
         var knowledgeModels = model.knowledgeModels();
         for (int k = 0; k < knowledgeModels.size(); k++) {
@@ -246,12 +248,13 @@ public final class DmnWriter {
      *
      * @return the {@code typeRef} of each input data, null for any type
      */
-    private static String[] declareInputData(StringBuilder xml, DecisionModel model, Map<String, String> ids) {
+    private static String[] declareInputData(StringBuilder xml, DecisionModel model, Map<String, String> ids,
+            Map<String, FeelType> taken) {
         var inputData = model.inputData();
         var typeRefs = new String[inputData.size()];
         for (int i = 0; i < inputData.size(); i++) {
             ids.put(inputData.get(i).name(), "#" + INPUT_DATA + i);
-            typeRefs[i] = TypeWriter.elementTypeRef(xml, inputData.get(i).type(), INPUT_DATA + i + TYPE_SUFFIX, model.types(),
+            typeRefs[i] = TypeWriter.elementTypeRef(xml, inputData.get(i).type(), INPUT_DATA + i + TYPE_SUFFIX, taken,
                     "input data '" + inputData.get(i).name() + "'");
         }
         return typeRefs;
@@ -263,7 +266,8 @@ public final class DmnWriter {
      *
      * @return the {@code typeRef} of each decision, null for any type
      */
-    private static String[] declareDecisions(StringBuilder xml, DecisionModel model, Map<String, String> ids, BoxedTypes boxedTypes) {
+    private static String[] declareDecisions(StringBuilder xml, DecisionModel model, Map<String, String> ids, BoxedTypes boxedTypes,
+            Map<String, FeelType> taken) {
         var decisions = model.decisions();
         var typeRefs = new String[decisions.size()];
         for (int d = 0; d < decisions.size(); d++) {
@@ -272,11 +276,11 @@ public final class DmnWriter {
             ids.put(decision.name(), "#" + DECISION + d);
             switch (decision.logic()) {
                 case DecisionLogic.Table(var table, var type) -> {
-                    TableWriter.listItemDefinitions(xml, table, tablePrefix(d, model.types()));
-                    typeRefs[d] = TypeWriter.elementTypeRef(xml, type, DECISION + d + TYPE_SUFFIX, model.types(), where);
+                    TableWriter.listItemDefinitions(xml, table, tablePrefix(d, taken));
+                    typeRefs[d] = TypeWriter.elementTypeRef(xml, type, DECISION + d + TYPE_SUFFIX, taken, where);
                 }
                 default -> {
-                    typeRefs[d] = TypeWriter.elementTypeRef(xml, decision.logic().type(), DECISION + d + TYPE_SUFFIX, model.types(), where);
+                    typeRefs[d] = TypeWriter.elementTypeRef(xml, decision.logic().type(), DECISION + d + TYPE_SUFFIX, taken, where);
                     boxedTypes.declare(DECISION + d + "_", decision.logic(), true, where);
                 }
             }
@@ -304,8 +308,37 @@ public final class DmnWriter {
     }
 
     /**
+     * The names the item definitions written for the model must not take: those of its own types, and every name its FEEL
+     * texts hold. An item definition named as a text names it is read back as a type of the model ({@code ModelReader}
+     * keeps the item definitions a text names), so the model would not read back as it was written. The names of texts
+     * stand for no type ({@link FeelType#ANY}), which no type written here equals.
+     */
+    private static Map<String, FeelType> takenNames(DecisionModel model) {
+        var taken = new HashMap<String, FeelType>();
+        Stream.concat(model.decisions().stream().map(DecisionModel.Decision::logic),
+                model.knowledgeModels().stream().map(DecisionModel.BusinessKnowledgeModel::logic))
+              .flatMap(ModelReader::texts).forEach(text -> addNames(text, taken));
+        taken.putAll(model.types());
+        return taken;
+    }
+
+    /** Adds each name a text holds: each longest run of letters, digits and underscores. */
+    private static void addNames(String text, Map<String, FeelType> taken) {
+        int start = -1;
+        for (int at = 0; at <= text.length(); at++) {
+            boolean part = at < text.length() && ModelReader.isNamePart(text.charAt(at));
+            if (part && start < 0) {
+                start = at;
+            } else if (!part && start >= 0) {
+                taken.put(text.substring(start, at), FeelType.ANY);
+                start = -1;
+            }
+        }
+    }
+
+    /**
      * The prefix of the ids of the table of the decision at {@code d}, and of the item definitions of its list columns
-     * ({@link TableWriter#freePrefix}): {@code decision_3_}, unless the model names a type that it would start.
+     * ({@link TableWriter#freePrefix}): {@code decision_3_}, unless a name taken ({@link #takenNames}) would start with it.
      */
     private static String tablePrefix(int d, Map<String, FeelType> named) {
         return TableWriter.freePrefix(DECISION + d, named);
