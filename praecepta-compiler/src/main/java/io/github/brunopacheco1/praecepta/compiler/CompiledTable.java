@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
@@ -78,7 +79,7 @@ public record CompiledTable(@Nullable DecisionTable table, String packageName, S
      */
     public String summary() {
         return table != null ? "%d rules, %s".formatted(table.rules().size(), table.hitPolicy())
-                : "%d decisions".formatted(model.decisions().size());
+                : "%d decisions".formatted(Objects.requireNonNull(model, "what is not a table is a decision model").decisions().size());
     }
 
     /**

@@ -13,7 +13,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.OutputStrategy;
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
@@ -73,34 +76,34 @@ public final class TableCompiler {
      *                                  engine rejected the source with
      */
     public static CompiledTable compile(TableDefinition definition, CompilerOptions options) {
-        if (definition.source() == null) {
+        var source = definition.source();
+        if (source == null) {
             throw new IllegalArgumentException("Every %s needs a %s".formatted(options.setting("table"), options.setting("source")));
         }
         try {
-            return compileSource(definition, options);
+            return compileSource(definition, source, options);
         } catch (InvalidDecisionTableException e) {
             throw new IllegalArgumentException(e.getMessage(), e);
         }
     }
 
-    private static CompiledTable compileSource(TableDefinition definition, CompilerOptions options) {
-        var model = graphModel(definition, options);
+    private static CompiledTable compileSource(TableDefinition definition, Path source, CompilerOptions options) {
+        var model = graphModel(definition, source, options);
         if (model != null) {
-            return GraphCompiler.compile(definition, model, options);
+            return GraphCompiler.compile(definition, source, model, options);
         }
-        var table = load(definition, options);
+        var table = load(definition, source, options);
         var className = JavaNames.type(definition.name() != null ? definition.name() : table.name());
         var report = validate(table, options.failOn());
         var dmn = DmnWriter.write(table);
-        var sources = new SourceGenerator(options, className, table, fileName(definition.source())).generate();
+        var sources = new SourceGenerator(options, className, table, fileName(source)).generate();
         return new CompiledTable(table, options.packageName(), className, report, dmn, sources);
     }
 
     // ---- loading ----------------------------------------------------------------------------------
 
     /** The decision model of a DMN source to compile as a graph; null for every other source, compiled as a table. */
-    private static DecisionModel graphModel(TableDefinition definition, CompilerOptions options) {
-        var file = definition.source();
+    private static @Nullable DecisionModel graphModel(TableDefinition definition, Path file, CompilerOptions options) {
         if (!extension(file).equals("dmn") || !Files.isRegularFile(file)) {
             return null;
         }
@@ -112,16 +115,15 @@ public final class TableCompiler {
         }
     }
 
-    private static DecisionTable load(TableDefinition definition, CompilerOptions options) {
-        var file = definition.source();
+    private static DecisionTable load(TableDefinition definition, Path file, CompilerOptions options) {
         if (!Files.isRegularFile(file)) {
             throw new IllegalArgumentException("Table source " + file + " does not exist");
         }
         try (var stream = Files.newInputStream(file)) {
             return switch (extension(file)) {
                 case "dmn" -> dmn(definition, stream, options);
-                case "xlsx", "xls" -> spreadsheet(definition, stream, false, options);
-                case "csv" -> spreadsheet(definition, stream, true, options);
+                case "xlsx", "xls" -> spreadsheet(definition, file, stream, false, options);
+                case "csv" -> spreadsheet(definition, file, stream, true, options);
                 default -> throw new IllegalArgumentException("Table source %s: expected a .xlsx, .csv or .dmn file".formatted(file));
             };
         } catch (IOException e) {
@@ -153,7 +155,8 @@ public final class TableCompiler {
     }
 
     /** An Excel or CSV table: the build declares its hit policy and columns, the file holds its rules. */
-    private static DecisionTable spreadsheet(TableDefinition definition, InputStream stream, boolean csv, CompilerOptions options) {
+    private static DecisionTable spreadsheet(TableDefinition definition, Path file, InputStream stream, boolean csv,
+            CompilerOptions options) {
         var where = "Table source " + definition.source();
         checkSpreadsheetDefinition(definition, where, options);
         var inputs = definition.inputs().stream()
@@ -164,7 +167,7 @@ public final class TableCompiler {
                 .toList();
         var inputNames = new LinkedHashSet<>(inputs.stream().map(InputColumn::name).toList());
         var outputNames = new LinkedHashSet<>(outputs.stream().map(OutputColumn::name).toList());
-        var fileName = fileName(definition.source());
+        var fileName = fileName(file);
         var rules = csv
                 ? new CsvLoader(stream, fileName, inputNames, outputNames).getPraecepta()
                 : new ExcelLoader(stream, fileName, inputNames, outputNames).getPraecepta();
@@ -174,7 +177,8 @@ public final class TableCompiler {
         if (definition.outputs().stream().anyMatch(ColumnDefinition::list)) {
             throw new IllegalArgumentException(where + ": %s only applies to inputs".formatted(options.setting("list")));
         }
-        return new DecisionTable(tableName, definition.hitPolicy(), definition.aggregation(), inputs, outputs, rules, false, lists);
+        var hitPolicy = Objects.requireNonNull(definition.hitPolicy(), "a spreadsheet's definition is checked to have a hit policy");
+        return new DecisionTable(tableName, hitPolicy, definition.aggregation(), inputs, outputs, rules, false, lists);
     }
 
     private static void checkSpreadsheetDefinition(TableDefinition definition, String where, CompilerOptions options) {
@@ -206,7 +210,7 @@ public final class TableCompiler {
      * needed yet. A string column with a value list is bound as a string: the table's value list is the
      * generated enum's constants.
      */
-    private static ValidationReport validate(DecisionTable table, Severity failOn) {
+    private static ValidationReport validate(DecisionTable table, @Nullable Severity failOn) {
         checkAggregation(table);
         var builder = validationEngine(table);
         bindInputs(builder, table);
@@ -275,8 +279,9 @@ public final class TableCompiler {
                     .forEach(column -> bind(builder, column.name(), column.type(), zoned.input(column.name()), lists.contains(column.name())));
             table.namedInputs().forEach((name, type) -> bind(builder, name, type, zoned.input(name), lists.contains(name)));
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException(e.getMessage().startsWith("Table '") ? e.getMessage()
-                    : TABLE_PROBLEM.formatted(table.name(), e.getMessage()), e);
+            var message = e.getMessage();
+            throw new IllegalArgumentException(message != null && message.startsWith("Table '") ? message
+                    : TABLE_PROBLEM.formatted(table.name(), message), e);
         }
     }
 

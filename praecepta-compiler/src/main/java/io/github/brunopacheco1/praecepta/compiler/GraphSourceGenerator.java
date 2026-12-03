@@ -351,7 +351,8 @@ final class GraphSourceGenerator {
     private TypeCode inputType(String inputData) {
         var names = JavaNames.distinct(List.copyOf(graph.inputData().keySet()), JavaNames::type, "input data");
         var name = nested(names.get(List.copyOf(graph.inputData().keySet()).indexOf(inputData)), List.of(modelClass));
-        return type(graph.inputData().get(inputData), new Name(name, modelClass + "." + name, List.of(modelClass)), 1);
+        var type = Objects.requireNonNull(graph.inputData().get(inputData), "each input data has a type");
+        return type(type, new Name(name, modelClass + "." + name, List.of(modelClass)), 1);
     }
 
     /** A decision's input data, as errors name them. */

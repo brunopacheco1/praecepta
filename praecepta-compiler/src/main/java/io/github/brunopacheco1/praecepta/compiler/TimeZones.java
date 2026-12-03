@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
 import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
@@ -278,7 +280,7 @@ final class TimeZones {
     }
 
     /** The time or date-and-time type of a literal; null for any other. */
-    private static ColumnType typeOf(Object value) {
+    private static @Nullable ColumnType typeOf(@Nullable Object value) {
         if (value instanceof LocalTime || value instanceof OffsetTime || value instanceof ZonedTime) {
             return ColumnType.TIME;
         }
@@ -330,7 +332,8 @@ final class TimeZones {
         if (fixed instanceof ZonedTime) {
             return Kind.ZONE_ID;
         }
-        return FeelTemporals.hasZone(fixed) ? Kind.ZONED : Kind.LOCAL;
+        // a value that is not null is not null at a fixed offset either
+        return fixed != null && FeelTemporals.hasZone(fixed) ? Kind.ZONED : Kind.LOCAL;
     }
 
     /** The literal values of a cell, in the order written; names of other inputs are left out. */
