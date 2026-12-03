@@ -142,7 +142,7 @@ public final class GraphModel {
         var types = graph.inputData();
         var values = new HashMap<String, @Nullable Object>();
         for (var name : needed) {
-            values.put(name, value(name, types.get(name), inputData, 0));
+            values.put(name, value(name, Objects.requireNonNull(types.get(name), "each input data has a type"), inputData, 0));
         }
         // every decision of the model has a value name; requiredInputData has rejected any other name
         return maps(graph.evaluate(decision, values), Objects.requireNonNull(valueNames.get(decision), decision));
