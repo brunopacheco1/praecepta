@@ -89,7 +89,9 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   published runs left out. The suite builds the native image (the new `modes-native` Maven profile of
   `praecepta-benchmarks`) when it finds GraalVM, records GraalVM's edition and version in `environment.txt`, and
   skips the native mode, saying so, without it. A new `smoke` profile runs every suite at its smallest, to check it
-  works. The performance report shows the modes when a run has them. No published run has them yet.
+  works. The on-demand Benchmarks workflow sets up GraalVM, so its runs include the native mode, and takes the
+  `smoke` profile and a list of suites: `smoke` with `modes` checks the suite, native image included, in minutes.
+  The performance report shows the modes when a run has them. No published run has them yet.
 
 ### Changed
 - **A decision's logic that declares another type than the decision is reported**
