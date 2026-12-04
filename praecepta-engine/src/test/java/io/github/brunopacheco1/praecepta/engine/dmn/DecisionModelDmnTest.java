@@ -310,6 +310,32 @@ class DecisionModelDmnTest {
         "<invocation><binding><parameter name=\"x\"/></binding></invocation>|names the function it invokes with a literal expression",
         "<list><literalExpression><text>1 +</text></literalExpression></list>|in element 1 of the list",
         "<relation><column name=\"a\"/><row/></relation>|a row of the relation has 0 cells for 1 columns",
+        "<context><contextEntry/></context>"
+                + "|the context's result holds no expression",
+        "<context><contextEntry><variable name=\" \"/><literalExpression><text>1</text></literalExpression></contextEntry></context>"
+                + "|a context entry's variable has no name",
+        "<invocation><literalExpression expressionLanguage=\"js\"><text>f</text></literalExpression></invocation>"
+                + "|its literal expression is in 'js'; Praecepta reads FEEL",
+        "<invocation><literalExpression><text> </text></literalExpression></invocation>"
+                + "|the invocation names no function",
+        "<invocation><literalExpression><text>f</text></literalExpression><binding><literalExpression><text>1</text></literalExpression></binding></invocation>"
+                + "|a binding of the invocation names no parameter",
+        "<invocation><literalExpression><text>f</text></literalExpression><binding><parameter name=\" \"/><literalExpression><text>1</text></literalExpression></binding></invocation>"
+                + "|a binding of the invocation names no parameter",
+        "<functionDefinition><formalParameter name=\" \"/><literalExpression><text>1</text></literalExpression></functionDefinition>"
+                + "|a parameter of the function has no name",
+        "<functionDefinition><formalParameter name=\"x\"/></functionDefinition>"
+                + "|the function definition has no body",
+        "<relation><column name=\" \"/></relation>"
+                + "|a column of the relation has no name",
+        "<relation><column name=\"a\"/><column name=\"b\"/><row><literalExpression><text>1</text></literalExpression><literalExpression typeRef=\"tNone\"><text>1</text></literalExpression></row></relation>"
+                + "|row 1, column 2",
+        "<list><literalExpression><text>1</text></literalExpression><literalExpression typeRef=\"tNone\"><text>1</text></literalExpression></list>"
+                + "|element 2 of its list",
+        "<list><literalExpression expressionLanguage=\"js\"><text>1</text></literalExpression></list>"
+                + "|Praecepta reads FEEL",
+        "<list><literalExpression><importedValues importedElement=\"x\"/></literalExpression></list>"
+                + "|imports values (importedValues)",
     })
     void a_boxed_expression_that_is_not_well_formed_is_rejected_saying_where(String row) {
         var parts = row.split("\\|");
@@ -317,6 +343,33 @@ class DecisionModelDmnTest {
 
         assertThatThrownBy(() -> read(xml)).isInstanceOf(InvalidDecisionTableException.class).hasMessageContaining("Decision 'D'")
                 .hasMessageContaining(parts[1]);
+    }
+
+    @Test
+    void an_empty_boxed_literal_or_entry_is_null_and_a_literal_expression_declares_a_type_its_decision_does_not() {
+        var model = read(dmn("""
+                <decision id="d" name="D"><list><literalExpression/><literalExpression><text> </text></literalExpression></list></decision>
+                <decision id="e" name="E"><context><contextEntry><variable name="a" typeRef="number"/></contextEntry></context></decision>
+                <decision id="f" name="F"><variable name="F"/><literalExpression typeRef="number"><text>1</text></literalExpression></decision>"""));
+
+        assertThat(model.decision("D").orElseThrow().logic()).isEqualTo(new DecisionLogic.BoxedList(List.of(
+                new DecisionLogic.LiteralExpression("null"), new DecisionLogic.LiteralExpression("null")), FeelType.ANY));
+        assertThat(((DecisionLogic.Context) model.decision("E").orElseThrow().logic()).entries().getFirst().value())
+                .isEqualTo(new DecisionLogic.LiteralExpression("null", FeelType.of(ColumnType.NUMBER)));
+        assertThat(model.decision("F").orElseThrow().logic()).isEqualTo(new DecisionLogic.LiteralExpression("1", FeelType.of(ColumnType.NUMBER)));
+    }
+
+    @Test
+    void a_boxed_for_reads_its_partial_results() {
+        var model = read(dmn("""
+                <decision id="d" name="D"><for iteratorVariable="x">
+                  <in><literalExpression><text>[1, 2, 3]</text></literalExpression></in>
+                  <return><literalExpression><text>count(partial)</text></literalExpression></return>
+                </for></decision>"""));
+
+        var graph = DecisionGraph.builder().model(model).logValidationReport(false).build();
+
+        assertThat(graph.evaluate("D", Map.of())).isEqualTo(List.of(BigDecimal.ZERO, BigDecimal.ONE, BigDecimal.valueOf(2)));
     }
 
     @Test
