@@ -78,6 +78,18 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   the build and the release workflow (`.github/scripts/conformance_claim.py`) fails when the claim's TCK counts or
   kit commit differ from `praecepta-tck/RESULTS.md`, and [releasing](docs/RELEASING.md#releasing-a-version) says to
   check them before tagging.
+- **Benchmarks of Praecepta's three modes** ([#222](https://github.com/brunopacheco1/praecepta/issues/222)):
+  runtime loading (`DmnReader` or `DecisionGraph.read`, inputs as maps), the classes praecepta-maven-plugin
+  generates (typed records), and those classes in a GraalVM native image. A plain `main` harness, `ModesHarness`,
+  runs in all three, as JMH does not run in a native image, on the real table, a 1,000-rule mixed table and the
+  credit decision graph. Each measurement is a fresh process: the time from process start to the first answer, then,
+  after every answer is checked against runtime loading's and a warm-up, the mean and percentiles of N decisions; the
+  peak resident memory and the size of the jar or executable. `run-benchmarks.sh` runs it as the `modes` suite, with
+  `ModesBenchmark`, the same deciders under JMH, to check the harness against JMH, and `InputPathBenchmark`, which
+  published runs left out. The suite builds the native image (the new `modes-native` Maven profile of
+  `praecepta-benchmarks`) when it finds GraalVM, records GraalVM's edition and version in `environment.txt`, and
+  skips the native mode, saying so, without it. A new `smoke` profile runs every suite at its smallest, to check it
+  works. The performance report shows the modes when a run has them. No published run has them yet.
 
 ### Changed
 - **A decision's logic that declares another type than the decision is reported**

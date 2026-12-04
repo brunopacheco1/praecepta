@@ -18,6 +18,7 @@ refuses to time engines that disagree.
 mvn -pl praecepta-benchmarks -am package -DskipTests
 praecepta-benchmarks/run-benchmarks.sh               # everything, about 3 hours
 praecepta-benchmarks/run-benchmarks.sh quick         # a few tables, about 20 minutes
+praecepta-benchmarks/run-benchmarks.sh smoke         # every suite at its smallest: checks they run, measures nothing
 SUITES=features praecepta-benchmarks/run-benchmarks.sh full <directory>   # only these suites
 java -jar praecepta-benchmarks/target/benchmarks.jar EvaluationBenchmark -p table=real   # one benchmark
 java -cp praecepta-benchmarks/target/benchmarks.jar \
@@ -28,8 +29,8 @@ java -cp praecepta-benchmarks/target/benchmarks.jar \
 raw JMH results, every log, the machine and versions (`environment.txt`), each command line
 (`commands.txt`), the SHA-256 of the jar that ran, and a summary (`summary.md`, `results.csv`).
 `SUITES` limits a run to the suites it names, separated by commas: `footprint`, `scale`, `columns`,
-`policies`, `nomatch`, `graph`, `features`, `tails`, `throughput`, `build` and `first-decision`. Such a
-run records the suites in `environment.txt`.
+`policies`, `nomatch`, `graph`, `features`, `tails`, `throughput`, `build`, `first-decision` and `modes`
+(see [Modes](#modes)). Such a run records the suites in `environment.txt`.
 
 To publish numbers, use the `full` profile on a quiet machine on mains power. The `Benchmarks` GitHub
 workflow runs either profile on demand and uploads the results. Shared runners are noisy: use them to
@@ -43,10 +44,12 @@ spot large regressions, not to publish numbers.
 | `ThroughputBenchmark` | Decisions per millisecond with one engine shared by `-t <n>` threads. |
 | `LifecycleBenchmark` | Reading the DMN and building the engine, in a warm JVM. |
 | `FirstDecisionBenchmark` | Reading the DMN, building the engine and evaluating one input in a fresh JVM. Needs fixtures; see `run-benchmarks.sh`. |
-| `InputPathBenchmark` | The real table fed as a map, as generated records or as enums. Praecepta only, so it compares no engines and `run-benchmarks.sh` leaves it out. |
+| `InputPathBenchmark` | The real table fed as a map, as generated records or as enums. Praecepta only; `run-benchmarks.sh` runs it in the `modes` suite. |
 | `GraphBenchmark` | One decision of a decision requirement graph: two decision tables and a literal expression. |
 | `FeatureBenchmark` | One decision of a model of decision logic beyond a decision table, `-p model=...` (see [Feature models](#feature-models)). Add `-prof gc` for the memory allocated per decision. |
 | `FootprintReport` | Retained heap and build time. A `main`, not JMH. |
+| `ModesHarness` | Praecepta in one of its three modes: the first decision in a fresh process, steady-state latency, peak memory. A `main`, not JMH, so that it runs in a native image too. See [Modes](#modes). |
+| `ModesBenchmark` | The JVM modes of `ModesHarness` under JMH, to check the harness against JMH. |
 
 ## Tables
 Choose a table with `-p table=...`:
@@ -81,6 +84,63 @@ An engine that cannot read or evaluate a model is not run on it (`FeatureModel.e
 summary marks it "not supported". `FeatureContendersAgreeTest` fails when such an engine starts to give
 the model's answers, so a newer release is noticed. Camunda 1.12.7 does not read the boxed expressions of
 DMN 1.4.
+
+## Modes
+An application runs Praecepta in one of three ways, and the `modes` suite measures each on the same models:
+
+| Mode | What runs |
+|---|---|
+| `runtime` | The DMN document, read at startup with `DmnReader` (a table) or `DecisionGraph.read` (a graph); inputs as maps. |
+| `generated` | The classes praecepta-maven-plugin generates; inputs as their records, with enums for value lists. They read the same engine from their DMN resource when they load: what they save is the build-time validation, Apache POI at runtime, and maps. |
+| `native` | The generated classes compiled by GraalVM's `native-image` (with its defaults: Serial GC, no profile-guided optimisation). |
+
+The models are `real` (the real table; generated as `RealEnums`), `mixed-1000` (the `mixed-1000` table; generated from
+[`src/main/rules/mixed-1000.csv`](src/main/rules/mixed-1000.csv), which `ModesTest` keeps equal to the generator)
+and `credit` (the `MonthlyLimit` decision of [`graphs/credit.dmn`](src/main/resources/graphs/credit.dmn)).
+
+JMH does not run in a native image, so a plain `main`, `ModesHarness`, times every mode. It runs from `modes.jar`,
+which holds only the harness, the generated classes and praecepta-engine, as an application would ship them; the
+native image is that jar compiled. Each run is a fresh process:
+
+1. It reads the first input, builds the decision in its mode (the runtime mode reads `<model>.dmn`), evaluates it,
+   and prints the times `main` started and the answer came (`main_us`, `answer_us`, microseconds since the epoch).
+   The script notes the process start just before it starts the process, so it has the time from process start to
+   the first answer. With `--first`, the harness stops there.
+2. Otherwise it prepares every input of the workload (4,096, as the JMH benchmarks use) as its mode takes them, and
+   checks every answer against those of runtime loading (`<model>.answers`, which `ModeFixtures` writes after
+   checking runtime loading against Praecepta built straight from the rules, or against the graph's answers computed
+   in plain Java). A disagreement stops it.
+3. It warms up for `--warmup-seconds`, then times `--decisions` decisions in one loop, for the mean, and as many
+   again each on its own, for the percentiles (a histogram with buckets under 2% wide). The percentiles include
+   reading the clock, whose cost it prints (`timer_ns`).
+
+It prints one line: `result mode=... model=... main_us=... answer_us=... mean_ns=... p50_ns=... p90_ns=... p99_ns=...
+p999_ns=... max_ns=... timer_ns=... rss_kb=...`, where `rss_kb` is the peak resident memory from `/proc/self/status`
+on Linux (`-` elsewhere).
+
+```
+java -cp praecepta-benchmarks/target/benchmarks.jar \
+  io.github.brunopacheco1.praecepta.benchmarks.ModeFixtures modes-fixtures       # the models' DMN, inputs and answers
+java -jar praecepta-benchmarks/target/modes.jar generated real modes-fixtures --first
+java -jar praecepta-benchmarks/target/modes.jar runtime credit modes-fixtures --warmup-seconds 10 --decisions 10000000
+./mvnw -pl praecepta-benchmarks -am package -DskipTests -Pmodes-native            # GraalVM only
+praecepta-benchmarks/target/praecepta-modes native mixed-1000 modes-fixtures
+SUITES=modes praecepta-benchmarks/run-benchmarks.sh full                          # the whole suite
+```
+
+The `modes` suite runs, for each model in each mode, 10 runs (3 with `quick`) that stop at the first answer, and one
+steady-state run (10 seconds of warm-up and 10,000,000 decisions; 3 seconds and 2,000,000 with `quick`), each a row of `modes.txt` (tab-separated: the times in ms from process start, the peak
+memory in kB, the latencies in ns, and the size in bytes of `modes.jar` or of the executable). On Linux the harness
+reads the peak memory; on macOS, which has no `/proc`, `/usr/bin/time -l` measures it, in an extra run for the first
+decision, so that the runs timed for it are not wrapped. Then it runs `ModesBenchmark` (JMH's average and sample
+time, `modes-jmh.json`) on the JVM modes, for comparing the harness with JMH, and `InputPathBenchmark`
+(`modes-inputs.json`). `summarise.py` sets them side by side.
+
+The native mode needs GraalVM: the suite builds the image with the `modes-native` Maven profile when `GRAALVM_HOME`
+is set or `native-image` is on the `PATH` (and the image is older than `modes.jar`), and records GraalVM's edition
+and version in `environment.txt`. Without GraalVM it skips the native mode and says so. To publish a run of the
+modes alone next to a full run, write it into the full run's `modes/` directory, as `features/` is; the performance
+report reads it from there.
 
 ## Engines
 Choose engines with `-p engine=praecepta,camunda,drools`.

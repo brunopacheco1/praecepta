@@ -30,6 +30,9 @@ today.
 - Website guides for the Maven plugin, Spring Boot, Micronaut and Quarkus, as the Gradle plugin has
   ([#206](https://github.com/brunopacheco1/praecepta/issues/206)): what each supports, its versions, settings, beans,
   endpoints and native images.
+- Benchmarks of Praecepta's three modes, runtime loading, generated classes and native image
+  ([#222](https://github.com/brunopacheco1/praecepta/issues/222)): start-up, steady-state latency, memory and size
+  of each, on the same models, so that the website can state what each mode costs or saves.
 
 ## 1.0
 1.0 is released only once Praecepta has been tested with a real use case ([#162](https://github.com/brunopacheco1/praecepta/issues/162)): real tables or
