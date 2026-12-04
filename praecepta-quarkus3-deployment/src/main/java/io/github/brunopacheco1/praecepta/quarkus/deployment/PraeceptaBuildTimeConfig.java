@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import io.github.brunopacheco1.praecepta.compiler.Language;
 import io.github.brunopacheco1.praecepta.engine.beans.AggregationOperator;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.HitPolicy;
@@ -76,6 +77,28 @@ public interface PraeceptaBuildTimeConfig {
 
         /** Excel and CSV only: the output columns, in order. */
         Optional<List<ColumnConfig>> outputs();
+
+        /**
+         * The language the build plugins generate the table's classes in: {@code JAVA} (default) or {@code KOTLIN}, as
+         * their {@code language} setting. The extension generates no classes, as the application gets map-based
+         * engines, so here it only decides which language's options ({@code java.*}) apply.
+         */
+        @WithDefault("JAVA")
+        Language language();
+
+        /** The options of Java sources, only with {@code language} {@code JAVA}, as the build plugins' {@code java} block. */
+        JavaConfig java();
+    }
+
+    /** The options of Java sources, as the build plugins' {@code java} block declares them. */
+    interface JavaConfig {
+
+        /**
+         * Whether the generated classes carry JSpecify's nullness annotations ({@code @NullMarked}, and {@code @Nullable}
+         * where a value may be missing); false when not set. Setting it with {@code language} {@code KOTLIN} fails the
+         * build.
+         */
+        Optional<Boolean> nullMarked();
     }
 
     /** A column of an Excel or CSV table. */

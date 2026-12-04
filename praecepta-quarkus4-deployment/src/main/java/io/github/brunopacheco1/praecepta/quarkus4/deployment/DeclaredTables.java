@@ -14,6 +14,7 @@ import java.util.function.UnaryOperator;
 
 import io.github.brunopacheco1.praecepta.compiler.ColumnDefinition;
 import io.github.brunopacheco1.praecepta.compiler.CompilerOptions;
+import io.github.brunopacheco1.praecepta.compiler.JavaOptions;
 import io.github.brunopacheco1.praecepta.compiler.TableCompiler;
 import io.github.brunopacheco1.praecepta.compiler.TableDefinition;
 import io.github.brunopacheco1.praecepta.quarkus4.deployment.PraeceptaBuildTimeConfig.ColumnConfig;
@@ -63,7 +64,8 @@ final class DeclaredTables {
         var definition = new TableDefinition(source, null, config.decision().orElse(null), config.hitPolicy().orElse(null),
                 config.aggregation().orElse(null), columns(config.inputs().orElse(List.of())),
                 columns(config.outputs().orElse(List.of())));
-        var options = CompilerOptions.of("", GENERATOR).withFailOn(null).withSettingNames(KEBAB_CASE).withLog(log);
+        var options = CompilerOptions.of("", GENERATOR).withFailOn(null).withSettingNames(KEBAB_CASE).withLog(log)
+                .withLanguage(config.language()).withJava(config.java().nullMarked().map(JavaOptions::new).orElse(null));
         try {
             var compiled = TableCompiler.compile(definition, options);
             return new Table(source.toString(), compiled.dmn().getBytes(StandardCharsets.UTF_8));
