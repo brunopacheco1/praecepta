@@ -44,7 +44,7 @@ Spring Boot, Quarkus or Micronaut.
 - **Null-safe from Kotlin**: the API is annotated with [JSpecify](https://jspecify.dev), so Kotlin, NullAway and
   IntelliJ see which values may be null.
 - **[Maven and Gradle plugins](docs/INTEGRATIONS.md#build-plugins)** that validate tables at build time
-  and generate typed classes.
+  and generate typed classes, in Java or [Kotlin](docs/INTEGRATIONS.md#kotlin-in-generated-code).
 - **[Spring Boot, Micronaut and Quarkus integrations](docs/INTEGRATIONS.md#frameworks)** that inject one
   engine per decision and refuse to start with an invalid table.
 - **[GraalVM native images](docs/INTEGRATIONS.md#native-images)** with no configuration for Praecepta.

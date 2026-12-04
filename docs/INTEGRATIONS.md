@@ -98,8 +98,11 @@ Optional<DiscountOutput> discount = Discount.evaluate(new DiscountInput(Discount
 - `Discount.validationReport()` gives the build-time findings, and `Discount.engine()` the engine.
 - Generated code carries no licence header. Set `<fileHeader>` to add your own.
 
-Settings: `packageName`, `failOn`, `fileHeader`, `nullMarked` ([null safety](#null-safety-in-generated-code)), `skip`; per table `source`, `name`, `decision`,
-`hitPolicy`, `aggregation`; per column `name`, `type`, `allowedValues`, `priority`, `list`.
+Settings: `packageName`, `failOn`, `fileHeader`, `language` (`JAVA` or `KOTLIN`, see
+[Kotlin](#kotlin-in-generated-code)), `skip`; the options of one language in a block of its own, `<java>`
+(`nullMarked`, see [null safety](#null-safety-in-generated-code)) and `<kotlin>` (none yet); per table `source`,
+`name`, `decision`, `hitPolicy`, `aggregation`; per column `name`, `type`, `allowedValues`, `priority`, `list`.
+A block of a language other than `language` fails the build rather than being ignored.
 
 Generated Java types:
 
@@ -148,8 +151,11 @@ praecepta {
 }
 ```
 
-- The `generatePraecepta` task writes classes to `build/generated/sources/praecepta/java/main` and DMN
-  resources to `build/generated/resources/praecepta/main`. Both belong to the `main` source set.
+- The `generatePraecepta` task writes classes to `build/generated/sources/praecepta/java/main` (`kotlin/main`
+  with `language = "KOTLIN"`) and DMN resources to `build/generated/resources/praecepta/main`. Both belong to the
+  `main` source set; with the Kotlin plugin, the sources are the `main` source set's Kotlin sources too
+  ([Kotlin](#kotlin-in-generated-code)).
+- A language's options go in a block of their own: `java { nullMarked = true }`, `kotlin { }`.
 - The task is cacheable and works with the configuration cache.
 - One setting differs from Maven: `name` is the name you register a table under, so `className` names the
   generated class.
@@ -188,7 +194,7 @@ The generated classes carry the annotations only when you ask, because they then
 
 | | Maven | Gradle |
 |---|---|---|
-| Setting | `<nullMarked>true</nullMarked>` | `nullMarked = true` |
+| Setting | `<java><nullMarked>true</nullMarked></java>` | `java { nullMarked = true }` |
 | Dependency | `org.jspecify:jspecify:1.0.1`, scope `provided` | `compileOnly("org.jspecify:jspecify:1.0.1")` |
 
 With it, each generated class is `@NullMarked`, and every input and output record component, a decision's
@@ -196,6 +202,89 @@ value and a list's elements are `@Nullable`, as each may be missing: `DiscountIn
 Kotlin, and `Discount.evaluate(input).get().discount()` is a `BigDecimal?`. A table's `Optional` and `List`
 results are never null. Without it, the generated code references nothing beyond the engine. A Spring Boot 4
 application already has JSpecify through Spring Framework.
+
+`nullMarked` is a Java option: Kotlin sources ([below](#kotlin-in-generated-code)) say what may be null in their
+types, without annotations, so it has no meaning there, and setting it with `language` `KOTLIN` fails the build.
+
+### Kotlin in generated code
+With `language` set to `KOTLIN`, the plugins generate Kotlin instead of Java, from the same tables and with the
+same names, packages and DMN resources:
+
+```kotlin
+val discount: DiscountOutput? = Discount.evaluate(DiscountInput(DiscountInput.Country.PT, BigDecimal(30), null))
+val offers: List<OfferOutput> = Offer.evaluate(OfferInput(nationalities = listOf("PT", "BR"), ages = null))  // multi-hit
+```
+
+| Java | Kotlin |
+|---|---|
+| `DiscountInput` and `DiscountOutput` records | `data class`es, one nullable property per column: any input or output may be missing |
+| an enum for a value list | an `enum class`, with the value as written in the table as `value` |
+| the `Discount` class of static methods | `object Discount`, with `evaluate`, `engine()`, `validationReport()` and `decision()` |
+| `Optional<DiscountOutput>` from a single-hit table or an aggregation | `DiscountOutput?`: null when no rule matches |
+| `List<DiscountOutput>` from a multi-hit table | `List<DiscountOutput>` |
+| `java.util.List<String>` for a list input | `List<String?>?`, as a FEEL list may hold null |
+| a graph decision's value, which may be FEEL's null | the same type, nullable: `BigDecimal?`, `PricingOutput?` |
+| `DiscountDecisions`, the provider of the typed decisions | a `class` (not an `object`), so `ServiceLoader` creates it |
+
+- The value types are the Java ones: `BigDecimal`, `LocalDate`, `OffsetTime`, `ZonedDateTime`, the engine's
+  `ZonedTime`, `Duration`, `Period`, with the same rules as in the table above. A graph's model is an `object`
+  (`CreditModel`), and each context a `data class`.
+- **Names.** A column, input data or component named by one of Kotlin's hard keywords gets a trailing
+  underscore, as a Java keyword does in Java: `in` becomes `in_`, `when` `when_`, `fun` `fun_` (also `as`, `is`,
+  `object`, `typealias`, `typeof`, `val`), so no generated name needs backticks. Only a package with a keyword in
+  its name, which you choose, is written with backticks: ``package com.acme.`in` ``.
+- `java` options such as `nullMarked` apply to Java only; the `kotlin` block has no options yet.
+- The generated code needs `praecepta-engine` and Kotlin's standard library at runtime, which a Kotlin project
+  has already.
+- The Quarkus extensions take the same `language` and `java.null-marked` per declared table, but generate no
+  classes, so the setting changes no engine there.
+
+**Maven.** The Kotlin files go to `target/generated-sources/praecepta`, which the plugin adds to the project's
+compile source roots. `kotlin-maven-plugin` compiles every compile source root, so it needs no `<sourceDirs>` for
+them; declare it after `praecepta-maven-plugin` as usual:
+
+```xml
+<plugin>
+  <groupId>io.github.brunopacheco1</groupId>
+  <artifactId>praecepta-maven-plugin</artifactId>
+  <version>0.14.0</version>
+  <executions><execution><goals><goal>generate</goal></goals></execution></executions>
+  <configuration>
+    <packageName>com.acme.pricing</packageName>
+    <language>KOTLIN</language>
+    <tables>...</tables>
+  </configuration>
+</plugin>
+<plugin>
+  <groupId>org.jetbrains.kotlin</groupId>
+  <artifactId>kotlin-maven-plugin</artifactId>
+  <version>${kotlin.version}</version>
+  <executions>
+    <execution><id>compile</id><goals><goal>compile</goal></goals></execution>
+    <execution><id>test-compile</id><goals><goal>test-compile</goal></goals></execution>
+  </executions>
+</plugin>
+```
+
+If your build sets `<sourceDirs>` on `kotlin-maven-plugin`, add `${project.build.directory}/generated-sources/praecepta`
+to them.
+
+**Gradle.** With the Kotlin plugin applied, the plugin adds its source directory,
+`build/generated/sources/praecepta/kotlin/main`, to the `main` source set's Kotlin sources, so `compileKotlin`
+runs `generatePraecepta` first. Nothing else is needed:
+
+```kotlin
+plugins {
+    kotlin("jvm") version "2.5.0"
+    id("io.github.brunopacheco1.praecepta") version "0.14.0"
+}
+
+praecepta {
+    packageName = "com.acme.pricing"
+    language = "KOTLIN"
+    tables { register("discount") { source = file("src/main/rules/discount.dmn") } }
+}
+```
 
 ## Frameworks
 The three framework integrations share one core, `praecepta-integration`, so they behave alike:
@@ -416,6 +505,9 @@ quarkus.praecepta.tables.discount.outputs[0].type=NUMBER
 - In dev mode, a change to a DMN file or a declared spreadsheet restarts the application. A table that
   fails validation shows on the error page. A file added under a `file:` location needs a manual restart.
 - There is no report endpoint. `decisions.describe()` gives the same data at runtime.
+- A declared table also takes the build plugins' `language` and `java.null-marked`
+  (`quarkus.praecepta.tables.discount.language=KOTLIN`). The extension generates no classes, so they change no
+  engine, but a `java` option set with `KOTLIN` fails the build, as it does in the plugins.
 
 ## Without a framework
 `praecepta-integration` is the core the frameworks share. It needs only the engine.
