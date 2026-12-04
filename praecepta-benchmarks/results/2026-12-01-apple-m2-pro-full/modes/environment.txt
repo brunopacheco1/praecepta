@@ -1,7 +1,7 @@
-date: 2026-12-04T20:07:46Z
+date: 2026-12-04T20:46:45Z
 profile: full (-f 3 -wi 5 -w 2s -i 5 -r 3s)
 suites: modes
-commit: 5d5cbaa
+commit: afc0b27 (with uncommitted changes)
 cpu: Apple M2 Pro
 cores: 12 (8 performance)
 memory: 16 GiB
@@ -11,8 +11,8 @@ praecepta: 0.15.0-SNAPSHOT
 camunda dmn-scala: 1.12.7
 drools (kie-dmn-core): 10.2.0
 jmh: 1.37
-benchmarks.jar sha256: 8095ae4cbc16320ce5c665b7c7550d24fcb58004a0d34b3921ffaf4b405a185a
-modes.jar sha256: d6467fa46537f315198d0ac542108ed26483d1afa51b3fb57b3fb0d22a31ba4b
+benchmarks.jar sha256: 2f4f76ef32af95c15f17b7e4a390f4f310cd44e03e5ce96ce235552594956050
+modes.jar sha256: f98aa32ad7dba5da7484044b7c2ff45b4206e451dff954d91863d044cc88c297
 graalvm: GraalVM Runtime Environment GraalVM CE 25.6.5.1+2.1 (build 25.0.5.1+2-jvmci-25.6-b29)
 native-image: native-image 25.0.5.1 2026-11-17
-praecepta-modes sha256: 7461bd7ac1be3442d51ee06b1cd27383e93e90aaeb6b40dd90ebd319152ee2df
+praecepta-modes sha256: 756f1d031b563370aec0f84b8fb0e50aa29d3cab4e33fd8c6848c6ac0c9813fb

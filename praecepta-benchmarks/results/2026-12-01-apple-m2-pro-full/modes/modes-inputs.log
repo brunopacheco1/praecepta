@@ -21,75 +21,75 @@ WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/benchmarks.jar)
 WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
 WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
-# Warmup Iteration   1: 2026-12-04T20:26:25.478766Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
-237.091 ns/op
-# Warmup Iteration   2: 237.848 ns/op
-# Warmup Iteration   3: 238.523 ns/op
-# Warmup Iteration   4: 234.680 ns/op
-# Warmup Iteration   5: 236.194 ns/op
-Iteration   1: 234.106 ns/op
-                 gc.alloc.rate:      130.355 MB/sec
+# Warmup Iteration   1: 2026-12-04T21:37:38.418079Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
+235.553 ns/op
+# Warmup Iteration   2: 236.282 ns/op
+# Warmup Iteration   3: 237.360 ns/op
+# Warmup Iteration   4: 231.031 ns/op
+# Warmup Iteration   5: 229.918 ns/op
+Iteration   1: 231.225 ns/op
+                 gc.alloc.rate:      131.976 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   2: 234.186 ns/op
-                 gc.alloc.rate:      130.308 MB/sec
+Iteration   2: 230.490 ns/op
+                 gc.alloc.rate:      132.398 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           1.000 counts
-                 gc.time:            6.000 ms
+                 gc.time:            4.000 ms
 
-Iteration   3: 234.672 ns/op
-                 gc.alloc.rate:      130.039 MB/sec
+Iteration   3: 226.445 ns/op
+                 gc.alloc.rate:      134.764 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   4: 235.171 ns/op
-                 gc.alloc.rate:      129.765 MB/sec
+Iteration   4: 229.921 ns/op
+                 gc.alloc.rate:      132.726 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   5: 241.476 ns/op
-                 gc.alloc.rate:      126.376 MB/sec
+Iteration   5: 233.344 ns/op
+                 gc.alloc.rate:      130.781 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           1.000 counts
                  gc.time:            4.000 ms
 
 
-# Run progress: 11.11% complete, ETA 00:03:26
+# Run progress: 11.11% complete, ETA 00:03:25
 # Fork: 2 of 3
 WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/benchmarks.jar)
 WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
 WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
-# Warmup Iteration   1: 2026-12-04T20:26:51.257027Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
-235.750 ns/op
-# Warmup Iteration   2: 235.379 ns/op
-# Warmup Iteration   3: 235.377 ns/op
-# Warmup Iteration   4: 229.394 ns/op
-# Warmup Iteration   5: 229.884 ns/op
-Iteration   1: 230.973 ns/op
-                 gc.alloc.rate:      132.122 MB/sec
+# Warmup Iteration   1: 2026-12-04T21:38:04.136929Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
+234.419 ns/op
+# Warmup Iteration   2: 234.836 ns/op
+# Warmup Iteration   3: 235.502 ns/op
+# Warmup Iteration   4: 226.066 ns/op
+# Warmup Iteration   5: 227.868 ns/op
+Iteration   1: 230.987 ns/op
+                 gc.alloc.rate:      132.111 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   2: 232.092 ns/op
-                 gc.alloc.rate:      131.483 MB/sec
+Iteration   2: 231.889 ns/op
+                 gc.alloc.rate:      131.599 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           1.000 counts
-                 gc.time:            4.000 ms
+                 gc.time:            5.000 ms
 
-Iteration   3: 231.540 ns/op
-                 gc.alloc.rate:      131.798 MB/sec
+Iteration   3: 230.845 ns/op
+                 gc.alloc.rate:      132.194 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   4: 231.633 ns/op
-                 gc.alloc.rate:      131.745 MB/sec
+Iteration   4: 244.745 ns/op
+                 gc.alloc.rate:      124.689 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   5: 232.513 ns/op
-                 gc.alloc.rate:      131.248 MB/sec
+Iteration   5: 241.663 ns/op
+                 gc.alloc.rate:      126.278 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           1.000 counts
                  gc.time:            5.000 ms
@@ -101,50 +101,50 @@ WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/benchmarks.jar)
 WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
 WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
-# Warmup Iteration   1: 2026-12-04T20:27:16.987046Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
-227.978 ns/op
-# Warmup Iteration   2: 231.537 ns/op
-# Warmup Iteration   3: 226.685 ns/op
-# Warmup Iteration   4: 220.039 ns/op
-# Warmup Iteration   5: 219.925 ns/op
-Iteration   1: 223.256 ns/op
-                 gc.alloc.rate:      136.682 MB/sec
+# Warmup Iteration   1: 2026-12-04T21:38:29.900039Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
+241.677 ns/op
+# Warmup Iteration   2: 236.914 ns/op
+# Warmup Iteration   3: 244.371 ns/op
+# Warmup Iteration   4: 233.993 ns/op
+# Warmup Iteration   5: 230.407 ns/op
+Iteration   1: 237.458 ns/op
+                 gc.alloc.rate:      128.514 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   2: 223.701 ns/op
-                 gc.alloc.rate:      136.415 MB/sec
+Iteration   2: 236.402 ns/op
+                 gc.alloc.rate:      129.083 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           1.000 counts
-                 gc.time:            4.000 ms
+                 gc.time:            3.000 ms
 
-Iteration   3: 222.804 ns/op
-                 gc.alloc.rate:      136.964 MB/sec
+Iteration   3: 253.623 ns/op
+                 gc.alloc.rate:      120.298 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   4: 222.896 ns/op
-                 gc.alloc.rate:      136.909 MB/sec
+Iteration   4: 248.323 ns/op
+                 gc.alloc.rate:      122.825 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   5: 224.138 ns/op
-                 gc.alloc.rate:      136.152 MB/sec
+Iteration   5: 240.629 ns/op
+                 gc.alloc.rate:      126.798 MB/sec
                  gc.alloc.rate.norm: 32.001 B/op
                  gc.count:           1.000 counts
-                 gc.time:            5.000 ms
+                 gc.time:            6.000 ms
 
 
 
 Result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate":
-  230.344 ±(99.9%) 6.070 ns/op [Average]
-  (min, avg, max) = (222.804, 230.344, 241.476), stdev = 5.678
-  CI (99.9%): [224.274, 236.414] (assumes normal distribution)
+  236.533 ±(99.9%) 8.318 ns/op [Average]
+  (min, avg, max) = (226.445, 236.533, 253.623), stdev = 7.781
+  CI (99.9%): [228.215, 244.851] (assumes normal distribution)
 
 Secondary result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate:gc.alloc.rate":
-  132.557 ±(99.9%) 3.496 MB/sec [Average]
-  (min, avg, max) = (126.376, 132.557, 136.964), stdev = 3.270
-  CI (99.9%): [129.061, 136.053] (assumes normal distribution)
+  129.135 ±(99.9%) 4.445 MB/sec [Average]
+  (min, avg, max) = (120.298, 129.135, 134.764), stdev = 4.158
+  CI (99.9%): [124.691, 133.580] (assumes normal distribution)
 
 Secondary result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate:gc.alloc.rate.norm":
   32.001 ±(99.9%) 0.001 B/op [Average]
@@ -157,9 +157,9 @@ Secondary result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmar
   CI (99.9%): [6.000, 6.000] (assumes normal distribution)
 
 Secondary result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate:gc.time":
-  28.000 ±(99.9%) 0.001 ms [Sum]
-  (min, avg, max) = (≈ 0, 1.867, 6.000), stdev = 2.416
-  CI (99.9%): [28.000, 28.000] (assumes normal distribution)
+  27.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (≈ 0, 1.800, 6.000), stdev = 2.366
+  CI (99.9%): [27.000, 27.000] (assumes normal distribution)
 
 
 # JMH version: 1.37
@@ -181,39 +181,38 @@ WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/benchmarks.jar)
 WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
 WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
-# Warmup Iteration   1: 2026-12-04T20:27:42.723199Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
-158.547 ns/op
-# Warmup Iteration   2: 161.046 ns/op
-# Warmup Iteration   3: 152.862 ns/op
-# Warmup Iteration   4: 151.570 ns/op
-# Warmup Iteration   5: 155.086 ns/op
-Iteration   1: 154.138 ns/op
-                 gc.alloc.rate:      197.980 MB/sec
-                 gc.alloc.rate.norm: 32.000 B/op
-                 gc.count:           1.000 counts
-                 gc.time:            5.000 ms
-
-Iteration   2: 155.472 ns/op
-                 gc.alloc.rate:      196.280 MB/sec
+# Warmup Iteration   1: 2026-12-04T21:38:55.757224Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
+162.710 ns/op
+# Warmup Iteration   2: 161.163 ns/op
+# Warmup Iteration   3: 152.009 ns/op
+# Warmup Iteration   4: 155.034 ns/op
+# Warmup Iteration   5: 155.970 ns/op
+Iteration   1: 153.646 ns/op
+                 gc.alloc.rate:      198.614 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   3: 154.018 ns/op
-                 gc.alloc.rate:      198.135 MB/sec
-                 gc.alloc.rate.norm: 32.000 B/op
-                 gc.count:           1.000 counts
-                 gc.time:            5.000 ms
-
-Iteration   4: 157.355 ns/op
-                 gc.alloc.rate:      193.927 MB/sec
+Iteration   2: 157.149 ns/op
+                 gc.alloc.rate:      194.188 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   5: 163.084 ns/op
-                 gc.alloc.rate:      187.119 MB/sec
+Iteration   3: 153.214 ns/op
+                 gc.alloc.rate:      199.176 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
-                 gc.time:            5.000 ms
+                 gc.time:            4.000 ms
+
+Iteration   4: 158.261 ns/op
+                 gc.alloc.rate:      192.825 MB/sec
+                 gc.alloc.rate.norm: 32.000 B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 154.801 ns/op
+                 gc.alloc.rate:      197.132 MB/sec
+                 gc.alloc.rate.norm: 32.000 B/op
+                 gc.count:           1.000 counts
+                 gc.time:            4.000 ms
 
 
 # Run progress: 44.44% complete, ETA 00:02:08
@@ -222,38 +221,39 @@ WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/benchmarks.jar)
 WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
 WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
-# Warmup Iteration   1: 2026-12-04T20:28:08.479583Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
-161.590 ns/op
-# Warmup Iteration   2: 194.254 ns/op
-# Warmup Iteration   3: 216.034 ns/op
-# Warmup Iteration   4: 169.597 ns/op
-# Warmup Iteration   5: 161.078 ns/op
-Iteration   1: 152.555 ns/op
-                 gc.alloc.rate:      200.037 MB/sec
+# Warmup Iteration   1: 2026-12-04T21:39:21.550767Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
+162.647 ns/op
+# Warmup Iteration   2: 161.233 ns/op
+# Warmup Iteration   3: 152.164 ns/op
+# Warmup Iteration   4: 156.753 ns/op
+# Warmup Iteration   5: 156.505 ns/op
+Iteration   1: 155.222 ns/op
+                 gc.alloc.rate:      196.597 MB/sec
+                 gc.alloc.rate.norm: 32.000 B/op
+                 gc.count:           1.000 counts
+                 gc.time:            4.000 ms
+
+Iteration   2: 154.534 ns/op
+                 gc.alloc.rate:      197.475 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   2: 153.586 ns/op
-                 gc.alloc.rate:      198.694 MB/sec
+Iteration   3: 156.765 ns/op
+                 gc.alloc.rate:      194.664 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
                  gc.time:            3.000 ms
 
-Iteration   3: 153.422 ns/op
-                 gc.alloc.rate:      198.907 MB/sec
+Iteration   4: 155.568 ns/op
+                 gc.alloc.rate:      196.163 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   4: 154.776 ns/op
-                 gc.alloc.rate:      197.164 MB/sec
+Iteration   5: 153.306 ns/op
+                 gc.alloc.rate:      199.056 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
                  gc.time:            3.000 ms
-
-Iteration   5: 151.024 ns/op
-                 gc.alloc.rate:      202.063 MB/sec
-                 gc.alloc.rate.norm: 32.000 B/op
-                 gc.count:           ≈ 0 counts
 
 
 # Run progress: 55.56% complete, ETA 00:01:43
@@ -262,36 +262,36 @@ WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/benchmarks.jar)
 WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
 WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
-# Warmup Iteration   1: 2026-12-04T20:28:34.793848Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
-162.917 ns/op
-# Warmup Iteration   2: 161.838 ns/op
-# Warmup Iteration   3: 157.143 ns/op
-# Warmup Iteration   4: 151.779 ns/op
-# Warmup Iteration   5: 153.068 ns/op
-Iteration   1: 152.200 ns/op
-                 gc.alloc.rate:      200.503 MB/sec
-                 gc.alloc.rate.norm: 32.000 B/op
-                 gc.count:           1.000 counts
-                 gc.time:            3.000 ms
-
-Iteration   2: 153.554 ns/op
-                 gc.alloc.rate:      198.728 MB/sec
-                 gc.alloc.rate.norm: 32.000 B/op
-                 gc.count:           ≈ 0 counts
-
-Iteration   3: 153.066 ns/op
-                 gc.alloc.rate:      199.368 MB/sec
+# Warmup Iteration   1: 2026-12-04T21:39:47.257418Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
+162.695 ns/op
+# Warmup Iteration   2: 165.327 ns/op
+# Warmup Iteration   3: 157.883 ns/op
+# Warmup Iteration   4: 157.169 ns/op
+# Warmup Iteration   5: 159.865 ns/op
+Iteration   1: 157.657 ns/op
+                 gc.alloc.rate:      193.558 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
                  gc.time:            4.000 ms
 
-Iteration   4: 152.561 ns/op
-                 gc.alloc.rate:      200.027 MB/sec
+Iteration   2: 156.575 ns/op
+                 gc.alloc.rate:      194.900 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   5: 152.137 ns/op
-                 gc.alloc.rate:      200.581 MB/sec
+Iteration   3: 159.293 ns/op
+                 gc.alloc.rate:      191.575 MB/sec
+                 gc.alloc.rate.norm: 32.000 B/op
+                 gc.count:           1.000 counts
+                 gc.time:            3.000 ms
+
+Iteration   4: 154.536 ns/op
+                 gc.alloc.rate:      197.472 MB/sec
+                 gc.alloc.rate.norm: 32.000 B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 156.245 ns/op
+                 gc.alloc.rate:      195.313 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
                  gc.time:            2.000 ms
@@ -299,14 +299,14 @@ Iteration   5: 152.137 ns/op
 
 
 Result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate":
-  154.196 ±(99.9%) 3.094 ns/op [Average]
-  (min, avg, max) = (151.024, 154.196, 163.084), stdev = 2.894
-  CI (99.9%): [151.102, 157.291] (assumes normal distribution)
+  155.785 ±(99.9%) 1.967 ns/op [Average]
+  (min, avg, max) = (153.214, 155.785, 159.293), stdev = 1.840
+  CI (99.9%): [153.818, 157.752] (assumes normal distribution)
 
 Secondary result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate:gc.alloc.rate":
-  197.968 ±(99.9%) 3.834 MB/sec [Average]
-  (min, avg, max) = (187.119, 197.968, 202.063), stdev = 3.586
-  CI (99.9%): [194.134, 201.801] (assumes normal distribution)
+  195.914 ±(99.9%) 2.467 MB/sec [Average]
+  (min, avg, max) = (191.575, 195.914, 199.176), stdev = 2.307
+  CI (99.9%): [193.447, 198.381] (assumes normal distribution)
 
 Secondary result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate:gc.alloc.rate.norm":
   32.000 ±(99.9%) 0.001 B/op [Average]
@@ -319,9 +319,9 @@ Secondary result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmar
   CI (99.9%): [8.000, 8.000] (assumes normal distribution)
 
 Secondary result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate:gc.time":
-  30.000 ±(99.9%) 0.001 ms [Sum]
-  (min, avg, max) = (≈ 0, 2.000, 5.000), stdev = 2.104
-  CI (99.9%): [30.000, 30.000] (assumes normal distribution)
+  27.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (≈ 0, 1.800, 4.000), stdev = 1.821
+  CI (99.9%): [27.000, 27.000] (assumes normal distribution)
 
 
 # JMH version: 1.37
@@ -343,40 +343,39 @@ WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/benchmarks.jar)
 WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
 WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
-# Warmup Iteration   1: 2026-12-04T20:29:00.537177Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
-109.970 ns/op
-# Warmup Iteration   2: 109.506 ns/op
-# Warmup Iteration   3: 109.272 ns/op
-# Warmup Iteration   4: 108.588 ns/op
-# Warmup Iteration   5: 107.408 ns/op
-Iteration   1: 108.350 ns/op
-                 gc.alloc.rate:      281.646 MB/sec
+# Warmup Iteration   1: 2026-12-04T21:40:12.953847Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
+113.031 ns/op
+# Warmup Iteration   2: 116.661 ns/op
+# Warmup Iteration   3: 123.701 ns/op
+# Warmup Iteration   4: 116.530 ns/op
+# Warmup Iteration   5: 116.244 ns/op
+Iteration   1: 118.065 ns/op
+                 gc.alloc.rate:      258.459 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
-                 gc.time:            3.000 ms
+                 gc.time:            6.000 ms
 
-Iteration   2: 107.782 ns/op
-                 gc.alloc.rate:      283.130 MB/sec
-                 gc.alloc.rate.norm: 32.000 B/op
-                 gc.count:           1.000 counts
-                 gc.time:            3.000 ms
-
-Iteration   3: 107.727 ns/op
-                 gc.alloc.rate:      283.278 MB/sec
+Iteration   2: 115.332 ns/op
+                 gc.alloc.rate:      264.595 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   4: 108.340 ns/op
-                 gc.alloc.rate:      281.675 MB/sec
+Iteration   3: 113.019 ns/op
+                 gc.alloc.rate:      270.013 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
-                 gc.time:            2.000 ms
+                 gc.time:            4.000 ms
 
-Iteration   5: 107.743 ns/op
-                 gc.alloc.rate:      283.236 MB/sec
+Iteration   4: 114.484 ns/op
+                 gc.alloc.rate:      266.553 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
-                 gc.time:            3.000 ms
+                 gc.time:            4.000 ms
+
+Iteration   5: 110.669 ns/op
+                 gc.alloc.rate:      275.743 MB/sec
+                 gc.alloc.rate.norm: 32.000 B/op
+                 gc.count:           ≈ 0 counts
 
 
 # Run progress: 77.78% complete, ETA 00:00:51
@@ -385,40 +384,39 @@ WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/benchmarks.jar)
 WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
 WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
-# Warmup Iteration   1: 2026-12-04T20:29:26.247689Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
-109.820 ns/op
-# Warmup Iteration   2: 110.690 ns/op
-# Warmup Iteration   3: 109.996 ns/op
-# Warmup Iteration   4: 109.535 ns/op
-# Warmup Iteration   5: 111.063 ns/op
-Iteration   1: 112.643 ns/op
-                 gc.alloc.rate:      270.915 MB/sec
+# Warmup Iteration   1: 2026-12-04T21:40:38.685424Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
+114.618 ns/op
+# Warmup Iteration   2: 111.287 ns/op
+# Warmup Iteration   3: 111.206 ns/op
+# Warmup Iteration   4: 113.178 ns/op
+# Warmup Iteration   5: 118.718 ns/op
+Iteration   1: 119.852 ns/op
+                 gc.alloc.rate:      254.589 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
-                 gc.time:            2.000 ms
+                 gc.time:            6.000 ms
 
-Iteration   2: 108.564 ns/op
-                 gc.alloc.rate:      281.090 MB/sec
-                 gc.alloc.rate.norm: 32.000 B/op
-                 gc.count:           1.000 counts
-                 gc.time:            2.000 ms
-
-Iteration   3: 107.196 ns/op
-                 gc.alloc.rate:      284.680 MB/sec
+Iteration   2: 119.482 ns/op
+                 gc.alloc.rate:      255.387 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   4: 110.381 ns/op
-                 gc.alloc.rate:      276.462 MB/sec
+Iteration   3: 117.847 ns/op
+                 gc.alloc.rate:      258.934 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
-                 gc.time:            3.000 ms
+                 gc.time:            5.000 ms
 
-Iteration   5: 109.403 ns/op
-                 gc.alloc.rate:      278.934 MB/sec
+Iteration   4: 114.849 ns/op
+                 gc.alloc.rate:      265.694 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
-                 gc.time:            3.000 ms
+                 gc.time:            5.000 ms
+
+Iteration   5: 113.141 ns/op
+                 gc.alloc.rate:      269.659 MB/sec
+                 gc.alloc.rate.norm: 32.000 B/op
+                 gc.count:           ≈ 0 counts
 
 
 # Run progress: 88.89% complete, ETA 00:00:25
@@ -427,52 +425,52 @@ WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/benchmarks.jar)
 WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
 WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
-# Warmup Iteration   1: 2026-12-04T20:29:51.938194Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
-109.411 ns/op
-# Warmup Iteration   2: 109.434 ns/op
-# Warmup Iteration   3: 107.502 ns/op
-# Warmup Iteration   4: 108.270 ns/op
-# Warmup Iteration   5: 108.735 ns/op
-Iteration   1: 108.805 ns/op
-                 gc.alloc.rate:      280.461 MB/sec
+# Warmup Iteration   1: 2026-12-04T21:41:04.472650Z io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
+111.933 ns/op
+# Warmup Iteration   2: 111.378 ns/op
+# Warmup Iteration   3: 112.440 ns/op
+# Warmup Iteration   4: 112.926 ns/op
+# Warmup Iteration   5: 112.677 ns/op
+Iteration   1: 113.771 ns/op
+                 gc.alloc.rate:      268.229 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
-                 gc.time:            3.000 ms
+                 gc.time:            5.000 ms
 
-Iteration   2: 106.473 ns/op
-                 gc.alloc.rate:      286.603 MB/sec
+Iteration   2: 114.555 ns/op
+                 gc.alloc.rate:      266.391 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
-                 gc.time:            2.000 ms
+                 gc.time:            16.000 ms
 
-Iteration   3: 107.056 ns/op
-                 gc.alloc.rate:      285.047 MB/sec
+Iteration   3: 110.034 ns/op
+                 gc.alloc.rate:      277.334 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           ≈ 0 counts
 
-Iteration   4: 108.783 ns/op
-                 gc.alloc.rate:      280.511 MB/sec
+Iteration   4: 112.811 ns/op
+                 gc.alloc.rate:      270.499 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
-                 gc.time:            3.000 ms
+                 gc.time:            4.000 ms
 
-Iteration   5: 106.460 ns/op
-                 gc.alloc.rate:      286.642 MB/sec
+Iteration   5: 119.354 ns/op
+                 gc.alloc.rate:      255.657 MB/sec
                  gc.alloc.rate.norm: 32.000 B/op
                  gc.count:           1.000 counts
-                 gc.time:            3.000 ms
+                 gc.time:            7.000 ms
 
 
 
 Result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate":
-  108.380 ±(99.9%) 1.697 ns/op [Average]
-  (min, avg, max) = (106.460, 108.380, 112.643), stdev = 1.587
-  CI (99.9%): [106.684, 110.077] (assumes normal distribution)
+  115.151 ±(99.9%) 3.350 ns/op [Average]
+  (min, avg, max) = (110.034, 115.151, 119.852), stdev = 3.133
+  CI (99.9%): [111.801, 118.501] (assumes normal distribution)
 
 Secondary result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate:gc.alloc.rate":
-  281.621 ±(99.9%) 4.334 MB/sec [Average]
-  (min, avg, max) = (270.915, 281.621, 286.642), stdev = 4.054
-  CI (99.9%): [277.287, 285.955] (assumes normal distribution)
+  265.182 ±(99.9%) 7.705 MB/sec [Average]
+  (min, avg, max) = (254.589, 265.182, 277.334), stdev = 7.207
+  CI (99.9%): [257.478, 272.887] (assumes normal distribution)
 
 Secondary result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate:gc.alloc.rate.norm":
   32.000 ±(99.9%) 0.001 B/op [Average]
@@ -480,17 +478,17 @@ Secondary result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmar
   CI (99.9%): [32.000, 32.000] (assumes normal distribution)
 
 Secondary result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate:gc.count":
-  12.000 ±(99.9%) 0.001 counts [Sum]
-  (min, avg, max) = (≈ 0, 0.800, 1.000), stdev = 0.414
-  CI (99.9%): [12.000, 12.000] (assumes normal distribution)
+  10.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (≈ 0, 0.667, 1.000), stdev = 0.488
+  CI (99.9%): [10.000, 10.000] (assumes normal distribution)
 
 Secondary result "io.github.brunopacheco1.praecepta.benchmarks.InputPathBenchmark.evaluate:gc.time":
-  32.000 ±(99.9%) 0.001 ms [Sum]
-  (min, avg, max) = (≈ 0, 2.133, 3.000), stdev = 1.187
-  CI (99.9%): [32.000, 32.000] (assumes normal distribution)
+  62.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (≈ 0, 4.133, 16.000), stdev = 4.172
+  CI (99.9%): [62.000, 62.000] (assumes normal distribution)
 
 
-# Run complete. Total time: 00:03:52
+# Run complete. Total time: 00:03:51
 
 REMEMBER: The numbers below are just data. To gain reusable insights, you need to follow up on
 why the numbers are the way they are. Use profilers (see -prof, -lprof), design factorial
@@ -505,20 +503,20 @@ different JVMs are already problematic, the performance difference caused by dif
 modes can be very significant. Please make sure you use the consistent Blackhole mode for comparisons.
 
 Benchmark                                       (input)  Mode  Cnt    Score    Error   Units
-InputPathBenchmark.evaluate                         map  avgt   15  230.344 ±  6.070   ns/op
-InputPathBenchmark.evaluate:gc.alloc.rate           map  avgt   15  132.557 ±  3.496  MB/sec
+InputPathBenchmark.evaluate                         map  avgt   15  236.533 ±  8.318   ns/op
+InputPathBenchmark.evaluate:gc.alloc.rate           map  avgt   15  129.135 ±  4.445  MB/sec
 InputPathBenchmark.evaluate:gc.alloc.rate.norm      map  avgt   15   32.001 ±  0.001    B/op
 InputPathBenchmark.evaluate:gc.count                map  avgt   15    6.000           counts
-InputPathBenchmark.evaluate:gc.time                 map  avgt   15   28.000               ms
-InputPathBenchmark.evaluate                     strings  avgt   15  154.196 ±  3.094   ns/op
-InputPathBenchmark.evaluate:gc.alloc.rate       strings  avgt   15  197.968 ±  3.834  MB/sec
+InputPathBenchmark.evaluate:gc.time                 map  avgt   15   27.000               ms
+InputPathBenchmark.evaluate                     strings  avgt   15  155.785 ±  1.967   ns/op
+InputPathBenchmark.evaluate:gc.alloc.rate       strings  avgt   15  195.914 ±  2.467  MB/sec
 InputPathBenchmark.evaluate:gc.alloc.rate.norm  strings  avgt   15   32.000 ±  0.001    B/op
 InputPathBenchmark.evaluate:gc.count            strings  avgt   15    8.000           counts
-InputPathBenchmark.evaluate:gc.time             strings  avgt   15   30.000               ms
-InputPathBenchmark.evaluate                       enums  avgt   15  108.380 ±  1.697   ns/op
-InputPathBenchmark.evaluate:gc.alloc.rate         enums  avgt   15  281.621 ±  4.334  MB/sec
+InputPathBenchmark.evaluate:gc.time             strings  avgt   15   27.000               ms
+InputPathBenchmark.evaluate                       enums  avgt   15  115.151 ±  3.350   ns/op
+InputPathBenchmark.evaluate:gc.alloc.rate         enums  avgt   15  265.182 ±  7.705  MB/sec
 InputPathBenchmark.evaluate:gc.alloc.rate.norm    enums  avgt   15   32.000 ±  0.001    B/op
-InputPathBenchmark.evaluate:gc.count              enums  avgt   15   12.000           counts
-InputPathBenchmark.evaluate:gc.time               enums  avgt   15   32.000               ms
+InputPathBenchmark.evaluate:gc.count              enums  avgt   15   10.000           counts
+InputPathBenchmark.evaluate:gc.time               enums  avgt   15   62.000               ms
 
 Benchmark result is saved to praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-inputs.json

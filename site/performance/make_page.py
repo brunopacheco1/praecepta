@@ -581,6 +581,20 @@ def modes_findings():
                    f"{low} thread{'' if low == 1 else 's'} for the generated classes, {span(gain('runtime'), '×')} for "
                    f"runtime loading and {span(gain('native'), '×')} for the native image, which then makes "
                    f"{span([100 * v for v in share('native')], '%')} of the generated classes' decisions per ms.")
+        spread = {}
+        for t in threads:
+            ratios = [modes[(model, mode)]["throughput"][t] / score(reference, {"ops/ms": 1})
+                      for model in models for mode in ("runtime", "generated")
+                      if (reference := modes_throughput_jmh.get((model, mode, t)))]
+            if ratios:
+                spread[t] = max(max(r, 1 / r) for r in ratios) - 1
+        if spread:
+            parts = [f"{spread[t]:.0%} with {t} thread{'' if t == 1 else 's'}" for t in spread]
+            scaling += (f" On the JVM modes, the harness's throughput is within {', '.join(parts[:-1])} and "
+                        f"{parts[-1]} of JMH's" if len(parts) > 1 else f" On the JVM modes, the harness's throughput is "
+                        f"within {parts[0]} of JMH's")
+            worst = max(spread, key=spread.get)
+            scaling += (f": the figures for {worst} threads are rough." if spread[worst] > 0.25 else ".")
     jar_mb = modes[(models[0], "generated")]["size_bytes"] / 1048576
     return f"""
       <p>
