@@ -383,7 +383,7 @@ h3 { font-size: 1.02rem; letter-spacing: .03em; margin: 0 0 .45rem; }
 .foot a { color: var(--muted); }
 .foot a:hover { color: var(--accent); }
 
-/* settings tables (the Gradle plugin page) */
+/* settings tables (the guide pages) */
 .settings-wrap { overflow-x: auto; margin: 0 0 24px; }
 .settings { width: 100%; border-collapse: collapse; font-size: .98rem; }
 .settings caption { text-align: left; font: 500 .85rem var(--display); letter-spacing: .08em; color: var(--second); padding: 0 0 8px; }
@@ -392,6 +392,24 @@ h3 { font-size: 1.02rem; letter-spacing: .03em; margin: 0 0 .45rem; }
 .settings td:first-child { white-space: nowrap; }
 .prose p, .prose li { color: var(--muted); max-width: 46em; }
 .prose h3 { margin-top: 28px; }
+/* a long name in running text (a path, coordinates) breaks rather than widen the page on a phone */
+.prose :not(pre) > code, .eyebrow code { overflow-wrap: anywhere; }
+
+/* the "Supported versions" box of the guide pages */
+.box {
+  background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--second);
+  border-radius: var(--radius); padding: 18px 22px; margin: 0 0 28px; max-width: 52em;
+}
+.prose .box h3 { margin-top: 0; margin-bottom: .7rem; }
+.box dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; }
+.box dt { font: 500 .85rem var(--display); letter-spacing: .05em; color: var(--text); padding-top: .25em; }
+.box dd { margin: 0; color: var(--muted); min-width: 0; }
+.box p { margin: 14px 0 0; }
+@media (max-width: 560px) {
+  .box { padding: 16px; }
+  .box dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .box dd { margin-bottom: 10px; }
+}
 
 /* charts (the performance page): marks take the series colour, text the page's */
 .s-praecepta, .key-praecepta { --c: var(--c-praecepta); }

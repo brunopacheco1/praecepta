@@ -199,7 +199,7 @@ engine.validationReport();  // overlaps, unreachable rules, gaps</code></pre>
         <li>
           <h3>Or compile tables at build time</h3>
           <p>The Maven plugin validates each table, fails the build on errors, and generates typed
-            classes:</p>
+            classes (<a href="maven-plugin/">guide</a>):</p>
           <figure class="code">
 <pre><code>&lt;plugin&gt;
   &lt;groupId&gt;io.github.brunopacheco1&lt;/groupId&gt;
@@ -229,11 +229,11 @@ engine.validationReport();  // overlaps, unreachable rules, gaps</code></pre>
             stops the application from starting, or Quarkus from building it.</p>
           <ul class="plain">
             <li>Spring Boot 4: <code>praecepta-spring-boot4-starter</code>, inject with
-              <code>@Qualifier("Discount")</code> (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#spring-boot">guide</a>)</li>
+              <code>@Qualifier("Discount")</code> (<a href="spring-boot/">guide</a>)</li>
             <li>Quarkus 3.40+: <code>praecepta-quarkus3</code>, or Quarkus 4: <code>praecepta-quarkus4</code>, inject with
-              <code>@Identifier("Discount")</code> (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#quarkus">guide</a>)</li>
+              <code>@Identifier("Discount")</code> (<a href="quarkus/">guide</a>)</li>
             <li>Micronaut 4.6+: <code>praecepta-micronaut4</code>, or Micronaut 5.1+: <code>praecepta-micronaut5</code>, inject with <code>@Named("Discount")</code>
-              (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#micronaut">guide</a>)</li>
+              (<a href="micronaut/">guide</a>)</li>
             <li>Another framework, or none: <code>praecepta-integration</code>
               (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#without-a-framework">guide</a>)</li>
           </ul>

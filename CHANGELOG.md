@@ -56,6 +56,15 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   documented by Dokka on the website (`api/kotlin/`). Tests build each table with the builder and with the DSL and
   compare their results over a set of inputs ([Kotlin DSL](docs/INTEGRATIONS.md#kotlin-dsl)). Decision graphs are
   not in the DSL.
+- **Website guides for the Maven plugin, Spring Boot, Micronaut and Quarkus**
+  ([#206](https://github.com/brunopacheco1/praecepta/issues/206)), built like the Gradle plugin's and linked from the
+  home page: [maven-plugin](https://bruno.pacheco.lu/praecepta/maven-plugin/),
+  [spring-boot](https://bruno.pacheco.lu/praecepta/spring-boot/), [micronaut](https://bruno.pacheco.lu/praecepta/micronaut/)
+  and [quarkus](https://bruno.pacheco.lu/praecepta/quarkus/). Each has a first working example, the settings, the
+  beans or generated classes, the supported versions CI tests, native images, the sample applications, and a
+  "Kotlin and null safety" section (JSpecify, `nullMarked`, `language`, the Kotlin DSL), which the Gradle page has
+  now too. The website fills in the latest release's version on every guide page, not only the Gradle one.
+  [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) stays the reference.
 
 ### Fixed
 - **A model written as DMN reads back as it was written**, when a FEEL text of the model holds a name that `DmnWriter`
