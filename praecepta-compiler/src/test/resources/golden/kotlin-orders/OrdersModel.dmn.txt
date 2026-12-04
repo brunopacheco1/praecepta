@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="definitions_Orders" name="Orders" namespace="https://example.com/orders">
+  <itemDefinition name="input_data_0_type">
+    <itemComponent name="Items" isCollection="true">
+      <itemComponent name="Price">
+        <typeRef>number</typeRef>
+      </itemComponent>
+      <itemComponent name="Quantity">
+        <typeRef>number</typeRef>
+      </itemComponent>
+    </itemComponent>
+    <itemComponent name="Placed">
+      <typeRef>date</typeRef>
+    </itemComponent>
+  </itemDefinition>
+  <itemDefinition name="decision_0_type" isCollection="true">
+    <typeRef>number</typeRef>
+  </itemDefinition>
+  <itemDefinition name="decision_1_type">
+    <itemComponent name="Count">
+      <typeRef>number</typeRef>
+    </itemComponent>
+    <itemComponent name="Total">
+      <typeRef>number</typeRef>
+    </itemComponent>
+  </itemDefinition>
+  <itemDefinition name="decision_2_type" isCollection="true">
+    <itemComponent name="Price">
+      <typeRef>number</typeRef>
+    </itemComponent>
+    <itemComponent name="Quantity">
+      <typeRef>number</typeRef>
+    </itemComponent>
+  </itemDefinition>
+  <inputData id="input_data_0" name="Order">
+    <variable id="input_data_0_variable" name="Order" typeRef="input_data_0_type"/>
+  </inputData>
+  <inputData id="input_data_1" name="Term">
+    <variable id="input_data_1_variable" name="Term" typeRef="yearMonthDuration"/>
+  </inputData>
+  <inputData id="input_data_2" name="when">
+    <variable id="input_data_2_variable" name="when" typeRef="string"/>
+  </inputData>
+  <decision id="decision_0" name="Line Totals">
+    <variable id="decision_0_variable" name="Line Totals" typeRef="decision_0_type"/>
+    <informationRequirement id="decision_0_requirement_0"><requiredInput href="#input_data_0"/></informationRequirement>
+    <literalExpression id="decision_0_literal"><text>for i in Order.Items return i.Price * i.Quantity</text></literalExpression>
+  </decision>
+  <decision id="decision_1" name="Summary">
+    <variable id="decision_1_variable" name="Summary" typeRef="decision_1_type"/>
+    <informationRequirement id="decision_1_requirement_0"><requiredDecision href="#decision_0"/></informationRequirement>
+    <informationRequirement id="decision_1_requirement_1"><requiredInput href="#input_data_0"/></informationRequirement>
+    <literalExpression id="decision_1_literal"><text>{Count: count(Order.Items), Total: sum(Line Totals)}</text></literalExpression>
+  </decision>
+  <decision id="decision_2" name="Big Items">
+    <variable id="decision_2_variable" name="Big Items" typeRef="decision_2_type"/>
+    <informationRequirement id="decision_2_requirement_0"><requiredInput href="#input_data_0"/></informationRequirement>
+    <literalExpression id="decision_2_literal"><text>Order.Items[Price &gt; 100]</text></literalExpression>
+  </decision>
+  <decision id="decision_3" name="Renewal">
+    <variable id="decision_3_variable" name="Renewal" typeRef="yearMonthDuration"/>
+    <informationRequirement id="decision_3_requirement_0"><requiredInput href="#input_data_1"/></informationRequirement>
+    <literalExpression id="decision_3_literal"><text>Term * 2</text></literalExpression>
+  </decision>
+  <decision id="decision_4" name="Label">
+    <variable id="decision_4_variable" name="Label" typeRef="string"/>
+    <informationRequirement id="decision_4_requirement_0"><requiredDecision href="#decision_1"/></informationRequirement>
+    <informationRequirement id="decision_4_requirement_1"><requiredInput href="#input_data_2"/></informationRequirement>
+    <decisionTable id="decision_4_table" hitPolicy="UNIQUE">
+      <input id="decision_4_input_0" label="when">
+        <inputExpression id="decision_4_input_expression_0" typeRef="string"><text>when</text></inputExpression>
+      </input>
+      <input id="decision_4_input_1" label="Summary.Total">
+        <inputExpression id="decision_4_input_expression_1" typeRef="number"><text>Summary.Total</text></inputExpression>
+      </input>
+      <output id="decision_4_output_0" name="Label" typeRef="string"/>
+      <rule id="decision_4_rule_0">
+        <inputEntry id="decision_4_input_entry_0_0"><text>"rush"</text></inputEntry>
+        <inputEntry id="decision_4_input_entry_0_1"><text>-</text></inputEntry>
+        <outputEntry id="decision_4_output_entry_0_0"><text>"express"</text></outputEntry>
+      </rule>
+      <rule id="decision_4_rule_1">
+        <inputEntry id="decision_4_input_entry_1_0"><text>not("rush")</text></inputEntry>
+        <inputEntry id="decision_4_input_entry_1_1"><text>&gt;= 1000</text></inputEntry>
+        <outputEntry id="decision_4_output_entry_1_0"><text>"insured"</text></outputEntry>
+      </rule>
+      <rule id="decision_4_rule_2">
+        <inputEntry id="decision_4_input_entry_2_0"><text>not("rush")</text></inputEntry>
+        <inputEntry id="decision_4_input_entry_2_1"><text>&lt; 1000</text></inputEntry>
+        <outputEntry id="decision_4_output_entry_2_0"><text>"standard"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Structured input data, lists of contexts, a context value, a years and months duration and an input data named by a
+     Kotlin keyword: what the Kotlin output of a decision model is tested on (#105) -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="orders" name="Orders" namespace="https://example.com/orders">
+  <itemDefinition name="tItem">
+    <itemComponent name="Price"><typeRef>number</typeRef></itemComponent>
+    <itemComponent name="Quantity"><typeRef>number</typeRef></itemComponent>
+  </itemDefinition>
+  <itemDefinition name="tItems" isCollection="true"><typeRef>tItem</typeRef></itemDefinition>
+  <itemDefinition name="tOrder">
+    <itemComponent name="Items"><typeRef>tItems</typeRef></itemComponent>
+    <itemComponent name="Placed"><typeRef>date</typeRef></itemComponent>
+  </itemDefinition>
+  <itemDefinition name="tNumbers" isCollection="true"><typeRef>number</typeRef></itemDefinition>
+  <itemDefinition name="tSummary">
+    <itemComponent name="Count"><typeRef>number</typeRef></itemComponent>
+    <itemComponent name="Total"><typeRef>number</typeRef></itemComponent>
+  </itemDefinition>
+  <inputData id="order" name="Order"><variable name="Order" typeRef="tOrder"/></inputData>
+  <inputData id="term" name="Term"><variable name="Term" typeRef="years and months duration"/></inputData>
+  <inputData id="when" name="when"><variable name="when" typeRef="string"/></inputData>
+  <decision id="lines" name="Line Totals">
+    <variable name="Line Totals" typeRef="tNumbers"/>
+    <informationRequirement><requiredInput href="#order"/></informationRequirement>
+    <literalExpression><text>for i in Order.Items return i.Price * i.Quantity</text></literalExpression>
+  </decision>
+  <decision id="summary" name="Summary">
+    <variable name="Summary" typeRef="tSummary"/>
+    <informationRequirement><requiredInput href="#order"/></informationRequirement>
+    <informationRequirement><requiredDecision href="#lines"/></informationRequirement>
+    <literalExpression><text>{Count: count(Order.Items), Total: sum(Line Totals)}</text></literalExpression>
+  </decision>
+  <decision id="big" name="Big Items">
+    <variable name="Big Items" typeRef="tItems"/>
+    <informationRequirement><requiredInput href="#order"/></informationRequirement>
+    <literalExpression><text>Order.Items[Price &gt; 100]</text></literalExpression>
+  </decision>
+  <decision id="renewal" name="Renewal">
+    <variable name="Renewal" typeRef="years and months duration"/>
+    <informationRequirement><requiredInput href="#term"/></informationRequirement>
+    <literalExpression><text>Term * 2</text></literalExpression>
+  </decision>
+  <decision id="label" name="Label">
+    <variable name="Label" typeRef="string"/>
+    <informationRequirement><requiredInput href="#when"/></informationRequirement>
+    <informationRequirement><requiredDecision href="#summary"/></informationRequirement>
+    <decisionTable hitPolicy="UNIQUE">
+      <input><inputExpression typeRef="string"><text>when</text></inputExpression></input>
+      <input><inputExpression typeRef="number"><text>Summary.Total</text></inputExpression></input>
+      <output/>
+      <rule><inputEntry><text>"rush"</text></inputEntry><inputEntry><text>-</text></inputEntry><outputEntry><text>"express"</text></outputEntry></rule>
+      <rule><inputEntry><text>not("rush")</text></inputEntry><inputEntry><text>&gt;= 1000</text></inputEntry><outputEntry><text>"insured"</text></outputEntry></rule>
+      <rule><inputEntry><text>not("rush")</text></inputEntry><inputEntry><text>&lt; 1000</text></inputEntry><outputEntry><text>"standard"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>

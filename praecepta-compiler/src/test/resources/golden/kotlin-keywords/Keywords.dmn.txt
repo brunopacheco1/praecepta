@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="definitions_keywords" name="keywords" namespace="https://github.com/brunopacheco1/praecepta/keywords">
+  <itemDefinition name="input_1_list" isCollection="true">
+    <typeRef>number</typeRef>
+  </itemDefinition>
+  <inputData id="input_data_0" name="when">
+    <variable id="input_variable_0" name="when" typeRef="string"/>
+  </inputData>
+  <inputData id="input_data_1" name="in">
+    <variable id="input_variable_1" name="in" typeRef="input_1_list"/>
+  </inputData>
+  <inputData id="input_data_2" name="fun">
+    <variable id="input_variable_2" name="fun" typeRef="string"/>
+  </inputData>
+  <inputData id="input_data_3" name="is">
+    <variable id="input_variable_3" name="is" typeRef="dayTimeDuration"/>
+  </inputData>
+  <inputData id="input_data_4" name="at">
+    <variable id="input_variable_4" name="at" typeRef="time"/>
+  </inputData>
+  <inputData id="input_data_5" name="val">
+    <variable id="input_variable_5" name="val" typeRef="dateTime"/>
+  </inputData>
+  <decision id="decision_keywords" name="keywords">
+    <variable id="decision_variable" name="keywords"/>
+    <informationRequirement id="requirement_0"><requiredInput href="#input_data_0"/></informationRequirement>
+    <informationRequirement id="requirement_1"><requiredInput href="#input_data_1"/></informationRequirement>
+    <informationRequirement id="requirement_2"><requiredInput href="#input_data_2"/></informationRequirement>
+    <informationRequirement id="requirement_3"><requiredInput href="#input_data_3"/></informationRequirement>
+    <informationRequirement id="requirement_4"><requiredInput href="#input_data_4"/></informationRequirement>
+    <informationRequirement id="requirement_5"><requiredInput href="#input_data_5"/></informationRequirement>
+    <decisionTable id="table" hitPolicy="RULE ORDER">
+      <input id="input_0" label="when">
+        <inputExpression id="input_expression_0" typeRef="string"><text>when</text></inputExpression>
+        <inputValues id="input_values_0"><text>"on", "off"</text></inputValues>
+      </input>
+      <input id="input_1" label="in">
+        <inputExpression id="input_expression_1" typeRef="input_1_list"><text>in</text></inputExpression>
+      </input>
+      <input id="input_2" label="fun">
+        <inputExpression id="input_expression_2" typeRef="string"><text>fun</text></inputExpression>
+      </input>
+      <input id="input_3" label="is">
+        <inputExpression id="input_expression_3" typeRef="dayTimeDuration"><text>is</text></inputExpression>
+      </input>
+      <input id="input_4" label="at">
+        <inputExpression id="input_expression_4" typeRef="time"><text>at</text></inputExpression>
+      </input>
+      <input id="input_5" label="val">
+        <inputExpression id="input_expression_5" typeRef="dateTime"><text>val</text></inputExpression>
+      </input>
+      <output id="output_0" name="object" typeRef="string"/>
+      <output id="output_1" name="typealias" typeRef="yearMonthDuration"/>
+      <output id="output_2" name="as" typeRef="boolean"/>
+      <output id="output_3" name="until" typeRef="time"/>
+      <rule id="rule_0">
+        <inputEntry id="input_entry_0_0"><text>"on"</text></inputEntry>
+        <inputEntry id="input_entry_0_1"><text>-</text></inputEntry>
+        <inputEntry id="input_entry_0_2"><text>-</text></inputEntry>
+        <inputEntry id="input_entry_0_3"><text>&lt;= duration("PT1H")</text></inputEntry>
+        <inputEntry id="input_entry_0_4"><text>&lt; time("12:00:00+01:00")</text></inputEntry>
+        <inputEntry id="input_entry_0_5"><text>&gt;= date and time("2024-01-01T00:00:00@Europe/Paris")</text></inputEntry>
+        <outputEntry id="output_entry_0_0"><text>"early"</text></outputEntry>
+        <outputEntry id="output_entry_0_1"><text>duration("P1Y")</text></outputEntry>
+        <outputEntry id="output_entry_0_2"><text>true</text></outputEntry>
+        <outputEntry id="output_entry_0_3"><text>time("10:00:00@Europe/Lisbon")</text></outputEntry>
+      </rule>
+      <rule id="rule_1">
+        <inputEntry id="input_entry_1_0"><text>-</text></inputEntry>
+        <inputEntry id="input_entry_1_1"><text>-</text></inputEntry>
+        <inputEntry id="input_entry_1_2"><text>-</text></inputEntry>
+        <inputEntry id="input_entry_1_3"><text>-</text></inputEntry>
+        <inputEntry id="input_entry_1_4"><text>-</text></inputEntry>
+        <inputEntry id="input_entry_1_5"><text>-</text></inputEntry>
+        <outputEntry id="output_entry_1_0"><text>"always"</text></outputEntry>
+        <outputEntry id="output_entry_1_1"><text>duration("P2M")</text></outputEntry>
+        <outputEntry id="output_entry_1_2"><text>false</text></outputEntry>
+        <outputEntry id="output_entry_1_3"><text>time("09:00:00@Europe/Lisbon")</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

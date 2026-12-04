@@ -110,7 +110,7 @@ final class TypedSources {
     }
 
     /** The type arguments between a type's outer angle brackets, split at the commas outside nested ones. */
-    private static List<String> arguments(String inside) {
+    static List<String> arguments(String inside) {
         var arguments = new ArrayList<String>();
         int depth = 0;
         int start = 0;
