@@ -10,7 +10,7 @@ import java.util.Set;
 
 /**
  * Kotlin sources: data classes, enum classes and objects ({@link KotlinSourceGenerator}, {@link KotlinGraphSourceGenerator}).
- * Names are the Java ones, with a trailing underscore for Kotlin's hard keywords too ({@link JavaNames#kotlinMember}).
+ * Names are the Java ones, with a trailing underscore for Kotlin's hard keywords too ({@link KotlinNames#member}).
  */
 final class KotlinGenerator implements Generator {
 
@@ -21,7 +21,7 @@ final class KotlinGenerator implements Generator {
 
     @Override
     public String member(String text) {
-        return JavaNames.kotlinMember(text);
+        return KotlinNames.member(text);
     }
 
     @Override

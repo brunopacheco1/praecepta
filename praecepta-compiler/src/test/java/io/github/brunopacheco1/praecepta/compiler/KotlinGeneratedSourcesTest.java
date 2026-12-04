@@ -130,11 +130,11 @@ class KotlinGeneratedSourcesTest {
     /** Kotlin names are the Java ones, a hard keyword with a trailing underscore; a package's keywords take backticks. */
     @Test
     void kotlin_names_clear_kotlin_keywords() {
-        Assertions.assertThat(JavaNames.kotlinMember("in")).isEqualTo("in_");
-        Assertions.assertThat(JavaNames.kotlinMember("class")).isEqualTo("class_");
-        Assertions.assertThat(JavaNames.kotlinMember("value")).isEqualTo("value");
-        Assertions.assertThat(JavaNames.kotlinMember("customer.age")).isEqualTo("customerAge");
-        Assertions.assertThat(JavaNames.kotlinPackage("com.acme.fun.var")).isEqualTo("com.acme.`fun`.`var`");
+        Assertions.assertThat(KotlinNames.member("in")).isEqualTo("in_");
+        Assertions.assertThat(KotlinNames.member("class")).isEqualTo("class_");
+        Assertions.assertThat(KotlinNames.member("value")).isEqualTo("value");
+        Assertions.assertThat(KotlinNames.member("customer.age")).isEqualTo("customerAge");
+        Assertions.assertThat(KotlinNames.packageName("com.acme.fun.var")).isEqualTo("com.acme.`fun`.`var`");
         Assertions.assertThat(CompilerOptions.XML_ELEMENTS.apply("java.nullMarked")).isEqualTo("<java><nullMarked>");
     }
 

@@ -30,16 +30,6 @@ final class JavaNames {
             // methods every record has, which a component must not shadow
             "hashCode", "toString", "equals", "getClass", "notify", "notifyAll", "wait", "clone", "finalize");
 
-    /**
-     * Kotlin's hard keywords that Java does not reserve (Java reserves the others), which cannot name a property without
-     * backticks. Soft and modifier keywords ({@code value}, {@code data}, {@code open}) are valid names.
-     */
-    private static final Set<String> KOTLIN_KEYWORDS = Set.of("as", "fun", "in", "is", "object", "typealias", "typeof", "val", "when");
-
-    /** Kotlin's hard keywords that Java reserves too: a Java package cannot have them, but a Kotlin one may in backticks. */
-    private static final Set<String> KOTLIN_JAVA_KEYWORDS = Set.of("break", "class", "continue", "do", "else", "false", "for", "if",
-            "interface", "null", "package", "return", "super", "this", "throw", "true", "try", "var", "while");
-
     private JavaNames() {
     }
 
@@ -54,24 +44,6 @@ final class JavaNames {
             name.append(upperFirst(word));
         }
         return safe(name.toString());
-    }
-
-    /** As {@link #member}, clear of Kotlin's hard keywords too: {@code in} → {@code in_}, {@code class} → {@code class_}. */
-    static String kotlinMember(String text) {
-        var name = member(text);
-        return KOTLIN_KEYWORDS.contains(name) ? name + "_" : name;
-    }
-
-    /**
-     * A package name as a Kotlin {@code package} directive writes it: a segment that is a Kotlin hard keyword
-     * ({@code com.acme.in}) in backticks, the one place generated Kotlin needs them, since the project chose the name.
-     */
-    static String kotlinPackage(String packageName) {
-        var segments = new ArrayList<String>();
-        for (var segment : packageName.split("\\.")) {
-            segments.add(KOTLIN_KEYWORDS.contains(segment) || KOTLIN_JAVA_KEYWORDS.contains(segment) ? "`" + segment + "`" : segment);
-        }
-        return String.join(".", segments);
     }
 
     /** {@code discount table} → {@code DiscountTable}. */
