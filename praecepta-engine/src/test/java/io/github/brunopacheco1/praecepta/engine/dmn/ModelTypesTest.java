@@ -225,4 +225,17 @@ class ModelTypesTest {
         assertThat(table.outputs().getFirst().type()).isEqualTo(ColumnType.NUMBER);
         assertThat(table.outputs().getFirst().typed()).isTrue();
     }
+
+    @Test
+    void a_column_that_reads_a_decision_has_the_decisions_type() {
+        var table = table("""
+                <decision id="r" name="Rate"><variable name="Rate" typeRef="number"/><literalExpression><text>2</text></literalExpression></decision>
+                <decision id="d" name="D"><informationRequirement><requiredDecision href="#r"/></informationRequirement>
+                  <decisionTable><input><inputExpression><text>Rate</text></inputExpression></input><output name="o" typeRef="string"/>
+                    <rule><inputEntry><text>&gt; 1</text></inputEntry><outputEntry><text>"x"</text></outputEntry></rule>
+                  </decisionTable>
+                </decision>""");
+
+        assertThat(table.inputs().getFirst().type()).isEqualTo(ColumnType.NUMBER);
+    }
 }

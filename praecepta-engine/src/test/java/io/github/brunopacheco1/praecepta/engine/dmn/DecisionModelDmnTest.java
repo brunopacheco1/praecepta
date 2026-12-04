@@ -373,6 +373,47 @@ class DecisionModelDmnTest {
     }
 
     @Test
+    void a_requirement_without_a_hash_an_element_without_a_name_and_invalid_feel_are_rejected_saying_what() {
+        var noHash = dmn("""
+                <decision id="d" name="D"><informationRequirement><requiredDecision href="other"/></informationRequirement>
+                  <literalExpression><text>1</text></literalExpression></decision>""");
+        assertThatThrownBy(() -> read(noHash)).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessage("Decision 'D' requires 'other', an element of a model it does not import (DMN 1.5, 6.3.3)");
+        var nameless = dmn("<decision><literalExpression><text>1</text></literalExpression></decision>");
+        assertThatThrownBy(() -> read(nameless)).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessage("DMN model has a decision with neither a name nor an id");
+        var literal = dmn("<decision id=\"d\" name=\"D\"><literalExpression><text>1 +</text></literalExpression></decision>");
+        assertThatThrownBy(() -> read(literal)).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessageStartingWith("Decision 'D': literal expression '1 +' is not a valid FEEL expression");
+        var external = "function(x) external {java: {class: \"java.lang.Math\", method signature: \"abs(double)\"}}";
+        var literalExternal = dmn("<decision id=\"d\" name=\"D\"><literalExpression><text>" + external.replace("\"", "&quot;")
+                + "</text></literalExpression></decision>");
+        assertThatThrownBy(() -> read(literalExternal)).hasMessageStartingWith("Decision 'D': its literal expression uses an external function");
+        var boxedExternal = dmn("<decision id=\"d\" name=\"D\"><list><literalExpression><text>" + external.replace("\"", "&quot;")
+                + "</text></literalExpression></list></decision>");
+        assertThatThrownBy(() -> read(boxedExternal)).hasMessageStartingWith("Decision 'D': its logic uses an external function");
+    }
+
+    /** The FEEL of a context entry, or of an invocation's binding, may name the model's item definitions, as a literal expression's may. */
+    @Test
+    void the_feel_of_a_context_entry_or_a_binding_names_the_models_types() {
+        var model = read(dmn("""
+                <itemDefinition name="tFlags" isCollection="true"><typeRef>boolean</typeRef></itemDefinition>
+                <businessKnowledgeModel id="k" name="Identity"><encapsulatedLogic><formalParameter name="v"/>
+                  <literalExpression><text>v</text></literalExpression></encapsulatedLogic></businessKnowledgeModel>
+                <decision id="c" name="C"><context><contextEntry><variable name="a"/>
+                  <literalExpression><text>[true] instance of tFlags</text></literalExpression></contextEntry></context></decision>
+                <decision id="i" name="I"><knowledgeRequirement><requiredKnowledge href="#k"/></knowledgeRequirement>
+                  <invocation><literalExpression><text>Identity</text></literalExpression>
+                    <binding><parameter name="v"/><literalExpression><text>[true] instance of tFlags</text></literalExpression></binding>
+                  </invocation></decision>"""));
+        var graph = DecisionGraph.builder().model(model).logValidationReport(false).build();
+
+        assertThat(graph.evaluate("C", Map.of())).isEqualTo(Map.of("a", true));
+        assertThat(graph.evaluate("I", Map.of())).isEqualTo(true);
+    }
+
+    @Test
     void two_elements_of_the_same_name_are_rejected() {
         var xml = dmn("""
                 <inputData id="a" name="X"/>
