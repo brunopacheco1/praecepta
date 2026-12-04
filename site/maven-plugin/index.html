@@ -1,0 +1,463 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: Bruno Pacheco
+
+SPDX-License-Identifier: Apache-2.0
+
+The documentation page of the Maven plugin.
+@VERSION@ is replaced with the latest release by .github/workflows/pages.yml.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Praecepta Maven plugin: DMN decision tables compiled at build time</title>
+  <meta name="description" content="The Praecepta Maven plugin validates DMN, Excel and CSV decision tables when Maven builds, and generates typed Java or Kotlin classes for each.">
+  <meta property="og:title" content="Praecepta Maven plugin">
+  <meta property="og:description" content="Validate DMN, Excel and CSV decision tables at build time and generate typed Java or Kotlin classes for them.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://bruno.pacheco.lu/praecepta/brand/social.png">
+  <meta property="og:image:alt" content="Praecepta: DMN decision tables for Java">
+  <meta name="theme-color" content="#f4eee3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16120f" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="../" aria-label="Praecepta home">
+        <img src="../brand/mark.svg" alt="" width="56" height="32">
+        <span aria-hidden="true">Præcepta</span>
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="#add">Add</a></li>
+          <li><a href="#configure">Configure</a></li>
+          <li><a href="#use">Use the classes</a></li>
+          <li><a href="#kotlin">Kotlin</a></li>
+          <li><a href="../api/maven-plugin/">API</a></li>
+          <li><a href="https://github.com/brunopacheco1/praecepta">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap">
+        <p class="eyebrow">Maven plugin · <code>io.github.brunopacheco1:praecepta-maven-plugin</code> · Maven 3.9+ · Java 21+</p>
+        <h1>Compile DMN, Excel and CSV decision tables when Maven builds.</h1>
+        <p class="lede">
+          The <em>Praecepta</em> Maven plugin reads your decision tables, <em>validates</em> them (gaps,
+          overlapping and unreachable rules, values outside the declared lists), fails the build on errors,
+          and <em>generates typed code</em>: an input record, an output record and a class that evaluates the
+          table with the Praecepta engine, in Java or in Kotlin. Your application ships only the engine.
+        </p>
+      </div>
+    </section>
+
+    <section id="add" class="wrap section prose" aria-labelledby="add-title">
+      <h2 id="add-title">Add the plugin</h2>
+      <p>The plugin is on Maven Central. Its <code>generate</code> goal runs in the
+        <code>generate-sources</code> phase, so declaring the execution is enough. The generated classes need the
+        engine at runtime, and nothing else: the plugin's own dependencies (Apache POI for Excel) stay in the
+        build.</p>
+      <figure class="code">
+        <figcaption>pom.xml</figcaption>
+<pre><code>&lt;dependencies&gt;
+  &lt;dependency&gt;
+    &lt;groupId&gt;io.github.brunopacheco1&lt;/groupId&gt;
+    &lt;artifactId&gt;praecepta-engine&lt;/artifactId&gt;
+    &lt;version&gt;@VERSION@&lt;/version&gt;
+  &lt;/dependency&gt;
+&lt;/dependencies&gt;
+
+&lt;build&gt;
+  &lt;plugins&gt;
+    &lt;plugin&gt;
+      &lt;groupId&gt;io.github.brunopacheco1&lt;/groupId&gt;
+      &lt;artifactId&gt;praecepta-maven-plugin&lt;/artifactId&gt;
+      &lt;version&gt;@VERSION@&lt;/version&gt;
+      &lt;executions&gt;&lt;execution&gt;&lt;goals&gt;&lt;goal&gt;generate&lt;/goal&gt;&lt;/goals&gt;&lt;/execution&gt;&lt;/executions&gt;
+      &lt;configuration&gt;
+        &lt;packageName&gt;com.acme.pricing&lt;/packageName&gt;
+        &lt;tables&gt;
+          &lt;!-- a DMN file carries its own hit policy, columns and value lists --&gt;
+          &lt;table&gt;&lt;source&gt;src/main/rules/discount.dmn&lt;/source&gt;&lt;/table&gt;
+        &lt;/tables&gt;
+      &lt;/configuration&gt;
+    &lt;/plugin&gt;
+  &lt;/plugins&gt;
+&lt;/build&gt;</code></pre>
+      </figure>
+      <p>Then <code>mvn package</code>: the plugin validates <code>discount.dmn</code>, writes it as a resource, and
+        generates <code>DiscountInput</code>, <code>DiscountOutput</code> and <code>Discount</code> in
+        <code>com.acme.pricing</code>, compiled with the rest of your sources. Keep the tables out of
+        <code>src/main/resources</code>: the plugin writes the DMN your jar needs.</p>
+      <figure class="code">
+<pre><code>Optional&lt;DiscountOutput&gt; discount = Discount.evaluate(new DiscountInput(DiscountInput.Country.PT, new BigDecimal(30)));</code></pre>
+      </figure>
+    </section>
+
+    <section id="configure" class="wrap section prose" aria-labelledby="configure-title">
+      <h2 id="configure-title">Configure the tables</h2>
+      <p>A DMN file needs only its <code>source</code>. An Excel workbook (first sheet) or a semicolon-separated
+        CSV file has a header row that names the columns and one rule per row, with cells in DMN's syntax
+        (<code>&gt;= 18</code>, <code>"PT","ES"</code>, <code>[1..10]</code>, <code>-</code>); declare its hit
+        policy and its input and output columns in the POM:</p>
+      <figure class="code">
+        <figcaption>pom.xml, the plugin's configuration</figcaption>
+<pre><code>&lt;configuration&gt;
+  &lt;packageName&gt;com.acme.pricing&lt;/packageName&gt;
+  &lt;failOn&gt;WARNING&lt;/failOn&gt;                  &lt;!-- ERROR by default, WARNING or NONE --&gt;
+  &lt;tables&gt;
+    &lt;table&gt;
+      &lt;source&gt;src/main/rules/discount.xlsx&lt;/source&gt;
+      &lt;hitPolicy&gt;PRIORITY&lt;/hitPolicy&gt;
+      &lt;inputs&gt;
+        &lt;input&gt;&lt;name&gt;country&lt;/name&gt;&lt;allowedValues&gt;"PT","ES","FR"&lt;/allowedValues&gt;&lt;/input&gt;
+        &lt;input&gt;&lt;name&gt;age&lt;/name&gt;&lt;type&gt;NUMBER&lt;/type&gt;&lt;/input&gt;
+        &lt;input&gt;&lt;name&gt;nationalities&lt;/name&gt;&lt;list&gt;true&lt;/list&gt;&lt;/input&gt;
+      &lt;/inputs&gt;
+      &lt;outputs&gt;
+        &lt;output&gt;
+          &lt;name&gt;tier&lt;/name&gt;
+          &lt;priority&gt;&lt;value&gt;gold&lt;/value&gt;&lt;value&gt;silver&lt;/value&gt;&lt;value&gt;bronze&lt;/value&gt;&lt;/priority&gt;
+        &lt;/output&gt;
+        &lt;output&gt;&lt;name&gt;discount&lt;/name&gt;&lt;type&gt;NUMBER&lt;/type&gt;&lt;/output&gt;
+      &lt;/outputs&gt;
+    &lt;/table&gt;
+    &lt;table&gt;
+      &lt;source&gt;src/main/rules/fees.csv&lt;/source&gt;
+      &lt;hitPolicy&gt;COLLECT&lt;/hitPolicy&gt;
+      &lt;aggregation&gt;SUM&lt;/aggregation&gt;          &lt;!-- one NUMBER output --&gt;
+      &lt;inputs&gt;&lt;input&gt;&lt;name&gt;zone&lt;/name&gt;&lt;/input&gt;&lt;/inputs&gt;
+      &lt;outputs&gt;&lt;output&gt;&lt;name&gt;fee&lt;/name&gt;&lt;type&gt;NUMBER&lt;/type&gt;&lt;/output&gt;&lt;/outputs&gt;
+    &lt;/table&gt;
+    &lt;table&gt;
+      &lt;source&gt;src/main/rules/shipping.dmn&lt;/source&gt;
+      &lt;decision&gt;Carrier&lt;/decision&gt;           &lt;!-- when the file has several decision tables --&gt;
+      &lt;name&gt;CarrierRules&lt;/name&gt;
+    &lt;/table&gt;
+  &lt;/tables&gt;
+&lt;/configuration&gt;</code></pre>
+      </figure>
+
+      <div class="settings-wrap">
+        <table class="settings">
+          <caption>The plugin's configuration</caption>
+          <thead><tr><th scope="col">Setting</th><th scope="col">Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>packageName</code></td><td>Package of the generated classes and DMN resources (required).</td></tr>
+            <tr><td><code>failOn</code></td><td>Fail the build when validation finds issues at least this severe: <code>ERROR</code> (default), <code>WARNING</code> or <code>NONE</code>. A table that cannot be read fails the build whatever this says. Every finding is logged as a warning.</td></tr>
+            <tr><td><code>fileHeader</code></td><td>Text put first in every generated source as <code>//</code> comments, such as your project's SPDX lines. None by default: generated code belongs to your project.</td></tr>
+            <tr><td><code>language</code></td><td>The language of the generated sources: <code>JAVA</code> (default) or <code>KOTLIN</code> (see <a href="#kotlin-generated">Kotlin</a>).</td></tr>
+            <tr><td><code>&lt;java&gt;</code></td><td>Java only: <code>&lt;nullMarked&gt;true&lt;/nullMarked&gt;</code> puts JSpecify's annotations on the generated classes (see <a href="#null-marked">null safety</a>). False by default.</td></tr>
+            <tr><td><code>&lt;kotlin&gt;</code></td><td>Kotlin only. No options yet: Kotlin's types say what may be null without annotations.</td></tr>
+            <tr><td><code>skip</code></td><td>Write nothing. Also the property <code>praecepta.skip</code> (<code>-Dpraecepta.skip=true</code>).</td></tr>
+            <tr><td><code>tables</code></td><td>The tables to compile, at least one, each in a <code>&lt;table&gt;</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>A block of a language other than <code>language</code>, such as <code>&lt;java&gt;</code> with
+        <code>KOTLIN</code>, fails the build rather than being ignored.</p>
+      <div class="settings-wrap">
+        <table class="settings">
+          <caption>Each table</caption>
+          <thead><tr><th scope="col">Setting</th><th scope="col">Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>source</code></td><td>The <code>.dmn</code>, <code>.xlsx</code> or <code>.csv</code> file, relative to the project's directory (required).</td></tr>
+            <tr><td><code>name</code></td><td>Name of the generated class; by default the DMN decision's name or the file name (<code>discount.xlsx</code> gives <code>Discount</code>).</td></tr>
+            <tr><td><code>decision</code></td><td>DMN only: which decision table to read, when the file has several.</td></tr>
+            <tr><td><code>hitPolicy</code></td><td>Excel and CSV only (required there): <code>UNIQUE</code>, <code>ANY</code>, <code>PRIORITY</code>, <code>FIRST</code>, <code>OUTPUT_ORDER</code>, <code>RULE_ORDER</code> or <code>COLLECT</code>.</td></tr>
+            <tr><td><code>aggregation</code></td><td>Excel and CSV only: <code>SUM</code>, <code>MIN</code>, <code>MAX</code> or <code>COUNT</code>, for a <code>COLLECT</code> table with one <code>NUMBER</code> output.</td></tr>
+            <tr><td><code>inputs</code>, <code>outputs</code></td><td>Excel and CSV only: the columns, in order, each an <code>&lt;input&gt;</code> or <code>&lt;output&gt;</code> configured as below.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="settings-wrap">
+        <table class="settings">
+          <caption>Each column</caption>
+          <thead><tr><th scope="col">Setting</th><th scope="col">Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>name</code></td><td>The column's header in the sheet.</td></tr>
+            <tr><td><code>type</code></td><td><code>STRING</code> (default), <code>NUMBER</code>, <code>DATE</code>, <code>BOOLEAN</code>, <code>TIME</code>, <code>DATE_TIME</code>, <code>DAY_TIME_DURATION</code> or <code>YEAR_MONTH_DURATION</code>.</td></tr>
+            <tr><td><code>allowedValues</code></td><td>Inputs: the DMN input value list, as unary tests (<code>"PT","ES"</code> or <code>[0..120]</code>). A string column with one becomes an enum in the input record, and validation reports values outside it.</td></tr>
+            <tr><td><code>list</code></td><td>Inputs: the column holds lists of its type, such as a customer's nationalities; a cell then matches when some element passes one of its tests.</td></tr>
+            <tr><td><code>priority</code></td><td>Outputs: the DMN output value list, highest priority first, as <code>&lt;value&gt;</code> elements, for <code>PRIORITY</code> and <code>OUTPUT_ORDER</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The Gradle plugin and the Quarkus extensions take the same settings; in Gradle a table's
+        <code>name</code> is <code>className</code> (<a href="../gradle-plugin/">Gradle guide</a>).</p>
+    </section>
+
+    <section id="use" class="wrap section prose" aria-labelledby="use-title">
+      <h2 id="use-title">Use the generated classes</h2>
+      <p>For each table, the <code>generate</code> goal:</p>
+      <ol class="plain">
+        <li>loads it from Excel, CSV or DMN;</li>
+        <li>validates it, logs every finding, and fails the build on issues at <code>failOn</code>;</li>
+        <li>writes it as a DMN resource next to the generated classes, so the table ships in your jar as DMN;</li>
+        <li>generates <code>&lt;Name&gt;Input</code> and <code>&lt;Name&gt;Output</code> records and a
+          <code>&lt;Name&gt;</code> class that evaluates the table, and a <code>&lt;Name&gt;Decisions</code> provider
+          listed in <code>META-INF/services/io.github.brunopacheco1.praecepta.engine.TypedDecisions</code>, where
+          the framework modules find the <a href="#typed">typed decisions</a>.</li>
+      </ol>
+      <figure class="code">
+<pre><code>Optional&lt;DiscountOutput&gt; discount =
+        Discount.evaluate(new DiscountInput(DiscountInput.Country.PT, new BigDecimal(30), List.of("PT")));
+
+ValidationReport report = Discount.validationReport();   // the findings of the build
+PraeceptaEngine&lt;DiscountInput, DiscountOutput&gt; engine = Discount.engine();
+TypedDecision&lt;DiscountInput, Optional&lt;DiscountOutput&gt;&gt; decision = Discount.decision();</code></pre>
+      </figure>
+      <ul class="plain">
+        <li>Single-hit tables and aggregations return an <code>Optional</code>; multi-hit tables
+          (<code>RULE_ORDER</code>, <code>OUTPUT_ORDER</code>, <code>COLLECT</code> without aggregation) return a
+          <code>List</code>. When no rule matches they are empty, unless the table declares default output values:
+          then they hold the default output.</li>
+        <li>The class's methods are static and thread-safe; the DMN is read once, when the class is first used.</li>
+      </ul>
+      <div class="settings-wrap">
+        <table class="settings">
+          <caption>Generated Java types</caption>
+          <thead><tr><th scope="col">Column</th><th scope="col">Java type</th></tr></thead>
+          <tbody>
+            <tr><td><code>STRING</code></td><td><code>String</code>, or an enum when the column has a value list</td></tr>
+            <tr><td><code>NUMBER</code></td><td><code>BigDecimal</code></td></tr>
+            <tr><td><code>DATE</code></td><td><code>LocalDate</code></td></tr>
+            <tr><td><code>BOOLEAN</code></td><td><code>Boolean</code></td></tr>
+            <tr><td><code>TIME</code></td><td><code>LocalTime</code>; <code>OffsetTime</code> when every value written for the column has an offset; the engine's <code>ZonedTime</code> when values have zone ids</td></tr>
+            <tr><td><code>DATE_TIME</code></td><td><code>LocalDateTime</code>; <code>ZonedDateTime</code> when every value written for the column has a zone</td></tr>
+            <tr><td>durations</td><td><code>Duration</code> (days and time) or <code>Period</code> (years and months)</td></tr>
+            <tr><td>a list input</td><td><code>java.util.List</code> of its type (<code>&lt;list&gt;true&lt;/list&gt;</code>, or a DMN collection)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>A time or date-time column that mixes values with and without a zone fails the build.</p>
+
+      <h3 id="graphs">Decision graphs</h3>
+      <p>A DMN file whose decisions require one another, or are not decision tables (literal expressions,
+        contexts, business knowledge models), compiles as a decision requirement graph:</p>
+      <figure class="code">
+<pre><code>BigDecimal monthly = MonthlyLimit.evaluate(new MonthlyLimitInput(new BigDecimal(30), new BigDecimal(1200)));  // 200
+String risk = RiskCategory.evaluate(new RiskCategoryInput(new BigDecimal(30)));                              // "Low"
+DecisionGraph graph = CreditModel.graph();     // the whole graph</code></pre>
+      </figure>
+      <ul class="plain">
+        <li><code>&lt;Model&gt;Model</code> (here <code>CreditModel</code>) loads the DMN once and holds the
+          <code>DecisionGraph</code>, its <code>validationReport()</code> and a record for each structured input
+          data.</li>
+        <li>Per decision, <code>&lt;Decision&gt;Input</code> holds the input data the decision needs, and
+          <code>&lt;Decision&gt;.evaluate</code> returns its value as a Java type: <code>String</code>,
+          <code>BigDecimal</code>, <code>Boolean</code>, <code>LocalDate</code>, <code>Duration</code>,
+          <code>Period</code>, a <code>List</code>, or a <code>&lt;Decision&gt;Output</code> record for a context. A
+          date and time is a <code>TemporalAccessor</code> and a time an <code>Object</code>, because a FEEL value of
+          those types may have a zone or not.</li>
+        <li>The graph's cycles, missing requirements and type mismatches fail the build at <code>failOn</code>.
+          <code>&lt;decision&gt;</code> compiles one decision of the file. The plugin finds imported models beside
+          the file, by <code>locationURI</code> or by namespace.</li>
+        <li>A file that defines an external function, which Praecepta does not evaluate, compiles its decision
+          table alone, and the goal says so in one line per file. Without a table, the build fails.</li>
+      </ul>
+
+      <h3 id="typed">In a Spring Boot, Micronaut or Quarkus application</h3>
+      <p>With a framework module beside the plugin, every compiled decision is a bean too, typed with the
+        generated records: a <code>TypedDecision&lt;I, O&gt;</code> and, for a table, a
+        <code>PraeceptaEngine&lt;I, R&gt;</code>, qualified by the decision's name. Without one, call
+        <code>Discount.evaluate(...)</code> from any bean, or declare <code>Discount.engine()</code> as a bean
+        yourself (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#typed-decisions-in-a-framework-application">typed decisions in a framework application</a>).</p>
+
+      <h3 id="goal">The <code>generate</code> goal</h3>
+      <ul class="plain">
+        <li>Writes the sources to <code>target/generated-sources/praecepta</code>, which it adds to the compile
+          source roots, and the DMN resources and the services file to
+          <code>target/generated-resources/praecepta</code>, which it adds to the resources.</li>
+        <li>Runs on every build and writes every file again; it keeps no state of its own. A table you remove
+          leaves its classes in <code>target</code> until <code>mvn clean</code>.</li>
+        <li>Thread-safe, so it runs in a parallel build (<code>-T</code>).</li>
+        <li>Apache POI, which reads Excel, is the plugin's dependency, not your project's.</li>
+      </ul>
+    </section>
+
+    <section id="kotlin" class="wrap section prose" aria-labelledby="kotlin-title">
+      <h2 id="kotlin-title">Kotlin and null safety</h2>
+      <h3 id="null-safe-api">A null-safe API</h3>
+      <p>Praecepta's API is annotated with <a href="https://jspecify.dev">JSpecify</a>: every package is
+        <code>@NullMarked</code>, and a value that may be missing is <code>@Nullable</code>. Kotlin sees
+        <code>String?</code> or <code>String</code> rather than the platform type <code>String!</code>, and requires a
+        null check where a value can be missing: an input the getter does not give, a decision whose value is null,
+        <code>Severity.failOn("NONE")</code>. IntelliJ, NullAway, Error Prone and Sonar read the same annotations in
+        Java code.</p>
+      <ul class="plain">
+        <li>JSpecify is an optional dependency of the engine: nothing ships with it, and Kotlin and javac read the
+          annotations from Praecepta's class files without the jar.</li>
+        <li>It is a compile-time contract: Kotlin enforces it and Java tools warn. At run time, Praecepta's public
+          methods still reject a null they do not accept.</li>
+      </ul>
+
+      <h3 id="null-marked">Annotated generated classes</h3>
+      <p>The generated Java classes carry the annotations when you ask, as they then need the jar to compile:</p>
+      <figure class="code">
+        <figcaption>pom.xml</figcaption>
+<pre><code>&lt;!-- in the plugin's configuration --&gt;
+&lt;java&gt;
+  &lt;nullMarked&gt;true&lt;/nullMarked&gt;
+&lt;/java&gt;
+
+&lt;!-- in the project's dependencies --&gt;
+&lt;dependency&gt;
+  &lt;groupId&gt;org.jspecify&lt;/groupId&gt;
+  &lt;artifactId&gt;jspecify&lt;/artifactId&gt;
+  &lt;version&gt;1.0.1&lt;/version&gt;
+  &lt;scope&gt;provided&lt;/scope&gt;
+&lt;/dependency&gt;</code></pre>
+      </figure>
+      <p>Each generated class is then <code>@NullMarked</code>, and every input and output record component, a
+        decision's value and a list's elements are <code>@Nullable</code>, as each may be missing. A table's
+        <code>Optional</code> and <code>List</code> results are never null. <code>nullMarked</code> is off by default;
+        without it the generated code references nothing beyond the engine. A Spring Boot 4 application already has
+        JSpecify through Spring Framework.</p>
+
+      <h3 id="kotlin-generated">Generate Kotlin</h3>
+      <p>With <code>&lt;language&gt;KOTLIN&lt;/language&gt;</code> the plugin generates Kotlin from the same tables,
+        with the same names, packages and DMN resources. The <code>.kt</code> files go to
+        <code>target/generated-sources/praecepta</code>, a compile source root, which
+        <code>kotlin-maven-plugin</code> compiles without <code>&lt;sourceDirs&gt;</code>; declare it after the
+        Praecepta plugin. The code needs <code>praecepta-engine</code> and <code>kotlin-stdlib</code>, nothing
+        else.</p>
+      <figure class="code">
+        <figcaption>pom.xml</figcaption>
+<pre><code>&lt;plugin&gt;
+  &lt;groupId&gt;io.github.brunopacheco1&lt;/groupId&gt;
+  &lt;artifactId&gt;praecepta-maven-plugin&lt;/artifactId&gt;
+  &lt;version&gt;@VERSION@&lt;/version&gt;
+  &lt;executions&gt;&lt;execution&gt;&lt;goals&gt;&lt;goal&gt;generate&lt;/goal&gt;&lt;/goals&gt;&lt;/execution&gt;&lt;/executions&gt;
+  &lt;configuration&gt;
+    &lt;packageName&gt;com.acme.pricing&lt;/packageName&gt;
+    &lt;language&gt;KOTLIN&lt;/language&gt;
+    &lt;tables&gt;
+      &lt;table&gt;&lt;source&gt;src/main/rules/discount.dmn&lt;/source&gt;&lt;/table&gt;
+    &lt;/tables&gt;
+  &lt;/configuration&gt;
+&lt;/plugin&gt;
+&lt;plugin&gt;
+  &lt;groupId&gt;org.jetbrains.kotlin&lt;/groupId&gt;
+  &lt;artifactId&gt;kotlin-maven-plugin&lt;/artifactId&gt;
+  &lt;version&gt;${kotlin.version}&lt;/version&gt;
+  &lt;executions&gt;
+    &lt;execution&gt;&lt;id&gt;compile&lt;/id&gt;&lt;goals&gt;&lt;goal&gt;compile&lt;/goal&gt;&lt;/goals&gt;&lt;/execution&gt;
+    &lt;execution&gt;&lt;id&gt;test-compile&lt;/id&gt;&lt;goals&gt;&lt;goal&gt;test-compile&lt;/goal&gt;&lt;/goals&gt;&lt;/execution&gt;
+  &lt;/executions&gt;
+&lt;/plugin&gt;</code></pre>
+      </figure>
+      <figure class="code">
+<pre><code>val discount: DiscountOutput? = Discount.evaluate(DiscountInput(DiscountInput.Country.PT, BigDecimal(30), null))
+val tier: String? = discount?.tier</code></pre>
+      </figure>
+      <ul class="plain">
+        <li>Inputs and outputs are <code>data class</code>es whose properties are nullable, as any value may be
+          missing; value lists are <code>enum class</code>es; each decision is an <code>object</code> with
+          <code>evaluate</code>, <code>engine()</code>, <code>validationReport()</code> and <code>decision()</code>.</li>
+        <li>Single-hit tables and aggregations return the output or null, where Java returns an
+          <code>Optional</code>; multi-hit tables return a <code>List</code>. The value types are the Java ones.</li>
+        <li>A name that is one of Kotlin's hard keywords gets a trailing underscore, as a Java keyword does in
+          Java: a column <code>in</code> is the property <code>in_</code>.</li>
+        <li>If your build sets <code>&lt;sourceDirs&gt;</code> on <code>kotlin-maven-plugin</code>, add
+          <code>${project.build.directory}/generated-sources/praecepta</code> to them.</li>
+        <li>A Kotlin project that keeps <code>language</code> at <code>JAVA</code> compiles the Java classes too, with
+          <code>maven-compiler-plugin</code>; with <code>nullMarked</code> Kotlin sees their types without platform
+          types.</li>
+      </ul>
+
+      <h3 id="kotlin-dsl">Tables in Kotlin code</h3>
+      <p>To write a table in Kotlin rather than compile a file, <code>praecepta-kotlin</code> is a DSL over the
+        engine's builder (<a href="../api/kotlin/">API</a>,
+        <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#kotlin-dsl">guide</a>):</p>
+      <figure class="code">
+<pre><code>val offers = praeceptaEngine&lt;Customer, String&gt; {
+    hitPolicy = HitPolicy.FIRST
+    input("country") { it.country }
+    numberInput("age") { it.age }
+    rule {
+        "country" oneOf listOf("PT", "ES")
+        "age" between 18..65
+        output("tier", "gold")
+    }
+    output { it["tier"]!! }
+}</code></pre>
+      </figure>
+    </section>
+
+    <section id="supported" class="wrap section prose" aria-labelledby="supported-title">
+      <h2 id="supported-title">What is supported</h2>
+      <aside class="box" aria-labelledby="versions-title">
+        <h3 id="versions-title">Supported versions</h3>
+        <dl>
+          <dt>Maven</dt>
+          <dd>3.9 or later. CI builds the plugin and runs its sample projects with Maven 3.9.16, the oldest tested,
+            and 3.10.0, the latest, every week and on every change; Maven 4.0.0-rc-7 is tested too, reported but not
+            blocking until Maven 4 is released.</dd>
+          <dt>Java</dt>
+          <dd>21 or later; tested on Java 21 and 25.</dd>
+          <dt>Kotlin</dt>
+          <dd>The generated Kotlin is compiled with Kotlin 2.5.0 in CI.</dd>
+        </dl>
+        <p>Every Praecepta module has one version and is released together
+          (<a href="https://github.com/brunopacheco1/praecepta/blob/main/GOVERNANCE.md#what-is-supported">support policy</a>).
+          The Java baseline does not change before 1.0.</p>
+      </aside>
+      <ul class="plain">
+        <li>Tables: DMN 1.1 to 1.5 files, Excel workbooks (<code>.xlsx</code>, first sheet) and semicolon-separated
+          CSV files, every hit policy and aggregation; the
+          <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/GUIDE.md">user guide</a> has the cell
+          syntax and DMN support.</li>
+        <li><strong>Native images:</strong> the generated classes need nothing to run in a GraalVM native image. Excel
+          tables are not supported in a native image, as Apache POI does not run there, so compile them at build
+          time, as this plugin does
+          (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#native-images">native images</a>).</li>
+      </ul>
+    </section>
+
+    <section class="wrap section prose" aria-labelledby="more-title">
+      <h2 id="more-title">More</h2>
+      <ul class="plain">
+        <li><a href="../api/maven-plugin/">API documentation</a> of the plugin, and of the
+          <a href="../api/engine/">engine</a> the generated classes use.</li>
+        <li>The <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#maven-plugin">integrations guide</a>, the reference for every setting.</li>
+        <li>Sample projects, built in CI: a
+          <a href="https://github.com/brunopacheco1/praecepta/tree/main/praecepta-maven-plugin/src/it/csv-table">CSV table</a>,
+          <a href="https://github.com/brunopacheco1/praecepta/tree/main/praecepta-maven-plugin/src/it/kotlin-table">Kotlin output</a> and a
+          <a href="https://github.com/brunopacheco1/praecepta/tree/main/praecepta-maven-plugin/src/it/native-app">native application</a>;
+          the framework applications in
+          <a href="https://github.com/brunopacheco1/praecepta/tree/main/praecepta-native-tests/src/it">praecepta-native-tests</a>
+          use the plugin's typed decisions.</li>
+        <li>The other guides: the <a href="../gradle-plugin/">Gradle plugin</a>,
+          <a href="../spring-boot/">Spring Boot</a>, <a href="../micronaut/">Micronaut</a> and
+          <a href="../quarkus/">Quarkus</a>.</li>
+        <li><a href="https://github.com/brunopacheco1/praecepta/issues">Issues and questions</a> ·
+          <a href="https://github.com/brunopacheco1/praecepta/blob/main/CHANGELOG.md">Changelog</a> ·
+          Apache-2.0.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <p>© Bruno Pacheco · Apache-2.0</p>
+      <ul>
+        <li><a href="../">Praecepta</a></li>
+        <li><a href="https://github.com/brunopacheco1/praecepta/blob/main/CHANGELOG.md">Changelog</a></li>
+        <li><a href="../api/maven-plugin/">API</a></li>
+        <li><a href="https://github.com/brunopacheco1/praecepta">GitHub</a></li>
+      </ul>
+    </div>
+  </footer>
+  <script src="../copy.js" defer></script>
+</body>
+</html>
