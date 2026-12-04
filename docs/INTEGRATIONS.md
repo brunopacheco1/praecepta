@@ -25,6 +25,12 @@ same everywhere, and an invalid table fails the same way.
 Every module needs Java 21 or later. All are on Maven Central under the groupId
 `io.github.brunopacheco1`, with the same version. The Gradle plugin is on the Gradle Plugin Portal too.
 
+The website has a guide for each build plugin and framework, from a first example to every setting: the
+[Maven plugin](https://bruno.pacheco.lu/praecepta/maven-plugin/), the
+[Gradle plugin](https://bruno.pacheco.lu/praecepta/gradle-plugin/),
+[Spring Boot](https://bruno.pacheco.lu/praecepta/spring-boot/), [Micronaut](https://bruno.pacheco.lu/praecepta/micronaut/)
+and [Quarkus](https://bruno.pacheco.lu/praecepta/quarkus/). This page stays the reference they are written from.
+
 Each framework module is named after the framework major it supports, and a later major gets a module of
 its own. [GOVERNANCE.md](../GOVERNANCE.md#what-is-supported) has the support policy. CI tests each module at
 the oldest version it supports and at the latest of its line, every week and on every change to it

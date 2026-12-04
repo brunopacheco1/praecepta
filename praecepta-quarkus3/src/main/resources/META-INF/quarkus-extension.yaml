@@ -10,7 +10,7 @@ metadata:
     - "dmn"
     - "decision-table"
     - "rules"
-  guide: "https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#quarkus"
+  guide: "https://bruno.pacheco.lu/praecepta/quarkus/"
   categories:
     - "business-automation"
   status: "preview"
