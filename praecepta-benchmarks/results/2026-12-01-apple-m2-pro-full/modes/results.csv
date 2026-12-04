@@ -1,0 +1,16 @@
+suite,benchmark,mode,threads,engine,table,model,workload,score,error,unit,alloc_bytes_per_op,variant
+modes-jmh,ModesBenchmark,avgt,1,,,real,,192.65475007733303,4.031901066732678,ns/op,,runtime
+modes-jmh,ModesBenchmark,avgt,1,,,mixed-1000,,510.84264246965284,3.097168501206954,ns/op,,runtime
+modes-jmh,ModesBenchmark,avgt,1,,,credit,,363.9851579212585,32.13131130432951,ns/op,,runtime
+modes-jmh,ModesBenchmark,avgt,1,,,real,,108.08103608487562,3.3323528415807293,ns/op,,generated
+modes-jmh,ModesBenchmark,avgt,1,,,mixed-1000,,480.18210387848933,8.488424482288046,ns/op,,generated
+modes-jmh,ModesBenchmark,avgt,1,,,credit,,352.25552393982696,8.821538994727419,ns/op,,generated
+modes-jmh,ModesBenchmark,sample,1,,,real,,203.212449635585,7.536158027858739,ns/op,,runtime
+modes-jmh,ModesBenchmark,sample,1,,,mixed-1000,,520.634908171682,2.941883115996682,ns/op,,runtime
+modes-jmh,ModesBenchmark,sample,1,,,credit,,364.52923900121226,12.350764751382682,ns/op,,runtime
+modes-jmh,ModesBenchmark,sample,1,,,real,,128.46308029689402,1.535318806312428,ns/op,,generated
+modes-jmh,ModesBenchmark,sample,1,,,mixed-1000,,486.15746463430065,3.168962974010224,ns/op,,generated
+modes-jmh,ModesBenchmark,sample,1,,,credit,,393.716922429362,12.417772345621083,ns/op,,generated
+modes-inputs,InputPathBenchmark,avgt,1,,,,,230.34386201351907,6.069925350243649,ns/op,32.000536487943656,map
+modes-inputs,InputPathBenchmark,avgt,1,,,,,154.19649391640286,3.0942740888789846,ns/op,32.00035954998462,strings
+modes-inputs,InputPathBenchmark,avgt,1,,,,,108.38047410214834,1.69673982037453,ns/op,32.000253371593615,enums

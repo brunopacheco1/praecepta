@@ -524,6 +524,44 @@ def modes_inputs_table():
                  ["Input", "As", "ns", "Bytes"], rows, numeric_from=2)
 
 
+def modes_findings():
+    """What each mode is good for, as this run's numbers show it: only when it has all three modes on every model."""
+    models = [model for model, _ in summarise.MODELS if all((model, m) in modes for m, _, _ in summarise.MODES)]
+    if not models:
+        return ""
+
+    def values(mode, key):
+        return [modes[(model, mode)][key] for model in models]
+
+    def span(numbers, unit=""):
+        low, high = min(numbers), max(numbers)
+        return f"{rounded(low)}{unit}" if rounded(low) == rounded(high) else f"{rounded(low)}–{rounded(high)}{unit}"
+
+    native_first = values("native", "first_ms")
+    jvm_first = values("runtime", "first_ms") + values("generated", "first_ms")
+    native_rss = [kb / 1024 for kb in values("native", "rss_kb")]
+    jvm_rss = [kb / 1024 for kb in values("runtime", "rss_kb") + values("generated", "rss_kb")]
+    generated_gain = [r / g for r, g in zip(values("runtime", "mean_ns"), values("generated", "mean_ns"))]
+    native_cost = [n / g for n, g in zip(values("native", "mean_ns"), values("generated", "mean_ns"))]
+    first_gap = max(abs(g / r - 1) for r, g in zip(values("runtime", "first_ms"), values("generated", "first_ms")))
+    size_mb = modes[(models[0], "native")]["size_bytes"] / 1048576
+    jar_mb = modes[(models[0], "generated")]["size_bytes"] / 1048576
+    return f"""
+      <p>
+        What each mode is good for, as this run shows it. <strong>Start-up and memory: the native image.</strong> It
+        answers its first decision in {span(native_first, " ms")} from process start, against {span(jvm_first, " ms")}
+        on the JVM, and its peak resident memory over the steady-state run is {span(native_rss, " MB")}, against
+        {span(jvm_rss, " MB")} (the JVM ran with its default heap settings, so that figure is how far its heap grew, not
+        what the engine needs). Its executable is {size_mb:,.0f} MB and needs nothing else; the jar is
+        {jar_mb:,.1f} MB and needs a JVM. <strong>Steady state: the generated classes.</strong> They are
+        {span(generated_gain, "×")} as fast as runtime loading, the most on <code>real</code>, whose value lists
+        become enums (see the input paths below); the native image, with no JIT compiler, takes
+        {span(native_cost, "×")} the time of the generated classes per decision. The generated classes do not start
+        faster: they read the same DMN document when they load, and their first decision is within
+        {first_gap:.0%} of runtime loading's.
+      </p>"""
+
+
 def modes_section():
     """The section on Praecepta's modes, only for a run with the modes suite."""
     if not modes:
@@ -546,7 +584,7 @@ def modes_section():
         against runtime loading's before timing. {compiled}
       </p>
       <ul class="plain">{items}</ul>
-      <ul class="plain">{models}</ul>
+      <ul class="plain">{models}</ul>{modes_findings()}
       {modes_startup_table()}
       {modes_latency_table()}
       {numbers(modes_agreement_table(), modes_inputs_table(), label="Against JMH, and the input paths")}

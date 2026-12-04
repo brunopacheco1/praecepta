@@ -142,6 +142,23 @@ and version in `environment.txt`. Without GraalVM it skips the native mode and s
 modes alone next to a full run, write it into the full run's `modes/` directory, as `features/` is; the performance
 report reads it from there.
 
+What each mode is good for, as the published run
+[`results/2026-12-01-apple-m2-pro-full/modes`](results/2026-12-01-apple-m2-pro-full/modes) shows it (Praecepta
+0.15.0-SNAPSHOT on an Apple M2 Pro, Temurin 25 for the JVM modes, GraalVM CE 25.6.5.1 for the native image):
+
+- **Start-up and memory: the native image.** Its first decision comes 7.2–94 ms after process start, against
+  160–340 ms on the JVM, and its peak resident memory is 15–64 MB at the first decision and 62–66 MB over the
+  steady-state run, against 81–141 MB and 226–432 MB (the JVM with its default heap settings, so the latter is how
+  far the heap grew, not what the engine needs). The executable is 18 MB and needs nothing else; `modes.jar` is
+  0.9 MB and needs a JVM. Reading a large table still costs it: on `mixed-1000` most of its 94 ms is spent there.
+- **Steady state: the generated classes.** A decision takes 111–474 ns, 1.1–2.1× as fast as runtime loading; the
+  most on `real`, whose value lists become enums (`InputPathBenchmark`: 230 ns as a map, 154 as a record of strings,
+  108 with enums). The native image takes 1.2–1.5× the time of the generated classes per decision.
+- **Runtime loading** starts no slower than the generated classes (their first decision is within 7% of each
+  other, as both read the DMN document when they start): it is for DMN documents that change without a build.
+
+The harness agrees with JMH on the JVM modes within 1–20% of the mean (`summary.md`).
+
 ## Engines
 Choose engines with `-p engine=praecepta,camunda,drools`.
 

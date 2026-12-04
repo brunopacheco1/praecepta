@@ -1,0 +1,541 @@
+2026-12-04T20:07:47.469418Z main ERROR Log4j API could not find a logging provider.
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=real main_us=1796414868482620 answer_us=1796414868625067 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=real main_us=1796414868790794 answer_us=1796414868921355 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=real main_us=1796414869089156 answer_us=1796414869220934 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=real main_us=1796414869401302 answer_us=1796414869533489 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=real main_us=1796414869709476 answer_us=1796414869840204 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=real main_us=1796414870011300 answer_us=1796414870140964 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=real main_us=1796414870289975 answer_us=1796414870424828 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=real main_us=1796414870590497 answer_us=1796414870719980 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=real main_us=1796414870893466 answer_us=1796414871022354 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=real main_us=1796414871169603 answer_us=1796414871297195 rss_kb=-
+== first-rss: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=real main_us=1796414871499782 answer_us=1796414871630703 rss_kb=-
+        0.17 real         0.41 user         0.03 sys
+            84869120  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                6352  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                2075  involuntary context switches
+          3369015660  instructions retired
+          1461863846  cycles elapsed
+            61424432  peak memory footprint
+== steady: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --warmup-seconds 10 --decisions 10000000
+result mode=runtime model=real main_us=1796414871802511 answer_us=1796414871932990 warmup_s=10.0 warmup_decisions=42886144 decisions=10000000 mean_ns=232.0 p50_ns=251 p90_ns=294 p99_ns=374 p999_ns=580 max_ns=2434792 timer_ns=11.7 rss_kb=-
+       15.09 real        15.35 user         0.19 sys
+           238043136  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               15714  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                4433  involuntary context switches
+        222131957476  instructions retired
+         52414359906  cycles elapsed
+           214336472  peak memory footprint
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=real main_us=1796414887046691 answer_us=1796414887189778 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=real main_us=1796414887353560 answer_us=1796414887495137 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=real main_us=1796414887662850 answer_us=1796414887806381 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=real main_us=1796414887952406 answer_us=1796414888095593 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=real main_us=1796414888277344 answer_us=1796414888423243 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=real main_us=1796414888581476 answer_us=1796414888724890 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=real main_us=1796414888872843 answer_us=1796414889018213 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=real main_us=1796414889173211 answer_us=1796414889317811 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=real main_us=1796414889494806 answer_us=1796414889639839 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=real main_us=1796414889792538 answer_us=1796414889937598 rss_kb=-
+== first-rss: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=real main_us=1796414890109155 answer_us=1796414890252152 rss_kb=-
+        0.18 real         0.43 user         0.03 sys
+            90963968  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                6724  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   1  signals received
+                   0  voluntary context switches
+                2262  involuntary context switches
+          3601878176  instructions retired
+          1533694941  cycles elapsed
+            67552096  peak memory footprint
+== steady: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --warmup-seconds 10 --decisions 10000000
+result mode=generated model=real main_us=1796414890429488 answer_us=1796414890573959 warmup_s=10.0 warmup_decisions=90871808 decisions=10000000 mean_ns=110.7 p50_ns=125 p90_ns=167 p99_ns=251 p999_ns=458 max_ns=489125 timer_ns=11.7 rss_kb=-
+       12.83 real        13.11 user         0.17 sys
+           236683264  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               16351  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                5720  involuntary context switches
+        277816243074  instructions retired
+         44810446643  cycles elapsed
+           211583912  peak memory footprint
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=real main_us=1796414903758470 answer_us=1796414903770950 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=real main_us=1796414903924516 answer_us=1796414903932795 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=real main_us=1796414904078494 answer_us=1796414904085746 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=real main_us=1796414904208314 answer_us=1796414904215343 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=real main_us=1796414904351119 answer_us=1796414904358007 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=real main_us=1796414904520946 answer_us=1796414904527683 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=real main_us=1796414904654096 answer_us=1796414904661147 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=real main_us=1796414904780762 answer_us=1796414904787535 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=real main_us=1796414904915881 answer_us=1796414904922770 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=real main_us=1796414905049294 answer_us=1796414905055945 rss_kb=-
+== first-rss: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=real main_us=1796414905197660 answer_us=1796414905204192 rss_kb=-
+        0.01 real         0.00 user         0.00 sys
+            19939328  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                1300  page reclaims
+                 142  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                  24  involuntary context switches
+           160908339  instructions retired
+            35893012  cycles elapsed
+             8962552  peak memory footprint
+== steady: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --warmup-seconds 10 --decisions 10000000
+result mode=native model=real main_us=1796414905364255 answer_us=1796414905371706 warmup_s=10.0 warmup_decisions=64340992 decisions=10000000 mean_ns=155.5 p50_ns=167 p90_ns=167 p99_ns=209 p999_ns=334 max_ns=214791 timer_ns=11.6 rss_kb=-
+       13.29 real        13.15 user         0.12 sys
+            65011712  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                5336  page reclaims
+                 153  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+                1030  involuntary context switches
+        291201327480  instructions retired
+         44853879380  cycles elapsed
+            53723664  peak memory footprint
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=mixed-1000 main_us=1796414918909890 answer_us=1796414919241405 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=mixed-1000 main_us=1796414919403675 answer_us=1796414919718657 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=mixed-1000 main_us=1796414919886625 answer_us=1796414920188174 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=mixed-1000 main_us=1796414920362786 answer_us=1796414920668720 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=mixed-1000 main_us=1796414920831460 answer_us=1796414921126815 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=mixed-1000 main_us=1796414921293813 answer_us=1796414921602243 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=mixed-1000 main_us=1796414921775253 answer_us=1796414922085091 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=mixed-1000 main_us=1796414922255211 answer_us=1796414922558716 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=mixed-1000 main_us=1796414922724361 answer_us=1796414923040623 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=mixed-1000 main_us=1796414923195324 answer_us=1796414923487874 rss_kb=-
+== first-rss: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=mixed-1000 main_us=1796414923671036 answer_us=1796414923978246 rss_kb=-
+        0.34 real         1.17 user         0.04 sys
+           144916480  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               10021  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   1  signals received
+                   1  voluntary context switches
+                2148  involuntary context switches
+         11129037903  instructions retired
+          3983547192  cycles elapsed
+           121488224  peak memory footprint
+== steady: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --warmup-seconds 10 --decisions 10000000
+result mode=runtime model=mixed-1000 main_us=1796414924162049 answer_us=1796414924448079 warmup_s=10.0 warmup_decisions=19422208 decisions=10000000 mean_ns=516.0 p50_ns=540 p90_ns=628 p99_ns=836 p999_ns=956 max_ns=558125 timer_ns=11.7 rss_kb=-
+       21.19 real        22.24 user         0.16 sys
+           265306112  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               18065  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                   4  voluntary context switches
+                7081  involuntary context switches
+        222402054520  instructions retired
+         75703212464  cycles elapsed
+           236192704  peak memory footprint
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=mixed-1000 main_us=1796414945529066 answer_us=1796414945835280 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=mixed-1000 main_us=1796414946006204 answer_us=1796414946311013 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=mixed-1000 main_us=1796414946494194 answer_us=1796414946809251 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=mixed-1000 main_us=1796414946978195 answer_us=1796414947287896 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=mixed-1000 main_us=1796414947457854 answer_us=1796414947757566 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=mixed-1000 main_us=1796414947924267 answer_us=1796414948232747 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=mixed-1000 main_us=1796414948401686 answer_us=1796414948700035 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=mixed-1000 main_us=1796414948868054 answer_us=1796414949181785 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=mixed-1000 main_us=1796414949349618 answer_us=1796414949675275 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=mixed-1000 main_us=1796414949850434 answer_us=1796414950163144 rss_kb=-
+== first-rss: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=mixed-1000 main_us=1796414950342559 answer_us=1796414950645510 rss_kb=-
+        0.34 real         1.18 user         0.04 sys
+           148193280  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               10223  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   1  signals received
+                   0  voluntary context switches
+                2163  involuntary context switches
+         11287749869  instructions retired
+          4015599256  cycles elapsed
+           124781432  peak memory footprint
+== steady: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --warmup-seconds 10 --decisions 10000000
+result mode=generated model=mixed-1000 main_us=1796414950839375 answer_us=1796414951150188 warmup_s=10.0 warmup_decisions=21127168 decisions=10000000 mean_ns=474.3 p50_ns=502 p90_ns=628 p99_ns=748 p999_ns=1464 max_ns=634458 timer_ns=11.6 rss_kb=-
+       20.46 real        21.43 user         0.24 sys
+           270221312  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               18222  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+               12458  involuntary context switches
+        220838269085  instructions retired
+         73237842535  cycles elapsed
+           242959272  peak memory footprint
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=mixed-1000 main_us=1796414971482400 answer_us=1796414971592320 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=mixed-1000 main_us=1796414971732568 answer_us=1796414971821614 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=mixed-1000 main_us=1796414971947389 answer_us=1796414972034919 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=mixed-1000 main_us=1796414972174258 answer_us=1796414972263173 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=mixed-1000 main_us=1796414972427662 answer_us=1796414972517090 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=mixed-1000 main_us=1796414972635095 answer_us=1796414972723386 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=mixed-1000 main_us=1796414972854517 answer_us=1796414972943114 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=mixed-1000 main_us=1796414973070661 answer_us=1796414973157930 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=mixed-1000 main_us=1796414973280480 answer_us=1796414973369058 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=mixed-1000 main_us=1796414973513088 answer_us=1796414973604841 rss_kb=-
+== first-rss: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=mixed-1000 main_us=1796414973746190 answer_us=1796414973838278 rss_kb=-
+        0.10 real         0.08 user         0.01 sys
+            66863104  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                4173  page reclaims
+                 136  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                  34  involuntary context switches
+          1471383498  instructions retired
+           326176261  cycles elapsed
+            54444608  peak memory footprint
+== steady: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --warmup-seconds 10 --decisions 10000000
+result mode=native model=mixed-1000 main_us=1796414973991933 answer_us=1796414974081749 warmup_s=10.0 warmup_decisions=17061888 decisions=10000000 mean_ns=582.0 p50_ns=580 p90_ns=668 p99_ns=836 p999_ns=4016 max_ns=1230750 timer_ns=11.3 rss_kb=-
+       22.07 real        21.86 user         0.17 sys
+            69124096  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               14968  page reclaims
+                 177  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+                1278  involuntary context switches
+        297578368240  instructions retired
+         74791155216  cycles elapsed
+            56623608  peak memory footprint
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=credit main_us=1796414996335275 answer_us=1796414996503453 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=credit main_us=1796414996667645 answer_us=1796414996801130 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=credit main_us=1796414996977437 answer_us=1796414997114972 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=credit main_us=1796414997261187 answer_us=1796414997395594 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=credit main_us=1796414997572331 answer_us=1796414997708466 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=credit main_us=1796414997869404 answer_us=1796414998000534 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=credit main_us=1796414998153775 answer_us=1796414998291874 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=credit main_us=1796414998453890 answer_us=1796414998594179 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=credit main_us=1796414998747081 answer_us=1796414998880787 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=credit main_us=1796414999041310 answer_us=1796414999174565 rss_kb=-
+== first-rss: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=runtime model=credit main_us=1796414999345902 answer_us=1796414999483337 rss_kb=-
+        0.17 real         0.30 user         0.02 sys
+            85114880  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                6371  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   4  voluntary context switches
+                1511  involuntary context switches
+          2341755917  instructions retired
+          1071532330  cycles elapsed
+            61752136  peak memory footprint
+== steady: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --warmup-seconds 10 --decisions 10000000
+result mode=runtime model=credit main_us=1796414999661417 answer_us=1796414999801732 warmup_s=10.0 warmup_decisions=24689664 decisions=10000000 mean_ns=395.8 p50_ns=374 p90_ns=502 p99_ns=668 p999_ns=1048 max_ns=1226167 timer_ns=11.2 rss_kb=-
+       18.33 real        19.87 user         0.26 sys
+           427638784  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               28800  page reclaims
+                  13  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   5  voluntary context switches
+               14875  involuntary context switches
+        225534529650  instructions retired
+         68161667999  cycles elapsed
+           422233168  peak memory footprint
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=credit main_us=1796415018156787 answer_us=1796415018293127 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=credit main_us=1796415018465985 answer_us=1796415018611880 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=credit main_us=1796415018781366 answer_us=1796415018914687 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=credit main_us=1796415019062739 answer_us=1796415019194914 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=credit main_us=1796415019341102 answer_us=1796415019472167 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=credit main_us=1796415019640833 answer_us=1796415019774605 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=credit main_us=1796415019921729 answer_us=1796415020054590 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=credit main_us=1796415020205651 answer_us=1796415020337573 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=credit main_us=1796415020489713 answer_us=1796415020621201 rss_kb=-
+== first: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=credit main_us=1796415020762700 answer_us=1796415020894258 rss_kb=-
+== first-rss: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=generated model=credit main_us=1796415021063168 answer_us=1796415021194488 rss_kb=-
+        0.16 real         0.28 user         0.02 sys
+            84623360  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                6340  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+                1193  involuntary context switches
+          2276318891  instructions retired
+          1015779696  cycles elapsed
+            61227824  peak memory footprint
+== steady: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java -jar /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --warmup-seconds 10 --decisions 10000000
+result mode=generated model=credit main_us=1796415021368954 answer_us=1796415021516053 warmup_s=10.0 warmup_decisions=26756096 decisions=10000000 mean_ns=361.1 p50_ns=374 p90_ns=458 p99_ns=628 p999_ns=1336 max_ns=3212958 timer_ns=11.9 rss_kb=-
+       17.89 real        19.44 user         0.31 sys
+           452820992  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               29415  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+               18674  involuntary context switches
+        247918526625  instructions retired
+         66695146889  cycles elapsed
+           429458536  peak memory footprint
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=credit main_us=1796415039438476 answer_us=1796415039460019 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=credit main_us=1796415039591364 answer_us=1796415039592932 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=credit main_us=1796415039713373 answer_us=1796415039714924 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=credit main_us=1796415039832137 answer_us=1796415039833653 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=credit main_us=1796415039946303 answer_us=1796415039947852 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=credit main_us=1796415040075095 answer_us=1796415040076639 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=credit main_us=1796415040191645 answer_us=1796415040193111 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=credit main_us=1796415040307762 answer_us=1796415040309297 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=credit main_us=1796415040432041 answer_us=1796415040433604 rss_kb=-
+== first: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=credit main_us=1796415040554679 answer_us=1796415040556252 rss_kb=-
+== first-rss: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --first
+result mode=native model=credit main_us=1796415040679600 answer_us=1796415040681151 rss_kb=-
+        0.00 real         0.00 user         0.00 sys
+            15581184  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                1039  page reclaims
+                 138  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                  23  involuntary context switches
+            52435427  instructions retired
+            19201429  cycles elapsed
+             3605008  peak memory footprint
+== steady: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/modes-fixtures --warmup-seconds 10 --decisions 10000000
+result mode=native model=credit main_us=1796415040813916 answer_us=1796415040815571 warmup_s=10.0 warmup_decisions=18718720 decisions=10000000 mean_ns=534.3 p50_ns=540 p90_ns=628 p99_ns=748 p999_ns=3760 max_ns=313125 timer_ns=11.4 rss_kb=-
+       21.04 real        20.73 user         0.28 sys
+            66207744  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               35482  page reclaims
+                 203  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+                 872  involuntary context switches
+        373502646028  instructions retired
+         71373558518  cycles elapsed
+            53953016  peak memory footprint
