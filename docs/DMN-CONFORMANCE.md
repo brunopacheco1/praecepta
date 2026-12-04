@@ -39,23 +39,23 @@ have a TCK test or DMN RTF issue drafted for the maintainer to post.
 
 | # | Case | Status |
 |---|---|---|
-| 1 | [`-` and a missing input](#1---and-a-missing-input) | open |
+| 1 | [`-` and a missing input](#1---and-a-missing-input) | open in DMN; the three engines agree |
 | 2 | [Values outside the declared input values](#2-values-outside-the-declared-input-values) | open |
-| 3 | [An interval whose ends are inputs that are missing or out of order](#3-an-interval-whose-ends-are-inputs-that-are-missing-or-out-of-order) | open |
+| 3 | [An interval whose ends are inputs that are missing or out of order](#3-an-interval-whose-ends-are-inputs-that-are-missing-or-out-of-order) | open; Praecepta and Camunda agree, Drools differs |
 | 4 | [`=` between a time or date-time with a zone and one without](#4--between-a-time-or-date-time-with-a-zone-and-one-without) | open; Praecepta and Drools agree, Camunda differs |
 | 5 | [Two times with different offsets](#5-two-times-with-different-offsets) | open; the three engines differ |
 | 6 | [COUNT when no rule matches](#6-count-when-no-rule-matches) | settled |
 | 7 | [A `null` default output value beside output values](#7-a-null-default-output-value-beside-output-values) | open |
-| 8 | [A complete table, and missing inputs](#8-a-complete-table-and-missing-inputs) | open |
+| 8 | [A complete table, and missing inputs](#8-a-complete-table-and-missing-inputs) | open in DMN; the three engines agree |
 | 9 | [A time with a zone id against a time in another zone, at an offset or without a zone](#9-a-time-with-a-zone-id-against-a-time-in-another-zone-at-an-offset-or-without-a-zone) | open; settled for a zone with one fixed offset (#211); the three engines differ |
 | 10 | [The difference of two times in different zones, or one with a zone and one without](#10-the-difference-of-two-times-in-different-zones-or-one-with-a-zone-and-one-without) | open; the three engines differ |
 | 11 | [A date and time moved by months onto a local time its zone skips](#11-a-date-and-time-moved-by-months-onto-a-local-time-its-zone-skips) | open in DMN; the three engines agree |
-| 12 | [Blank text as a missing value](#12-blank-text-as-a-missing-value) | open |
+| 12 | [Blank text as a missing value](#12-blank-text-as-a-missing-value) | open; Praecepta differs from Camunda and Drools on blank text |
 | 13 | [A value of another type than the decision table input it feeds](#13-a-value-of-another-type-than-the-decision-table-input-it-feeds) | open |
 | 14 | [The default output of a table with several results](#14-the-default-output-of-a-table-with-several-results) | decided by DMN 1.5; followed |
 | 15 | [A name that both a requirement and a path into another could mean](#15-a-name-that-both-a-requirement-and-a-path-into-another-could-mean) | open |
-| 16 | [Input data whose values are not of its type or allowed values](#16-input-data-whose-values-are-not-of-its-type-or-allowed-values) | open |
-| 17 | [An input data without a type](#17-an-input-data-without-a-type) | open |
+| 16 | [Input data whose values are not of its type or allowed values](#16-input-data-whose-values-are-not-of-its-type-or-allowed-values) | open; the three engines agree on allowed values, Praecepta differs on a value of another type |
+| 17 | [An input data without a type](#17-an-input-data-without-a-type) | open; Praecepta differs from Camunda and Drools on text |
 | 18 | [Times and date-times that differ below the millisecond](#18-times-and-date-times-that-differ-below-the-millisecond) | decided by the TCK |
 | 19 | [Hour 24 in a time and a date and time](#19-hour-24-in-a-time-and-a-date-and-time) | decided by DMN 1.5 for a time, by the TCK for a date and time |
 | 20 | [Which nulls are errors](#20-which-nulls-are-errors) | decided by the TCK, open beyond it |
@@ -91,6 +91,9 @@ see [the end](#how-a-null-result-is-returned).
 - **TCK.** No decision-table test case gives a table a missing input.
 - **Praecepta.** `-` (and a blank cell) matches every value, a missing one included, with or without
   declared input values.
+- **Other engines.** All three agree: `-` matches a missing input, with or without input values. That is the
+  behaviour in practice, against 10.3.2.10 read literally.
+- **Pinned by** `ConformanceCasesTest.case_01_a_dash_matches_a_missing_input`.
 
 ## 2. Values outside the declared input values
 - **DMN 1.5.** 8.2.4: the input values are "a list of unary tests that must be satisfied by the
@@ -110,6 +113,10 @@ see [the end](#how-a-null-result-is-returned).
   a missing end makes the test unknown, so neither the cell nor its `not(...)` matches. (Table 55 read
   literally would let `not([low..high])` match a value above `high` when `low` is missing.) Ends out of
   order make the test false, so its `not(...)` matches.
+- **Other engines.** With `low` missing, Camunda agrees: neither `[low..high]` nor `not([low..high])` matches. Drools
+  matches `not([low..high])`, as Table 55 read literally has it. With the ends out of order, all three match
+  `not([low..high])`.
+- **Pinned by** `ConformanceCasesTest.case_03_an_interval_with_a_missing_end_is_unknown`, and the tests of #51.
 
 ## 4. `=` between a time or date-time with a zone and one without
 - **DMN 1.5.** Table 54 defines `<`: "If one input has a null timezone offset, that input uses the timezone
@@ -173,6 +180,10 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   input gives that table's default. For the same reason the search counts every list a list column takes (a
   missing list, the empty list and lists holding missing elements), and a time with a zone id wherever a
   time column takes one (case 9).
+- **Other engines.** All three agree: a table whose rules cover every number but not a missing one gives its default
+  for a missing input, and none rejects it.
+- **Pinned by** `ConformanceCasesTest.case_08_a_missing_input_reaches_the_default_of_a_table_complete_without_it`, and
+  the tests of #91.
 
 ## 9. A time with a zone id against a time in another zone, at an offset or without a zone
 - **DMN 1.5.** 10.3.4.1 lets a time name a zone id (`time("10:30:00@Europe/Paris")`), which has no offset
@@ -277,6 +288,14 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   for an element of a list from a `Collection` ([#84](https://github.com/brunopacheco1/praecepta/issues/84)). So
   `[""]` is a list holding a missing element, which `list contains(?, null)` matches. A quoted `""` in a cell is
   the empty string.
+- **One exception.** Where a cell of the column names the empty string (`""`), an input `""` matches that cell, as
+  the value the cell names, and no `null` cell; text of spaces is still missing.
+- **Other engines.** Camunda and Drools take every text as a string: `""` matches `""`, and `"  "` only `-`, never
+  `null`. They agree with Praecepta on `""` where a cell names it, and differ on blank text, which they do not take as
+  missing. Praecepta keeps its choice, for the inputs it reads from text (Excel, CSV, maps of text), which have no
+  other way to leave a value out.
+- **Pinned by** `ConformanceCasesTest.case_12_blank_text_is_missing_but_where_a_cell_names_the_empty_string`, and the
+  tests of #84.
 
 ## 13. A value of another type than the decision table input it feeds
 - **DMN 1.5.** A decision's logic reads the variables of its information requirements (7.3.4), and a decision
@@ -356,6 +375,15 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   is a missing value for every simple type but `string`. For a `string`, the engine's `DecisionGraph` and the
   framework integrations' maps of text both pass `""` on as a string, as FEEL has it; a decision table that reads
   it takes it as missing (case 12).
+- **DMN 1.6.** Its error handling (7.3.8) calls a type mismatch a semantic error, which an evaluation reports and
+  gives null for, going on in the default, lenient mode and halting in a strict one. It does not say whether a value
+  of another type than its input data's is one, but it reads that way. Praecepta's `InvalidInputException` is the
+  strict mode's halt; the lenient mode, DMN 1.6's default, is not implemented. Praecepta claims DMN 1.5, and keeps it.
+- **Other engines.** None checks an item definition's allowed values for input data: all three take `200` for an
+  age of `[0..120]`. Given the text `"abc"` for a number, Camunda and Drools give null, without failing; Praecepta
+  throws. Given `""`, all three give null.
+- **Pinned by** `ConformanceCasesTest.case_16_input_data_of_another_type_throws_and_allowed_values_are_not_checked`.
+- **Upstream.** An issue for the DMN RTF is drafted for the maintainer to post.
 
 ## 17. An input data without a type
 - **DMN 1.5.** An input data's variable "may include a typeRef" (6.3.11); without one, its values are of any type.
@@ -367,6 +395,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   evaluated: FEEL's arithmetic applies to the values given, and gives null for those it does not combine. The
   framework integrations take such an input data as text under its name, which is a string, or as text under the
   paths a decision reads into it (`Applicant.age`), a context of those components.
+- **Other engines.** Given a number, all three agree. Given the text `"10"` for an input data without a type that a
+  number column reads, Camunda and Drools take it as a string, which compares with no number, and match `-` only;
+  Praecepta reads it as the number 10. Praecepta keeps its choice: an input data without a type takes the type of
+  the columns that read it, and the inputs it reads from text are text.
+- **Pinned by** `ConformanceCasesTest.case_17_an_untyped_input_data_takes_the_type_of_the_column_that_reads_it`.
 
 ## 18. Times and date-times that differ below the millisecond
 - **DMN 1.5.** 10.3.2.3.4 makes a time a value of XML Schema's `time` datatype, and 10.3.2.3.6 a date and time one of

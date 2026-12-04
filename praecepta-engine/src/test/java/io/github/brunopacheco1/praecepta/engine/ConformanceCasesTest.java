@@ -6,14 +6,18 @@
 package io.github.brunopacheco1.praecepta.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -21,6 +25,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
+import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 
 /**
  * Pins Praecepta's choice in each case of docs/DMN-CONFORMANCE.md that DMN 1.5, DMN 1.6 and the TCK leave open (#214),
@@ -56,6 +61,43 @@ class ConformanceCasesTest {
         var outcome = evaluate(text);
         assertThat(outcome.value()).as(text).isNull();
         assertThat(outcome.errors()).as(text).isNotEmpty();
+    }
+
+    static String input(String name, String type) {
+        return "<inputData id=\"%s\" name=\"%s\"><variable name=\"%s\"%s/></inputData>".formatted(name, name, name,
+                type == null ? "" : " typeRef=\"" + type + "\"");
+    }
+
+    /** A decision {@code t} whose decision table requires the input data named, of these inputs, output and rules. */
+    static String table(String hitPolicy, String inputs, String output, String rules, String... requires) {
+        var requirements = new StringBuilder();
+        for (var name : requires) {
+            requirements.append("<informationRequirement><requiredInput href=\"#").append(name).append("\"/></informationRequirement>");
+        }
+        return "<decision id=\"t\" name=\"t\"><variable name=\"t\"/>%s<decisionTable hitPolicy=\"%s\">%s%s%s</decisionTable></decision>"
+                .formatted(requirements, hitPolicy, inputs, output, rules);
+    }
+
+    static String column(String text, String type, String values) {
+        return "<input><inputExpression typeRef=\"%s\"><text>%s</text></inputExpression>%s</input>".formatted(type, text,
+                values == null ? "" : "<inputValues><text>" + values + "</text></inputValues>");
+    }
+
+    /** A rule: its input entries, then its output entry. */
+    static String rule(String... entries) {
+        var rule = new StringBuilder("<rule>");
+        for (int i = 0; i < entries.length - 1; i++) {
+            rule.append("<inputEntry><text>").append(entries[i]).append("</text></inputEntry>");
+        }
+        return rule.append("<outputEntry><text>").append(entries[entries.length - 1]).append("</text></outputEntry></rule>").toString();
+    }
+
+    static Map<String, Object> inputs(Object... pairs) {
+        var map = new HashMap<String, Object>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            map.put((String) pairs[i], pairs[i + 1]);
+        }
+        return map;
     }
 
     // ---- times and zones ------------------------------------------------------------------------
@@ -121,5 +163,88 @@ class ConformanceCasesTest {
         assertThat(now.getZone()).isEqualTo(ZoneId.systemDefault());
         assertThat(now).isEqualTo(now.truncatedTo(ChronoUnit.MILLIS));
         assertThat(today).isIn(before, after);
+    }
+
+    // ---- missing values and blanks --------------------------------------------------------------
+
+    /** Case 1: {@code -} matches a missing input, with or without input values. */
+    @ParameterizedTest
+    @CsvSource(nullValues = "none", value = {"none", "'1,2'"})
+    void case_01_a_dash_matches_a_missing_input(String values) {
+        var graph = graph(input("x", "number") + table("FIRST", column("x", "number", values), "<output/>", rule("-", "\"any\""), "x"));
+
+        assertThat(graph.evaluate("t", inputs("x", null))).isEqualTo("any");
+    }
+
+    /** Case 3: an interval with a missing end holds neither it nor its {@code not(...)}; ends out of order make it false. */
+    @Test
+    void case_03_an_interval_with_a_missing_end_is_unknown() {
+        var graph = graph(input("x", "number") + input("low", "number") + input("high", "number") + table("COLLECT",
+                column("x", "number", null), "<output/>", rule("[low..high]", "\"in\"") + rule("not([low..high])", "\"not in\""),
+                "x", "low", "high"));
+
+        assertThat(graph.evaluate("t", inputs("x", BigDecimal.valueOf(20), "low", null, "high", BigDecimal.TEN))).isNull(); // no rule: null
+        assertThat(graph.evaluate("t", inputs("x", BigDecimal.valueOf(5), "low", BigDecimal.TEN, "high", BigDecimal.ONE)))
+                .isEqualTo(List.of("not in"));
+    }
+
+    /** Case 8: a table whose rules cover every number, but not a missing one, gives its default for a missing input. */
+    @Test
+    void case_08_a_missing_input_reaches_the_default_of_a_table_complete_without_it() {
+        var graph = graph(input("x", "number") + table("UNIQUE", column("x", "number", null),
+                "<output><defaultOutputEntry><text>\"default\"</text></defaultOutputEntry></output>",
+                rule("&lt; 5", "\"low\"") + rule("&gt;= 5", "\"high\""), "x"));
+
+        assertThat(graph.validationReport("t").issues()).isEmpty();
+        assertThat(graph.evaluate("t", inputs("x", null))).isEqualTo("default");
+        assertThat(graph.evaluate("t", inputs("x", BigDecimal.valueOf(3)))).isEqualTo("low");
+    }
+
+    /**
+     * Case 12: blank text is missing; the empty string matches a cell that names it, as the cell's value, and is missing
+     * to every other cell.
+     */
+    @Test
+    void case_12_blank_text_is_missing_but_where_a_cell_names_the_empty_string() {
+        var named = graph(input("s", "string") + table("COLLECT", column("s", "string", null), "<output/>",
+                rule("null", "\"null\"") + rule("\"\"", "\"empty\"") + rule("-", "\"dash\""), "s"));
+        var unnamed = graph(input("s", "string") + table("COLLECT", column("s", "string", null), "<output/>",
+                rule("null", "\"null\"") + rule("-", "\"dash\""), "s"));
+
+        assertThat(named.evaluate("t", inputs("s", ""))).isEqualTo(List.of("empty", "dash"));
+        assertThat(named.evaluate("t", inputs("s", "  "))).isEqualTo(List.of("null", "dash"));
+        assertThat(unnamed.evaluate("t", inputs("s", ""))).isEqualTo(List.of("null", "dash"));
+    }
+
+    /**
+     * Case 16: input data outside its item definition's allowed values is taken as it is; a value not of its type throws,
+     * and blank text is missing.
+     */
+    @Test
+    void case_16_input_data_of_another_type_throws_and_allowed_values_are_not_checked() {
+        var graph = graph("""
+                <itemDefinition name="tAge"><typeRef>number</typeRef><allowedValues><text>[0..120]</text></allowedValues></itemDefinition>"""
+                + input("age", "tAge") + input("n", "number") + """
+                <decision id="d" name="d"><informationRequirement><requiredInput href="#age"/></informationRequirement>
+                  <literalExpression><text>age</text></literalExpression></decision>
+                <decision id="e" name="e"><informationRequirement><requiredInput href="#n"/></informationRequirement>
+                  <literalExpression><text>n + 1</text></literalExpression></decision>""");
+
+        assertThat(graph.evaluate("d", inputs("age", BigDecimal.valueOf(200)))).isEqualTo(BigDecimal.valueOf(200));
+        assertThatThrownBy(() -> graph.evaluate("e", inputs("n", "abc"))).isInstanceOf(InvalidInputException.class);
+        var blank = graph.evaluateWithErrors("e", inputs("n", ""));
+        assertThat(blank.value()).isNull();
+        assertThat(blank.errors()).isNotEmpty();
+    }
+
+    /** Case 17: an input data without a type that a number column reads is read as a number, from text too. */
+    @Test
+    void case_17_an_untyped_input_data_takes_the_type_of_the_column_that_reads_it() {
+        var graph = graph(input("x", null) + table("FIRST", column("x", "number", null), "<output/>",
+                rule("&gt; 5", "\"big\"") + rule("-", "\"other\""), "x"));
+
+        assertThat(graph.evaluate("t", inputs("x", BigDecimal.TEN))).isEqualTo("big");
+        assertThat(graph.evaluate("t", inputs("x", "10"))).isEqualTo("big");
+        assertThatThrownBy(() -> graph.evaluate("t", inputs("x", "ten"))).isInstanceOf(InvalidInputException.class);
     }
 }
