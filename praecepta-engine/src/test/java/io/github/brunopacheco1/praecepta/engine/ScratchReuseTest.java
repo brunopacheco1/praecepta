@@ -55,7 +55,8 @@ class ScratchReuseTest {
     void an_engine_evaluates_alike_after_an_evaluation_that_failed() {
         var engine = engine(HitPolicy.UNIQUE, Order::country).build();
 
-        assertThatThrownBy(() -> engine.evaluateOne(new Order("PT", "SMB"))).isInstanceOf(HitPolicyViolationException.class);
+        var violating = new Order("PT", "SMB");
+        assertThatThrownBy(() -> engine.evaluateOne(violating)).isInstanceOf(HitPolicyViolationException.class);
         assertThat(engine.evaluateOne(new Order("ES", "SMB"))).isEqualTo("B");
         assertThat(engine.evaluateOne(new Order("FR", "SMB"))).isNull();
         assertThat(engine.evaluate(new Order("PT", "CORP"))).containsExactly("A");
@@ -70,7 +71,8 @@ class ScratchReuseTest {
             return order.country();
         }).build();
 
-        assertThatThrownBy(() -> engine.evaluateOne(new Order("FAIL", "SMB"))).isInstanceOf(IllegalStateException.class);
+        var failing = new Order("FAIL", "SMB");
+        assertThatThrownBy(() -> engine.evaluateOne(failing)).isInstanceOf(IllegalStateException.class);
         assertThat(engine.evaluateOne(new Order("ES", "SMB"))).isEqualTo("B");
         assertThat(engine.evaluateOne(new Order("FR", "SMB"))).isNull();
     }
@@ -109,10 +111,11 @@ class ScratchReuseTest {
                 .literalDecision("Echo", "Age")
                 .build();
 
-        assertThatThrownBy(() -> graph.evaluate("Label", Map.of("Age", 150))).isInstanceOf(HitPolicyViolationException.class);
+        var tooOld = Map.<String, Object>of("Age", 150);
+        assertThatThrownBy(() -> graph.evaluate("Label", tooOld)).isInstanceOf(HitPolicyViolationException.class);
         assertThat(graph.evaluate("Echo", Map.of())).isNull();
         assertThat(graph.evaluate("Label", Map.of("Age", 5))).isEqualTo("band young");
-        assertThatThrownBy(() -> graph.evaluateWithErrors("Label", Map.of("Age", 150))).isInstanceOf(HitPolicyViolationException.class);
+        assertThatThrownBy(() -> graph.evaluateWithErrors("Label", tooOld)).isInstanceOf(HitPolicyViolationException.class);
         assertThat(graph.evaluateWithErrors("Label", Map.of("Age", 7)).value()).isEqualTo("band young");
         assertThat(graph.evaluate(List.of("Echo", "Label"), Map.of("Age", 9))).containsExactly(Map.entry("Echo", new BigDecimal("9")),
                 Map.entry("Label", "band young"));

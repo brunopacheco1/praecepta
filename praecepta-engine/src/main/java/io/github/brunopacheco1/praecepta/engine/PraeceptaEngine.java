@@ -494,7 +494,7 @@ public final class PraeceptaEngine<I, O> {
                     for (int bit = BitsetIndex.first(matches); bit >= 0; bit = BitsetIndex.next(matches, bit + 1)) {
                         selected[i++] = computedByBit[bit] == null ? outputByBit[bit] : transform(output(bit, input, reader, errors));
                     }
-                    yield (List<O>) List.of(selected);
+                    yield List.of(selected);
                 }
                 yield one ? combined : List.of(combined);
             }

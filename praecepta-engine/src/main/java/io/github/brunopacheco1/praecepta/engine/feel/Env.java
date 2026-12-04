@@ -176,6 +176,8 @@ final class Env implements FeelValues.Budget {
         }
     }
 
+    // kept for the thread's life on purpose: reusing it is the point, and it holds no value of an evaluation once given back
+    @SuppressWarnings("java:S5164")
     private static final ThreadLocal<Pool> POOL = ThreadLocal.withInitial(Pool::new);
 
     /** The values of a root given back to its {@link Pool}: none, so that the thread keeps no value of the evaluation. */

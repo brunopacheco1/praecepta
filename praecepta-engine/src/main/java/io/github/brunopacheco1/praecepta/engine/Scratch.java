@@ -29,6 +29,8 @@ final class Scratch {
     /** The longest match kept, in words of 64 rules; a longer one is allocated each time. */
     static final int MAX_WORDS = 64;
 
+    // kept for the thread's life on purpose: reusing it is the point, and it holds no value of an evaluation once given back
+    @SuppressWarnings("java:S5164")
     private static final ThreadLocal<Scratch> PER_THREAD = ThreadLocal.withInitial(Scratch::new);
 
     /** A match of each length, in words, made the first time one of that length was asked for. */
