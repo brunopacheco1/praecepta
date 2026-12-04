@@ -77,11 +77,24 @@ class ListCellsTest {
             "a bound named        | some x in ? satisfies x < limit         | not against 'limit'",
             "an invalid literal   | list contains(?, \"a\")                 | is not a number",
             "an empty disjunct    | list contains(?, 1) or                  | does not test a list's elements",
+            "an empty argument    | list contains(?, )                      | does not test a list's elements",
+            "null as the variable | some null in ? satisfies null > 1       | does not test a list's elements",
+            "no name as variable  | some 1x in ? satisfies 1x > 1           | does not test a list's elements",
+            "a word, not some     | somex in ? satisfies x > 1              | does not test a list's elements",
+            "an unclosed string   | list contains(?, \"a                    | unterminated string",
+            "an interval alone    | (1..2]                                  | does not test a list's elements",
     })
     void other_expressions_are_rejected(String description, String cell, String message) {
         var type = cell.contains("\"") && !description.equals("an invalid literal") ? ColumnType.STRING : ColumnType.NUMBER;
         Assertions.assertThatThrownBy(() -> CellParser.parseFeelList(cell, type))
                 .isInstanceOf(CellSyntaxException.class)
                 .hasMessageContaining(message);
+    }
+
+    @Test
+    void some_reads_an_equality_and_an_inequality_of_the_elements() {
+        Assertions.assertThat(CellParser.parseFeelList("some x in ? satisfies x = 5 or some x in ? satisfies x != 6", ColumnType.NUMBER))
+                .isEqualTo(new UnaryTests.Positive(List.of(new Equals(BigDecimal.valueOf(5)),
+                        new UnaryTests.NotEqual(new Equals(BigDecimal.valueOf(6))))));
     }
 }

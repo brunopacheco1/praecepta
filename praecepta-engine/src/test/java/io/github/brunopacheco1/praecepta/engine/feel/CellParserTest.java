@@ -528,9 +528,12 @@ class CellParserTest {
                         new Equals(LocalDate.of(2025, 3, 1))));
     }
 
-    @Test
-    void unquoted_text_over_several_lines_is_not_checked_for_feel_syntax() {
-        Assertions.assertThat(CellParser.parse("a(\nb", ColumnType.STRING)).isEqualTo(positive(new Equals("a(\nb")));
+    @ParameterizedTest
+    @ValueSource(strings = {"\n", "\r", "\u0085", "\u2028", "\u2029"})
+    void unquoted_text_over_several_lines_is_not_checked_for_feel_syntax(String lineTerminator) {
+        // every line terminator of Java's regular expressions, which read these cells before FEEL did
+        var text = "a(" + lineTerminator + "b";
+        Assertions.assertThat(CellParser.parse(text, ColumnType.STRING)).isEqualTo(positive(new Equals(text)));
     }
 
     @Test
@@ -591,6 +594,10 @@ class CellParserTest {
             "STRING; a), b;           unexpected characters in 'a), b'",
             "NUMBER; [1..(2, 3];      unterminated interval",
             "NUMBER; [1..\"2];        unterminated interval",
+            "STRING; \";              unterminated string",
+            "STRING; ab\"c\";          unexpected characters in",
+            "NUMBER; [1];             unterminated interval",
+            "NUMBER; 1..5;            is not a number",
     })
     void invalid_cells_are_rejected_with_a_reason(ColumnType type, String cell, String reason) {
         Assertions.assertThatThrownBy(() -> CellParser.parse(cell, type))
@@ -639,6 +646,12 @@ class CellParserTest {
             "some value                   | true",
             "instance                     | true",
             "Is valid?                    | true",
+            // where a textual expression or instance of lacks a part, the words are a name
+            "instance of number           | true",
+            "a instance of                | true",
+            "if then b else c             | true",
+            "a.                           | false",
+            "a                            | true",
     })
     void feel_names_allow_single_spaces_between_words(String text, boolean name) {
         Assertions.assertThat(CellParser.isName(text)).as(text).isEqualTo(name);
