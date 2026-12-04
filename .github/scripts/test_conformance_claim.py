@@ -65,12 +65,14 @@ class ConformanceClaimTest(unittest.TestCase):
                          conformance_claim.differences(claim(), results(commit=OTHER_COMMIT)))
 
     def test_a_claim_without_counts_fails(self):
+        document, run = claim(counts="Most result nodes pass."), results()
         with self.assertRaisesRegex(ValueError, "the conformance claim states the TCK's headline counts 0 times"):
-            conformance_claim.differences(claim(counts="Most result nodes pass."), results())
+            conformance_claim.differences(document, run)
 
     def test_a_document_without_the_claim_fails(self):
+        document, run = results(), results()
         with self.assertRaisesRegex(ValueError, "no '## Conformance claim' section"):
-            conformance_claim.differences(results(), results())
+            conformance_claim.differences(document, run)
 
 
 if __name__ == "__main__":

@@ -256,11 +256,13 @@ class DecisionsTest {
                     <literalExpression typeRef="number"><text>"hello"</text></literalExpression></decision>
                 </definitions>""".getBytes(StandardCharsets.UTF_8));
 
-        Assertions.assertThatThrownBy(() -> Decisions.load(List.of(tables), Severity.ERROR))
+        var tablesOnly = List.of(tables);
+        var literalOnly = List.of(literal);
+        Assertions.assertThatThrownBy(() -> Decisions.load(tablesOnly, Severity.ERROR))
                 .isInstanceOf(DecisionsException.class)
                 .hasMessageContaining("tables.dmn: decision 'Tier' has validation issues at ERROR")
                 .hasMessageContaining("ERROR decision 'Tier' declares the type 'string', but its decision table declares 'number'");
-        Assertions.assertThatThrownBy(() -> Decisions.load(List.of(literal), Severity.ERROR))
+        Assertions.assertThatThrownBy(() -> Decisions.load(literalOnly, Severity.ERROR))
                 .isInstanceOf(DecisionsException.class)
                 .hasMessageContaining("ERROR decision 'Greeting' declares the type 'string', but its literal expression declares 'number'");
         var lenient = Decisions.load(List.of(tables, literal), null);
