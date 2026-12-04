@@ -99,10 +99,6 @@ public class RuleScope internal constructor() : FeelTests {
         require(outputs.size == values.size + references.size + expressions.size) {
             "Rule $id gives an output twice: ${values.keys}, ${references.keys}, ${expressions.keys}"
         }
-        // javac leaves the @Nullable of a record component off the parameters of its compact constructor, so Kotlin
-        // reads PraeceptaOutput's canonical constructor as taking no missing value, although the record holds them
-        @Suppress("UNCHECKED_CAST")
-        val texts = LinkedHashMap(values) as Map<String, String>
-        return Praeceptum(id, PraeceptaInput(LinkedHashMap(cells)), PraeceptaOutput(texts, references, expressions))
+        return Praeceptum(id, PraeceptaInput(LinkedHashMap(cells)), PraeceptaOutput(LinkedHashMap(values), references, expressions))
     }
 }

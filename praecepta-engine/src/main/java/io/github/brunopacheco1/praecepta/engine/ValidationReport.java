@@ -162,9 +162,12 @@ public record ValidationReport(List<Issue> issues) {
      */
     public record Issue(Kind kind, List<Integer> ruleIds, @Nullable String detail, Map<String, @Nullable Object> example) {
 
-        public Issue {
-            ruleIds = List.copyOf(ruleIds);
-            example = Collections.unmodifiableMap(new LinkedHashMap<>(example));
+        // an explicit canonical constructor: javac drops a type argument's @Nullable from a compact one's parameters
+        public Issue(Kind kind, List<Integer> ruleIds, @Nullable String detail, Map<String, @Nullable Object> example) {
+            this.kind = kind;
+            this.ruleIds = List.copyOf(ruleIds);
+            this.detail = detail;
+            this.example = Collections.unmodifiableMap(new LinkedHashMap<>(example));
         }
 
         public Issue(Kind kind, List<Integer> ruleIds) {

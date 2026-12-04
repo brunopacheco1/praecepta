@@ -25,9 +25,11 @@ import org.jspecify.annotations.Nullable;
  */
 public record PraeceptaOutput(Map<String, @Nullable String> values, Map<String, String> references, Map<String, String> expressions) {
 
-    public PraeceptaOutput {
-        references = Map.copyOf(references);
-        expressions = Map.copyOf(expressions);
+    // an explicit canonical constructor: javac drops a type argument's @Nullable from a compact one's parameters
+    public PraeceptaOutput(Map<String, @Nullable String> values, Map<String, String> references, Map<String, String> expressions) {
+        this.values = values;
+        this.references = Map.copyOf(references);
+        this.expressions = Map.copyOf(expressions);
     }
 
     /** Outputs that are values or name inputs, with no expression. */
