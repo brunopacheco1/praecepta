@@ -109,4 +109,133 @@ class ModelTypesTest {
         assertThat(single.outputs().getFirst().type()).isEqualTo(ColumnType.DATE);
         assertThat(components.outputs()).extracting(DecisionTable.OutputColumn::type).containsExactly(ColumnType.NUMBER, ColumnType.BOOLEAN);
     }
+
+    private static final String DEFINITIONS = """
+            <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="m" name="M" namespace="https://example.com/m">
+            %s
+            </definitions>""";
+    private static final String AGE = "<inputData id=\"i\" name=\"Age\"><variable name=\"Age\" typeRef=\"number\"/></inputData>";
+
+    /**
+     * A decision D that requires Age, of a variable of that typeRef (none if blank), whose table has an Age column,
+     * these outputs and one rule of these output entries.
+     */
+    private static String decision(String variableType, String table, String outputs, String... entries) {
+        var rule = new StringBuilder("<rule><inputEntry><text>-</text></inputEntry>");
+        for (var entry : entries) {
+            rule.append("<outputEntry><text>").append(entry).append("</text></outputEntry>");
+        }
+        return AGE + """
+                <decision id="d" name="D"><variable name="D"%s/>
+                  <informationRequirement><requiredInput href="#i"/></informationRequirement>
+                  <decisionTable hitPolicy="FIRST"%s><input><inputExpression><text>Age</text></inputExpression></input>%s%s</rule>
+                  </decisionTable></decision>""".formatted(variableType.isBlank() ? "" : " typeRef=\"" + variableType + "\"", table, outputs,
+                rule);
+    }
+
+    @Test
+    void a_table_read_alone_types_a_computed_column_from_the_decisions_of_its_file() {
+        var xml = DEFINITIONS.formatted("""
+                <decision id="r" name="Rate"><variable name="Rate" typeRef="number"/><literalExpression><text>2</text></literalExpression></decision>
+                <decision id="d" name="D"><decisionTable>
+                  <input><inputExpression><text>Rate * 2</text></inputExpression></input><output name="o" typeRef="string"/>
+                  <rule><inputEntry><text>&gt; 1</text></inputEntry><outputEntry><text>"x"</text></outputEntry></rule>
+                </decisionTable></decision>""");
+
+        var table = DmnReader.read(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)), "D");
+
+        assertThat(table.inputs().getFirst().type()).isEqualTo(ColumnType.NUMBER);
+    }
+
+    @Test
+    void a_table_in_a_boxed_context_types_its_columns_from_the_entries_before_it_and_from_the_model() {
+        var xml = DEFINITIONS.formatted(AGE + """
+                <decision id="d" name="D"><informationRequirement><requiredInput href="#i"/></informationRequirement>
+                  <context>
+                    <contextEntry><variable name="Limit" typeRef="number"/><literalExpression><text>10</text></literalExpression></contextEntry>
+                    <contextEntry><variable name="T"/><decisionTable>
+                      <input><inputExpression><text>Limit</text></inputExpression></input>
+                      <input><inputExpression><text>Age</text></inputExpression></input><output name="o" typeRef="string"/>
+                      <rule><inputEntry><text>&gt; 1</text></inputEntry><inputEntry><text>&gt; 1</text></inputEntry>
+                        <outputEntry><text>"x"</text></outputEntry></rule>
+                    </decisionTable></contextEntry>
+                  </context>
+                </decision>""");
+        var model = DmnReader.readModel(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+        var context = (DecisionLogic.Context) model.decisions().getFirst().logic();
+        var table = ((DecisionLogic.Table) context.entries().getLast().value()).table();
+
+        assertThat(table.inputs()).extracting(DecisionTable.InputColumn::type).containsExactly(ColumnType.NUMBER, ColumnType.NUMBER);
+    }
+
+    @Test
+    void a_column_that_reads_a_name_nothing_provides_is_read_untyped() {
+        var table = table(reading(AGE.replace("Age", "Other"), "Unknown"));
+
+        assertThat(table.inputs().getFirst().name()).isEqualTo("Unknown");
+    }
+
+    @Test
+    void an_untyped_output_takes_its_decisions_type_where_its_entries_give_none() {
+        var numbers = """
+                <itemDefinition name="tNumbers" isCollection="true"><typeRef>number</typeRef></itemDefinition>""";
+        var components = """
+                <itemDefinition name="tOut">
+                  <itemComponent name="a"><typeRef>date</typeRef></itemComponent>
+                  <itemComponent name="b"><typeRef>boolean</typeRef></itemComponent>
+                </itemDefinition>""";
+
+        assertThat(table(decision("number", "", "<output name=\"o\"/>", "null")).outputs().getFirst().type()).isEqualTo(ColumnType.NUMBER);
+        assertThat(table(numbers + decision("tNumbers", "", "<output name=\"o\"/>", "null")).outputs().getFirst().type())
+                .isEqualTo(ColumnType.NUMBER);
+        assertThat(table(decision("", " typeRef=\"date\"", "<output name=\"o\"/>", "null")).outputs().getFirst().type())
+                .as("the table's typeRef, where the variable declares none").isEqualTo(ColumnType.DATE);
+        assertThat(table(components + decision("tOut", "", "<output name=\"a\"/><output name=\"b\"/>", "null", "null")).outputs())
+                .extracting(DecisionTable.OutputColumn::type).containsExactly(ColumnType.DATE, ColumnType.BOOLEAN);
+        assertThat(table(decision("number", "", "<output name=\"o\" typeRef=\"string\"/>", "null")).outputs().getFirst().type())
+                .as("an output's own typeRef").isEqualTo(ColumnType.STRING);
+    }
+
+    @Test
+    void an_untyped_output_takes_the_type_its_computed_entries_and_default_give() {
+        var computed = table(decision("", "", "<output name=\"o\"/>", "Age + 1"));
+        var withDefault = table(decision("", "", "<output name=\"o\"><defaultOutputEntry><text>\"none\"</text></defaultOutputEntry></output>",
+                "Age + 1"));
+        var count = table(decision("", " aggregation=\"COUNT\" hitPolicy=\"COLLECT\"", "<output name=\"o\"/>", "Age + 1")
+                .replace("hitPolicy=\"FIRST\" aggregation", "aggregation"));
+
+        assertThat(computed.outputs().getFirst().type()).isEqualTo(ColumnType.NUMBER);
+        assertThat(computed.outputs().getFirst().typed()).isTrue();
+        // entries and default of two types give the output no type of their own: its default's literal types it
+        assertThat(withDefault.outputs().getFirst().type()).as("a default of another type than the entries").isEqualTo(ColumnType.STRING);
+        assertThat(count.outputs().getFirst().type()).as("COUNT's output says nothing of its value").isEqualTo(ColumnType.STRING);
+    }
+
+    @Test
+    void an_untyped_output_whose_entry_reads_a_column_of_lists_is_typed_by_what_it_computes() {
+        var table = table("""
+                <itemDefinition name="tNumbers" isCollection="true"><typeRef>number</typeRef></itemDefinition>
+                <inputData id="i" name="Scores"><variable name="Scores" typeRef="tNumbers"/></inputData>
+                <decision id="d" name="D"><informationRequirement><requiredInput href="#i"/></informationRequirement>
+                  <decisionTable><input><inputExpression><text>Scores</text></inputExpression></input><output name="o"/>
+                    <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>count(Scores)</text></outputEntry></rule>
+                  </decisionTable>
+                </decision>""");
+
+        assertThat(table.outputs().getFirst().type()).isEqualTo(ColumnType.NUMBER);
+        assertThat(table.outputs().getFirst().typed()).isTrue();
+    }
+
+    @Test
+    void a_column_that_reads_a_decision_has_the_decisions_type() {
+        var table = table("""
+                <decision id="r" name="Rate"><variable name="Rate" typeRef="number"/><literalExpression><text>2</text></literalExpression></decision>
+                <decision id="d" name="D"><informationRequirement><requiredDecision href="#r"/></informationRequirement>
+                  <decisionTable><input><inputExpression><text>Rate</text></inputExpression></input><output name="o" typeRef="string"/>
+                    <rule><inputEntry><text>&gt; 1</text></inputEntry><outputEntry><text>"x"</text></outputEntry></rule>
+                  </decisionTable>
+                </decision>""");
+
+        assertThat(table.inputs().getFirst().type()).isEqualTo(ColumnType.NUMBER);
+    }
 }

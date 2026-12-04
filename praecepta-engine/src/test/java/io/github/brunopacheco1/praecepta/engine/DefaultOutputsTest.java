@@ -29,6 +29,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnWriter;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
+import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
 
 /**
  * Default output values (DMN's {@code defaultOutputEntry}): DMN 1.5, 8.2.12, "Tables may specify a default
@@ -380,6 +381,50 @@ class DefaultOutputsTest {
         Assertions.assertThatThrownBy(() -> read(outside))
                 .isInstanceOf(InvalidDecisionTableException.class)
                 .hasMessageContaining("is not in its output values");
+    }
+
+    /**
+     * A default that reads no input is bound to its output's type as a decision's value is (DMN 1.5, 10.3.2.9.4): a list
+     * of one is its element, a date is a date and time at UTC midnight, a value of the type is itself, and a value of
+     * another type is null; for a string output, any value is its text (#203).
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "null", value = {
+            "string      | 1 + 1                                                   | 2",
+            "string      | \"a\" + \"b\"                                         | ab",
+            "number      | [2 * 5]                                                 | 10",
+            "number      | date(\"2025-01-31\") + duration(\"P1D\")               | null",
+            "dateTime    | date(\"2025-01-31\") + duration(\"P1D\")               | 2025-02-01T00:00:00Z",
+            "dateTime    | date and time(\"2025-01-31T08:30:00\") + duration(\"PT1H\") | 2025-01-31T09:30:00",
+            "dateTime    | date and time(\"2025-01-31T08:30:00@Europe/Paris\") + duration(\"PT1H\") | 2025-01-31T09:30:00@Europe/Paris",
+            "time        | time(\"08:30:00\") + duration(\"PT1H\")               | 09:30:00",
+            "time        | time(\"08:30:00+01:00\") + duration(\"PT1H\")         | 09:30:00+01:00",
+            "time        | time(\"08:30:00@Europe/Paris\") + duration(\"PT1H\")  | 09:30:00@Europe/Paris",
+    })
+    void a_default_that_reads_no_input_is_bound_to_its_outputs_type(String typeRef, String text, String value) {
+        Assertions.assertThat(read(typedDefault(typeRef, text)).outputs().getFirst().defaultValue()).isEqualTo(value);
+    }
+
+    @Test
+    void a_number_default_outside_the_outputs_value_list_is_rejected_by_value() {
+        var fees = FEES.formatted("MAX", "3").replace("<output typeRef=\"number\">",
+                "<output typeRef=\"number\"><outputValues><text>1.50, 10, 20</text></outputValues>");
+        Assertions.assertThatThrownBy(() -> read(fees))
+                .isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessageContaining("default output '3' is not in its output values");
+    }
+
+    @Test
+    void a_default_or_an_input_expression_that_defines_an_external_function_is_rejected() {
+        var external = "function(x) external {java: {class: \"java.lang.Math\", method signature: \"abs(double)\"}}";
+        var defaultOutput = typedDefault("string", external);
+        Assertions.assertThatThrownBy(() -> read(defaultOutput))
+                .isInstanceOf(UnsupportedFeatureException.class)
+                .hasMessageContaining("default output").hasMessageContaining("an external function (Java or PMML)");
+        var inputExpression = typedDefault("string", "\"x\"").replace("<text>score</text>", "<text>" + external.replace("\"", "&quot;") + "</text>");
+        Assertions.assertThatThrownBy(() -> read(inputExpression))
+                .isInstanceOf(UnsupportedFeatureException.class)
+                .hasMessageContaining("input expression").hasMessageContaining("an external function (Java or PMML)");
     }
 
     /** A table whose one output, Out, of a type, has a default; its one rule matches scores above 5. */

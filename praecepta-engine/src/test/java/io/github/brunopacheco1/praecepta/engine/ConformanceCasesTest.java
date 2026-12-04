@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
@@ -30,6 +31,8 @@ import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
+import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 
 /**
  * Pins Praecepta's choice in each case of docs/DMN-CONFORMANCE.md that DMN 1.5 and the TCK leave open (#214),
@@ -431,5 +434,34 @@ class ConformanceCasesTest {
     })
     void case_33_real_numbers_have_34_digits(String text, String expected) {
         assertThat(value(text)).isEqualTo(new BigDecimal(expected));
+    }
+
+    /**
+     * Case 41: a name in scope that starts with a keyword is the name, and a keyword alone the keyword; a built-in
+     * function's name longer than the name in scope at the same place is the function, one as long is the name.
+     */
+    @Test
+    void case_41_a_name_that_starts_with_a_keyword_or_a_built_in_function() {
+        var one = Map.<String, Object>of("for x", BigDecimal.ONE, "true", BigDecimal.ONE, "date", BigDecimal.ONE,
+                "date and time", BigDecimal.ONE);
+        assertThat(FeelExpression.parse("for x + 1", List.of("for x")).evaluate(one::get)).isEqualTo(BigDecimal.valueOf(2));
+        var forX = List.of("for x");
+        assertThatThrownBy(() -> FeelExpression.parse("for x in [1] return x", forX)).isInstanceOf(ExpressionSyntaxException.class);
+        assertThat(FeelExpression.parse("true", List.of("true")).evaluate(one::get)).isEqualTo(true);
+        assertThat(FeelExpression.parse("date and time(\"2020-01-01T10:00:00\")", List.of("date")).evaluate(one::get))
+                .isEqualTo(LocalDateTime.of(2020, 1, 1, 10, 0));
+        assertThat(FeelExpression.parse("date and time(\"2020-01-01T10:00:00\")", List.of("date and time")).evaluate(one::get))
+                .isNull();
+    }
+
+    /**
+     * Case 42: a string as a context type's key is read as the key; a function definition with a parameter of a type
+     * neither FEEL nor the model defines is null, with an error, wherever the parameter is.
+     */
+    @Test
+    void case_42_a_context_type_s_string_key_and_a_parameter_of_no_known_type() {
+        assertThat(value("{\"a b\": 1} instance of context<\"a b\": number>")).isEqualTo(true);
+        nullWithError("(function(a: tUnknown, b: number) a)(1, 2)");
+        nullWithError("(function(a: number, b: tUnknown) a)(1, 2)");
     }
 }

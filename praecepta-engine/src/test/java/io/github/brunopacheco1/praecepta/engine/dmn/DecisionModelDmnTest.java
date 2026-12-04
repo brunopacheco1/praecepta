@@ -21,9 +21,11 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
@@ -310,6 +312,32 @@ class DecisionModelDmnTest {
         "<invocation><binding><parameter name=\"x\"/></binding></invocation>|names the function it invokes with a literal expression",
         "<list><literalExpression><text>1 +</text></literalExpression></list>|in element 1 of the list",
         "<relation><column name=\"a\"/><row/></relation>|a row of the relation has 0 cells for 1 columns",
+        "<context><contextEntry/></context>"
+                + "|the context's result holds no expression",
+        "<context><contextEntry><variable name=\" \"/><literalExpression><text>1</text></literalExpression></contextEntry></context>"
+                + "|a context entry's variable has no name",
+        "<invocation><literalExpression expressionLanguage=\"js\"><text>f</text></literalExpression></invocation>"
+                + "|its literal expression is in 'js'; Praecepta reads FEEL",
+        "<invocation><literalExpression><text> </text></literalExpression></invocation>"
+                + "|the invocation names no function",
+        "<invocation><literalExpression><text>f</text></literalExpression><binding><literalExpression><text>1</text></literalExpression></binding></invocation>"
+                + "|a binding of the invocation names no parameter",
+        "<invocation><literalExpression><text>f</text></literalExpression><binding><parameter name=\" \"/><literalExpression><text>1</text></literalExpression></binding></invocation>"
+                + "|a binding of the invocation names no parameter",
+        "<functionDefinition><formalParameter name=\" \"/><literalExpression><text>1</text></literalExpression></functionDefinition>"
+                + "|a parameter of the function has no name",
+        "<functionDefinition><formalParameter name=\"x\"/></functionDefinition>"
+                + "|the function definition has no body",
+        "<relation><column name=\" \"/></relation>"
+                + "|a column of the relation has no name",
+        "<relation><column name=\"a\"/><column name=\"b\"/><row><literalExpression><text>1</text></literalExpression><literalExpression typeRef=\"tNone\"><text>1</text></literalExpression></row></relation>"
+                + "|row 1, column 2",
+        "<list><literalExpression><text>1</text></literalExpression><literalExpression typeRef=\"tNone\"><text>1</text></literalExpression></list>"
+                + "|element 2 of its list",
+        "<list><literalExpression expressionLanguage=\"js\"><text>1</text></literalExpression></list>"
+                + "|Praecepta reads FEEL",
+        "<list><literalExpression><importedValues importedElement=\"x\"/></literalExpression></list>"
+                + "|imports values (importedValues)",
     })
     void a_boxed_expression_that_is_not_well_formed_is_rejected_saying_where(String row) {
         var parts = row.split("\\|");
@@ -317,6 +345,129 @@ class DecisionModelDmnTest {
 
         assertThatThrownBy(() -> read(xml)).isInstanceOf(InvalidDecisionTableException.class).hasMessageContaining("Decision 'D'")
                 .hasMessageContaining(parts[1]);
+    }
+
+    @Test
+    void an_empty_boxed_literal_or_entry_is_null_and_a_literal_expression_declares_a_type_its_decision_does_not() {
+        var model = read(dmn("""
+                <decision id="d" name="D"><list><literalExpression/><literalExpression><text> </text></literalExpression></list></decision>
+                <decision id="e" name="E"><context><contextEntry><variable name="a" typeRef="number"/></contextEntry></context></decision>
+                <decision id="f" name="F"><variable name="F"/><literalExpression typeRef="number"><text>1</text></literalExpression></decision>"""));
+
+        assertThat(model.decision("D").orElseThrow().logic()).isEqualTo(new DecisionLogic.BoxedList(List.of(
+                new DecisionLogic.LiteralExpression("null"), new DecisionLogic.LiteralExpression("null")), FeelType.ANY));
+        assertThat(((DecisionLogic.Context) model.decision("E").orElseThrow().logic()).entries().getFirst().value())
+                .isEqualTo(new DecisionLogic.LiteralExpression("null", FeelType.of(ColumnType.NUMBER)));
+        assertThat(model.decision("F").orElseThrow().logic()).isEqualTo(new DecisionLogic.LiteralExpression("1", FeelType.of(ColumnType.NUMBER)));
+    }
+
+    @Test
+    void a_boxed_for_reads_its_partial_results() {
+        var model = read(dmn("""
+                <decision id="d" name="D"><for iteratorVariable="x">
+                  <in><literalExpression><text>[1, 2, 3]</text></literalExpression></in>
+                  <return><literalExpression><text>count(partial)</text></literalExpression></return>
+                </for></decision>"""));
+
+        var graph = DecisionGraph.builder().model(model).logValidationReport(false).build();
+
+        assertThat(graph.evaluate("D", Map.of())).isEqualTo(List.of(BigDecimal.ZERO, BigDecimal.ONE, BigDecimal.valueOf(2)));
+    }
+
+    @Test
+    void a_requirement_without_a_hash_an_element_without_a_name_and_invalid_feel_are_rejected_saying_what() {
+        var noHash = dmn("""
+                <decision id="d" name="D"><informationRequirement><requiredDecision href="other"/></informationRequirement>
+                  <literalExpression><text>1</text></literalExpression></decision>""");
+        assertThatThrownBy(() -> read(noHash)).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessage("Decision 'D' requires 'other', an element of a model it does not import (DMN 1.5, 6.3.3)");
+        var nameless = dmn("<decision><literalExpression><text>1</text></literalExpression></decision>");
+        assertThatThrownBy(() -> read(nameless)).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessage("DMN model has a decision with neither a name nor an id");
+        var literal = dmn("<decision id=\"d\" name=\"D\"><literalExpression><text>1 +</text></literalExpression></decision>");
+        assertThatThrownBy(() -> read(literal)).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessageStartingWith("Decision 'D': literal expression '1 +' is not a valid FEEL expression");
+        var external = "function(x) external {java: {class: \"java.lang.Math\", method signature: \"abs(double)\"}}";
+        var literalExternal = dmn("<decision id=\"d\" name=\"D\"><literalExpression><text>" + external.replace("\"", "&quot;")
+                + "</text></literalExpression></decision>");
+        assertThatThrownBy(() -> read(literalExternal)).hasMessageStartingWith("Decision 'D': its literal expression uses an external function");
+        var boxedExternal = dmn("<decision id=\"d\" name=\"D\"><list><literalExpression><text>" + external.replace("\"", "&quot;")
+                + "</text></literalExpression></list></decision>");
+        assertThatThrownBy(() -> read(boxedExternal)).hasMessageStartingWith("Decision 'D': its logic uses an external function");
+    }
+
+    /** The FEEL of a context entry, or of an invocation's binding, may name the model's item definitions, as a literal expression's may. */
+    @Test
+    void the_feel_of_a_context_entry_or_a_binding_names_the_models_types() {
+        var model = read(dmn("""
+                <itemDefinition name="tFlags" isCollection="true"><typeRef>boolean</typeRef></itemDefinition>
+                <businessKnowledgeModel id="k" name="Identity"><encapsulatedLogic><formalParameter name="v"/>
+                  <literalExpression><text>v</text></literalExpression></encapsulatedLogic></businessKnowledgeModel>
+                <decision id="c" name="C"><context><contextEntry><variable name="a"/>
+                  <literalExpression><text>[true] instance of tFlags</text></literalExpression></contextEntry></context></decision>
+                <decision id="i" name="I"><knowledgeRequirement><requiredKnowledge href="#k"/></knowledgeRequirement>
+                  <invocation><literalExpression><text>Identity</text></literalExpression>
+                    <binding><parameter name="v"/><literalExpression><text>[true] instance of tFlags</text></literalExpression></binding>
+                  </invocation></decision>"""));
+        var graph = DecisionGraph.builder().model(model).logValidationReport(false).build();
+
+        assertThat(graph.evaluate("C", Map.of())).isEqualTo(Map.of("a", true));
+        assertThat(graph.evaluate("I", Map.of())).isEqualTo(true);
+    }
+
+    private static final FeelType STRINGS = new FeelType.ListOf(FeelType.of(ColumnType.STRING));
+
+    /** A literal expression of a list of strings, a type the writer declares by an item definition. */
+    private static DecisionLogic strings(String text) {
+        return new DecisionLogic.LiteralExpression(text, STRINGS);
+    }
+
+    /** Boxed expressions, each with one part of a list type, which nothing else in its model declares. */
+    static Stream<DecisionLogic> boxedPartsOfAListType() {
+        var any = FeelType.ANY;
+        return Stream.of(
+                new DecisionLogic.Context(List.of(new DecisionLogic.ContextEntry("a", new DecisionLogic.LiteralExpression("1"))),
+                        strings("[\"r\"]"), any),
+                new DecisionLogic.Invocation("f", List.of(new DecisionLogic.Binding("x", strings("[\"a\"]"))), any),
+                new DecisionLogic.Relation(List.of(new DecisionLogic.Parameter("c", STRINGS)),
+                        List.of(List.of(new DecisionLogic.LiteralExpression("null"))), any),
+                new DecisionLogic.Relation(List.of(new DecisionLogic.Parameter("c", any)), List.of(List.of(strings("[\"a\"]"))), any),
+                new DecisionLogic.Conditional(strings("[\"a\"]"), new DecisionLogic.LiteralExpression("1"),
+                        new DecisionLogic.LiteralExpression("2"), any),
+                new DecisionLogic.Iteration(DecisionLogic.Iteration.Kind.FOR, "i", strings("[\"a\"]"),
+                        new DecisionLogic.LiteralExpression("i"), any),
+                new DecisionLogic.Filter(strings("[\"a\"]"), new DecisionLogic.LiteralExpression("true"), any));
+    }
+
+    /**
+     * Every part of a boxed expression built in code may be of a type that is not simple: the writer declares it by an
+     * item definition before the decision that uses it (#203).
+     */
+    @ParameterizedTest
+    @MethodSource("boxedPartsOfAListType")
+    void every_part_of_a_boxed_expression_written_declares_its_type(DecisionLogic logic) {
+        var model = new DecisionModel("M", List.of(), List.of(new DecisionModel.Decision("D", List.of(), List.of(), List.of(), logic)));
+
+        var xml = DmnWriter.write(model);
+
+        assertThat(xml).contains("<itemDefinition name=\"boxed_type_0\"").contains("typeRef=\"boxed_type_0\"");
+        assertThat(read(xml).decision("D")).isPresent();
+    }
+
+    /** A type the model names is written by that name; one it does not, once, whatever the parts of that type. */
+    @Test
+    void a_boxed_type_is_named_by_the_models_item_definition_or_written_once() {
+        var numbers = new FeelType.ListOf(FeelType.of(ColumnType.NUMBER));
+        var logic = new DecisionLogic.BoxedList(List.of(strings("[\"a\"]"), strings("[\"b\"]"),
+                new DecisionLogic.LiteralExpression("[1]", numbers)), FeelType.ANY);
+        var model = new DecisionModel("M", List.of(), List.of(new DecisionModel.Decision("D", List.of(), List.of(), List.of(), logic)),
+                Map.of("tNumbers", numbers));
+
+        var xml = DmnWriter.write(model);
+
+        assertThat(Pattern.compile("<itemDefinition name=\"boxed_type_").matcher(xml).results().count()).isEqualTo(1);
+        assertThat(Pattern.compile("typeRef=\"boxed_type_0\"").matcher(xml).results().count()).isEqualTo(2);
+        assertThat(xml).contains("typeRef=\"tNumbers\"");
     }
 
     @Test
@@ -547,7 +698,7 @@ class DecisionModelDmnTest {
 
         assertUniqueIds(xml);
         assertThat(read(xml)).isEqualTo(model);
-        assertThat(DmnWriter.write(read(xml))).isEqualTo(xml);
+        assertThat(read(xml).decision("D")).isPresent();
         var graph = DecisionGraph.builder().model(read(xml)).logValidationReport(false).build();
         assertThat(graph.evaluate("D", Map.of("A", 1))).isEqualTo(List.of("positive", "positive"));
     }

@@ -261,4 +261,15 @@ class BoxedExpressionsTest {
                 .isInstanceOf(ExpressionSyntaxException.class).hasMessageContaining("in context entry 't'")
                 .hasMessageContaining("only within a decision model");
     }
+
+    @Test
+    void a_boxed_filter_s_match_reads_the_entries_of_the_elements_it_filters_not_names_from_outside() {
+        var filter = new DecisionLogic.Filter(new DecisionLogic.LiteralExpression("[{price: 10}, {price: 1}]"),
+                new DecisionLogic.LiteralExpression("price > 5"), FeelType.ANY);
+
+        var expression = FeelExpression.compose(filter, FeelExpression.namesScope(List.of()));
+
+        assertThat(expression.names()).isEmpty();
+        assertThat(expression.evaluate(name -> null)).isEqualTo(List.of(Map.of("price", BigDecimal.TEN)));
+    }
 }

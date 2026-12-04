@@ -191,6 +191,8 @@ final class FeelParser {
     private int calls;
     private int filters;
     private int questionMarks;
+    /** Whether the expression read is a range's end, after which a {@code [} may end the range ({@link #closesRange}). */
+    private boolean inRangeEnd;
     /** The first type name read that is neither FEEL's nor one the model defines; null if none was. */
     private @Nullable String unknownType;
 
@@ -396,9 +398,29 @@ final class FeelParser {
 
     private Node expression() {
         enter(1);
+        boolean outer = inRangeEnd;
+        inRangeEnd = false;
         try {
             return binary(OR);
         } finally {
+            inRangeEnd = outer;
+            leave(1);
+        }
+    }
+
+    /**
+     * A range's end ({@code 10} in {@code [1..10[}): an expression after whose operands a {@code [} may end the range.
+     * The expressions it holds that are read on their own (in parentheses, brackets or braces, or a part of an
+     * {@code if}, {@code for}, {@code some}, {@code every} or {@code function}) are no range's end.
+     */
+    private Node rangeEndpoint() {
+        enter(1);
+        boolean outer = inRangeEnd;
+        inRangeEnd = true;
+        try {
+            return binary(OR);
+        } finally {
+            inRangeEnd = outer;
             leave(1);
         }
     }
@@ -498,7 +520,7 @@ final class FeelParser {
         var first = test(this::expression);
         if (peek().is(RANGE)) {
             next();
-            var end = expression();
+            var end = rangeEndpoint();
             var range = new Node.RangeLiteral(first.expression(), false, end, rangeClose());
             leave(TESTS);
             return List.of(new Node.Test(range, first.questionMark()));
@@ -554,7 +576,7 @@ final class FeelParser {
             if (peek().is(".") && peek(1).kind() == Kind.WORD) {
                 next();
                 node = new Node.Path(node, wordsName());
-            } else if (peek().is(OPEN_BRACKET) && !endsAfter(1)) {
+            } else if (peek().is(OPEN_BRACKET) && !closesRange()) {
                 next();
                 node = new Node.Filter(node, filterCondition());
             } else if (peek().is("(")) {
@@ -563,6 +585,23 @@ final class FeelParser {
                 return node;
             }
         }
+    }
+
+    /**
+     * Whether the {@code [} at the current token ends a range ({@code [1..10[}, grammar rule 11) rather than starting a
+     * filter: before what ends an expression, which no filter's condition starts with; and in a range's end, before a
+     * comparison ({@code [1..10[ = [1..10[}). A comparison could start a filter's condition only as a unary test
+     * ({@code = 10}, grammar rule 7), a range, by which a filter selects no element.
+     */
+    private boolean closesRange() {
+        return endsAfter(1) || inRangeEnd && isComparison(peek(1));
+    }
+
+    private static boolean isComparison(Token token) {
+        return token.kind() == Kind.SYMBOL && switch (token.text()) {
+            case "=", "!=", "<", "<=", ">", ">=" -> true;
+            default -> false;
+        };
     }
 
     /**
@@ -711,7 +750,7 @@ final class FeelParser {
         Node node;
         if (peek().is(RANGE)) {
             next();
-            var end = expression();
+            var end = rangeEndpoint();
             node = new Node.RangeLiteral(first, false, end, rangeClose());
         } else {
             expect(CLOSE_PARENTHESIS);
@@ -733,7 +772,7 @@ final class FeelParser {
             var first = expression();
             if (peek().is(RANGE)) {
                 next();
-                var end = expression();
+                var end = rangeEndpoint();
                 return new Node.RangeLiteral(first, true, end, rangeClose());
             }
             var elements = new ArrayList<Node>();
@@ -755,7 +794,7 @@ final class FeelParser {
         enter(PARENTHESES);
         var start = expression();
         expect(RANGE);
-        var end = expression();
+        var end = rangeEndpoint();
         var range = new Node.RangeLiteral(start, false, end, rangeClose());
         leave(PARENTHESES);
         return range;
@@ -966,6 +1005,22 @@ final class FeelParser {
             name.append(' ').append(next().text());
         }
         return name.toString();
+    }
+
+    /**
+     * Whether the text is one word that the parser reads as a name where it reads one word by word, as an iteration's
+     * variable ({@link #wordsName}): a word that is none of {@link #STOP_WORDS}, FEEL's keywords and the words of its
+     * operators ({@code in} is no variable: {@code some in in ? satisfies in > 1} is not FEEL).
+     */
+    static boolean isWordName(String text) {
+        List<Token> words;
+        try {
+            words = FeelLexer.tokens(text);
+        } catch (ExpressionSyntaxException e) {
+            return false;
+        }
+        var first = words.getFirst();
+        return words.size() == 2 && first.kind() == Kind.WORD && !STOP_WORDS.contains(first.text());
     }
 
     private Node keyword(String keyword) {
