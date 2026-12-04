@@ -181,7 +181,7 @@ class GraphAnalysisTest {
      */
     @Test
     void a_table_within_a_boxed_expression_may_read_a_property_of_a_date() {
-        var graph = graph(read(EMBEDDED_DATE_TABLE.formatted("Birth.year", "Birth.year")));
+        var graph = graph(read(EMBEDDED_DATE_TABLE.formatted("Birth.year")));
 
         assertThat(graph.validationReport().issues()).isEmpty();
         assertThat(graph.evaluate("D", Map.of("Birth", LocalDate.of(2001, 5, 1)))).isEqualTo("21st");
@@ -194,7 +194,7 @@ class GraphAnalysisTest {
      */
     @Test
     void a_property_a_date_does_not_have_is_a_type_mismatch_wherever_a_table_reads_it() {
-        var embedded = graph(read(EMBEDDED_DATE_TABLE.formatted("Birth.hour", "Birth.hour")));
+        var embedded = graph(read(EMBEDDED_DATE_TABLE.formatted("Birth.hour")));
         var topLevel = graph(read("""
                 <inputData id="b" name="Birth"><variable name="Birth" typeRef="date"/></inputData>
                 <decision id="d" name="D"><variable name="D" typeRef="string"/>

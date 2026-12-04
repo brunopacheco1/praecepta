@@ -128,7 +128,7 @@ class TableFinderTest {
 
     private static Path jar(Path file, String... namesAndContents) throws IOException {
         try (var jar = new JarOutputStream(Files.newOutputStream(file))) {
-            for (int i = 0; i < namesAndContents.length; i += 2) {
+            for (int i = 0; i + 1 < namesAndContents.length; i += 2) {
                 jar.putNextEntry(new JarEntry(namesAndContents[i]));
                 jar.write(namesAndContents[i + 1].getBytes(StandardCharsets.UTF_8));
                 jar.closeEntry();

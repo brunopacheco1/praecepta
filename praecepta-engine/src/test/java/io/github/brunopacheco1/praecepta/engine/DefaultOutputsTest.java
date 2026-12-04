@@ -533,7 +533,7 @@ class DefaultOutputsTest {
     /** A map of output values, which may be null: name, value, name, value... */
     private static Map<String, String> values(String... namesAndValues) {
         var values = new HashMap<String, String>();
-        for (int i = 0; i < namesAndValues.length; i += 2) {
+        for (int i = 0; i + 1 < namesAndValues.length; i += 2) {
             values.put(namesAndValues[i], namesAndValues[i + 1]);
         }
         return values;

@@ -172,7 +172,7 @@ final class ListColumn {
      * the mask's own words can pass a positive rule.
      */
     private void passPositiveSparse(long[] passed, long[] mask) {
-        for (int pair = 0; pair < mask.length; pair += 2) {
+        for (int pair = 0; pair + 1 < mask.length; pair += 2) {
             int w = (int) mask[pair];
             passed[w] |= mask[pair + 1] & positiveRules[w];
         }
@@ -183,7 +183,7 @@ final class ListColumn {
         int pair = 0;
         for (int w = 0; w < words; w++) {
             long bits = 0;
-            if (pair < mask.length && mask[pair] == w) {
+            if (pair + 1 < mask.length && mask[pair] == w) {
                 bits = mask[pair + 1];
                 pair += 2;
             }

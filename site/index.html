@@ -166,7 +166,9 @@ engine.validationReport();  // overlaps, unreachable rules, gaps</code></pre>
         <article>
           <h3>Native images</h3>
           <p>Applications build as GraalVM native executables with no configuration for Praecepta: the
-            engine uses no reflection, and the jars carry the metadata they need.</p>
+            engine uses no reflection, and the jars carry the metadata they need. A native executable answers its
+            first decision in 7–94 ms and peaks at 62–66 MB
+            (<a href="performance/#modes">the three modes</a>).</p>
         </article>
         <article>
           <h3>Small and safe to share</h3>

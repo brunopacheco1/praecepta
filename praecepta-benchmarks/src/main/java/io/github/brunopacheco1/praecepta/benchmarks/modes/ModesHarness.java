@@ -14,6 +14,8 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.Supplier;
 
 /**
@@ -23,6 +25,7 @@ import java.util.function.Supplier;
  *
  * <pre>
  * java -jar modes.jar &lt;runtime|generated&gt; &lt;model&gt; &lt;fixtures&gt; [--first] [--warmup-seconds S] [--decisions N]
+ * java -jar modes.jar &lt;runtime|generated&gt; &lt;model&gt; &lt;fixtures&gt; --threads T [--warmup-seconds S] [--seconds M]
  * praecepta-modes native &lt;model&gt; &lt;fixtures&gt; [...]
  * </pre>
  *
@@ -40,6 +43,13 @@ import java.util.function.Supplier;
  * mode does. Those include the cost of reading the clock, which it prints ({@code timer_ns}).</li>
  * </ol>
  *
+ * <p>With {@code --threads T}, it measures throughput instead of steps 3 and 4: {@code T} threads share the one decider,
+ * as the threads of a web service share an engine, each walking the workload from its own offset. Each first checks
+ * one pass over the workload against the answers, so that a decider that is not safe to share stops the run; then
+ * they warm up together for {@code S} seconds and decide for {@code M} seconds more (default 10), counting their
+ * decisions. It prints the decisions per millisecond of all threads together ({@code ops_ms}), the sum of each
+ * thread's count over its own measured time, as JMH's throughput mode does.
+ *
  * <p>It prints one line, {@code result} and then {@code key=value} pairs: the times as microseconds since the epoch
  * ({@code main_us}, {@code answer_us}), latencies in nanoseconds, and the peak resident memory ({@code rss_kb}) where
  * {@code /proc/self/status} has it (Linux); elsewhere the script measures it.
@@ -49,15 +59,16 @@ public final class ModesHarness {
     /** Results the decisions are stored into, so that no compiler can drop a decision as unused. */
     private static final Object[] SINK = new Object[1024];
     private static final String FIRST = "--first";
+    private static final String THREADS = "--threads";
 
     private ModesHarness() {
     }
 
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) throws IOException, InterruptedException {
         long mainMicros = micros(Instant.now());
         if (args.length < 3) {
             System.err.println("Usage: ModesHarness <runtime|generated|native> <real|mixed-1000|credit> <fixtures directory> "
-                    + "[--first] [--warmup-seconds S] [--decisions N]");
+                    + "[--first] [--warmup-seconds S] [--decisions N | --threads T --seconds M]");
             System.exit(2);
         }
         var mode = args[0];
@@ -77,7 +88,10 @@ public final class ModesHarness {
         check(mode, model, 0, decider.answer(firstResult), answers.getFirst());
 
         var result = new StringBuilder("result mode=%s model=%s main_us=%d answer_us=%d".formatted(mode, model, mainMicros, answerMicros));
-        if (!options.contains(FIRST)) {
+        if (options.contains(THREADS)) {
+            result.append(throughput(mode, model, decider, ModeWorkload.read(inputs), answers, (int) longOption(options, THREADS, "1"),
+                    doubleOption(options, "--warmup-seconds", "10"), doubleOption(options, "--seconds", "10")));
+        } else if (!options.contains(FIRST)) {
             result.append(steadyState(mode, model, decider, ModeWorkload.read(inputs), answers,
                     doubleOption(options, "--warmup-seconds", "10"), longOption(options, "--decisions", "10000000")));
         }
@@ -96,14 +110,8 @@ public final class ModesHarness {
 
     private static String steadyState(String mode, String model, Decider decider, ModeWorkload workload, List<String> answers,
                                       double warmupSeconds, long decisions) {
-        // inputs prepared before timing, as an application holding requests would have them; the count a power of 2
-        int size = Integer.highestOneBit(workload.rows().size());
-        var prepared = new Object[size];
-        for (int i = 0; i < size; i++) {
-            prepared[i] = decider.prepare(workload.rows().get(i));
-            check(mode, model, i, decider.answer(decider.evaluate(prepared[i])), answers.get(i));
-        }
-        int mask = size - 1;
+        var prepared = prepare(mode, model, decider, workload, answers);
+        int mask = prepared.length - 1;
 
         long warmupEnd = System.nanoTime() + (long) (warmupSeconds * 1e9);
         long warmedUp = 0;
@@ -131,6 +139,97 @@ public final class ModesHarness {
                         + " p999_ns=%.0f max_ns=%d timer_ns=%.1f",
                 warmupSeconds, warmedUp, decisions, mean, histogram.percentile(50), histogram.percentile(90), histogram.percentile(99),
                 histogram.percentile(99.9), histogram.max(), timerNanos());
+    }
+
+    /** Inputs prepared before timing, as an application holding requests would have them; the count a power of 2. */
+    private static Object[] prepare(String mode, String model, Decider decider, ModeWorkload workload, List<String> answers) {
+        int size = Integer.highestOneBit(workload.rows().size());
+        var prepared = new Object[size];
+        for (int i = 0; i < size; i++) {
+            prepared[i] = decider.prepare(workload.rows().get(i));
+            check(mode, model, i, decider.answer(decider.evaluate(prepared[i])), answers.get(i));
+        }
+        return prepared;
+    }
+
+    private static String throughput(String mode, String model, Decider decider, ModeWorkload workload, List<String> answers,
+                                     int threads, double warmupSeconds, double seconds) throws InterruptedException {
+        if (threads < 1) {
+            throw new IllegalArgumentException(THREADS + " takes a positive number, not " + threads);
+        }
+        var prepared = prepare(mode, model, decider, workload, answers);
+        int mask = prepared.length - 1;
+        long[] counts = new long[threads];
+        long[] elapsed = new long[threads];
+        long[] timeline = new long[2]; // the end of the warm-up and of the measurement, set before the start signal
+        var ready = new CountDownLatch(threads);
+        var start = new CountDownLatch(1);
+        var failures = new ConcurrentLinkedQueue<Throwable>();
+        var workers = new Thread[threads];
+        for (int t = 0; t < threads; t++) {
+            int index = t;
+            workers[t] = Thread.ofPlatform().name("decider-" + t).start(() -> {
+                try {
+                    long cursor = (index * 997L) & mask;
+                    for (int i = 0; i < prepared.length; i++) {
+                        int j = (int) ((cursor + i) & mask);
+                        check(mode, model, j, decider.answer(decider.evaluate(prepared[j])), answers.get(j));
+                    }
+                    var sink = new Object[1024];
+                    ready.countDown();
+                    start.await();
+                    long warmupEnd = timeline[0];
+                    long end = timeline[1];
+                    while (System.nanoTime() < warmupEnd) {
+                        for (int i = 0; i < 1024; i++) {
+                            sink[i] = decider.evaluate(prepared[(int) (cursor++ & mask)]);
+                        }
+                    }
+                    long count = 0;
+                    long begin = System.nanoTime();
+                    long now;
+                    do {
+                        for (int i = 0; i < 1024; i++) {
+                            sink[i] = decider.evaluate(prepared[(int) (cursor++ & mask)]);
+                        }
+                        count += 1024;
+                        now = System.nanoTime();
+                    } while (now < end);
+                    counts[index] = count;
+                    elapsed[index] = now - begin;
+                    SINK[index & 1023] = sink;
+                } catch (Throwable e) {
+                    failures.add(e);
+                    ready.countDown();
+                }
+            });
+        }
+        ready.await();
+        if (!failures.isEmpty()) {
+            start.countDown();
+            for (var worker : workers) {
+                worker.join();
+            }
+            throw new IllegalStateException("A thread failed before timing", failures.peek());
+        }
+        long now = System.nanoTime();
+        timeline[0] = now + (long) (warmupSeconds * 1e9);
+        timeline[1] = timeline[0] + (long) (seconds * 1e9);
+        start.countDown();
+        for (var worker : workers) {
+            worker.join();
+        }
+        if (!failures.isEmpty()) {
+            throw new IllegalStateException("A thread failed while timing", failures.peek());
+        }
+        double perMilli = 0;
+        long decisions = 0;
+        for (int t = 0; t < threads; t++) {
+            perMilli += counts[t] * 1e6 / elapsed[t];
+            decisions += counts[t];
+        }
+        return String.format(Locale.ROOT, " threads=%d warmup_s=%s seconds=%s decisions=%d ops_ms=%.1f",
+                threads, warmupSeconds, seconds, decisions, perMilli);
     }
 
     private static void check(String mode, String model, int index, String actual, String expected) {

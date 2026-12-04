@@ -242,6 +242,23 @@ models](praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/features/summa
 ahead. The narrowest gap is a loan formula in a business knowledge model, where Praecepta is twice as fast as
 Camunda. Camunda does not read the boxed expressions of DMN 1.4.
 
+Praecepta runs in three modes, each timed on the same models in fresh processes:
+
+| On an Apple M2 Pro | Runtime loading | Generated classes | Native image |
+|---|---:|---:|---:|
+| One decision, the real table of 119 rules | 0.23 µs | 0.11 µs | 0.16 µs |
+| One decision, 1,000 mixed rules | 0.53 µs | 0.48 µs | 0.59 µs |
+| First decision, from process start | 155–349 ms | 161–333 ms | 7.2–94 ms |
+| Peak resident memory, steady state | 227–426 MB | 220–363 MB | 62–66 MB |
+| Throughput, 4 threads against 1 | 3.9–4.0× | 3.9–4.0× | 3.8× |
+
+These come from a [later run](praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/summary.md), on the
+code of Praecepta 0.15.0-SNAPSHOT (commit `afc0b27`), with Java 25 and GraalVM CE 25.6 for the native image, timed by
+a plain `main` harness, as JMH does not run in a native image. The native image starts in milliseconds and needs a
+fraction of the memory; the generated classes are the fastest per decision, 1.1 to 2.1 times as fast as runtime
+loading; runtime loading reads DMN that changes without a build. The JVM ran with its default heap settings, so its
+memory is how far the heap grew, not what Praecepta needs.
+
 The website's [performance report](https://bruno.pacheco.lu/praecepta/performance/) shows the whole run as
 charts. [praecepta-benchmarks/README.md](praecepta-benchmarks/README.md) explains the tables, the benchmarks and
 how to run them. Every published run is kept whole under

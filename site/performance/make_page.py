@@ -109,6 +109,8 @@ MODES_RUN = RUN / "modes" if (RUN / "modes" / "modes.txt").exists() else RUN
 modes = summarise.modes(MODES_RUN)
 modes_jmh = summarise.jmh_modes(MODES_RUN)
 modes_inputs = {entry["params"]["input"]: entry for entry in summarise.load(MODES_RUN, "modes-inputs")}
+modes_throughput_jmh = summarise.jmh_modes_throughput(MODES_RUN)
+MODES_THREADS = sorted({t for entry in modes.values() for t in entry["throughput"]})
 modes_env = environment(MODES_RUN) if modes else {}
 
 
@@ -498,6 +500,24 @@ def modes_latency_table():
                  rows, numeric_from=2)
 
 
+def modes_throughput_table():
+    if not MODES_THREADS:
+        return ""
+    rows = []
+    for model, mode, e in modes_rows():
+        if not e["throughput"]:
+            continue
+        cells = []
+        for t in MODES_THREADS:
+            reference = modes_throughput_jmh.get((model, mode, t))
+            cells.append(optional(e["throughput"].get(t))
+                         + ("" if not reference else f" <small>(JMH {number(score(reference, {'ops/ms': 1}))})</small>"))
+        rows.append([f"<code>{esc(model)}</code>", esc(MODE_NAMES[mode])] + cells)
+    return table("Throughput: decisions per ms with one decider shared by every thread (JMH's measurement of the JVM "
+                 "modes in brackets)", ["Model", "Mode"] + [f"{t} thread{'' if t == 1 else 's'}" for t in MODES_THREADS],
+                 rows, numeric_from=2)
+
+
 def modes_agreement_table():
     rows = []
     for model, mode, e in modes_rows():
@@ -524,6 +544,74 @@ def modes_inputs_table():
                  ["Input", "As", "ns", "Bytes"], rows, numeric_from=2)
 
 
+def modes_findings():
+    """What each mode is good for, as this run's numbers show it: only when it has all three modes on every model."""
+    models = [model for model, _ in summarise.MODELS if all((model, m) in modes for m, _, _ in summarise.MODES)]
+    if not models:
+        return ""
+
+    def values(mode, key):
+        return [modes[(model, mode)][key] for model in models]
+
+    def span(numbers, unit=""):
+        low, high = min(numbers), max(numbers)
+        return f"{rounded(low)}{unit}" if rounded(low) == rounded(high) else f"{rounded(low)}–{rounded(high)}{unit}"
+
+    native_first = values("native", "first_ms")
+    jvm_first = values("runtime", "first_ms") + values("generated", "first_ms")
+    native_rss = [kb / 1024 for kb in values("native", "rss_kb")]
+    jvm_rss = [kb / 1024 for kb in values("runtime", "rss_kb") + values("generated", "rss_kb")]
+    generated_gain = [r / g for r, g in zip(values("runtime", "mean_ns"), values("generated", "mean_ns"))]
+    native_cost = [n / g for n, g in zip(values("native", "mean_ns"), values("generated", "mean_ns"))]
+    first_gap = max(abs(g / r - 1) for r, g in zip(values("runtime", "first_ms"), values("generated", "first_ms")))
+    size_mb = modes[(models[0], "native")]["size_bytes"] / 1048576
+    threads = [t for t in MODES_THREADS if all(t in modes[(model, m)]["throughput"] for model in models
+                                                for m, _, _ in summarise.MODES)]
+    scaling = ""
+    if len(threads) > 1:
+        low, high = threads[0], threads[-1]
+
+        def gain(mode):
+            return [modes[(model, mode)]["throughput"][high] / modes[(model, mode)]["throughput"][low] for model in models]
+
+        def share(mode):
+            return [modes[(model, mode)]["throughput"][high] / modes[(model, "generated")]["throughput"][high]
+                    for model in models]
+        scaling = (f" With {high} threads sharing one decider, throughput is {span(gain('generated'), '×')} that of "
+                   f"{low} thread{'' if low == 1 else 's'} for the generated classes, {span(gain('runtime'), '×')} for "
+                   f"runtime loading and {span(gain('native'), '×')} for the native image, which then makes "
+                   f"{span([100 * v for v in share('native')], '%')} of the generated classes' decisions per ms.")
+        spread = {}
+        for t in threads:
+            ratios = [modes[(model, mode)]["throughput"][t] / score(reference, {"ops/ms": 1})
+                      for model in models for mode in ("runtime", "generated")
+                      if (reference := modes_throughput_jmh.get((model, mode, t)))]
+            if ratios:
+                spread[t] = max(max(r, 1 / r) for r in ratios) - 1
+        if spread:
+            parts = [f"{spread[t]:.0%} with {t} thread{'' if t == 1 else 's'}" for t in spread]
+            scaling += (f" On the JVM modes, the harness's throughput is within {', '.join(parts[:-1])} and "
+                        f"{parts[-1]} of JMH's" if len(parts) > 1 else f" On the JVM modes, the harness's throughput is "
+                        f"within {parts[0]} of JMH's")
+            worst = max(spread, key=spread.get)
+            scaling += (f": the figures for {worst} threads are rough." if spread[worst] > 0.25 else ".")
+    jar_mb = modes[(models[0], "generated")]["size_bytes"] / 1048576
+    return f"""
+      <p>
+        What each mode is good for, as this run shows it. <strong>Start-up and memory: the native image.</strong> It
+        answers its first decision in {span(native_first, " ms")} from process start, against {span(jvm_first, " ms")}
+        on the JVM, and its peak resident memory over the steady-state run is {span(native_rss, " MB")}, against
+        {span(jvm_rss, " MB")} (the JVM ran with its default heap settings, so that figure is how far its heap grew, not
+        what the engine needs). Its executable is {size_mb:,.0f} MB and needs nothing else; the jar is
+        {jar_mb:,.1f} MB and needs a JVM. <strong>Steady state: the generated classes.</strong> They are
+        {span(generated_gain, "×")} as fast as runtime loading, the most on <code>real</code>, whose value lists
+        become enums (see the input paths below); the native image, with no JIT compiler, takes
+        {span(native_cost, "×")} the time of the generated classes per decision. The generated classes do not start
+        faster: they read the same DMN document when they load, and their first decision is within
+        {first_gap:.0%} of runtime loading's.{scaling}
+      </p>"""
+
+
 def modes_section():
     """The section on Praecepta's modes, only for a run with the modes suite."""
     if not modes:
@@ -536,6 +624,12 @@ def modes_section():
                      for model, text in summarise.MODELS if any(m == model for m, _ in modes))
     compiled = (f"The native image was built by {esc(graalvm)}." if native
                 else "This run has no native image: GraalVM was not found.")
+    praecepta, java = modes_env.get("praecepta", ""), modes_env.get("java", "").split("+")[0]
+    if praecepta and MODES_RUN != RUN:
+        commit = modes_env.get("commit", "").split(" ")[0]
+        compiled = (f"This is a later run than the rest of the page, of Praecepta {esc(praecepta)}"
+                    f"{f' (commit <code>{esc(commit)}</code>)' if commit else ''}, with Java {esc(java)} for the JVM "
+                    f"modes. {compiled}")
     return f"""
 
     <section id="modes" class="wrap section prose" aria-labelledby="modes-title">
@@ -546,9 +640,10 @@ def modes_section():
         against runtime loading's before timing. {compiled}
       </p>
       <ul class="plain">{items}</ul>
-      <ul class="plain">{models}</ul>
+      <ul class="plain">{models}</ul>{modes_findings()}
       {modes_startup_table()}
       {modes_latency_table()}
+      {modes_throughput_table()}
       {numbers(modes_agreement_table(), modes_inputs_table(), label="Against JMH, and the input paths")}
     </section>"""
 
@@ -797,11 +892,14 @@ script, not this file.
       <h2 id="reproduce-title">Reproduce it</h2>
       <p>
         The benchmarks live in <a href="{REPOSITORY}/tree/main/praecepta-benchmarks"><code>praecepta-benchmarks</code></a>.
-        The full matrix takes about three hours; use a quiet machine on mains power.
+        The full matrix takes about three and a half hours; use a quiet machine on mains power. The native mode of the
+        modes suite needs GraalVM (<code>GRAALVM_HOME</code>, or <code>native-image</code> on the path); without it the
+        suite skips that mode.
       </p>
       {block("Shell", ["./mvnw -B -pl praecepta-benchmarks -am package -DskipTests",
                         "praecepta-benchmarks/run-benchmarks.sh full",
-                        "SUITES=features praecepta-benchmarks/run-benchmarks.sh full <directory>   # only some suites"])}
+                        "SUITES=features praecepta-benchmarks/run-benchmarks.sh full <directory>   # only some suites",
+                        "SUITES=modes praecepta-benchmarks/run-benchmarks.sh full <directory>/modes   # the three modes"])}
       <p>The run on this page, with every log, the SHA-256 of the jar and each command line:</p>
       <ul class="plain">
         <li><a href="{run_url}"><code>results/{RUN.name}</code></a></li>
