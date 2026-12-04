@@ -125,6 +125,8 @@ To update them:
 1. Copy the `*.dmn` and `*-test-*.xml` files of both levels from the newer commit.
 2. Set `TckSuite.TCK_COMMIT` to that commit, and update the counts in `TckTest` and in this file.
 3. Regenerate RESULTS.md and the baseline. Fix what fails, or record it under *Known failures*.
+4. Give the [conformance claim](../docs/DMN-CONFORMANCE.md#conformance-claim) RESULTS.md's counts and kit commit.
+   The build fails until they match (`.github/scripts/conformance_claim.py`).
 
 ## Publishing results on the DMN TCK site
 

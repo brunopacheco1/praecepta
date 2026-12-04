@@ -105,6 +105,12 @@ every release waits for a click.
 ## Releasing a version
 1. In a pull request, rename `## [Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD`,
    add a fresh empty `## [Unreleased]` above it, update the version links at the bottom, and merge.
+   Before merging, check that the [conformance claim](DMN-CONFORMANCE.md#conformance-claim) states the TCK counts
+   and kit commit of the release's run, as `praecepta-tck/RESULTS.md` has them. The build fails when they differ
+   (`.github/scripts/conformance_claim.py`, run by *Test the workflow scripts*, and again by the release workflow
+   before it builds), but it cannot check the claim's line on the DMN TCK site, which counts test cases: update it
+   when the release's results are submitted there
+   ([Publishing results on the DMN TCK site](../praecepta-tck/README.md#publishing-results-on-the-dmn-tck-site)).
 2. Tag the merge commit with your personal key and push the tag:
    ```bash
    git switch main && git pull

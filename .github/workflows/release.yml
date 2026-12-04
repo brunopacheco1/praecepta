@@ -47,6 +47,10 @@ jobs:
             echo "::error::CHANGELOG.md has no '## [${VERSION}]' section"; exit 1
           fi
           echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+      - name: Check the conformance claim's TCK counts
+        # the claim (docs/DMN-CONFORMANCE.md) states the counts of praecepta-tck/RESULTS.md, which the build keeps in
+        # step with the TCK run (-Dtck.strict=true); the build workflow checks this too, on every pull request
+        run: python3 .github/scripts/conformance_claim.py
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
