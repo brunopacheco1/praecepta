@@ -692,4 +692,17 @@ class FeelExpressionTest {
         assertThat(FeelExpression.parse("for x in [5] return x", List.of("x")).names()).isEmpty();
         assertThat(FeelExpression.parse("some x in [5] satisfies x > y", List.of("x", "y")).names()).containsExactly("y");
     }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "1 <= 1                                      | true",
+        "1 >= 1                                      | true",
+        "\"a\" <= \"a\"                          | true",
+        "date(\"2020-01-01\") <= date(\"2020-01-01\") | true",
+        "duration(\"P1D\") >= duration(\"PT24H\") | true",
+    })
+    void at_most_and_at_least_hold_for_equal_values(String expression, String expected) {
+        // Table 51: < or =, > or =
+        assertFeel(expression, expected);
+    }
 }

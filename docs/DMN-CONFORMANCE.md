@@ -165,10 +165,14 @@ see [the end](#how-a-null-result-is-returned).
   a missing end makes the test unknown, so neither the cell nor its `not(...)` matches. (Table 55 read
   literally would let `not([low..high])` match a value above `high` when `low` is missing.) Ends out of
   order make the test false, so its `not(...)` matches.
+  In an expression, a range whose ends are out of order (`[2..1]`) or not of one type FEEL orders (`[1.."a"]`) is
+  null, with an error, and so is one with a null end it includes (`[null..1]`); a null end it excludes
+  (`(null..1]`) gives a range, which, as the TCK has it, includes no value there (`5 in (null..10]` is null).
 - **Other engines.** With `low` missing, Camunda agrees: neither `[low..high]` nor `not([low..high])` matches. Drools
   matches `not([low..high])`, as Table 55 read literally has it. With the ends out of order, all three match
   `not([low..high])`.
-- **Pinned by** `ConformanceCasesTest.case_03_an_interval_with_a_missing_end_is_unknown`, and the tests of #51.
+- **Pinned by** `ConformanceCasesTest.case_03_an_interval_with_a_missing_end_is_unknown`, and the tests of #51; for an
+  expression's range, `NodeTest.a_null_says_why_it_is_null` and `NodeTest.a_range_open_at_a_null_endpoint_is_a_range`.
 
 ## 4. `=` between a time or date-time with a zone and one without
 - **DMN 1.5.** Table 54 defines `<`: "If one input has a null timezone offset, that input uses the timezone
