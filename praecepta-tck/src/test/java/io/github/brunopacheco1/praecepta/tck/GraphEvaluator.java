@@ -193,8 +193,8 @@ final class GraphEvaluator {
      * where the reader rejects the model.
      */
     ValidationReport validationReport(Path model) {
-        var read = read(model);
-        return read.graph() == null ? null : read.graph().validationReport();
+        var graph = read(model).graph();
+        return graph == null ? null : graph.validationReport();
     }
 
     private Read read(Path file) {
