@@ -789,13 +789,23 @@ class BuiltInFunctionsTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void string_writes_a_value_nested_at_most_as_deeply_as_functions_invoke_one_another(boolean contexts) {
+    void string_writes_a_value_nested_at_most_as_deeply_as_functions_invoke_one_another(boolean contexts) throws InterruptedException {
         var string = FeelExpression.parse("string(x)", List.of("x"));
         var deepest = nested(Env.MAX_NESTING, contexts);
-        assertThat(string.evaluate(name -> deepest)).asString().endsWith((contexts ? "}" : "]").repeat(Env.MAX_NESTING));
-        var errors = new ArrayList<String>();
         var deeper = nested(Env.MAX_NESTING + 1, contexts);
-        assertThat(string.evaluate(name -> deeper, errors::add)).isNull();
+        var values = new ArrayList<Object>();
+        var errors = new ArrayList<String>();
+        // on a stack of its own, large enough for 800 levels however a coverage tool enlarges the frames
+        var thread = new Thread(null, () -> {
+            values.add(string.evaluate(name -> deepest));
+            values.add(string.evaluate(name -> deeper, errors::add));
+        }, "string", 64L * 1024 * 1024);
+        thread.start();
+        thread.join();
+
+        assertThat(values).hasSize(2);
+        assertThat(values.getFirst()).asString().endsWith((contexts ? "}" : "]").repeat(Env.MAX_NESTING));
+        assertThat(values.getLast()).isNull();
         assertThat(errors).containsExactly("string(...) takes a value nested at most 800 deep");
     }
 }
