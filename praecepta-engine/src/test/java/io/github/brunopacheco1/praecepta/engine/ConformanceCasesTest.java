@@ -28,6 +28,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaInput;
 import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
+import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 
 /**
@@ -325,5 +326,55 @@ class ConformanceCasesTest {
         var endless = graph(model.formatted("", "fact(n + 1)")).evaluateWithErrors("d", Map.of());
         assertThat(endless.value()).isNull();
         assertThat(endless.errors().get("d")).anyMatch(error -> error.contains("more deeply than Praecepta evaluates"));
+    }
+
+    // ---- tables ---------------------------------------------------------------------------------
+
+    /** Case 2: a value outside a column's input values throws; a missing one is allowed. */
+    @Test
+    void case_02_a_value_outside_the_input_values_throws() {
+        var graph = graph(input("s", "string") + table("FIRST", column("s", "string", "\"a\",\"b\""), "<output/>",
+                rule("-", "\"any\""), "s"));
+
+        assertThatThrownBy(() -> graph.evaluate("t", inputs("s", "c"))).isInstanceOf(InvalidInputException.class);
+        assertThat(graph.evaluate("t", inputs("s", null))).isEqualTo("any");
+    }
+
+    /** Case 7: a {@code null} default beside output values is a default; any other default outside them is rejected. */
+    @Test
+    void case_07_a_null_default_beside_output_values_is_accepted() {
+        var output = "<output><outputValues><text>\"Approved\",\"Declined\"</text></outputValues>"
+                + "<defaultOutputEntry><text>%s</text></defaultOutputEntry></output>";
+        var graph = graph(input("x", "number") + table("FIRST", column("x", "number", null), output.formatted("null"),
+                rule("&gt; 5", "\"Approved\""), "x"));
+
+        assertThat(graph.evaluate("t", inputs("x", BigDecimal.ONE))).isNull();
+        var other = input("x", "number") + table("FIRST", column("x", "number", null), output.formatted("\"Maybe\""),
+                rule("&gt; 5", "\"Approved\""), "x");
+        assertThatThrownBy(() -> graph(other)).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessageContaining("is not in its output values");
+    }
+
+    /** Case 13: a value of another type than the table input it feeds is a type mismatch: the decision is not evaluated. */
+    @Test
+    void case_13_a_value_of_another_type_than_a_column_is_a_type_mismatch() {
+        var graph = graph(input("x", "string") + table("FIRST", column("x", "number", null), "<output/>",
+                rule("&gt; 5", "\"big\"") + rule("-", "\"other\""), "x"));
+
+        assertThat(graph.canEvaluate("t")).isFalse();
+        assertThat(graph.validationReport().issues(ValidationReport.Kind.TYPE_MISMATCH)).singleElement().asString()
+                .contains("reads 'x', a string, into its input 'x', a number");
+    }
+
+    /** Case 27: a default output that reads an input is rejected; one that reads none is a value. */
+    @Test
+    void case_27_a_default_output_that_reads_an_input_is_rejected() {
+        var output = "<output><defaultOutputEntry><text>%s</text></defaultOutputEntry></output>";
+        var reads = input("x", "number") + table("FIRST", column("x", "number", null), output.formatted("x * 2"), rule("&gt; 5", "0"), "x");
+
+        assertThatThrownBy(() -> graph(reads)).isInstanceOf(InvalidDecisionTableException.class).hasMessageContaining("reads 'x'");
+        var constant = graph(input("x", "number") + table("FIRST", column("x", "number", null), output.formatted("2 * 2"),
+                rule("&gt; 5", "0"), "x"));
+        assertThat(constant.evaluate("t", inputs("x", BigDecimal.ONE))).isEqualTo(BigDecimal.valueOf(4));
     }
 }

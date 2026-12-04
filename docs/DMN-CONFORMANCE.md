@@ -40,18 +40,18 @@ have a TCK test or DMN RTF issue drafted for the maintainer to post.
 | # | Case | Status |
 |---|---|---|
 | 1 | [`-` and a missing input](#1---and-a-missing-input) | open in DMN; the three engines agree |
-| 2 | [Values outside the declared input values](#2-values-outside-the-declared-input-values) | open |
+| 2 | [Values outside the declared input values](#2-values-outside-the-declared-input-values) | open; Praecepta differs from Camunda and Drools |
 | 3 | [An interval whose ends are inputs that are missing or out of order](#3-an-interval-whose-ends-are-inputs-that-are-missing-or-out-of-order) | open; Praecepta and Camunda agree, Drools differs |
 | 4 | [`=` between a time or date-time with a zone and one without](#4--between-a-time-or-date-time-with-a-zone-and-one-without) | open; Praecepta and Drools agree, Camunda differs |
 | 5 | [Two times with different offsets](#5-two-times-with-different-offsets) | open; the three engines differ |
 | 6 | [COUNT when no rule matches](#6-count-when-no-rule-matches) | settled |
-| 7 | [A `null` default output value beside output values](#7-a-null-default-output-value-beside-output-values) | open |
+| 7 | [A `null` default output value beside output values](#7-a-null-default-output-value-beside-output-values) | open in DMN; the three engines agree on `null` |
 | 8 | [A complete table, and missing inputs](#8-a-complete-table-and-missing-inputs) | open in DMN; the three engines agree |
 | 9 | [A time with a zone id against a time in another zone, at an offset or without a zone](#9-a-time-with-a-zone-id-against-a-time-in-another-zone-at-an-offset-or-without-a-zone) | open; settled for a zone with one fixed offset (#211); the three engines differ |
 | 10 | [The difference of two times in different zones, or one with a zone and one without](#10-the-difference-of-two-times-in-different-zones-or-one-with-a-zone-and-one-without) | open; the three engines differ |
 | 11 | [A date and time moved by months onto a local time its zone skips](#11-a-date-and-time-moved-by-months-onto-a-local-time-its-zone-skips) | open in DMN; the three engines agree |
 | 12 | [Blank text as a missing value](#12-blank-text-as-a-missing-value) | open; Praecepta differs from Camunda and Drools on blank text |
-| 13 | [A value of another type than the decision table input it feeds](#13-a-value-of-another-type-than-the-decision-table-input-it-feeds) | open |
+| 13 | [A value of another type than the decision table input it feeds](#13-a-value-of-another-type-than-the-decision-table-input-it-feeds) | open; Praecepta differs from Camunda and Drools |
 | 14 | [The default output of a table with several results](#14-the-default-output-of-a-table-with-several-results) | decided by DMN 1.5; followed |
 | 15 | [A name that both a requirement and a path into another could mean](#15-a-name-that-both-a-requirement-and-a-path-into-another-could-mean) | open; Praecepta and Drools agree, Camunda differs |
 | 16 | [Input data whose values are not of its type or allowed values](#16-input-data-whose-values-are-not-of-its-type-or-allowed-values) | open; the three engines agree on allowed values, Praecepta differs on a value of another type |
@@ -65,7 +65,7 @@ have a TCK test or DMN RTF issue drafted for the maintainer to post.
 | 24 | [A unary test that does not name `?` and gives a boolean](#24-a-unary-test-that-does-not-name--and-gives-a-boolean) | decided by DMN 1.5 (7.3.2); followed |
 | 25 | [Names a table read alone does not have](#25-names-a-table-read-alone-does-not-have) | open; Praecepta's alone: Camunda and Drools read no table outside its model |
 | 26 | [A literal entry of another type than its column or output](#26-a-literal-entry-of-another-type-than-its-column-or-output) | decided by DMN 1.5 for output entries (8.3.3); open for input entries |
-| 27 | [A default output that reads an input](#27-a-default-output-that-reads-an-input) | open |
+| 27 | [A default output that reads an input](#27-a-default-output-that-reads-an-input) | open; Praecepta differs from Camunda and Drools |
 | 28 | [A value of another type than its output](#28-a-value-of-another-type-than-its-output) | decided by DMN 1.5 for an entry whose type shows it (8.3.3); open for a value known only when evaluated |
 | 29 | [A position, length or scale that is not a whole number](#29-a-position-length-or-scale-that-is-not-a-whole-number) | decided by the TCK |
 | 30 | [The regular expressions of `matches`, `replace` and `split`](#30-the-regular-expressions-of-matches-replace-and-split) | decided by DMN 1.5 and the TCK where they say; open beyond |
@@ -102,6 +102,12 @@ see [the end](#how-a-null-result-is-returned).
 - **TCK.** No test.
 - **Praecepta.** Such a value throws `InvalidInputException` before any rule is matched. A missing value
   is always allowed.
+- **DMN 1.6.** Its error handling (7.3.8) does not name this case; read as a semantic error, it would be null with an
+  error in the default, lenient mode, and a halt in the strict one, which `InvalidInputException` is.
+- **Other engines.** Camunda and Drools ignore input values: `"c"` in a column of `"a","b"` matches `-`. Praecepta
+  keeps its check: the input values are "a list of unary tests that must be satisfied by the corresponding input"
+  (8.2.4), and a value that does not satisfy them is an error of the input, not a value to decide on.
+- **Pinned by** `ConformanceCasesTest.case_02_a_value_outside_the_input_values_throws`.
 
 ## 3. An interval whose ends are inputs that are missing or out of order
 - **DMN 1.5.** 10.3.2.7: the endpoints "must be ordered such that range start <= range end", without saying
@@ -165,6 +171,9 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   default whatever the output values, and treats it as a default: with several outputs, defaults that are
   all `null` give an output of nulls rather than none. It rejects any other default outside the output
   values when it reads the table.
+- **Other engines.** All three agree on a `null` default beside output values: when no rule matches, the output is
+  null. Camunda and Drools also take a default outside the output values (`"Maybe"`), which Praecepta rejects.
+- **Pinned by** `ConformanceCasesTest.case_07_a_null_default_beside_output_values_is_accepted`, and the tests of #92.
 
 ## 8. A complete table, and missing inputs
 - **DMN 1.5.** 10.3.2.10: "A complete decision table SHALL NOT specify a default output value." 8.2.4: a
@@ -336,6 +345,15 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
     data it reads declares a type. An input
     expression that computes its value (`Age * 12`) is typed as FEEL types it from the file's input data, read
     alone or not.
+- **DMN 1.6.** Its error handling (7.3.8) names a type mismatch as a semantic error, which an evaluation reports and
+  gives null for. Praecepta reports it before any evaluation, which no mode of 7.3.8 forbids, and evaluates neither
+  the decision nor what requires it, as 7.3.8's strict mode would halt.
+- **Other engines.** Camunda and Drools evaluate the table: the text `"10"` compares with no number, so only `-`
+  matches, and neither reports anything. Praecepta keeps its report: 7.3.4 requires the types to be compatible, and
+  a table that silently matches nothing hides the model's error.
+- **Pinned by** `ConformanceCasesTest.case_13_a_value_of_another_type_than_a_column_is_a_type_mismatch`, and
+  `GraphAnalysisTest`.
+- **Upstream.** An issue for the DMN RTF is drafted for the maintainer to post.
 
 ## 14. The default output of a table with several results
 - **DMN 1.5.** 10.3.2.10, step 2: when no rule matches, "if a default output value d is specified, DTI=FEEL(d)", a
@@ -575,6 +593,10 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **Praecepta.** A default output is a literal, or a FEEL expression that reads no input (`-1`, `"N/" + "A"`). Its
   value is the same whatever the inputs, so Praecepta takes it when it reads the table. It rejects a default
   output that reads an input, which no output value list could hold.
+- **Other engines.** Camunda and Drools evaluate a default output that reads an input (`x * 2` is 4 for `x` = 2), as
+  10.3.2.10's `DTI=FEEL(d)` reads. Praecepta keeps its rejection, as Table 46 makes the default "one of the output
+  values", which no input changes; a default output that reads no input (`2 * 2`) is taken.
+- **Pinned by** `ConformanceCasesTest.case_27_a_default_output_that_reads_an_input_is_rejected`.
 
 ## 28. A value of another type than its output
 - **DMN 1.5.** An output clause of a table with several outputs may declare a `typeRef`; that of a table with one
