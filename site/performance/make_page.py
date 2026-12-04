@@ -9,7 +9,9 @@ running this script again on a newer run.
     python3 site/performance/make_page.py [results directory]
 
 The results directory defaults to the run the page shows. Its features/ subdirectory, when present, holds
-a later run of the feature suite (SUITES=features). The script reads summarise.py for the suites' wording.
+a later run of the feature suite (SUITES=features), and its modes/ subdirectory one of the modes suite
+(SUITES=modes): the page has a section on Praecepta's modes only when the run, or that subdirectory, has
+modes.txt. The script reads summarise.py for the suites' wording.
 """
 import html
 import math
@@ -103,6 +105,11 @@ throughput = {t: summarise.by_table(summarise.load(RUN, f"throughput-{t}")) for 
 build = summarise.by_table(summarise.load(RUN, "build"))
 first = summarise.by_table(summarise.load(RUN, "first-decision"))
 heap = footprint(RUN)
+MODES_RUN = RUN / "modes" if (RUN / "modes" / "modes.txt").exists() else RUN
+modes = summarise.modes(MODES_RUN)
+modes_jmh = summarise.jmh_modes(MODES_RUN)
+modes_inputs = {entry["params"]["input"]: entry for entry in summarise.load(MODES_RUN, "modes-inputs")}
+modes_env = environment(MODES_RUN) if modes else {}
 
 
 def micros(table, engine, source=None):
@@ -447,6 +454,105 @@ def feature_rows():
     return '<ul class="plain">' + "".join(rows) + "</ul>"
 
 
+def optional(value, digits=None):
+    if value is None:
+        return "–"
+    return number(value) if digits is None else f"{value:,.{digits}f}"
+
+
+def megabytes(kilobytes):
+    return "–" if kilobytes is None else f"{kilobytes / 1024:,.0f} MB"
+
+
+MODE_NAMES = {mode: name for mode, name, _ in summarise.MODES}
+
+
+def code(text):
+    """Escaped text, with `quoted` parts as code."""
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", esc(text))
+
+
+def modes_rows():
+    """(model, mode, entry) for each run of the modes suite, models first, as summarise.MODELS orders them."""
+    return [(model, mode, modes[(model, mode)]) for model, _ in summarise.MODELS for mode, _, _ in summarise.MODES
+            if (model, mode) in modes]
+
+
+def modes_startup_table():
+    rows = [[f"<code>{esc(model)}</code>", esc(MODE_NAMES[mode]),
+             f"{optional(e['first_ms'])} ({optional(e['first_min_ms'])}–{optional(e['first_max_ms'])})",
+             optional(e["main_ms"]), megabytes(e["rss_first_kb"]), megabytes(e["rss_kb"]),
+             "–" if e["size_bytes"] is None else f"{e['size_bytes'] / 1048576:,.1f} MB"]
+            for model, mode, e in modes_rows()]
+    return table("Start-up and memory: ms from process start to the first answer (median, and range over the runs) and to "
+                 "the start of <code>main</code>, peak resident memory, and the size of the jar or executable",
+                 ["Model", "Mode", "First decision", "Start of main", "Peak RSS, first decision", "Peak RSS, steady state",
+                  "Jar or executable"], rows, numeric_from=2)
+
+
+def modes_latency_table():
+    rows = [[f"<code>{esc(model)}</code>", esc(MODE_NAMES[mode])]
+            + [optional(e[k]) for k in ("mean_ns", "p50_ns", "p90_ns", "p99_ns", "p999_ns", "max_ns")]
+            for model, mode, e in modes_rows()]
+    return table("Steady state after the warm-up: ns per decision", ["Model", "Mode", "mean", "p50", "p90", "p99", "p99.9", "max"],
+                 rows, numeric_from=2)
+
+
+def modes_agreement_table():
+    rows = []
+    for model, mode, e in modes_rows():
+        avgt = modes_jmh.get((model, mode, "avgt"))
+        if not avgt:
+            continue
+        jmh_mean = score(avgt, summarise.TO_NANOSECONDS)
+        rows.append([f"<code>{esc(model)}</code>", esc(MODE_NAMES[mode]), optional(e["mean_ns"]),
+                     with_error(avgt, summarise.TO_NANOSECONDS),
+                     f"{e['mean_ns'] / jmh_mean:.2f}" if e["mean_ns"] else "–"])
+    if not rows:
+        return ""
+    return table("The harness against JMH on the JVM modes: mean ns per decision", ["Model", "Mode", "Harness", "JMH",
+                                                                                   "Harness / JMH"], rows, numeric_from=2)
+
+
+def modes_inputs_table():
+    if not modes_inputs:
+        return ""
+    rows = [[f"<code>{esc(name)}</code>", esc(text), with_error(modes_inputs[name], summarise.TO_NANOSECONDS),
+             f"{allocated(modes_inputs[name]):,.0f}"]
+            for name, text in summarise.INPUT_PATHS if name in modes_inputs]
+    return table("The real table fed three ways, under JMH: ns and bytes allocated per decision",
+                 ["Input", "As", "ns", "Bytes"], rows, numeric_from=2)
+
+
+def modes_section():
+    """The section on Praecepta's modes, only for a run with the modes suite."""
+    if not modes:
+        return ""
+    graalvm = modes_env.get("graalvm", "")
+    native = any(mode == "native" for _, mode in modes)
+    items = "".join(f"<li><strong>{esc(name)}</strong>: {code(text)}.</li>"
+                    for mode, name, text in summarise.MODES if any(m == mode for _, m in modes))
+    models = "".join(f"<li><code>{esc(model)}</code>: {code(text)}.</li>"
+                     for model, text in summarise.MODELS if any(m == model for m, _ in modes))
+    compiled = (f"The native image was built by {esc(graalvm)}." if native
+                else "This run has no native image: GraalVM was not found.")
+    return f"""
+
+    <section id="modes" class="wrap section prose" aria-labelledby="modes-title">
+      <h2 id="modes-title">Runtime loading, generated classes and native image</h2>
+      <p>
+        Praecepta runs in three ways. Each was timed on the same models, in fresh processes, by a plain
+        <code>main</code> harness, since JMH does not run in a native image; every mode's answers were checked
+        against runtime loading's before timing. {compiled}
+      </p>
+      <ul class="plain">{items}</ul>
+      <ul class="plain">{models}</ul>
+      {modes_startup_table()}
+      {modes_latency_table()}
+      {numbers(modes_agreement_table(), modes_inputs_table(), label="Against JMH, and the input paths")}
+    </section>"""
+
+
 # ---------------------------------------------------------------------------------------------------- the page
 
 def ratios(source, names):
@@ -525,7 +631,7 @@ script, not this file.
         <ul>
           <li><a href="#size">Latency</a></li>
           <li><a href="#memory">Memory</a></li>
-          <li><a href="#beyond">Beyond tables</a></li>
+          <li><a href="#beyond">Beyond tables</a></li>{chr(10) + '          <li><a href="#modes">Modes</a></li>' if modes else ""}
           <li><a href="#reproduce">Reproduce</a></li>
           <li><a href="../">Home</a></li>
           <li><a href="{REPOSITORY}">GitHub</a></li>
@@ -685,7 +791,7 @@ script, not this file.
       {first_decision_chart()}
       {numbers(lifecycle_table(first, "First decision in a fresh JVM, ms, mean ± 99.9% confidence interval"),
                lifecycle_table(build, "Reading the DMN and building the engine in a warm JVM, ms"))}
-    </section>
+    </section>{modes_section()}
 
     <section id="reproduce" class="wrap section prose" aria-labelledby="reproduce-title">
       <h2 id="reproduce-title">Reproduce it</h2>
@@ -699,7 +805,7 @@ script, not this file.
       <p>The run on this page, with every log, the SHA-256 of the jar and each command line:</p>
       <ul class="plain">
         <li><a href="{run_url}"><code>results/{RUN.name}</code></a></li>
-        {"" if FEATURE_RUN == RUN else f'<li><a href="{run_url}/features"><code>results/{RUN.name}/features</code></a>, the models beyond decision tables</li>'}
+        {"" if FEATURE_RUN == RUN else f'<li><a href="{run_url}/features"><code>results/{RUN.name}/features</code></a>, the models beyond decision tables</li>'}{"" if not modes or MODES_RUN == RUN else chr(10) + f'        <li><a href="{run_url}/modes"><code>results/{RUN.name}/modes</code></a>, Praecepta in its three modes</li>'}
       </ul>
     </section>
   </main>

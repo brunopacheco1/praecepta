@@ -9,6 +9,7 @@ summary.md (tables per suite) and results.csv (one row per measurement) into it.
 
 import csv
 import json
+import statistics
 import sys
 from pathlib import Path
 
@@ -45,7 +46,23 @@ FEATURES = [
      "date built-ins and arithmetic: `years and months duration`, `day of week`, `week of year` and a date plus `P1M`"),
     ("boxed", "Score", "the boxed filter, iterator (`for`), quantifiers (`some`, `every`) and conditional of DMN 1.4"),
 ]
+MODES = [
+    ("runtime", "Runtime loading", "the DMN document read at startup (`DmnReader`, `DecisionGraph.read`), inputs as maps"),
+    ("generated", "Generated classes", "the classes praecepta-maven-plugin generates, inputs as their typed records"),
+    ("native", "Native image", "the same generated classes compiled by GraalVM's `native-image`"),
+]
+MODELS = [
+    ("real", "the bundled 119-rule FIRST table, generated with enums for its value lists"),
+    ("mixed-1000", "1,000 COLLECT rules over string, number and date columns"),
+    ("credit", "`MonthlyLimit`, a decision of a decision requirement graph (`graphs/credit.dmn`)"),
+]
+INPUT_PATHS = [
+    ("map", "a map of strings, read by runtime loading"),
+    ("strings", "the generated record with `String` components"),
+    ("enums", "the generated record with enum components, for the columns' value lists"),
+]
 TO_MICROSECONDS = {"ns/op": 0.001, "us/op": 1, "ms/op": 1000}
+TO_NANOSECONDS = {"ns/op": 1, "us/op": 1000, "ms/op": 1e6}
 TO_MILLISECONDS = {"us/op": 0.001, "ms/op": 1, "s/op": 1000}
 
 
@@ -68,7 +85,7 @@ def measured(entry, units):
         return "–"
     metric = entry["primaryMetric"]
     scale = units[metric["scoreUnit"]]
-    error = metric["scoreError"] * scale
+    error = float(metric["scoreError"]) * scale  # JMH writes "NaN", a string, for a single measurement
     return number(metric["score"] * scale) + ("" if error != error else f" ± {number(error)}")
 
 
@@ -175,11 +192,133 @@ def lifecycle_section(entries, title, description):
     return [f"## {title}", "", description, ""] + grid(["Table"] + ENGINES, rows) + [""]
 
 
+def modes(directory):
+    """The modes harness's runs (modes.txt), by (model, mode), in the order they ran: the median time to the first
+    answer over the "first" runs (with their count, minimum and maximum), the peak memory at the first answer and
+    in the steady run (kB), the steady run's latencies (ns), and the jar or executable size (bytes). Empty without
+    modes.txt."""
+    path = directory / "modes.txt"
+    if not path.exists():
+        return {}
+    lines = path.read_text().splitlines()
+    header = lines[0].split("\t")
+    runs = {}
+    for line in lines[1:]:
+        row = dict(zip(header, line.split("\t")))
+        runs.setdefault((row["model"], row["mode"]), []).append(row)
+
+    def value(text):
+        return None if text in ("-", "") else float(text)
+
+    result = {}
+    for key, rows in runs.items():
+        first = [value(r["first_ms"]) for r in rows if r["run"] == "first"]
+        main = [value(r["main_ms"]) for r in rows if r["run"] == "first"]
+        rss_first = [value(r["rss_kb"]) for r in rows if r["run"] in ("first", "first-rss") and value(r["rss_kb"])]
+        steady = next((r for r in rows if r["run"] == "steady"), None)
+        entry = {
+            "first_ms": statistics.median(first) if first else None,
+            "first_min_ms": min(first) if first else None,
+            "first_max_ms": max(first) if first else None,
+            "first_runs": len(first),
+            "main_ms": statistics.median(main) if main else None,
+            "rss_first_kb": statistics.median(rss_first) if rss_first else None,
+            "size_bytes": value(rows[0]["size_bytes"]),
+        }
+        for name in ("rss_kb", "decisions", "mean_ns", "p50_ns", "p90_ns", "p99_ns", "p999_ns", "max_ns", "timer_ns"):
+            entry[name] = value(steady[name]) if steady else None
+        result[key] = entry
+    return result
+
+
+def jmh_modes(directory):
+    """ModesBenchmark (modes-jmh.json) by (model, mode) and JMH mode ("avgt", "sample")."""
+    return {(e["params"]["model"], e["params"]["mode"], e["mode"]): e for e in load(directory, "modes-jmh")}
+
+
+def megabytes(kilobytes):
+    return "–" if kilobytes is None else f"{kilobytes / 1024:,.0f}"
+
+
+def optional(value, digits=None):
+    if value is None:
+        return "–"
+    return number(value) if digits is None else f"{value:,.{digits}f}"
+
+
+def modes_section(directory):
+    runs = modes(directory)
+    jmh = jmh_modes(directory)
+    models = [(model, text) for model, text in MODELS if any(key[0] == model for key in runs)]
+    names = {mode: name for mode, name, _ in MODES}
+    out = ["## Praecepta in its three modes", "",
+           "Each mode, on each model, in fresh processes started by `run-benchmarks.sh` and timed by a plain `main` "
+           "harness (`ModesHarness`), as JMH does not run in a native image. Every mode's answers are checked against "
+           "runtime loading's before timing.", ""]
+    out += [f"- {name}: {text}." for mode, name, text in MODES if any(key[1] == mode for key in runs)]
+    out += [f"- `{model}`: {text}." for model, text in models]
+    if not any(key[1] == "native" for key in runs):
+        out += ["", "No native image: GraalVM was not found, so the native mode did not run."]
+    first = []
+    steady = []
+    for model, _ in models:
+        for mode, name, _ in MODES:
+            entry = runs.get((model, mode))
+            if not entry:
+                continue
+            first.append([f"`{model}`", name,
+                          f"{optional(entry['first_ms'])} ({optional(entry['first_min_ms'])}–{optional(entry['first_max_ms'])}, "
+                          f"{entry['first_runs']} run{'' if entry['first_runs'] == 1 else 's'})",
+                          optional(entry["main_ms"]), megabytes(entry["rss_first_kb"]), megabytes(entry["rss_kb"]),
+                          "–" if entry["size_bytes"] is None else f"{entry['size_bytes'] / 1048576:,.1f}"])
+            steady.append([f"`{model}`", name] + [optional(entry[k]) for k in ("mean_ns", "p50_ns", "p90_ns", "p99_ns", "p999_ns", "max_ns")])
+    out += ["", "Start-up and memory: the time from process start to the first answer (median, with the range), to the "
+            "start of `main`, the peak resident memory at the first answer and over the steady-state run, and the "
+            "size of the jar (both JVM modes run the same jar, which needs a JVM besides) or of the executable:", ""]
+    out += grid(["Model", "Mode", "First decision, ms", "Start of main, ms", "Peak RSS at first decision, MB",
+                 "Peak RSS in steady state, MB", "Jar or executable, MB"], first, 2)
+    out += ["", "Steady state, after the warm-up: nanoseconds per decision. The mean times one loop of decisions; the "
+            "percentiles time each decision on its own, so they include reading the clock (`timer_ns` in "
+            "`modes.txt`).", ""]
+    out += grid(["Model", "Mode", "mean", "p50", "p90", "p99", "p99.9", "max"], steady, 2)
+    agreement = []
+    for model, _ in models:
+        for mode in ("runtime", "generated"):
+            entry, avgt, sample = runs.get((model, mode)), jmh.get((model, mode, "avgt")), jmh.get((model, mode, "sample"))
+            if not entry or not avgt:
+                continue
+            jmh_mean = score_in(avgt, TO_NANOSECONDS)
+            percentiles = sample["primaryMetric"]["scorePercentiles"] if sample else {}
+            scale = TO_NANOSECONDS[sample["primaryMetric"]["scoreUnit"]] if sample else 1
+            agreement.append([f"`{model}`", names[mode], optional(entry["mean_ns"]), measured(avgt, TO_NANOSECONDS),
+                              f"{entry['mean_ns'] / jmh_mean:.2f}" if entry["mean_ns"] else "–",
+                              optional(entry["p50_ns"]), optional(percentiles["50.0"] * scale) if percentiles else "–",
+                              optional(entry["p99_ns"]), optional(percentiles["99.0"] * scale) if percentiles else "–"])
+    if agreement:
+        out += ["", "The harness against JMH (`ModesBenchmark`, the same deciders and workloads), for the JVM modes: "
+                "nanoseconds per decision.", ""]
+        out += grid(["Model", "Mode", "Harness mean", "JMH mean", "Harness / JMH", "Harness p50", "JMH p50",
+                     "Harness p99", "JMH p99"], agreement, 2)
+    inputs = {e["params"]["input"]: e for e in load(directory, "modes-inputs")}
+    if inputs:
+        rows = [[f"`{name}`", text, measured(inputs[name], TO_NANOSECONDS), allocation(inputs[name])]
+                for name, text in INPUT_PATHS if name in inputs]
+        out += ["", "Input paths (`InputPathBenchmark`): the real table fed three ways, under JMH, in nanoseconds "
+                "and bytes allocated per decision.", ""]
+        out += grid(["Input", "As", "ns per decision", "Bytes per decision"], rows, 2)
+    return out + [""]
+
+
+def score_in(entry, units):
+    metric = entry["primaryMetric"]
+    return metric["score"] * units[metric["scoreUnit"]]
+
+
 def write_csv(path, measurements):
     with open(path, "w", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(["suite", "benchmark", "mode", "threads", "engine", "table", "model", "workload",
-                         "score", "error", "unit", "alloc_bytes_per_op"])
+                         "score", "error", "unit", "alloc_bytes_per_op", "variant"])
         for suite, entry in measurements:
             params, metric = entry.get("params", {}), entry["primaryMetric"]
             alloc = entry.get("secondaryMetrics", {}).get("gc.alloc.rate.norm")
@@ -187,7 +326,9 @@ def write_csv(path, measurements):
                              params.get("engine"), params.get("table"), params.get("model", ""),
                              params.get("workload", ""),
                              metric["score"], metric["scoreError"], metric["scoreUnit"],
-                             alloc["score"] if alloc else ""])
+                             alloc["score"] if alloc else "",
+                             # the Praecepta mode of ModesBenchmark, the input path of InputPathBenchmark
+                             params.get("input", params.get("mode", "")) if suite.startswith("modes-") else ""])
 
 
 def main(directory):
@@ -235,6 +376,10 @@ def main(directory):
         if entries:
             out += lifecycle_section(entries, title, description)
             measurements += [(suite, e) for e in entries]
+
+    if (directory / "modes.txt").exists():
+        out += modes_section(directory)
+        measurements += [(suite, e) for suite in ("modes-jmh", "modes-inputs") for e in load(directory, suite)]
 
     footprint = directory / "footprint.txt"
     if footprint.exists():

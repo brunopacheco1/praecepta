@@ -151,6 +151,33 @@
                                         <output><name>ruleId</name></output>
                                     </outputs>
                                 </table>
+                                <!--
+                                    the modes harness (#222): Table.named("mixed-1000") as CSV, which ModesFixturesTest
+                                    keeps equal to the generator (ModeFixtures csv rewrites it)
+                                -->
+                                <table>
+                                    <source>src/main/rules/mixed-1000.csv</source>
+                                    <name>Mixed1000</name>
+                                    <hitPolicy>COLLECT</hitPolicy>
+                                    <inputs>
+                                        <input><name>s0</name></input>
+                                        <input><name>n0</name><type>NUMBER</type></input>
+                                        <input><name>d0</name><type>DATE</type></input>
+                                        <input><name>s1</name></input>
+                                        <input><name>n1</name><type>NUMBER</type></input>
+                                        <input><name>d1</name><type>DATE</type></input>
+                                        <input><name>s2</name></input>
+                                        <input><name>n2</name><type>NUMBER</type></input>
+                                        <input><name>d2</name><type>DATE</type></input>
+                                    </inputs>
+                                    <outputs>
+                                        <output><name>ruleId</name></output>
+                                    </outputs>
+                                </table>
+                                <!-- the modes harness (#222): the graph GraphBenchmark evaluates, a class per decision -->
+                                <table>
+                                    <source>src/main/resources/graphs/credit.dmn</source>
+                                </table>
                             </tables>
                         </configuration>
                     </execution>
@@ -191,6 +218,49 @@
                 <artifactId>maven-shade-plugin</artifactId>
                 <executions>
                     <execution>
+                        <!--
+                            modes.jar (#222): the modes harness, the generated classes and praecepta-engine, nothing
+                            else, as an application would ship them; the JVM modes run it and the native image is
+                            built from it. First, before benchmarks.jar replaces the module's jar.
+                        -->
+                        <id>modes</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <outputFile>${project.build.directory}/modes.jar</outputFile>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <artifactSet>
+                                <includes>
+                                    <include>${project.groupId}:${project.artifactId}</include>
+                                    <include>io.github.brunopacheco1:praecepta-engine</include>
+                                </includes>
+                            </artifactSet>
+                            <transformers>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                    <mainClass>io.github.brunopacheco1.praecepta.benchmarks.modes.ModesHarness</mainClass>
+                                </transformer>
+                            </transformers>
+                            <filters>
+                                <filter>
+                                    <artifact>${project.groupId}:${project.artifactId}</artifact>
+                                    <includes>
+                                        <include>io/github/brunopacheco1/praecepta/benchmarks/modes/**</include>
+                                        <include>io/github/brunopacheco1/praecepta/benchmarks/generated/**</include>
+                                    </includes>
+                                </filter>
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>module-info.class</exclude>
+                                        <exclude>META-INF/versions/*/module-info.class</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                        </configuration>
+                    </execution>
+                    <execution>
                         <phase>package</phase>
                         <goals>
                             <goal>shade</goal>
@@ -225,4 +295,47 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <!--
+                The native mode of the modes suite (#222): modes.jar compiled by GraalVM's native-image into
+                target/praecepta-modes, with only that jar on the class path, so the executable holds what an
+                application of the generated classes would. Needs GraalVM (GRAALVM_HOME, or JAVA_HOME pointing at it);
+                run-benchmarks.sh builds it when it finds GraalVM:
+                ./mvnw -pl praecepta-benchmarks -am package -DskipTests -Pmodes-native
+            -->
+            <id>modes-native</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.graalvm.buildtools</groupId>
+                        <artifactId>native-maven-plugin</artifactId>
+                        <version>${native-maven-plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>modes-native</id>
+                                <goals>
+                                    <goal>compile-no-fork</goal>
+                                </goals>
+                                <!-- after the shade executions, which share the phase and are declared first -->
+                                <phase>package</phase>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <imageName>praecepta-modes</imageName>
+                            <mainClass>io.github.brunopacheco1.praecepta.benchmarks.modes.ModesHarness</mainClass>
+                            <classpath>
+                                <param>${project.build.directory}/modes.jar</param>
+                            </classpath>
+                            <!-- only the metadata the jars ship: nothing from GraalVM's shared repository -->
+                            <metadataRepository>
+                                <enabled>false</enabled>
+                            </metadataRepository>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

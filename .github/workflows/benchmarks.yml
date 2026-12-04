@@ -5,16 +5,22 @@
 name: Benchmarks
 # On demand only. Shared GitHub runners are noisy: use these results to spot large regressions or
 # compare engines within one run, not to publish absolute numbers (run-benchmarks.sh full on a quiet
-# machine is for that).
+# machine is for that). The smoke profile only checks that the suites run: SUITES=modes with smoke checks
+# the modes suite (#222), its native image included, in minutes.
 on:
   workflow_dispatch:
     inputs:
       profile:
-        description: 'quick (about 20 minutes) or full (about 3 hours)'
+        description: 'smoke (checks the suites run), quick (about 25 minutes) or full (about 3.5 hours)'
         required: true
         default: quick
         type: choice
-        options: [quick, full]
+        options: [smoke, quick, full]
+      suites:
+        description: 'Only these suites, separated by commas (e.g. modes); empty for every suite'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -26,16 +32,24 @@ jobs:
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # GraalVM for the modes suite's native image (GRAALVM_HOME); Temurin, set up after it, runs Maven and the
+      # benchmarks, as java on the PATH and JAVA_HOME
+      - uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1.6.10
+        with:
+          distribution: graalvm-community
+          java-version: '25'
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '25'
       - uses: ./.github/actions/maven-cache # restores the main build's cache; only main's builds save one
       - name: Build benchmarks
+        # the modes suite builds its native image itself (the modes-native profile), with GRAALVM_HOME
         run: mvn -B -pl praecepta-benchmarks -am package -DskipTests
       - name: Run
         env:
           PROFILE: ${{ inputs.profile }}
+          SUITES: ${{ inputs.suites }}
         run: praecepta-benchmarks/run-benchmarks.sh "$PROFILE" benchmark-results
       - name: Summary
         if: always()
