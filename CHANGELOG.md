@@ -158,6 +158,15 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   1e-6170`) gives null, as FEEL's arithmetic does for any result out of range; it threw a `NullPointerException`.
   Found while making the engine's internals null-correct
   ([#104](https://github.com/brunopacheco1/praecepta/issues/104)).
+- **A range open at its end, compared with another value** (`[1..10[ = [1..10[`, `5 in [1..10[ = true`), parses, as
+  `[1..10) = [1..10)` does ([#233](https://github.com/brunopacheco1/praecepta/issues/233)). The `[` after the range's
+  end was read as a filter, whose condition `= [1..10[` is a unary test, so the expression was a syntax error. In a
+  range's end, a `[` before a comparison now ends the range; elsewhere it is still a filter. Found while triaging the
+  mutation survivors of [#203](https://github.com/brunopacheco1/praecepta/issues/203).
+- **A list column's cell whose element variable is a keyword** (`some in in ? satisfies in > 1`) is rejected, as FEEL
+  rejects it ([#233](https://github.com/brunopacheco1/praecepta/issues/233)). The fast path that reads a list
+  column's cells took any name as the variable, a keyword, an operator's word or a qualified name (`x.y`) included;
+  it now takes only a word FEEL reads as a name there.
 
 
 ## [0.14.0] - 2026-12-02
