@@ -24,14 +24,9 @@ TCK decides. Do not describe any of these choices as "FEEL's behaviour". A settl
 as such. Where DMN 1.5 or the TCK decides and Praecepta does otherwise, the case is a
 [known deviation](#known-deviations), listed apart.
 
-**Checked again for [#214](https://github.com/brunopacheco1/praecepta/issues/214) (December 2026).** DMN 1.6
-(formal/25-12-02, as OMG publishes it at omg.org/spec/DMN) keeps DMN 1.5's text in every open case: the clauses each case quotes
-are unchanged, but for the numbers of some tables, which this document gives as DMN 1.5 has them. DMN 1.6 adds error
-handling (7.3.8: an evaluation that "encounters a semantic error (e.g. type mismatch or duplicate keys in a context)
-[...] MUST report or log diagnostic information and SHALL return null", in a lenient mode by default, which goes on,
-or a strict one, which halts), which bears on cases 2, 13 and 16, and it deprecates zone ids in time literals, which
-bears on cases 9 and 10. The TCK's `master` (`ce9dbb4`) has no new test since the commit `praecepta-tck` runs. The DMN
-RTF's issue list needs an OMG login, and was not read. Each case still open records what Camunda (Camunda 8's
+**Checked again for [#214](https://github.com/brunopacheco1/praecepta/issues/214) (December 2026).** The TCK's
+`master` (`ce9dbb4`) has no new test since the commit `praecepta-tck` runs. The DMN RTF's issue list needs an OMG
+login, and was not read. Each case still open records what Camunda (Camunda 8's
 engine: dmn-scala 1.12.7 with FEEL 1.22.1) and Drools (KIE 10.2.0) give on the same models, run as
 `praecepta-benchmarks` runs them, and the test that pins Praecepta's choice (in `praecepta-engine` unless it says
 otherwise). Where all three engines agree, that is the behaviour in practice. Cases 4, 5, 9, 10, 13, 16, 23 and 33
@@ -102,8 +97,6 @@ see [the end](#how-a-null-result-is-returned).
 - **TCK.** No test.
 - **Praecepta.** Such a value throws `InvalidInputException` before any rule is matched. A missing value
   is always allowed.
-- **DMN 1.6.** Its error handling (7.3.8) does not name this case; read as a semantic error, it would be null with an
-  error in the default, lenient mode, and a halt in the strict one, which `InvalidInputException` is.
 - **Other engines.** Camunda and Drools ignore input values: `"c"` in a column of `"a","b"` matches `-`. Praecepta
   keeps its check: the input values are "a list of unary tests that must be satisfied by the corresponding input"
   (8.2.4), and a value that does not satisfy them is an error of the input, not a value to decide on.
@@ -240,9 +233,6 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   ([#114](https://github.com/brunopacheco1/praecepta/issues/114)), as the completeness search does (case 8). So
   Praecepta does not report as unreachable a rule that only such a time reaches, and a table whose rules all
   compare in that column has a gap there.
-- **DMN 1.6.** It deprecates zone ids in time literals (10.3.4.1: "The usage of the IANA Time Zones identifiers has
-  been deprecated as of DMN 1.6 for time literals only"), and adds `date and time(date, time, timezone)` in their
-  place. It does not say how such a time compares.
 - **Other engines.** For `time("10:00:00@Europe/Paris")` against `time("09:00:00Z")`, `time("10:00:00")` and
   `time("09:00:00@Europe/Lisbon")`, Camunda gives false, null and false, Drools false, true and false, Praecepta null,
   with an error, for all three. All three agree within one zone. `time("00:01:00@Etc/UTC") = time("00:01:00Z")`,
@@ -268,7 +258,6 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   ([0..86400]), within which Table 57's `valuet(e1) - valuet(e2)` would stay. Taking each time's seconds since
   midnight UTC instead would keep that range, but break the TCK's subtractions at one offset:
   `@"10:10:10+11:00" - @"11:10:10+11:00"` is `-PT1H`, where it would give `PT23H`. So neither reading is settled.
-- **DMN 1.6.** Unchanged, but for the deprecation of zone ids in time literals (case 9).
 - **Other engines.** All three give `PT0S` for `time("10:00:00+02:00") - time("09:00:00+01:00")`. For a time without
   a zone minus one at an offset (`time("10:00:00") - time("09:00:00+01:00")`), Praecepta gives `PT1H`, Camunda null and
   Drools an evaluation error. For a zone id minus an offset (`time("10:00:00@Europe/Paris") - time("09:00:00Z")`),
@@ -347,9 +336,6 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
     data it reads declares a type. An input
     expression that computes its value (`Age * 12`) is typed as FEEL types it from the file's input data, read
     alone or not.
-- **DMN 1.6.** Its error handling (7.3.8) names a type mismatch as a semantic error, which an evaluation reports and
-  gives null for. Praecepta reports it before any evaluation, which no mode of 7.3.8 forbids, and evaluates neither
-  the decision nor what requires it, as 7.3.8's strict mode would halt.
 - **Other engines.** Camunda and Drools evaluate the table: the text `"10"` compares with no number, so only `-`
   matches, and neither reports anything. Praecepta keeps its report: 7.3.4 requires the types to be compatible, and
   a table that silently matches nothing hides the model's error.
@@ -399,10 +385,6 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   is a missing value for every simple type but `string`. For a `string`, the engine's `DecisionGraph` and the
   framework integrations' maps of text both pass `""` on as a string, as FEEL has it; a decision table that reads
   it takes it as missing (case 12).
-- **DMN 1.6.** Its error handling (7.3.8) calls a type mismatch a semantic error, which an evaluation reports and
-  gives null for, going on in the default, lenient mode and halting in a strict one. It does not say whether a value
-  of another type than its input data's is one, but it reads that way. Praecepta's `InvalidInputException` is the
-  strict mode's halt; the lenient mode, DMN 1.6's default, is not implemented. Praecepta claims DMN 1.5, and keeps it.
 - **Other engines.** None checks an item definition's allowed values for input data: all three take `200` for an
   age of `[0..120]`. Given the text `"abc"` for a number, Camunda and Drools give null, without failing; Praecepta
   throws. Given `""`, all three give null.

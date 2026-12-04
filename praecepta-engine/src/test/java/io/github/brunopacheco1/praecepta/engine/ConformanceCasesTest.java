@@ -32,7 +32,7 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableE
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 
 /**
- * Pins Praecepta's choice in each case of docs/DMN-CONFORMANCE.md that DMN 1.5, DMN 1.6 and the TCK leave open (#214),
+ * Pins Praecepta's choice in each case of docs/DMN-CONFORMANCE.md that DMN 1.5 and the TCK leave open (#214),
  * on the expressions and models compared with Camunda and Drools there. Each test is named after its case.
  */
 class ConformanceCasesTest {
