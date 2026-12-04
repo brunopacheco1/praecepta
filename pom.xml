@@ -75,8 +75,9 @@
         <assertj-core.version>3.27.7</assertj-core.version>
         <jqwik.version>1.10.2</jqwik.version>
         <jazzer.version>0.30.0</jazzer.version>
-        <!-- the Kotlin compiler, which a test of the compiler module runs on Kotlin code using the engine and the generated
-             classes, to check that Kotlin reads their nullness annotations (#104); tests only -->
+        <!-- Kotlin: the compiler, which a test of the compiler module runs on Kotlin code using the engine and the
+             generated classes, to check that Kotlin reads their nullness annotations (#104); and kotlin-maven-plugin and
+             kotlin-stdlib, which compile and run the Kotlin DSL, praecepta-kotlin (#106) -->
         <kotlin.version>2.5.0</kotlin.version>
         <!-- the engine's package layering test (LayeringTest) -->
         <archunit.version>1.5.1</archunit.version>
@@ -113,6 +114,9 @@
         <!-- native images (#19): only the native-image test project uses them (praecepta-maven-plugin/src/it/native-app) -->
         <native-maven-plugin.version>1.1.18</native-maven-plugin.version>
         <exec-maven-plugin.version>3.6.4</exec-maven-plugin.version>
+        <!-- the Kotlin DSL (#106): its style check (ktlint, through its Maven plugin) and its API documentation (Dokka) -->
+        <ktlint-maven-plugin.version>3.7.1</ktlint-maven-plugin.version>
+        <dokka-maven-plugin.version>2.3.0</dokka-maven-plugin.version>
 
         <!-- Spring Boot starter (#20): its BOM is imported by praecepta-spring-boot4-starter only -->
         <spring-boot.version>4.2.0</spring-boot.version>
@@ -154,6 +158,7 @@
         <module>praecepta-quarkus3-deployment</module>
         <module>praecepta-quarkus4</module>
         <module>praecepta-quarkus4-deployment</module>
+        <module>praecepta-kotlin</module>
         <module>praecepta-benchmarks</module>
         <module>praecepta-tck</module>
     </modules>

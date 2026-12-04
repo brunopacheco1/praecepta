@@ -1,0 +1,217 @@
+<!--
+
+    SPDX-FileCopyrightText: Bruno Pacheco
+
+    SPDX-License-Identifier: Apache-2.0
+
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>io.github.brunopacheco1</groupId>
+        <artifactId>praecepta</artifactId>
+        <version>0.15.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>praecepta-kotlin</artifactId>
+    <packaging>jar</packaging>
+    <name>praecepta-kotlin</name>
+    <description>
+        A Kotlin DSL for building Praecepta engines in code: hit policy, typed input bindings, rules whose cells are
+        written with typed helpers that produce FEEL unary tests, and outputs, over the engine's builder.
+    </description>
+    <dependencies>
+        <dependency>
+            <groupId>io.github.brunopacheco1</groupId>
+            <artifactId>praecepta-engine</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains.kotlin</groupId>
+            <artifactId>kotlin-stdlib</artifactId>
+            <version>${kotlin.version}</version>
+            <exclusions>
+                <!-- JetBrains' nullness annotations of the standard library (13.0): read by compilers from its class
+                     files, never needed to run it; a Kotlin application has them through its own standard library -->
+                <exclusion>
+                    <groupId>org.jetbrains</groupId>
+                    <artifactId>annotations</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+    <build>
+        <!-- Kotlin only: kotlin-maven-plugin, ktlint, JaCoCo and SonarCloud read the sources from here -->
+        <sourceDirectory>${project.basedir}/src/main/kotlin</sourceDirectory>
+        <testSourceDirectory>${project.basedir}/src/test/kotlin</testSourceDirectory>
+        <plugins>
+            <plugin>
+                <groupId>org.jetbrains.kotlin</groupId>
+                <artifactId>kotlin-maven-plugin</artifactId>
+                <version>${kotlin.version}</version>
+                <configuration>
+                    <!-- Java 21 bytecode against Java 21's API, as maven.compiler.release gives the Java modules -->
+                    <jvmTarget>${java.version}</jvmTarget>
+                    <jdkRelease>${java.version}</jdkRelease>
+                    <!-- in the Maven process: no compiler daemon outlives the build -->
+                    <useDaemon>false</useDaemon>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>compile</id>
+                        <goals>
+                            <goal>compile</goal>
+                        </goals>
+                        <configuration>
+                            <args>
+                                <!-- every warning fails the build, as -Werror does for the Java modules -->
+                                <arg>-Werror</arg>
+                                <!-- a library's API: every public declaration states its visibility and type -->
+                                <arg>-Xexplicit-api=strict</arg>
+                            </args>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>test-compile</id>
+                        <goals>
+                            <goal>test-compile</goal>
+                        </goals>
+                        <configuration>
+                            <args>
+                                <arg>-Werror</arg>
+                            </args>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <!-- Kotlin's code style (ktlint's ktlint_official), checked early as Checkstyle checks the Java modules';
+                     ./mvnw -pl praecepta-kotlin ktlint:format fixes what it can -->
+                <groupId>com.github.gantsign.maven</groupId>
+                <artifactId>ktlint-maven-plugin</artifactId>
+                <version>${ktlint-maven-plugin.version}</version>
+                <configuration>
+                    <includeTestSources>true</includeTestSources>
+                    <failOnViolation>true</failOnViolation>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>kotlin-style</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <!-- SPDX headers on the Kotlin sources too -->
+                <groupId>com.mycila</groupId>
+                <artifactId>license-maven-plugin</artifactId>
+                <configuration>
+                    <licenseSets>
+                        <licenseSet>
+                            <includes combine.children="append">
+                                <include>src/**/*.kt</include>
+                            </includes>
+                        </licenseSet>
+                    </licenseSets>
+                    <mapping>
+                        <kt>SLASHSTAR_STYLE</kt>
+                    </mapping>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Automatic-Module-Name>io.github.brunopacheco1.praecepta.kotlin</Automatic-Module-Name>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+    <profiles>
+        <!--
+            The release (and the website's API documentation): Dokka documents the API in HTML under
+            target/reports/apidocs, where pages.yml finds every module's Javadoc, so the website serves it at
+            api/kotlin/; the same pages are the javadoc jar Maven Central requires, in place of the Javadoc the
+            parent's release profile makes of Java sources, which this module has none of.
+        -->
+        <profile>
+            <id>release</id>
+            <properties>
+                <maven.javadoc.skip>true</maven.javadoc.skip>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jetbrains.dokka</groupId>
+                        <artifactId>dokka-maven-plugin</artifactId>
+                        <version>${dokka-maven-plugin.version}</version>
+                        <configuration>
+                            <moduleName>praecepta-kotlin</moduleName>
+                            <outputDir>${project.build.directory}/reports/apidocs</outputDir>
+                            <includes>
+                                <include>${project.basedir}/src/main/dokka/module.md</include>
+                            </includes>
+                            <jdkVersion>${java.version}</jdkVersion>
+                            <!-- nothing fetched while documenting, so the pages, and the jar, are the same in every
+                                 build: no links to the package lists of the JDK, Kotlin and the engine online -->
+                            <offlineMode>true</offlineMode>
+                            <noJdkLink>true</noJdkLink>
+                            <noStdlibLink>true</noStdlibLink>
+                            <reportUndocumented>true</reportUndocumented>
+                            <failOnWarning>true</failOnWarning>
+                            <pluginsConfiguration>
+                                <!-- a fixed footer: Dokka's own names the current year, which a rebuild would change -->
+                                <org.jetbrains.dokka.base.DokkaBase>
+                                    <footerMessage>Praecepta, Apache-2.0</footerMessage>
+                                </org.jetbrains.dokka.base.DokkaBase>
+                            </pluginsConfiguration>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>api-documentation</id>
+                                <phase>prepare-package</phase>
+                                <goals>
+                                    <goal>dokka</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-jar-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>javadoc-jar</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                                <configuration>
+                                    <classifier>javadoc</classifier>
+                                    <classesDirectory>${project.build.directory}/reports/apidocs</classesDirectory>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>
