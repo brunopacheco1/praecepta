@@ -36,15 +36,59 @@ final class TypedSources {
             }
             """;
 
+    /** JSpecify's annotations, fully qualified as the generated sources write every type outside their package (#104). */
+    static final String NULLABLE = "@org.jspecify.annotations.Nullable ";
+    static final String NULL_MARKED = "@org.jspecify.annotations.NullMarked";
+
     private TypedSources() {
     }
 
+    /**
+     * A Java type as a declaration writes it when its values may be null: {@code java.math.@Nullable BigDecimal}, and
+     * for a type with arguments, its arguments too ({@code java.util.@Nullable List<@Nullable String>}), as a FEEL list
+     * may hold null; the type itself when {@code annotate} is false. Only for declarations: a class literal or a
+     * qualified name in an expression takes no annotation.
+     */
+    static String nullableType(String javaType, boolean annotate) {
+        if (!annotate) {
+            return javaType;
+        }
+        var type = javaType.strip();
+        int open = type.indexOf('<');
+        if (open < 0) {
+            return annotated(type);
+        }
+        var arguments = new StringJoiner(", ", "<", ">");
+        for (var argument : arguments(type.substring(open + 1, type.lastIndexOf('>')))) {
+            arguments.add(nullableType(argument, true));
+        }
+        return annotated(type.substring(0, open).strip()) + arguments;
+    }
+
+    /** A simple or qualified type name with {@code @Nullable} where Java takes it: before the simple name. */
+    private static String annotated(String name) {
+        int dot = name.lastIndexOf('.');
+        return name.substring(0, dot + 1) + NULLABLE + name.substring(dot + 1);
+    }
+
+    /**
+     * A generated source with {@code @NullMarked} on its top-level type, the one declaration that starts a line with
+     * {@code public}, when {@code annotate} is true: within it, a type is non-null unless it is {@code @Nullable}.
+     */
+    static String nullMarked(String source, boolean annotate) {
+        if (!annotate) {
+            return source;
+        }
+        int declaration = source.startsWith("public ") ? 0 : source.indexOf("\npublic ") + 1;
+        return source.substring(0, declaration) + NULL_MARKED + "\n" + source.substring(declaration);
+    }
+
     /** The provider class of a compiled file, listing the {@code decision()} of each of its decision classes. */
-    static String provider(String sourceFile, String providerClass, List<String> decisionClasses) {
+    static String provider(String sourceFile, String providerClass, List<String> decisionClasses, boolean nullMarked) {
         var decisions = new StringJoiner(", ");
         decisionClasses.forEach(className -> decisions.add(className + ".decision()"));
-        return PROVIDER_CLASS.formatted(SourceGenerator.javadoc(sourceFile), TYPED_DECISIONS, providerClass, TYPED_DECISIONS, TYPED_DECISION,
-                decisions);
+        return nullMarked(PROVIDER_CLASS.formatted(SourceGenerator.javadoc(sourceFile), TYPED_DECISIONS, providerClass, TYPED_DECISIONS,
+                TYPED_DECISION, decisions), nullMarked);
     }
 
     /**

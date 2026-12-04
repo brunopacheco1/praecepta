@@ -10,6 +10,8 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * FEEL unary tests (DMN 1.5, grammar rules 13 to 17), as a decision table's input entry holds them, parsed once and
  * applied to as many values as needed: whether a value, the value of the entry's input expression, satisfies them.
@@ -83,7 +85,7 @@ public final class FeelUnaryTests {
      * @param rejected why the subset rejected it
      * @throws CellSyntaxException {@code rejected}, if the entry is simple, or why it is not FEEL unary tests
      */
-    public static FeelUnaryTests parseCell(String cell, FeelExpression.Scope scope, CellSyntaxException rejected) {
+    public static FeelUnaryTests parseCell(@Nullable String cell, FeelExpression.Scope scope, CellSyntaxException rejected) {
         FeelUnaryTests tests;
         try {
             tests = parse(cell == null ? "" : cell, scope);
@@ -178,7 +180,7 @@ public final class FeelUnaryTests {
      * @param values the value of each name the tests read, of its type; null for a name with no value
      * @param errors receives each error FEEL reports on the way (DMN 1.5, 10.3.2.16); may be null
      */
-    public boolean matches(Object value, Function<String, Object> values, Consumer<String> errors) {
+    public boolean matches(@Nullable Object value, Function<String, @Nullable Object> values, @Nullable Consumer<String> errors) {
         if (tests.isEmpty()) {
             return true;
         }

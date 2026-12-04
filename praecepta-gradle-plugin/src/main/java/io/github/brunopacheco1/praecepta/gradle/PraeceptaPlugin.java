@@ -67,6 +67,7 @@ public class PraeceptaPlugin implements Plugin<Project> {
         var extension = project.getExtensions().create(EXTENSION_NAME, PraeceptaExtension.class);
         var providers = project.getProviders();
         extension.getFailOn().convention("ERROR");
+        extension.getNullMarked().convention(false);
         extension.getSkip().convention(providers.gradleProperty(SKIP_PROPERTY).map(Boolean::parseBoolean).orElse(false));
 
         var buildDirectory = project.getLayout().getBuildDirectory();
@@ -76,6 +77,7 @@ public class PraeceptaPlugin implements Plugin<Project> {
             generate.getPackageName().set(extension.getPackageName());
             generate.getFailOn().set(extension.getFailOn());
             generate.getFileHeader().set(extension.getFileHeader());
+            generate.getNullMarked().set(extension.getNullMarked());
             generate.getSkip().set(extension.getSkip());
             // in the order of their names (as a NamedDomainObjectContainer iterates), read when the task runs, so
             // tables registered after this are included

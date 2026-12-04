@@ -18,6 +18,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 
 /**
@@ -71,7 +73,7 @@ final class StringFunctions {
             return at < 0 ? "" : text.substring(at + match.length());
         }, STRING, MATCH));
         add.accept(BuiltInFunction.of("replace", STRING_TYPE, optional(3, 1),
-                (arguments, env) -> matching(() -> replace(arguments, env)),
+                (List<@Nullable Object> arguments, Env env) -> matching(() -> replace(arguments, env)),
                 INPUT, PATTERN, "replacement", FLAGS));
         add.accept(BuiltInFunction.of("contains", BOOLEAN, fixed(2),
                 (arguments, env) -> string(arguments.get(0), STRING).contains(string(arguments.get(1), MATCH)), STRING, MATCH));
@@ -85,7 +87,7 @@ final class StringFunctions {
             return matching(() -> matcher(pattern, input, env).find());
         }, INPUT, PATTERN, FLAGS));
         add.accept(BuiltInFunction.of("split", FeelType.listOf(ColumnType.STRING), fixed(2),
-                (arguments, env) -> matching(() -> split(arguments, env)),
+                (List<@Nullable Object> arguments, Env env) -> matching(() -> split(arguments, env)),
                 STRING, DELIMITER));
         add.accept(BuiltInFunction.of("string join", STRING_TYPE, optional(1, 1), StringFunctions::join, "list", DELIMITER));
     }
@@ -95,7 +97,7 @@ final class StringFunctions {
      * -1 for the last, up to {@code length} of them; positions and lengths are whole numbers. A start position beyond
      * the string, either way, is null, with an error.
      */
-    private static Object substring(List<Object> arguments, Env env) {
+    private static @Nullable Object substring(List<@Nullable Object> arguments, Env env) {
         var text = string(arguments.get(0), STRING);
         int start = Arguments.whole(arguments.get(1), "start position");
         var points = text.codePoints().toArray();
@@ -117,7 +119,7 @@ final class StringFunctions {
         return new String(points, from, to - from);
     }
 
-    private static Object replace(List<Object> arguments, Env env) {
+    private static @Nullable Object replace(List<@Nullable Object> arguments, Env env) {
         var input = string(arguments.get(0), INPUT);
         var flags = flags(arguments, 3);
         var pattern = pattern(string(arguments.get(1), PATTERN), flags);
@@ -161,13 +163,13 @@ final class StringFunctions {
         return true;
     }
 
-    private static Object split(List<Object> arguments, Env env) {
+    private static @Nullable Object split(List<@Nullable Object> arguments, Env env) {
         var text = string(arguments.get(0), STRING);
         var pattern = pattern(string(arguments.get(1), DELIMITER), "");
         if (matcher(pattern, "", env).matches()) {
             throw invalid("takes a delimiter that does not match the empty string, not \"%s\"".formatted(pattern.pattern()));
         }
-        var parts = new ArrayList<Object>();
+        var parts = new ArrayList<@Nullable Object>();
         var matcher = matcher(pattern, text, env);
         int from = 0;
         while (matcher.find()) {
@@ -180,7 +182,7 @@ final class StringFunctions {
     }
 
     /** {@code string join(list, delimiter?)}: the strings of a list, its nulls left out, between delimiters. */
-    private static Object join(List<Object> arguments, Env env) {
+    private static @Nullable Object join(List<@Nullable Object> arguments, Env env) {
         var list = Arguments.list(arguments.getFirst(), "list");
         var delimiter = arguments.size() > 1 && arguments.get(1) != null ? string(arguments.get(1), DELIMITER) : "";
         Arguments.steps(env, list.size());
@@ -203,7 +205,7 @@ final class StringFunctions {
 
     // ---- regular expressions -----------------------------------------------------------------------
 
-    private static String flags(List<Object> arguments, int index) {
+    private static String flags(List<@Nullable Object> arguments, int index) {
         if (arguments.size() <= index || arguments.get(index) == null) {
             return "";
         }
@@ -358,7 +360,7 @@ final class StringFunctions {
     }
 
     /** The message of a pattern's syntax error, or of another exception. */
-    private static String description(RuntimeException e) {
+    private static @Nullable String description(RuntimeException e) {
         return e instanceof PatternSyntaxException syntax ? syntax.getDescription() : e.getMessage();
     }
 }

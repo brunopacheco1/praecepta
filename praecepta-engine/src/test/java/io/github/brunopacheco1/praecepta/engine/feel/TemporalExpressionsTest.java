@@ -70,6 +70,8 @@ class TemporalExpressionsTest {
             "elapsed / 0",
             "tenure / @\"P0M\"",
             "duration(\"P999999999Y\") * 1e10",
+            // a quotient beyond what a number holds: null, as a product beyond it is
+            "elapsed / 1e-6170",
     })
     void what_feel_does_not_define_for_these_values_is_null(String text) {
         Assertions.assertThat(parse(text).evaluate(inputs()::get)).isNull();

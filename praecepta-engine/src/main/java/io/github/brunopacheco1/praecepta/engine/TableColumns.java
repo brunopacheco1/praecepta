@@ -20,6 +20,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine.Builder;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
@@ -84,8 +86,9 @@ record TableColumns(Map<String, ColumnType> types, Set<String> lists, TableExpre
         var enumValues = enumValuesByColumn(builder.bindings);
         return evaluationOrder.stream()
                 .map(column -> {
-                    var type = types.get(column);
-                    var columnCells = new ColumnIndex.Cells(inBitOrder(cells.get(column), bitToRule), words, builder.maskForm);
+                    var type = Objects.requireNonNull(types.get(column), "each column has a type");
+                    var columnCells = new ColumnIndex.Cells(inBitOrder(Objects.requireNonNull(cells.get(column), "each column has cells"), bitToRule),
+                            words, builder.maskForm);
                     var allowed = parseAllowedValues(column, type, allowedValues.get(column));
                     return lists.contains(column)
                             ? ColumnIndex.ofLists(column, type, columnCells, allowed, zoning(builder, column))
@@ -205,7 +208,7 @@ record TableColumns(Map<String, ColumnType> types, Set<String> lists, TableExpre
      * Whether a cell matches any value. The column has no type to parse the cell with, and a cell that is
      * not even valid as text (a comparison, an interval) still tests the column, so it is no wildcard.
      */
-    private static boolean isWildcard(String cell) {
+    private static boolean isWildcard(@Nullable String cell) {
         try {
             return CellParser.parse(cell, ColumnType.STRING) instanceof UnaryTests.Any;
         } catch (CellSyntaxException e) {
@@ -270,7 +273,7 @@ record TableColumns(Map<String, ColumnType> types, Set<String> lists, TableExpre
     }
 
     /** A column's declared input values as unary tests of its type, or null if none are declared. */
-    private static UnaryTests parseAllowedValues(String column, ColumnType type, String declared) {
+    private static @Nullable UnaryTests parseAllowedValues(String column, ColumnType type, @Nullable String declared) {
         if (declared == null) {
             return null;
         }
@@ -296,7 +299,8 @@ record TableColumns(Map<String, ColumnType> types, Set<String> lists, TableExpre
     private static List<String> orderByWildcards(List<String> columns, Map<String, List<UnaryTests>> cells, Set<String> lists) {
         var wildcards = new LinkedHashMap<String, Long>();
         for (var column : columns) {
-            wildcards.put(column, cells.get(column).stream().filter(UnaryTests.Any.class::isInstance).count());
+            var columnCells = Objects.requireNonNull(cells.get(column), "each column has cells");
+            wildcards.put(column, columnCells.stream().filter(UnaryTests.Any.class::isInstance).count());
         }
         Comparator<Map.Entry<String, Long>> byWildcards = Map.Entry.comparingByValue();
         return wildcards.entrySet().stream()

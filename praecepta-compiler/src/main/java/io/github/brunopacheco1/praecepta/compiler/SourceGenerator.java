@@ -16,6 +16,8 @@ import java.util.StringJoiner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable.InputColumn;
@@ -93,7 +95,7 @@ final class SourceGenerator {
     /** Parses the output values of one column type in the output record. */
     private static final String OUTPUT_PARSER = """
 
-                private static ${Type} ${method}(String value) {
+                private static ${Type} ${method}(${N}String value) {
                     return value == null ? null : ${parser}(value);
                 }
             """;
@@ -257,6 +259,8 @@ final class SourceGenerator {
 
     /** Lines put first in every generated file as {@code //} comments, e.g. an SPDX header; empty for none. */
     private final List<String> fileHeader;
+    /** Whether the generated files carry JSpecify's nullness annotations ({@link CompilerOptions#nullMarked}). */
+    private final boolean nullMarked;
 
     /**
      * @param options the package, the tool named in the files, and the file header: text put first in every
@@ -265,6 +269,7 @@ final class SourceGenerator {
      */
     SourceGenerator(CompilerOptions options, String className, DecisionTable table, String sourceFile) {
         this.fileHeader = headerLines(options.fileHeader(), options.setting("fileHeader"));
+        this.nullMarked = options.nullMarked();
         this.packageName = options.packageName();
         this.generator = options.generator();
         this.className = className;
@@ -292,11 +297,11 @@ final class SourceGenerator {
 
     Map<String, String> generate() {
         var sources = new LinkedHashMap<String, String>();
-        sources.put(inputType, header() + inputRecord());
-        sources.put(outputType, header() + outputRecord());
-        sources.put(className, header() + decisionClass());
+        sources.put(inputType, header() + TypedSources.nullMarked(inputRecord(), nullMarked));
+        sources.put(outputType, header() + TypedSources.nullMarked(outputRecord(), nullMarked));
+        sources.put(className, header() + TypedSources.nullMarked(decisionClass(), nullMarked));
         var provider = className + TypedSources.PROVIDER_SUFFIX;
-        sources.put(provider, header() + TypedSources.provider(sourceFile, provider, List.of(className)));
+        sources.put(provider, header() + TypedSources.provider(sourceFile, provider, List.of(className), nullMarked));
         return sources;
     }
 
@@ -306,7 +311,8 @@ final class SourceGenerator {
         var components = new StringJoiner(", ");
         var enums = new StringBuilder();
         for (var input : inputs) {
-            components.add(input.javaType() + " " + input.member());
+            // any input may be missing
+            components.add(TypedSources.nullableType(input.javaType(), nullMarked) + " " + input.member());
             if (input.isEnum()) {
                 enums.append(valueEnum(input));
             }
@@ -323,7 +329,7 @@ final class SourceGenerator {
         }
         return fill(VALUE_ENUM, Map.of(
                 "column", javadoc(input.column().name()),
-                "Enum", input.enumName(),
+                "Enum", input.enumType(),
                 "constants", constants.toString()));
     }
 
@@ -335,9 +341,10 @@ final class SourceGenerator {
         for (int c = 0; c < table.outputs().size(); c++) {
             var column = table.outputs().get(c);
             var converter = outputConverter(column);
-            components.add(converter.javaType() + " " + outputMembers.get(c));
+            // an output is missing where a rule leaves it empty or it reads a missing input
+            components.add(TypedSources.nullableType(converter.javaType(), nullMarked) + " " + outputMembers.get(c));
             var value = "values.get(" + stringLiteral(column.name()) + ")";
-            arguments.add(converter.parser() == null ? value : converter.method() + "(" + value + ")");
+            arguments.add(converter.parser() == null ? value : converter.helper() + "(" + value + ")");
         }
         return fill(OUTPUT_RECORD, Map.of(
                 "components", components.toString(),
@@ -352,11 +359,11 @@ final class SourceGenerator {
                 .map(this::outputConverter)
                 .filter(converter -> converter.parser() != null)
                 .distinct()
-                .sorted(Comparator.comparing(Converter::method))
+                .sorted(Comparator.comparing(Converter::helper))
                 .forEach(converter -> parsers.append(fill(OUTPUT_PARSER, Map.of(
-                        "Type", converter.javaType(),
-                        "method", converter.method(),
-                        "parser", converter.parser()))));
+                        "Type", TypedSources.nullableType(converter.javaType(), nullMarked),
+                        "method", converter.helper(),
+                        "parser", Objects.requireNonNull(converter.parser(), "parser")))));
         return parsers.toString();
     }
 
@@ -437,7 +444,7 @@ final class SourceGenerator {
         if (!input.isEnum()) {
             return BINDING_LINE + ".%s(%s, %s)".formatted(input.converter().binding(), column, getter);
         }
-        var enumType = inputType + "." + input.enumName();
+        var enumType = inputType + "." + input.enumType();
         return BINDING_LINE + ".enumInput(%s, %s.class, %s::value, %s)".formatted(column, enumType, enumType, getter);
     }
 
@@ -450,7 +457,7 @@ final class SourceGenerator {
 
     // ---- helpers --------------------------------------------------------------------------------
 
-    static List<String> headerLines(String text, String setting) {
+    static List<String> headerLines(@Nullable String text, String setting) {
         if (text == null || text.isBlank()) {
             return List.of();
         }
@@ -485,6 +492,7 @@ final class SourceGenerator {
             case "Decision" -> className;
             case "Input" -> inputType;
             case "Output" -> outputType;
+            case "N" -> nullMarked ? TypedSources.NULLABLE : "";
             default -> Objects.requireNonNull(slots.get(slot.group(1)), slot.group());
         }));
     }
@@ -527,7 +535,7 @@ final class SourceGenerator {
      * @param zoned      for a time or date-time, whether its values (a list's elements) have a time zone
      * @param list       whether it holds lists, a {@code java.util.List} component (of strings, even with a value list)
      */
-    private record InputField(InputColumn column, String member, String enumName, List<String> enumValues, TimeZones.Kind zoned,
+    private record InputField(InputColumn column, String member, @Nullable String enumName, List<String> enumValues, TimeZones.Kind zoned,
             boolean list) {
 
         static InputField of(InputColumn column, String member, TimeZones.Kind zoned, boolean list) {
@@ -541,6 +549,11 @@ final class SourceGenerator {
 
         boolean isEnum() {
             return !enumValues.isEmpty();
+        }
+
+        /** The nested enum of a column that {@link #isEnum() is one}. */
+        String enumType() {
+            return Objects.requireNonNull(enumName, "enumName");
         }
 
         /**
@@ -563,7 +576,7 @@ final class SourceGenerator {
             if (list) {
                 return "java.util.List<" + converter().javaType() + ">";
             }
-            return isEnum() ? enumName : converter().javaType();
+            return enumName != null ? enumName : converter().javaType();
         }
     }
 
@@ -572,10 +585,15 @@ final class SourceGenerator {
      *
      * @param javaType the Java type of its record components
      * @param binding  the engine builder method that binds an input column of the type
-     * @param method   the name of the generated helper that parses an output value
+     * @param method   the name of the generated helper that parses an output value, or null for strings
      * @param parser   the expression that parses a non-null output value, or null for strings
      */
-    private record Converter(String javaType, String binding, String method, String parser) {
+    private record Converter(String javaType, String binding, @Nullable String method, @Nullable String parser) {
+
+        /** The name of the generated helper of a type whose outputs are parsed ({@link #parser} not null). */
+        String helper() {
+            return Objects.requireNonNull(method, "method");
+        }
 
         /** @param zoned for a time or date-time, whether its values have a time zone, or for a time a zone id */
         static Converter of(ColumnType type, TimeZones.Kind zoned) {

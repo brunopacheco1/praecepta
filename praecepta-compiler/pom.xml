@@ -28,6 +28,12 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
+            <!-- JSpecify's nullness annotations on the API (#104): optional, as in the engine -->
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
             <groupId>io.github.brunopacheco1</groupId>
             <artifactId>praecepta-loader</artifactId>
             <version>${project.version}</version>
@@ -47,6 +53,12 @@
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- compiles Kotlin code against the engine and the generated classes (KotlinNullnessTest, #104) -->
+            <groupId>org.jetbrains.kotlin</groupId>
+            <artifactId>kotlin-compiler-embeddable</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

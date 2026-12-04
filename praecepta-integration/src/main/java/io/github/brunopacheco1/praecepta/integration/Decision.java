@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.OutputStrategy;
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
@@ -64,8 +66,9 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals;
  * @param model    the decision requirements graph the decision belongs to, which {@link #evaluate} evaluates it
  *                 through; null for a decision table read alone
  */
-public record Decision(String name, String location, DecisionTable table, PraeceptaEngine<Map<String, String>, Map<String, String>> engine,
-        ValidationReport report, GraphModel model) {
+public record Decision(String name, String location, @Nullable DecisionTable table,
+        @Nullable PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engine, ValidationReport report,
+        @Nullable GraphModel model) {
 
     /**
      * A decision.
@@ -87,8 +90,8 @@ public record Decision(String name, String location, DecisionTable table, Praece
     }
 
     /** A decision table read alone: evaluated by its engine, from its columns. */
-    public Decision(String name, String location, DecisionTable table, PraeceptaEngine<Map<String, String>, Map<String, String>> engine,
-            ValidationReport report) {
+    public Decision(String name, String location, DecisionTable table,
+            PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engine, ValidationReport report) {
         this(name, location, Objects.requireNonNull(table, "table"), Objects.requireNonNull(engine, "engine"), report, null);
     }
 
@@ -115,15 +118,16 @@ public record Decision(String name, String location, DecisionTable table, Praece
      *                                  that DMN does not define for its outputs ({@link AggregationOperator#check})
      */
     public static Decision of(String location, DecisionTable table, boolean logReport) {
-        PraeceptaEngine<Map<String, String>, Map<String, String>> engine;
+        PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engine;
         try {
-            if (table.aggregation() != null) {
-                table.aggregation().check(table.outputs());
+            var aggregation = table.aggregation();
+            if (aggregation != null) {
+                aggregation.check(table.outputs());
             }
-            engine = PraeceptaEngine.<Map<String, String>, Map<String, String>>builder()
+            engine = PraeceptaEngine.<Map<String, @Nullable String>, Map<String, @Nullable String>>builder()
                     .table(table)
                     .inputs(PraeceptaInput::new)
-                    .output(new MapOutput(table.aggregation() == null ? null : table.outputs().getFirst()))
+                    .output(new MapOutput(aggregation == null ? null : table.outputs().getFirst()))
                     .logValidationReport(logReport)
                     .build();
         } catch (RuntimeException e) {
@@ -157,8 +161,9 @@ public record Decision(String name, String location, DecisionTable table, Praece
      * {@linkplain #model() model} from the model's input data by name, as text, through the decisions it requires
      * ({@link GraphModel#evaluate}).
      */
-    public List<Map<String, String>> evaluate(Map<String, String> input) {
-        return model == null ? engine.evaluate(input) : model.evaluate(name, input);
+    public List<Map<String, @Nullable String>> evaluate(Map<String, @Nullable String> input) {
+        // a decision of no model is a table read alone, which has its engine
+        return model == null ? Objects.requireNonNull(engine, "a table read alone has its engine").evaluate(input) : model.evaluate(name, input);
     }
 
     /**
@@ -170,12 +175,12 @@ public record Decision(String name, String location, DecisionTable table, Praece
      * adds {@code model}, {@code logic}, {@code expression} (for a literal expression), {@code type},
      * {@code requiredDecisions}, {@code inputData} and {@code canEvaluate} ({@link GraphModel}).
      */
-    public Map<String, Object> describe() {
-        var description = new LinkedHashMap<String, Object>();
+    public Map<String, @Nullable Object> describe() {
+        var description = new LinkedHashMap<String, @Nullable Object>();
         description.put("name", name);
         description.put("location", location);
         if (table != null) {
-            describeTable(description);
+            describeTable(table, description);
         }
         description.put("issues", report.issues().stream().map(Decision::describe).toList());
         if (model != null) {
@@ -184,7 +189,7 @@ public record Decision(String name, String location, DecisionTable table, Praece
         return Collections.unmodifiableMap(description);
     }
 
-    private void describeTable(Map<String, Object> description) {
+    private static void describeTable(DecisionTable table, Map<String, @Nullable Object> description) {
         description.put("hitPolicy", table.hitPolicy().name());
         description.put("aggregation", table.aggregation() == null ? null : table.aggregation().name());
         description.put("rules", table.rules().size());
@@ -231,25 +236,25 @@ public record Decision(String name, String location, DecisionTable table, Praece
      *
      * @param aggregated the output a COLLECT aggregation aggregates, or null for none
      */
-    private record MapOutput(OutputColumn aggregated) implements OutputStrategy<Map<String, String>> {
+    private record MapOutput(@Nullable OutputColumn aggregated) implements OutputStrategy<Map<String, @Nullable String>> {
 
         @Override
-        public Map<String, String> transform(PraeceptaOutput output) {
+        public Map<String, @Nullable String> transform(PraeceptaOutput output) {
             return Collections.unmodifiableMap(new LinkedHashMap<>(output.values()));
         }
 
         @Override
-        public Map<String, String> sum(Map<String, String> a, Map<String, String> b) {
+        public Map<String, @Nullable String> sum(Map<String, @Nullable String> a, Map<String, @Nullable String> b) {
             return single(((BigDecimal) value(a)).add((BigDecimal) value(b), MathContext.DECIMAL128).toPlainString());
         }
 
         @Override
-        public Map<String, String> min(Map<String, String> a, Map<String, String> b) {
+        public Map<String, @Nullable String> min(Map<String, @Nullable String> a, Map<String, @Nullable String> b) {
             return extreme(a, b, -1);
         }
 
         @Override
-        public Map<String, String> max(Map<String, String> a, Map<String, String> b) {
+        public Map<String, @Nullable String> max(Map<String, @Nullable String> a, Map<String, @Nullable String> b) {
             return extreme(a, b, 1);
         }
 
@@ -257,30 +262,35 @@ public record Decision(String name, String location, DecisionTable table, Praece
          * The smaller ({@code sign} -1) or the larger (1) of two outputs; the output mapped to null if they do not
          * compare, and then for every output after, as the result is null once two values are outside FEEL's order.
          */
-        private Map<String, String> extreme(Map<String, String> a, Map<String, String> b, int sign) {
-            if (a.get(aggregated.name()) == null) {
+        private Map<String, @Nullable String> extreme(Map<String, @Nullable String> a, Map<String, @Nullable String> b, int sign) {
+            if (a.get(column().name()) == null) {
                 return a; // two values before did not compare
             }
             var x = value(a);
             var y = value(b);
             if (!FeelTemporals.comparable(x, y)) {
-                return Collections.singletonMap(aggregated.name(), null);
+                return Collections.singletonMap(column().name(), null);
             }
             return Integer.signum(FeelTemporals.compare(x, y)) == -sign ? b : a;
         }
 
         @Override
-        public Map<String, String> count(int matches) {
+        public Map<String, @Nullable String> count(int matches) {
             return single(Integer.toString(matches));
         }
 
         /** The aggregated output's value, of the output's type; the engine never aggregates a missing one. */
-        private Object value(Map<String, String> output) {
-            return FeelLiterals.value(output.get(aggregated.name()), aggregated.type());
+        private Object value(Map<String, @Nullable String> output) {
+            return FeelLiterals.value(Objects.requireNonNull(output.get(column().name()), "an aggregated output is not missing"), column().type());
         }
 
-        private Map<String, String> single(String value) {
-            return Map.of(aggregated.name(), value);
+        /** The output aggregated: sum, min, max and count are called only under an aggregation, which has one. */
+        private OutputColumn column() {
+            return Objects.requireNonNull(aggregated, "aggregated");
+        }
+
+        private Map<String, @Nullable String> single(String value) {
+            return Map.of(column().name(), value);
         }
     }
 }

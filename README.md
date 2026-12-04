@@ -20,7 +20,7 @@ SPDX-License-Identifier: Apache-2.0
 
 Praecepta is a DMN 1.5 engine for Java. It evaluates decision tables in a fraction of a microsecond, and
 the decision requirement graphs around them. Write tables in a DMN modeller, Excel, CSV or code. Validate
-them when you build. Evaluate them with an engine that has no dependencies, on its own or as beans in
+them when you build. Evaluate them with an engine that has no runtime dependencies, on its own or as beans in
 Spring Boot, Quarkus or Micronaut.
 
 > **Status: 0.x.** The API may change between minor versions until 1.0. Praecepta passes 3,514 of the
@@ -41,6 +41,8 @@ Spring Boot, Quarkus or Micronaut.
 - **Typed columns**: strings, numbers, booleans, dates, times, date-times and durations, with or without
   a time zone, and list inputs.
 - **Immutable, thread-safe engines** with no runtime dependencies.
+- **Null-safe from Kotlin**: the API is annotated with [JSpecify](https://jspecify.dev), so Kotlin, NullAway and
+  IntelliJ see which values may be null.
 - **[Maven and Gradle plugins](docs/INTEGRATIONS.md#build-plugins)** that validate tables at build time
   and generate typed classes.
 - **[Spring Boot, Micronaut and Quarkus integrations](docs/INTEGRATIONS.md#frameworks)** that inject one
@@ -51,7 +53,7 @@ Spring Boot, Quarkus or Micronaut.
 Praecepta needs Java 21 or later. CI tests it on Java 21 and on Java 25, the latest long-term-support release.
 
 ```xml
-<!-- the engine: no dependencies, a JPMS module (io.github.brunopacheco1.praecepta.engine) -->
+<!-- the engine: no runtime dependencies, a JPMS module (io.github.brunopacheco1.praecepta.engine) -->
 <dependency>
   <groupId>io.github.brunopacheco1</groupId>
   <artifactId>praecepta-engine</artifactId>

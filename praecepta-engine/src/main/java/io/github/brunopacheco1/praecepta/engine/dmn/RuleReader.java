@@ -17,8 +17,10 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Element;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
@@ -104,7 +106,7 @@ final class RuleReader {
      * {@code names}. An entry beyond the simple unary tests the bitset index evaluates is checked to be FEEL unary tests.
      */
     private static PraeceptaInput inputEntries(List<Element> entries, String where, Columns columns, List<NamedInput> names) {
-        Map<String, String> cells = new HashMap<>();
+        Map<String, @Nullable String> cells = new HashMap<>();
         for (int c = 0; c < entries.size(); c++) {
             var column = columns.inputs().get(c);
             var text = textOf(entries.get(c)).strip();
@@ -128,7 +130,7 @@ final class RuleReader {
      * @throws UnsupportedFeatureException  if it defines an external function
      * @throws InvalidDecisionTableException if it is neither
      */
-    private static UnaryTests ruleCell(String text, ColumnType type, boolean list, TableScope scope, String where) {
+    private static @Nullable UnaryTests ruleCell(String text, ColumnType type, boolean list, TableScope scope, String where) {
         try {
             return list ? CellParser.parseFeelList(text, type) : CellParser.parseFeel(text, type);
         } catch (CellSyntaxException rejected) {
@@ -149,7 +151,7 @@ final class RuleReader {
      * type.
      */
     private static PraeceptaOutput outputEntries(List<Element> entries, String where, Columns columns) {
-        Map<String, String> values = new HashMap<>();
+        Map<String, @Nullable String> values = new HashMap<>();
         Map<String, String> references = new HashMap<>();
         Map<String, String> expressions = new HashMap<>();
         for (int c = 0; c < entries.size(); c++) {
@@ -244,7 +246,8 @@ final class RuleReader {
             output.expressions().forEach((column, text) -> {
                 var outputWhere = TableReader.outputWhere(where + ", rule " + rule.priority(), column);
                 var input = named.containsKey(text)
-                        ? namedInput(text, List.of(new InputColumn(text, named.get(text))), outputsByName.get(column), outputWhere)
+                        ? namedInput(text, List.of(new InputColumn(text, named.get(text))),
+                                Objects.requireNonNull(outputsByName.get(column), "an output entry is of one of the table's outputs"), outputWhere)
                         : null;
                 if (input != null) {
                     checkReference(input, lists, outputWhere);
@@ -278,7 +281,7 @@ final class RuleReader {
      * literal of another type (none for a string), the error FEEL reports for a literal that gives no value; null for an
      * entry that is no single literal, or is fine.
      */
-    private static String literalProblem(String text, ColumnType type, FeelExpression.Scope scope) {
+    private static @Nullable String literalProblem(String text, ColumnType type, FeelExpression.Scope scope) {
         FeelUnaryTests tests;
         try {
             tests = FeelUnaryTests.parse(text, scope);
@@ -318,7 +321,7 @@ final class RuleReader {
      * the entry names none. The input must be of the output's type, unless the output is a string,
      * which takes any value as its text (as it takes unquoted number or date literals).
      */
-    private static InputColumn namedInput(String text, List<InputColumn> inputs, OutputColumn output, String where) {
+    private static @Nullable InputColumn namedInput(String text, List<InputColumn> inputs, OutputColumn output, String where) {
         for (var input : inputs) {
             if (input.name().equals(text)) {
                 if (input.type() != output.type() && output.type() != ColumnType.STRING) {

@@ -14,6 +14,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
@@ -45,7 +47,7 @@ final class GraphCompiler {
      * @throws InvalidDecisionTableException if the model uses what Praecepta does not evaluate, or is not well formed,
      *                                       naming why, and its table cannot be read alone either
      */
-    static DecisionModel model(byte[] dmn, String decision, String source, CompilerOptions options) {
+    static @Nullable DecisionModel model(byte[] dmn, @Nullable String decision, String source, CompilerOptions options) {
         DecisionModel model;
         try {
             model = DmnReader.readModel(new ByteArrayInputStream(dmn), imports(Path.of(source).toAbsolutePath().getParent()));
@@ -72,7 +74,7 @@ final class GraphCompiler {
      * directory, else among that directory's DMN files by namespace. A location outside the directory is not followed,
      * so a model cannot have the build read files it was not given.
      */
-    private static DmnReader.ImportResolver imports(Path parent) {
+    private static DmnReader.ImportResolver imports(@Nullable Path parent) {
         var directory = parent == null ? null : parent.normalize();
         return (namespace, location) -> {
             if (directory == null) {
@@ -87,7 +89,7 @@ final class GraphCompiler {
     }
 
     /** The file an import's location names within the directory; null if it names none there, or a file outside it. */
-    private static Path byLocation(Path directory, String location) {
+    private static @Nullable Path byLocation(Path directory, String location) {
         if (location.isEmpty()) {
             return null;
         }
@@ -96,7 +98,7 @@ final class GraphCompiler {
     }
 
     /** The first DMN file of the directory, by name, whose model has the namespace; null if none has. */
-    private static Path byNamespace(Path directory, String namespace) throws IOException {
+    private static @Nullable Path byNamespace(Path directory, String namespace) throws IOException {
         try (var files = Files.list(directory)) {
             for (var file : files.filter(f -> f.toString().endsWith(".dmn")).sorted().toList()) {
                 if (hasNamespace(file, namespace)) {
@@ -127,7 +129,7 @@ final class GraphCompiler {
     }
 
     /** Whether the source has the decision table to compile, as {@code DmnReader.read} reads it alone. */
-    private static boolean readsAlone(byte[] dmn, String decision) {
+    private static boolean readsAlone(byte[] dmn, @Nullable String decision) {
         try {
             DmnReader.read(new ByteArrayInputStream(dmn), decision);
             return true;
@@ -143,12 +145,12 @@ final class GraphCompiler {
      * @throws IllegalArgumentException if the graph has validation issues at the options' {@code failOn} severity, a
      *                                  decision to compile cannot be evaluated, or two generated classes have one name
      */
-    static CompiledTable compile(TableDefinition definition, DecisionModel model, CompilerOptions options) {
+    static CompiledTable compile(TableDefinition definition, Path source, DecisionModel model, CompilerOptions options) {
         var graph = graph(model, options);
         var naming = naming(definition, model, graph);
         checkClassNames(model, naming.modelClass(), naming.decisionClasses());
         var imports = Imports.of(naming.modelClass(), model);
-        var sources = new GraphSourceGenerator(options, definition.source().getFileName().toString(), graph, naming.modelClass(),
+        var sources = new GraphSourceGenerator(options, source.getFileName().toString(), graph, naming.modelClass(),
                 naming.decisionClasses(), imports.resources()).generate();
         var reports = new LinkedHashMap<String, ValidationReport>();
         reports.put(naming.modelClass(), graph.validationReport());
@@ -160,8 +162,9 @@ final class GraphCompiler {
     /** The model's graph, failing at the options' severity; a model the graph rejects is a compile error. */
     private static DecisionGraph graph(DecisionModel model, CompilerOptions options) {
         var builder = DecisionGraph.builder().model(model).logValidationReport(false);
-        if (options.failOn() != null) {
-            builder.failOn(options.failOn());
+        var failOn = options.failOn();
+        if (failOn != null) {
+            builder.failOn(failOn);
         }
         try {
             return builder.build();
@@ -185,10 +188,11 @@ final class GraphCompiler {
      */
     private static Naming naming(TableDefinition definition, DecisionModel model, DecisionGraph graph) {
         var decisionClasses = new LinkedHashMap<String, String>();
-        if (definition.decision() != null) {
-            var decision = definition.decision();
+        var decision = definition.decision();
+        var name = definition.name();
+        if (decision != null) {
             requireEvaluable(graph, decision);
-            var className = JavaNames.type(definition.name() != null ? definition.name() : decision);
+            var className = JavaNames.type(name != null ? name : decision);
             decisionClasses.put(decision, className);
             return new Naming(className + "Model", decisionClasses);
         }
@@ -201,7 +205,7 @@ final class GraphCompiler {
         for (int i = 0; i < evaluable.size(); i++) {
             decisionClasses.put(evaluable.get(i), names.get(i));
         }
-        return new Naming(JavaNames.type(definition.name() != null ? definition.name() : model.name()) + "Model", decisionClasses);
+        return new Naming(JavaNames.type(name != null ? name : model.name()) + "Model", decisionClasses);
     }
 
     /**

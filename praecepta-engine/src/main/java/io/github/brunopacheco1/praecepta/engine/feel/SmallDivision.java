@@ -8,6 +8,8 @@ package io.github.brunopacheco1.praecepta.engine.feel;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * FEEL's division of a number of up to 18 digits by one of up to 9, as business rules divide by 12, 100 or 365,
  * worked out with longs: the JDK divides to 34 digits through {@code BigInteger}s, which is most of what such a
@@ -43,7 +45,7 @@ final class SmallDivision {
      * divide here: {@code a} of more than 18 digits, {@code b} of more than 9, or a scale far out of FEEL's range.
      * {@code b} is not zero.
      */
-    static BigDecimal divide(BigDecimal a, BigDecimal b) {
+    static @Nullable BigDecimal divide(BigDecimal a, BigDecimal b) {
         long preferredScale = (long) a.scale() - b.scale();
         if (a.precision() > 18 || b.precision() > 9 || Math.abs(preferredScale) > MAX_SCALE) {
             return null;

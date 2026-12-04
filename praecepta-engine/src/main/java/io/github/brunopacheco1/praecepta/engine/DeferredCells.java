@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
@@ -85,7 +86,7 @@ final class DeferredCells {
      */
     private static void nameInputs(Praeceptum rule, String column, UnaryTests cell, Map<String, ColumnType> types,
             Map<String, ColumnType> named, boolean mapInputs) {
-        var type = types.get(column);
+        var type = Objects.requireNonNull(types.get(column), "a column has a type");
         for (var name : UnaryTests.names(cell)) {
             var known = types.containsKey(name) ? types.get(name) : named.get(name);
             if (known == null && !mapInputs) {
@@ -184,7 +185,8 @@ final class DeferredCells {
         var mask = variableRules.clone();
         for (int bit = 0; bit < bitToRule.length; bit++) {
             int rule = bitToRule[bit];
-            if (computed.stream().anyMatch(column -> !(cells.get(column).get(rule) instanceof UnaryTests.Any))) {
+            if (computed.stream().anyMatch(column -> !(Objects.requireNonNull(cells.get(column), "a column has cells").get(rule)
+                    instanceof UnaryTests.Any))) {
                 BitsetIndex.set(mask, bit);
             }
         }

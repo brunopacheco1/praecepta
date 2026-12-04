@@ -18,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * FEEL's context functions (DMN 1.5, 10.3.4.10): an entry's value, a context's entries as a list of
  * {@code {key, value}} contexts and back, and contexts with an entry put or merged in. A context keeps its entries in
@@ -43,7 +45,7 @@ final class ContextFunctions {
         add.accept(BuiltInFunction.of("get entries", new FeelType.ListOf(FeelType.ANY), fixed(1), (arguments, env) -> {
             var context = context(arguments.getFirst(), "m");
             steps(env, context.size());
-            var entries = new ArrayList<Object>(context.size());
+            var entries = new ArrayList<@Nullable Object>(context.size());
             context.forEach((key, value) -> {
                 var entry = new LinkedHashMap<String, Object>();
                 entry.put(KEY, key);
@@ -69,7 +71,7 @@ final class ContextFunctions {
     }
 
     /** {@code context(entries)}: the context of a list of {@code {key, value}} contexts, of different keys. */
-    private static Object fromEntries(List<Object> arguments, Env env) {
+    private static @Nullable Object fromEntries(List<@Nullable Object> arguments, Env env) {
         var entries = list(arguments.getFirst(), "entries");
         steps(env, entries.size());
         var context = new LinkedHashMap<String, Object>();
@@ -86,7 +88,7 @@ final class ContextFunctions {
     }
 
     /** {@code context put(context, key, value)} or {@code context put(context, keys, value)}. */
-    private static Object contextPut(List<Object> arguments, int signature, Env env) {
+    private static @Nullable Object contextPut(List<@Nullable Object> arguments, int signature, Env env) {
         var context = context(arguments.get(0), CONTEXT);
         List<?> keys;
         if (signature == KEY_SIGNATURE || signature == BuiltInFunction.POSITIONAL && !(arguments.get(1) instanceof List<?>)) {
@@ -101,7 +103,7 @@ final class ContextFunctions {
     }
 
     /** A context with a value put at a path of keys: each key but the last names a context, or none, in the one before. */
-    private static Map<String, Object> put(Map<?, ?> context, List<?> keys, Object value, Env env) {
+    private static Map<String, Object> put(Map<?, ?> context, List<?> keys, @Nullable Object value, Env env) {
         steps(env, context.size());
         var copy = new LinkedHashMap<String, Object>();
         context.forEach((key, entry) -> copy.put(String.valueOf(key), entry));

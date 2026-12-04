@@ -14,6 +14,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The static analysis of a column that holds lists ({@link ListColumn}), for {@link TableAnalysis}.
  *
@@ -172,7 +174,7 @@ final class ListAnalysis {
      * negative) does; null if there is none. With {@code withMissing}, the region may be the missing list, and
      * lists may hold missing elements. Lists that are there are preferred to the missing one.
      */
-    Region escape(long[] rules, int required, boolean withMissing) {
+    @Nullable Region escape(long[] rules, int required, boolean withMissing) {
         var region = escapeWithElements(rules, required, withMissing);
         if (region != null || !withMissing) {
             return region;
@@ -218,7 +220,7 @@ final class ListAnalysis {
         return covering;
     }
 
-    private Region escapeWithElements(long[] rules, int required, boolean withMissing) {
+    private @Nullable Region escapeWithElements(long[] rules, int required, boolean withMissing) {
         if (BitsetIndex.intersects(anyRules, rules)) {
             return null;
         }
@@ -412,7 +414,7 @@ final class ListAnalysis {
      * {@code nationalities has no element in {"PT", "ES"}} and {@code nationalities has an element in {"FR", "DE"}}
      * (one part per group), joined with commas; null if every list is in it.
      */
-    String describe(Region region) {
+    @Nullable String describe(Region region) {
         if (region.missing()) {
             return column.name + " = null";
         }

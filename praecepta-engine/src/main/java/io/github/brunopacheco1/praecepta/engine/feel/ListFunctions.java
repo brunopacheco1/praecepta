@@ -19,7 +19,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 
@@ -59,39 +62,39 @@ final class ListFunctions {
         add.accept(BuiltInFunction.of("any", BOOLEAN, variadic(1), (arguments, env) -> logic(arguments, env, true), LIST_PARAMETER));
         add.accept(BuiltInFunction.of("sublist", LIST, optional(2, 1), ListFunctions::sublist, LIST_PARAMETER, "start position", "length"));
         add.accept(BuiltInFunction.of("append", LIST, variadic(1), (arguments, env) -> {
-            var list = new ArrayList<Object>(list(arguments.getFirst(), LIST_PARAMETER));
+            var list = new ArrayList<@Nullable Object>(list(arguments.getFirst(), LIST_PARAMETER));
             list.addAll(arguments.subList(1, arguments.size()));
             steps(env, list.size());
             return result(list);
         }, LIST_PARAMETER, "item"));
         add.accept(BuiltInFunction.of("concatenate", LIST, variadic(0), ListFunctions::concatenate, LIST_PARAMETER));
         add.accept(BuiltInFunction.of("insert before", LIST, fixed(3), (arguments, env) -> {
-            var list = new ArrayList<Object>(list(arguments.get(0), LIST_PARAMETER));
+            var list = new ArrayList<@Nullable Object>(list(arguments.get(0), LIST_PARAMETER));
             steps(env, list.size());
             list.add(position(arguments.get(1), list.size(), POSITION), arguments.get(2));
             return result(list);
         }, LIST_PARAMETER, POSITION, NEW_ITEM));
         add.accept(BuiltInFunction.of("remove", LIST, fixed(2), (arguments, env) -> {
-            var list = new ArrayList<Object>(list(arguments.get(0), LIST_PARAMETER));
+            var list = new ArrayList<@Nullable Object>(list(arguments.get(0), LIST_PARAMETER));
             steps(env, list.size());
             list.remove(position(arguments.get(1), list.size(), POSITION));
             return result(list);
         }, LIST_PARAMETER, POSITION));
         add.accept(BuiltInFunction.of("reverse", LIST, fixed(1), (arguments, env) -> {
-            var list = new ArrayList<Object>(list(arguments.getFirst(), LIST_PARAMETER));
+            var list = new ArrayList<@Nullable Object>(list(arguments.getFirst(), LIST_PARAMETER));
             steps(env, list.size());
             Collections.reverse(list);
             return result(list);
         }, LIST_PARAMETER));
         add.accept(BuiltInFunction.of("index of", FeelType.listOf(ColumnType.NUMBER), fixed(2), (arguments, env) -> {
-            var positions = new ArrayList<Object>();
+            var positions = new ArrayList<@Nullable Object>();
             for (int index : indexes(list(arguments.get(0), LIST_PARAMETER), arguments.get(1), env, false)) {
                 positions.add(BigDecimal.valueOf(index + 1L));
             }
             return result(positions);
         }, LIST_PARAMETER, "match"));
         add.accept(BuiltInFunction.of("union", LIST, variadic(0), (arguments, env) -> {
-            var all = new ArrayList<Object>();
+            var all = new ArrayList<@Nullable Object>();
             for (var argument : arguments) {
                 all.addAll(list(argument, LIST_PARAMETER));
             }
@@ -100,7 +103,7 @@ final class ListFunctions {
         add.accept(BuiltInFunction.of("distinct values", LIST, fixed(1),
                 (arguments, env) -> distinct(list(arguments.getFirst(), LIST_PARAMETER), env), LIST_PARAMETER));
         add.accept(BuiltInFunction.of("flatten", LIST, fixed(1), (arguments, env) -> {
-            var flat = new ArrayList<Object>();
+            var flat = new ArrayList<@Nullable Object>();
             flatten(list(arguments.getFirst(), LIST_PARAMETER), flat, env, 0);
             return result(flat);
         }, LIST_PARAMETER));
@@ -113,7 +116,7 @@ final class ListFunctions {
         add.accept(BuiltInFunction.of("sort", LIST, optional(1, 1), ListFunctions::sort, LIST_PARAMETER, "precedes"));
     }
 
-    private static Object mean(List<Object> arguments, Env env) {
+    private static @Nullable Object mean(List<@Nullable Object> arguments, Env env) {
         var numbers = numbers(arguments, env);
         if (numbers.isEmpty()) {
             throw invalid("takes a list of one number or more, not an empty one");
@@ -121,8 +124,8 @@ final class ListFunctions {
         return defined(FeelNumbers.divide(sum(numbers), BigDecimal.valueOf(numbers.size())));
     }
 
-    private static Object concatenate(List<Object> arguments, Env env) {
-        var all = new ArrayList<Object>();
+    private static @Nullable Object concatenate(List<@Nullable Object> arguments, Env env) {
+        var all = new ArrayList<@Nullable Object>();
         for (var argument : arguments) {
             var list = list(argument, LIST_PARAMETER);
             steps(env, list.size());
@@ -131,7 +134,7 @@ final class ListFunctions {
         return result(all);
     }
 
-    private static Object product(List<Object> arguments, Env env) {
+    private static @Nullable Object product(List<@Nullable Object> arguments, Env env) {
         var numbers = numbers(arguments, env);
         if (numbers.isEmpty()) {
             throw invalid("takes a list of one number or more, not an empty one");
@@ -144,7 +147,7 @@ final class ListFunctions {
     }
 
     /** The middle value, or the mean of the two in the middle; null for no values. */
-    private static Object median(List<Object> arguments, Env env) {
+    private static @Nullable Object median(List<@Nullable Object> arguments, Env env) {
         var numbers = sorted(numbers(arguments, env), env);
         if (numbers.isEmpty()) {
             return null;
@@ -153,12 +156,14 @@ final class ListFunctions {
         if (numbers.size() % 2 == 1) {
             return numbers.get(middle);
         }
-        return defined(FeelNumbers.divide(FeelNumbers.add((BigDecimal) numbers.get(middle - 1), (BigDecimal) numbers.get(middle)),
+        var lower = (BigDecimal) Objects.requireNonNull(numbers.get(middle - 1), "numbers() holds numbers only");
+        var upper = (BigDecimal) Objects.requireNonNull(numbers.get(middle), "numbers() holds numbers only");
+        return defined(FeelNumbers.divide(defined(FeelNumbers.add(lower, upper)),
                 BigDecimal.valueOf(2)));
     }
 
     /** The positions, from 0, of the items of a list equal to a value; only the first, if {@code first}. */
-    private static List<Integer> indexes(List<?> list, Object value, Env env, boolean first) {
+    private static List<Integer> indexes(List<?> list, @Nullable Object value, Env env, boolean first) {
         var indexes = new ArrayList<Integer>();
         for (int i = 0; i < list.size(); i++) {
             steps(env, 1);
@@ -173,7 +178,7 @@ final class ListFunctions {
     }
 
     /** The least ({@code sign} -1) or greatest (1) of the values; null if there are none. */
-    private static Object extreme(List<Object> arguments, Env env, int sign) {
+    private static @Nullable Object extreme(List<@Nullable Object> arguments, Env env, int sign) {
         var values = items(arguments, LIST_PARAMETER);
         steps(env, values.size());
         Object best = null;
@@ -194,15 +199,15 @@ final class ListFunctions {
         return best;
     }
 
-    private static Object comparable(Object value) {
-        if (FeelValues.compare(value, value) == null) {
+    private static Object comparable(@Nullable Object value) {
+        if (value == null || FeelValues.compare(value, value) == null) {
             throw invalid("takes values that compare with each other, not " + FeelValues.text(value));
         }
         return value;
     }
 
     /** The numbers of a list, or of the arguments. */
-    private static List<BigDecimal> numbers(List<Object> arguments, Env env) {
+    private static List<BigDecimal> numbers(List<@Nullable Object> arguments, Env env) {
         var values = items(arguments, LIST_PARAMETER);
         steps(env, values.size());
         var numbers = new ArrayList<BigDecimal>(values.size());
@@ -223,7 +228,7 @@ final class ListFunctions {
         return sum;
     }
 
-    private static BigDecimal defined(BigDecimal number) {
+    private static BigDecimal defined(@Nullable BigDecimal number) {
         if (number == null) {
             throw invalid("gives a number beyond those FEEL holds");
         }
@@ -234,7 +239,7 @@ final class ListFunctions {
      * {@code all} ({@code any} false) or {@code any} (true): {@code any} true if an item is true, false if all are
      * false, or there are none; {@code all} the other way round; else null, with an error, an item being neither.
      */
-    private static Object logic(List<Object> arguments, Env env, boolean any) {
+    private static @Nullable Object logic(List<@Nullable Object> arguments, Env env, boolean any) {
         var values = items(arguments, LIST_PARAMETER);
         steps(env, values.size());
         boolean unknown = false;
@@ -252,7 +257,7 @@ final class ListFunctions {
         return !any;
     }
 
-    private static Object sublist(List<Object> arguments, Env env) {
+    private static @Nullable Object sublist(List<@Nullable Object> arguments, Env env) {
         var list = list(arguments.get(0), LIST_PARAMETER);
         int start = Arguments.whole(arguments.get(1), "start position");
         if (list.isEmpty()) {
@@ -275,7 +280,7 @@ final class ListFunctions {
     }
 
     /** A position in a list of {@code size} items, 1 to size or -1 to -size, as an index from 0. */
-    private static int position(Object value, int size, String parameter) {
+    private static int position(@Nullable Object value, int size, String parameter) {
         int position = Arguments.whole(value, parameter);
         if (size == 0) {
             throw invalid("takes no %s in the empty list, not %d".formatted(parameter, position));
@@ -288,8 +293,8 @@ final class ListFunctions {
     }
 
     /** The items of a list without those equal to one before them. */
-    private static List<Object> distinct(List<?> list, Env env) {
-        var distinct = new ArrayList<Object>();
+    private static List<@Nullable Object> distinct(List<?> list, Env env) {
+        var distinct = new ArrayList<@Nullable Object>();
         for (var item : list) {
             if (indexes(distinct, item, env, true).isEmpty()) {
                 distinct.add(item);
@@ -298,7 +303,7 @@ final class ListFunctions {
         return result(distinct);
     }
 
-    private static void flatten(List<?> list, List<Object> flat, Env env, int depth) {
+    private static void flatten(List<?> list, List<@Nullable Object> flat, Env env, int depth) {
         if (depth > Env.MAX_NESTING) {
             throw invalid("takes lists nested at most %d deep".formatted(Env.MAX_NESTING));
         }
@@ -313,7 +318,7 @@ final class ListFunctions {
     }
 
     /** The sample standard deviation of the values; null for fewer than two. */
-    private static Object stddev(List<Object> arguments, Env env) {
+    private static @Nullable Object stddev(List<@Nullable Object> arguments, Env env) {
         var numbers = numbers(arguments, env);
         if (numbers.size() < 2) {
             throw invalid("takes a list of two numbers or more, not one of " + numbers.size());
@@ -329,9 +334,9 @@ final class ListFunctions {
     }
 
     /** The values that occur most often, in ascending order; none for no values. */
-    private static Object mode(List<Object> arguments, Env env) {
+    private static @Nullable Object mode(List<@Nullable Object> arguments, Env env) {
         var values = sorted(items(arguments, LIST_PARAMETER), env);
-        var modes = new ArrayList<Object>();
+        var modes = new ArrayList<@Nullable Object>();
         int most = 0;
         int start = 0;
         while (start < values.size()) {
@@ -355,8 +360,8 @@ final class ListFunctions {
      * {@code list replace(list, position, newItem)}, the item at a position replaced, or
      * {@code list replace(list, match, newItem)}, each item for which {@code match(item, newItem)} is true replaced.
      */
-    private static Object listReplace(List<Object> arguments, Env env) {
-        var list = new ArrayList<Object>(list(arguments.get(0), LIST_PARAMETER));
+    private static @Nullable Object listReplace(List<@Nullable Object> arguments, Env env) {
+        var list = new ArrayList<@Nullable Object>(list(arguments.get(0), LIST_PARAMETER));
         steps(env, list.size());
         var newItem = arguments.get(2);
         if (Arguments.single(arguments.get(1)) instanceof FeelFunction match) {
@@ -380,7 +385,7 @@ final class ListFunctions {
      * {@code x} comes before {@code y}, puts them, items it puts in no order keeping theirs; without it, in ascending
      * order.
      */
-    private static Object sort(List<Object> arguments, Env env) {
+    private static @Nullable Object sort(List<@Nullable Object> arguments, Env env) {
         var list = list(arguments.get(0), LIST_PARAMETER);
         if (arguments.size() < 2 || arguments.get(1) == null) {
             return result(sorted(list, env));
@@ -397,7 +402,7 @@ final class ListFunctions {
     }
 
     /** The values in ascending order, as FEEL orders them. */
-    private static List<Object> sorted(List<?> values, Env env) {
+    private static List<@Nullable Object> sorted(List<?> values, Env env) {
         for (var value : values) {
             comparable(value);
         }
@@ -413,21 +418,21 @@ final class ListFunctions {
     /** Whether one value comes before another. */
     @FunctionalInterface
     private interface Precedes {
-        boolean test(Object x, Object y);
+        boolean test(@Nullable Object x, @Nullable Object y);
     }
 
     /**
      * A stable merge sort, by a test that need not be a total order: an item goes before one on its left only when the
      * test puts it before it. Each comparison is a step of the evaluation.
      */
-    private static List<Object> mergeSort(List<Object> items, Precedes precedes, Env env) {
+    private static List<@Nullable Object> mergeSort(List<@Nullable Object> items, Precedes precedes, Env env) {
         if (items.size() < 2) {
             return items;
         }
         int middle = items.size() / 2;
         var left = mergeSort(new ArrayList<>(items.subList(0, middle)), precedes, env);
         var right = mergeSort(new ArrayList<>(items.subList(middle, items.size())), precedes, env);
-        var merged = new ArrayList<Object>(items.size());
+        var merged = new ArrayList<@Nullable Object>(items.size());
         int i = 0;
         int j = 0;
         while (i < left.size() && j < right.size()) {

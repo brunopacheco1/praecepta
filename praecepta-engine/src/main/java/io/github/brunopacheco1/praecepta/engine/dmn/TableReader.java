@@ -34,9 +34,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Element;
 
 import io.github.brunopacheco1.praecepta.engine.beans.AggregationOperator;
@@ -74,7 +76,7 @@ final class TableReader {
     }
 
     /** The named decision, or the model's only decision with a table if no name is given. */
-    static Element decisionToRead(Element root, String decisionName) {
+    static Element decisionToRead(Element root, @Nullable String decisionName) {
         var decisions = decisionsWithTables(root);
         var names = decisions.stream().map(decision -> decision.getAttribute("name")).toList();
         if (decisionName != null) {
@@ -98,9 +100,10 @@ final class TableReader {
      * @param model the types of the model's input data and decisions, which type the columns and outputs that declare
      *              none, when the table is read as part of a model; null when it is read alone
      */
-    static DecisionTable decisionTable(Element decision, ItemDefinitions types, ModelTypes model) {
+    static DecisionTable decisionTable(Element decision, ItemDefinitions types, @Nullable ModelTypes model) {
         var name = nameOr(decision, "id");
-        return decisionTable(decision, child(decision, DECISION_TABLE), name, decisionWhere(name), types, model, Set.of());
+        var table = Objects.requireNonNull(child(decision, DECISION_TABLE), "a decision read as a table has one");
+        return decisionTable(decision, table, name, decisionWhere(name), types, model, Set.of());
     }
 
     /**
@@ -114,7 +117,7 @@ final class TableReader {
      *               model's input data and decisions
      */
     static DecisionTable decisionTable(Element decision, Element table, String name, String where, ItemDefinitions types,
-            ModelTypes model, Set<String> locals) {
+            @Nullable ModelTypes model, Set<String> locals) {
         var hitPolicy = hitPolicy(table.getAttribute("hitPolicy"), where);
         var aggregation = aggregation(table.getAttribute(AGGREGATION), where);
 
@@ -156,7 +159,7 @@ final class TableReader {
         private final boolean model;
         /** The names a boxed expression around the table binds. */
         private final Set<String> locals;
-        private FeelExpression.Scope scope;
+        private FeelExpression.@Nullable Scope scope;
 
         TableScope(ItemDefinitions types, List<InputColumn> inputs, boolean model, Set<String> locals) {
             this.types = types;
@@ -188,7 +191,7 @@ final class TableReader {
         }
     }
 
-    private static AggregationOperator aggregation(String value, String where) {
+    private static @Nullable AggregationOperator aggregation(String value, String where) {
         if (value.isBlank()) {
             return null;
         }
@@ -209,7 +212,7 @@ final class TableReader {
      * declares no type, as FEEL types it in a model; the names of the model's input data and decisions are in scope for
      * it.
      */
-    private static InputColumn inputColumn(Element input, ItemDefinitions types, ModelTypes model, Set<String> lists,
+    private static InputColumn inputColumn(Element input, ItemDefinitions types, @Nullable ModelTypes model, Set<String> lists,
             String where) {
         var expression = child(input, "inputExpression");
         var column = expression == null ? "" : textOf(expression).strip();
@@ -245,7 +248,7 @@ final class TableReader {
      *
      * @param computed its input expression, if it is an expression rather than a name; else null
      */
-    private static Optional<Type> untypedColumnType(String column, FeelExpression computed, ModelTypes model,
+    private static Optional<Type> untypedColumnType(String column, @Nullable FeelExpression computed, @Nullable ModelTypes model,
             ItemDefinitions types) {
         if (model != null) {
             return computed == null ? model.columnType(column) : model.expressionType(computed);
@@ -324,7 +327,7 @@ final class TableReader {
      * them. Where nothing names a type the output can take (none is given, it is not one Praecepta can hold, or it
      * is a list for a single result or not a list for a list of results), the output is untyped: a string.
      */
-    private static ColumnType resultType(Element decision, Element table, HitPolicy hitPolicy, AggregationOperator aggregation,
+    private static ColumnType resultType(Element decision, Element table, HitPolicy hitPolicy, @Nullable AggregationOperator aggregation,
             ItemDefinitions types, String where) {
         if (aggregation == AggregationOperator.COUNT) {
             return ColumnType.STRING;
@@ -357,7 +360,7 @@ final class TableReader {
      *
      * @param values the output's value list, as plain text; empty if it has none
      */
-    private static LiteralOutput defaultValue(Element output, ColumnType type, List<String> values, TableScope scope,
+    private static @Nullable LiteralOutput defaultValue(Element output, ColumnType type, List<String> values, TableScope scope,
             String where) {
         var text = nonBlankText(output, DEFAULT_OUTPUT_ENTRY);
         if (text == null) {
@@ -424,7 +427,7 @@ final class TableReader {
      * A value bound to a simple type (DMN 1.5, 10.3.2.9.4): a list of one as its element, a date as a date and time at UTC
      * midnight for a date and time, a value of the type as it is, and null for any other.
      */
-    private static Object bound(Object value, ColumnType type) {
+    private static @Nullable Object bound(@Nullable Object value, ColumnType type) {
         var single = value instanceof List<?> list && list.size() == 1 ? list.getFirst() : value;
         if (single instanceof LocalDate date && type == ColumnType.DATE_TIME) {
             return date.atStartOfDay(ZoneOffset.UTC);

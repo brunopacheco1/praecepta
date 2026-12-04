@@ -11,6 +11,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
@@ -41,8 +42,8 @@ final class ImportedModels {
     /** Each model's prefix: what precedes its elements' names in the graph; empty for the root model. */
     private final Map<DecisionModel, String> prefixes = new IdentityHashMap<>();
     /** The root model, and the one instance of each model it imports, by namespace: the model read, not a placeholder. */
-    private DecisionModel root;
-    private Map<String, DecisionModel> byNamespace = Map.of();
+    private final DecisionModel root;
+    private final Map<String, DecisionModel> byNamespace;
     /** The models, the root first, then the others as the imports first reach them, breadth first. */
     private final List<DecisionModel> order = new ArrayList<>();
 
@@ -55,7 +56,9 @@ final class ImportedModels {
     private final Map<String, Map<String, String>> aliases = new LinkedHashMap<>();
     private final Map<String, String> byModel = new LinkedHashMap<>();
 
-    private ImportedModels() {
+    private ImportedModels(DecisionModel root) {
+        this.root = root;
+        this.byNamespace = root.importedModels();
     }
 
     /** The model and those it imports, as one; the model itself where it imports none. */
@@ -63,8 +66,8 @@ final class ImportedModels {
         if (root.imports().isEmpty()) {
             return new Flat(root, Map.of(), Map.of());
         }
-        var models = new ImportedModels();
-        models.reach(root);
+        var models = new ImportedModels(root);
+        models.reach();
         models.order.forEach(models::add);
         var flat = new DecisionModel(root.name(), models.inputData, models.decisions, models.knowledgeModels, models.services, models.types,
                 root.namespace(), List.of());
@@ -72,10 +75,8 @@ final class ImportedModels {
     }
 
     /** Finds every model the root imports, directly or not, each once, and gives each its prefix; with a queue of its own. */
-    private void reach(DecisionModel root) {
+    private void reach() {
         var pending = new ArrayDeque<DecisionModel>();
-        this.root = root;
-        byNamespace = root.importedModels();
         prefixes.put(root, "");
         order.add(root);
         pending.add(root);
@@ -94,7 +95,7 @@ final class ImportedModels {
 
     /** Adds a model's elements under their names in the graph, each requiring its requirements by their names in the graph. */
     private void add(DecisionModel model) {
-        var prefix = prefixes.get(model);
+        var prefix = Objects.requireNonNull(prefixes.get(model), "every model reached has a prefix");
         byModel.putIfAbsent(model.namespace(), prefix);
         var local = names(model);
         model.types().forEach(types::putIfAbsent);

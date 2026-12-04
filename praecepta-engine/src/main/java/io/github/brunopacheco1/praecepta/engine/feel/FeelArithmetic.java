@@ -16,6 +16,8 @@ import java.time.OffsetTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 
 /**
@@ -66,7 +68,7 @@ final class FeelArithmetic {
     /**
      * The type {@code left operator right} gives, or null if FEEL does not define it (Tables 57, 59 and 60).
      */
-    static ColumnType type(Operator operator, ColumnType left, ColumnType right) {
+    static @Nullable ColumnType type(Operator operator, ColumnType left, ColumnType right) {
         return switch (operator) {
             case ADD -> sumType(left, right) != null ? sumType(left, right) : sumType(right, left);
             case SUBTRACT -> differenceType(left, right);
@@ -77,7 +79,7 @@ final class FeelArithmetic {
     }
 
     /** {@code -operand}'s type: a number or a duration (Table 62: -e is e * -1); else null. */
-    static ColumnType negationType(ColumnType operand) {
+    static @Nullable ColumnType negationType(ColumnType operand) {
         return productType(operand, ColumnType.NUMBER);
     }
 
@@ -85,7 +87,7 @@ final class FeelArithmetic {
      * The type of a sum of {@code kept} and {@code added}, either way round, with {@code kept} the operand whose type
      * the sum keeps; null if none.
      */
-    private static ColumnType sumType(ColumnType kept, ColumnType added) {
+    private static @Nullable ColumnType sumType(ColumnType kept, ColumnType added) {
         if (kept == added && (kept == ColumnType.NUMBER || kept == ColumnType.STRING || isDuration(kept))) {
             return kept;
         }
@@ -96,7 +98,7 @@ final class FeelArithmetic {
         };
     }
 
-    private static ColumnType differenceType(ColumnType left, ColumnType right) {
+    private static @Nullable ColumnType differenceType(ColumnType left, ColumnType right) {
         if (left != ColumnType.STRING && left != ColumnType.TIME && sumType(left, right) != null) {
             return left;
         }
@@ -111,14 +113,14 @@ final class FeelArithmetic {
      * The type of a product of {@code kept} and {@code factor}, either way round, with {@code kept} the operand whose
      * type the product keeps; null if none.
      */
-    private static ColumnType productType(ColumnType kept, ColumnType factor) {
+    private static @Nullable ColumnType productType(ColumnType kept, ColumnType factor) {
         if (factor != ColumnType.NUMBER) {
             return null;
         }
         return kept == ColumnType.NUMBER || isDuration(kept) ? kept : null;
     }
 
-    private static ColumnType quotientType(ColumnType left, ColumnType right) {
+    private static @Nullable ColumnType quotientType(ColumnType left, ColumnType right) {
         if (isDuration(left) && left == right) {
             return ColumnType.NUMBER;
         }
@@ -132,7 +134,7 @@ final class FeelArithmetic {
     // ---- values ------------------------------------------------------------------------------------
 
     /** {@code a operator b} on values of types {@link #type} accepts, or null where FEEL defines none. */
-    static Object apply(Operator operator, Object a, Object b) {
+    static @Nullable Object apply(Operator operator, Object a, Object b) {
         try {
             return switch (operator) {
                 case ADD -> add(a, b);
@@ -147,7 +149,7 @@ final class FeelArithmetic {
     }
 
     /** {@code -a}: a number or a duration times -1 (Table 62). */
-    static Object negate(Object a) {
+    static @Nullable Object negate(Object a) {
         return switch (a) {
             case BigDecimal number -> FeelNumbers.negate(number);
             case Duration duration -> duration.negated();
@@ -156,7 +158,7 @@ final class FeelArithmetic {
         };
     }
 
-    private static Object add(Object a, Object b) {
+    private static @Nullable Object add(Object a, Object b) {
         return switch (a) {
             case String text -> text + b;
             case BigDecimal x -> FeelNumbers.add(x, (BigDecimal) b);
@@ -168,7 +170,7 @@ final class FeelArithmetic {
         };
     }
 
-    private static Object subtract(Object a, Object b) {
+    private static @Nullable Object subtract(Object a, Object b) {
         return switch (a) {
             case BigDecimal x -> FeelNumbers.subtract(x, (BigDecimal) b);
             case Duration x -> x.minus((Duration) b);
@@ -212,7 +214,7 @@ final class FeelArithmetic {
     }
 
     /** {@code later - earlier} of two dates, date-times or times, as a days and time duration; null where it is undefined. */
-    private static Duration between(Object earlier, Object later) {
+    private static @Nullable Duration between(Object earlier, Object later) {
         if (earlier instanceof LocalDate || later instanceof LocalDate) {
             // a date is a date and time at UTC midnight, with a zone (10.3.2.3.5): only one with a zone takes it
             return between(asDateTime(earlier), asDateTime(later));
@@ -235,10 +237,10 @@ final class FeelArithmetic {
     }
 
     /** {@code later - earlier} of two times, as they compare ({@link FeelTemporals#compare}); null if they do not. */
-    private static Duration timeBetween(Object earlierTime, Object laterTime) {
+    private static @Nullable Duration timeBetween(Object earlierTime, Object laterTime) {
         // a time in a zone with one fixed offset subtracts as the time at that offset (Table 72)
-        var earlier = FeelTemporals.withFixedOffset(earlierTime);
-        var later = FeelTemporals.withFixedOffset(laterTime);
+        var earlier = FeelTemporals.atFixedOffset(earlierTime);
+        var later = FeelTemporals.atFixedOffset(laterTime);
         if (!FeelTemporals.comparable(earlier, later)) {
             return null;
         }
@@ -250,7 +252,7 @@ final class FeelArithmetic {
         };
     }
 
-    private static Object multiply(Object a, Object b) {
+    private static @Nullable Object multiply(Object a, Object b) {
         return switch (a) {
             case BigDecimal x when b instanceof BigDecimal y -> FeelNumbers.multiply(x, y);
             case BigDecimal x -> scale(b, x, false);
@@ -258,7 +260,7 @@ final class FeelArithmetic {
         };
     }
 
-    private static Object divide(Object a, Object b) {
+    private static @Nullable Object divide(Object a, Object b) {
         return switch (a) {
             case BigDecimal x -> FeelNumbers.divide(x, (BigDecimal) b);
             case Duration x when b instanceof Duration y -> FeelNumbers.divide(seconds(x), seconds(y));
@@ -270,9 +272,10 @@ final class FeelArithmetic {
 
     /**
      * A duration multiplied or divided by a number: a days and time duration to the nanosecond, ties to the even one;
-     * a years and months duration to the whole month, toward zero. Null for a division by zero.
+     * a years and months duration to the whole month, toward zero. Null for a division by zero, and for a quotient
+     * beyond what a number holds ({@code duration("PT1H") / 1e-6170}).
      */
-    private static Object scale(Object duration, BigDecimal by, boolean divide) {
+    private static @Nullable Object scale(Object duration, BigDecimal by, boolean divide) {
         if (divide && by.signum() == 0) {
             return null;
         }
@@ -280,6 +283,9 @@ final class FeelArithmetic {
             case Duration length -> {
                 var seconds = seconds(length);
                 var scaled = divide ? FeelNumbers.divide(seconds, by) : seconds.multiply(by);
+                if (scaled == null) {
+                    yield null;
+                }
                 var nanos = scaled.multiply(NANOS_PER_SECOND).setScale(0, RoundingMode.HALF_EVEN).toBigIntegerExact();
                 var whole = nanos.divideAndRemainder(NANOS_PER_SECOND.toBigIntegerExact());
                 yield Duration.ofSeconds(whole[0].longValueExact(), whole[1].longValueExact());

@@ -16,6 +16,8 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.Arrays;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.feel.YearsAndMonths;
 
@@ -48,7 +50,7 @@ final class PrimitiveKeys {
     }
 
     /** The keys of an ordered column's boundaries, or null if its type has none or a boundary does not fit. */
-    static PrimitiveKeys of(ColumnType type, Comparable<?>[] boundaries) {
+    static @Nullable PrimitiveKeys of(ColumnType type, Comparable<?>[] boundaries) {
         if (type == ColumnType.STRING || type == ColumnType.BOOLEAN) {
             return null;
         }

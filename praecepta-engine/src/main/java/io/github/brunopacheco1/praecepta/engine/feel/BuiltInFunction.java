@@ -12,6 +12,8 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A built-in function of FEEL (DMN 1.5, 10.3.4), as {@link BuiltInFunctions} registers it: its name, its parameters'
  * names, how many arguments it takes ({@link Arity}: a fixed number, some optional, or any number more), its type, and
@@ -77,7 +79,7 @@ final class BuiltInFunction implements FeelFunction {
          * @param env       the evaluation that invokes it: its errors and limits
          * @return its value; or it throws {@link Invalid}, for null with an error
          */
-        Object apply(List<Object> arguments, Env env);
+        @Nullable Object apply(List<@Nullable Object> arguments, Env env);
     }
 
     /**
@@ -90,7 +92,7 @@ final class BuiltInFunction implements FeelFunction {
         /**
          * @param signature the index of the signature that named the arguments, or {@link #POSITIONAL}
          */
-        Object apply(List<Object> arguments, int signature, Env env);
+        @Nullable Object apply(List<@Nullable Object> arguments, int signature, Env env);
     }
 
     /** The signature of a positional invocation, which names none. */
@@ -104,7 +106,7 @@ final class BuiltInFunction implements FeelFunction {
     static final class Invalid extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
-        Invalid(String message) {
+        Invalid(@Nullable String message) {
             super(message, null, false, false);
         }
     }
@@ -125,7 +127,7 @@ final class BuiltInFunction implements FeelFunction {
 
     private static Overloaded overloaded(Body body) {
         Objects.requireNonNull(body, "body");
-        return (arguments, signature, env) -> body.apply(arguments, env);
+        return (List<@Nullable Object> arguments, int signature, Env env) -> body.apply(arguments, env);
     }
 
     /**
@@ -219,8 +221,8 @@ final class BuiltInFunction implements FeelFunction {
     }
 
     @Override
-    public Object invoke(List<Object> arguments, Consumer<String> errors) {
-        var values = new ArrayList<>(arguments.size());
+    public @Nullable Object invoke(List<@Nullable Object> arguments, @Nullable Consumer<String> errors) {
+        var values = new ArrayList<@Nullable Object>(arguments.size());
         arguments.forEach(argument -> values.add(FeelNumbers.normalise(argument)));
         var env = Env.detached(errors);
         try {
@@ -237,7 +239,7 @@ final class BuiltInFunction implements FeelFunction {
      * {@code 0092-feel-lambda}). Null if its type does not fit the target otherwise: other parameters, a known result of
      * another type. Its own type is unchanged, so {@code instance of} still answers by it.
      */
-    BuiltInFunction returning(FeelType.FunctionOf target) {
+    @Nullable BuiltInFunction returning(FeelType.FunctionOf target) {
         if (!(type instanceof FeelType.FunctionOf(var parameters, var result)) || !(result instanceof FeelType.Any)
                 || parameters.size() != target.parameters().size()
                 || !IntStream.range(0, parameters.size()).allMatch(i -> target.parameters().get(i).conformsTo(parameters.get(i)))) {
@@ -257,7 +259,7 @@ final class BuiltInFunction implements FeelFunction {
     }
 
     /** Invokes it from an evaluation, whose limits it counts against and to which it reports its errors. */
-    Object call(List<Object> arguments, Env caller) {
+    @Nullable Object call(List<@Nullable Object> arguments, Env caller) {
         return call(arguments, POSITIONAL, caller);
     }
 
@@ -265,7 +267,7 @@ final class BuiltInFunction implements FeelFunction {
      * Invokes it from an evaluation, with arguments a signature named ({@link #signatureNaming}), or
      * {@link #POSITIONAL} ones.
      */
-    Object call(List<Object> arguments, int signature, Env caller) {
+    @Nullable Object call(List<@Nullable Object> arguments, int signature, Env caller) {
         if (!arity.accepts(arguments.size())) {
             return caller.error(() -> "%s takes %s arguments, not %d".formatted(name, arity, arguments.size()));
         }

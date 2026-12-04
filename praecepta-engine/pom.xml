@@ -19,7 +19,7 @@
     <description>
         A DMN 1.5 engine for Java: decision tables with strict hit policies, bitset matching and validation, the
         FEEL language, and decision requirement graphs.
-        No dependencies; a JPMS module (io.github.brunopacheco1.praecepta.engine).
+        No runtime dependencies (JSpecify's nullness annotations are optional); a JPMS module (io.github.brunopacheco1.praecepta.engine).
     </description>
     <properties>
         <!-- JaCoCo adds its agent here; empty when it is skipped (see the surefire argLine) -->
@@ -28,6 +28,13 @@
         <praecepta.test.reads>io.github.brunopacheco1.praecepta.engine=java.logging</praecepta.test.reads>
     </properties>
     <dependencies>
+        <dependency>
+            <!-- JSpecify's nullness annotations on the API (#104): optional, so the engine has no runtime dependency;
+                 an application that wants Kotlin or a nullness checker to read them puts jspecify on its own class path -->
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

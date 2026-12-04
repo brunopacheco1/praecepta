@@ -9,6 +9,8 @@ import static io.github.brunopacheco1.praecepta.engine.dmn.XmlText.attribute;
 
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
@@ -62,7 +64,7 @@ final class TypeWriter {
     }
 
     /** The attribute {@code typeRef="..."}, or nothing for a value of any type. */
-    static String optionalType(String typeRef) {
+    static String optionalType(@Nullable String typeRef) {
         return typeRef == null ? "" : attribute(TYPE_REF, typeRef);
     }
 
@@ -71,7 +73,7 @@ final class TypeWriter {
      * already: a type of the model under the name an item definition would be given is that one, not written twice, and
      * a type the model names otherwise takes the next name that is free ({@code input_data_0_type_1}).
      */
-    static String elementTypeRef(StringBuilder xml, FeelType type, String name, Map<String, FeelType> named, String where) {
+    static @Nullable String elementTypeRef(StringBuilder xml, FeelType type, String name, Map<String, FeelType> named, String where) {
         if (type instanceof FeelType.Simple || type instanceof FeelType.Any) {
             return typeRef(xml, type, name, where);
         }
@@ -87,7 +89,7 @@ final class TypeWriter {
      *
      * @param name the item definition's name, if it needs one
      */
-    static String typeRef(StringBuilder xml, FeelType type, String name, String where) {
+    static @Nullable String typeRef(StringBuilder xml, FeelType type, String name, String where) {
         return switch (type) {
             case FeelType.Simple(var simple) -> typeName(simple);
             case FeelType.Any any -> null;

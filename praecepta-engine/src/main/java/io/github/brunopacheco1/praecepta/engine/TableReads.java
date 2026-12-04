@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
@@ -118,7 +119,7 @@ record TableReads(List<ColumnRead> columns, Map<String, FeelExpression> computed
             if (!table.feelCells()) {
                 throw invalid(decision, rejected);
             }
-            expressions.addAll(parseCell(decision, rule.input().values().get(input.name()), rejected, parsed).names());
+            expressions.addAll(parseCell(decision, rejected.getCell(), rejected, parsed).names());
             return;
         }
         for (var name : UnaryTests.names(cell)) {
@@ -138,7 +139,7 @@ record TableReads(List<ColumnRead> columns, Map<String, FeelExpression> computed
         var tests = parsed.cells().get(text);
         if (tests == null) {
             try {
-                tests = FeelUnaryTests.parseCell(text, parsed.scope(), rejected);
+                tests = FeelUnaryTests.parseCell(text, scopeOf(parsed), rejected);
             } catch (CellSyntaxException e) {
                 throw invalid(decision, e);
             }
@@ -147,12 +148,17 @@ record TableReads(List<ColumnRead> columns, Map<String, FeelExpression> computed
         return tests;
     }
 
+    /** The scope a graph's tables are parsed in, which {@link #of} gives what it parses. */
+    private static FeelExpression.Scope scopeOf(TableExpressions.Parsed parsed) {
+        return Objects.requireNonNull(parsed.scope(), "a graph's table is parsed in the graph's scope");
+    }
+
     /** An expression of a table, parsed once whatever the rules that hold it, into {@code parsed}. */
     private static FeelExpression parse(String decision, String text, TableExpressions.Parsed parsed) {
         var expression = parsed.expressions().get(text);
         if (expression == null) {
             try {
-                expression = FeelExpression.parse(text, parsed.scope());
+                expression = FeelExpression.parse(text, scopeOf(parsed));
             } catch (ExpressionSyntaxException e) {
                 throw invalid(decision, e);
             }

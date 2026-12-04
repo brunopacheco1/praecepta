@@ -20,6 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -184,7 +185,7 @@ final class ExpressionReader {
         for (var binding : children(invocation, "binding")) {
             var parameter = child(binding, "parameter");
             var parameterName = parameter == null ? "" : parameter.getAttribute("name").strip();
-            if (parameterName.isEmpty()) {
+            if (parameter == null || parameterName.isEmpty()) {
                 throw new InvalidDecisionTableException(where + ": a binding of the invocation names no parameter");
             }
             var at = "%s, binding of '%s'".formatted(where, parameterName);
@@ -278,7 +279,7 @@ final class ExpressionReader {
      * The type a part of a boxed expression declares: {@code typeRef}, the one its variable declares (a context entry's,
      * a decision's), else the expression's own; any type if neither does.
      */
-    static FeelType typeOf(String typeRef, Element expression, ItemDefinitions types, String where) {
+    static FeelType typeOf(String typeRef, @Nullable Element expression, ItemDefinitions types, String where) {
         var ref = typeRef.isBlank() && expression != null ? expression.getAttribute(TYPE_REF) : typeRef;
         return types.feelType(ref, where);
     }
@@ -306,7 +307,7 @@ final class ExpressionReader {
     }
 
     /** The expression an element holds as its only expression child ({@code <if>}, {@code <in>}), or null for none. */
-    private static Element expressionIn(Element parent) {
+    private static @Nullable Element expressionIn(Element parent) {
         var expressions = expressionsIn(parent);
         return expressions.isEmpty() ? null : expressions.getFirst();
     }

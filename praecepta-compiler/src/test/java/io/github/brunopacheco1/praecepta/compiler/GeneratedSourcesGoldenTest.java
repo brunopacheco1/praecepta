@@ -53,18 +53,24 @@ class GeneratedSourcesGoldenTest {
         // make a context, read by path downstream
         var credit = TableDefinition.dmn(table("graph/chain.dmn"));
         var pricing = TableDefinition.dmn(table("graph/multi-output.dmn"));
+        // the same with JSpecify's nullness annotations (#104)
         return List.of(
-                Arguments.of("fees", fees, "com.acme.rules", "Golden test header\nsecond line"),
-                Arguments.of("discount", discount, "", null),
-                Arguments.of("credit", credit, "com.acme.credit", "Golden test header"),
-                Arguments.of("pricing", pricing, "", null));
+                Arguments.of("fees", fees, "com.acme.rules", "Golden test header\nsecond line", false),
+                Arguments.of("discount", discount, "", null, false),
+                Arguments.of("credit", credit, "com.acme.credit", "Golden test header", false),
+                Arguments.of("pricing", pricing, "", null, false),
+                Arguments.of("fees-null-marked", fees, "com.acme.rules", null, true),
+                Arguments.of("discount-null-marked", discount, "", null, true),
+                Arguments.of("credit-null-marked", credit, "com.acme.credit", null, true),
+                Arguments.of("pricing-null-marked", pricing, "", null, true));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("tables")
-    void generated_files_match_the_golden_files(String name, TableDefinition config, String packageName, String header)
-            throws IOException {
-        var result = TableCompilerTest.compile(config, packageName, Severity.ERROR, header);
+    void generated_files_match_the_golden_files(String name, TableDefinition config, String packageName, String header,
+            boolean nullMarked) throws IOException {
+        var result = TableCompiler.compile(config, new CompilerOptions(packageName, Severity.ERROR, header, "praecepta-maven-plugin",
+                CompilerOptions.XML_ELEMENTS).withNullMarked(nullMarked));
         var generated = new TreeMap<String, String>();
         result.sources().forEach((className, source) -> generated.put(className + ".java.txt", source));
         generated.put(result.className() + ".dmn.txt", result.dmn());

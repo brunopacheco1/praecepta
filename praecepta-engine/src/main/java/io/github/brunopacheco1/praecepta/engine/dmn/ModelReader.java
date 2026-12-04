@@ -27,6 +27,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -60,7 +61,7 @@ final class ModelReader {
      *
      * @param imports finds the models imported; null to reject a model that imports another
      */
-    static DecisionModel read(Element root, ImportResolver imports) {
+    static DecisionModel read(Element root, @Nullable ImportResolver imports) {
         return new Imports(imports).read(root).model();
     }
 
@@ -70,12 +71,12 @@ final class ModelReader {
 
     /** The reading of a model and of the models it imports, each once, by namespace. */
     private static final class Imports {
-        private final ImportResolver resolver;
+        private final @Nullable ImportResolver resolver;
         private final Map<String, ReadModel> read = new HashMap<>();
         /** The models being read, by namespace: each is reading the models it imports. */
         private final Map<String, Reading> reading = new HashMap<>();
 
-        Imports(ImportResolver resolver) {
+        Imports(@Nullable ImportResolver resolver) {
             this.resolver = resolver;
         }
 
@@ -154,7 +155,9 @@ final class ModelReader {
                 return closing(namespace, cycle);
             }
             Element root;
-            try (var dmn = resolver.open(namespace, location)) {
+            // read() rejected a model that imports another without a resolver
+            var opener = Objects.requireNonNull(resolver, "resolver");
+            try (var dmn = opener.open(namespace, location)) {
                 if (dmn == null) {
                     throw new InvalidDecisionTableException("DMN model imports the model '%s'%s, which cannot be found".formatted(namespace,
                             location.isEmpty() ? "" : " at '" + location + "'"));
@@ -256,7 +259,7 @@ final class ModelReader {
             }
             if (requiredDecision != null) {
                 requiredDecisions.add(required(requiredDecision, elements, where));
-            } else {
+            } else if (requiredInput != null) {
                 requiredInputs.add(required(requiredInput, elements, where));
             }
         }
@@ -439,7 +442,7 @@ final class ModelReader {
         }
 
         @Override
-        public Object evaluate(Function<String, Object> values, Consumer<String> errors) {
+        public @Nullable Object evaluate(Function<String, @Nullable Object> values, @Nullable Consumer<String> errors) {
             return null;
         }
     };

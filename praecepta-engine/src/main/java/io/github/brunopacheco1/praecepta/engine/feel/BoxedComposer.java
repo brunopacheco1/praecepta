@@ -12,6 +12,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.Function;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 
@@ -28,14 +30,14 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 final class BoxedComposer {
 
     private final FeelExpression.Scope scope;
-    private final Function<FeelExpression.TableSite, FeelExpression.Embedded> tables;
+    private final @Nullable Function<FeelExpression.TableSite, FeelExpression.Embedded> tables;
     private final Set<String> free = new LinkedHashSet<>();
     private final Set<FeelExpression.Unsupported> unsupported = new LinkedHashSet<>();
     private final Set<String> uninvocable = new LinkedHashSet<>();
     /** How many parts enclose the part being composed, the root included. */
     private int levels;
 
-    private BoxedComposer(FeelExpression.Scope scope, Function<FeelExpression.TableSite, FeelExpression.Embedded> tables) {
+    private BoxedComposer(FeelExpression.Scope scope, @Nullable Function<FeelExpression.TableSite, FeelExpression.Embedded> tables) {
         this.scope = scope;
         this.tables = tables;
     }
@@ -47,7 +49,7 @@ final class BoxedComposer {
      *                                   nests too deeply
      */
     static FeelParser.Parsed compose(DecisionLogic logic, FeelExpression.Scope scope,
-            Function<FeelExpression.TableSite, FeelExpression.Embedded> tables) {
+            @Nullable Function<FeelExpression.TableSite, FeelExpression.Embedded> tables) {
         var composer = new BoxedComposer(scope, tables);
         var root = composer.node(logic, List.of(), false, "");
         int depth = FeelParser.depthOf(root);
@@ -127,10 +129,11 @@ final class BoxedComposer {
             keys.add(entry.name());
             values.add(node(entry.value(), List.copyOf(inner), false, where + " in context entry '" + entry.name() + "'"));
         }
-        if (context.result() == null) {
+        var result = context.result();
+        if (result == null) {
             return new Node.ContextLiteral(keys, values);
         }
-        return new Node.ContextResult(keys, values, node(context.result(), List.copyOf(inner), false, where + " in the context's result"));
+        return new Node.ContextResult(keys, values, node(result, List.copyOf(inner), false, where + " in the context's result"));
     }
 
     /** An invocation by named parameters; a binding without a value gives its parameter null. */
@@ -140,8 +143,9 @@ final class BoxedComposer {
         var arguments = new ArrayList<Node>();
         for (var binding : invocation.bindings()) {
             names.add(binding.parameter());
-            arguments.add(binding.value() == null ? new Node.Constant(null)
-                    : node(binding.value(), locals, false, where + " in the binding of '" + binding.parameter() + "'"));
+            var value = binding.value();
+            arguments.add(value == null ? new Node.Constant(null)
+                    : node(value, locals, false, where + " in the binding of '" + binding.parameter() + "'"));
         }
         return new Node.Invocation(callee, arguments, names);
     }
@@ -227,7 +231,7 @@ final class BoxedComposer {
         try {
             parsed = FeelParser.parse(text, scope.names(), scope.types, locals, filter);
         } catch (ExpressionSyntaxException e) {
-            throw new ExpressionSyntaxException(where.isEmpty() ? e.getMessage() : where.substring(1) + ": " + e.getMessage());
+            throw new ExpressionSyntaxException(where.isEmpty() ? String.valueOf(e.getMessage()) : where.substring(1) + ": " + e.getMessage());
         }
         free.addAll(parsed.names());
         unsupported.addAll(parsed.unsupported());
@@ -237,11 +241,12 @@ final class BoxedComposer {
 
     /** A decision table within the boxed expression, as the caller embeds it; the names it reads that are not bound within are free. */
     private Node table(DecisionLogic.Table table, List<String> locals, String where) {
-        if (tables == null) {
+        var embedding = tables;
+        if (embedding == null) {
             throw new ExpressionSyntaxException((where.isEmpty() ? "" : where.substring(1) + ": ")
                     + "a decision table within a boxed expression is evaluated only within a decision model");
         }
-        var embedded = tables.apply(new FeelExpression.TableSite(table, scope, locals));
+        var embedded = embedding.apply(new FeelExpression.TableSite(table, scope, locals));
         for (var name : embedded.names()) {
             if (DecisionModel.elementOf(name, locals::contains) == null) {
                 free.add(name);

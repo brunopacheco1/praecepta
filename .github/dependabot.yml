@@ -28,7 +28,7 @@ updates:
     groups:
       # one PR per week for build and test tooling; runtime dependencies stay separate
       build-and-test:
-        patterns: ['org.apache.maven.plugins:*', 'org.junit*', 'org.assertj:*', 'net.jqwik:*', 'org.jacoco:*', 'com.mycila:*', 'org.cyclonedx:*']
+        patterns: ['org.apache.maven.plugins:*', 'org.junit*', 'org.assertj:*', 'net.jqwik:*', 'org.jacoco:*', 'com.mycila:*', 'org.cyclonedx:*', 'org.jetbrains.kotlin:*']
   - package-ecosystem: gradle
     # the Plugin Portal build: the plugin-publish plugin. Its jars are pinned by checksum, so an update
     # also needs gradle/verification-metadata.xml regenerated (see the build file's header)

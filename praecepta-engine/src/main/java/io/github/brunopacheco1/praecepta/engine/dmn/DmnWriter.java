@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
@@ -248,10 +250,10 @@ public final class DmnWriter {
      *
      * @return the {@code typeRef} of each input data, null for any type
      */
-    private static String[] declareInputData(StringBuilder xml, DecisionModel model, Map<String, String> ids,
+    private static @Nullable String[] declareInputData(StringBuilder xml, DecisionModel model, Map<String, String> ids,
             Map<String, FeelType> taken) {
         var inputData = model.inputData();
-        var typeRefs = new String[inputData.size()];
+        var typeRefs = new @Nullable String[inputData.size()];
         for (int i = 0; i < inputData.size(); i++) {
             ids.put(inputData.get(i).name(), "#" + INPUT_DATA + i);
             typeRefs[i] = TypeWriter.elementTypeRef(xml, inputData.get(i).type(), INPUT_DATA + i + TYPE_SUFFIX, taken,
@@ -266,10 +268,10 @@ public final class DmnWriter {
      *
      * @return the {@code typeRef} of each decision, null for any type
      */
-    private static String[] declareDecisions(StringBuilder xml, DecisionModel model, Map<String, String> ids, BoxedTypes boxedTypes,
+    private static @Nullable String[] declareDecisions(StringBuilder xml, DecisionModel model, Map<String, String> ids, BoxedTypes boxedTypes,
             Map<String, FeelType> taken) {
         var decisions = model.decisions();
-        var typeRefs = new String[decisions.size()];
+        var typeRefs = new @Nullable String[decisions.size()];
         for (int d = 0; d < decisions.size(); d++) {
             var decision = decisions.get(d);
             var where = "decision '" + decision.name() + "'";
@@ -372,14 +374,14 @@ public final class DmnWriter {
     }
 
     /** An input data of a model, at position {@code i}: its variable, of its type. */
-    private static void inputData(StringBuilder xml, int i, String name, String typeRef) {
+    private static void inputData(StringBuilder xml, int i, String name, @Nullable String typeRef) {
         xml.append("  <inputData").append(idAndName(INPUT_DATA + i, name)).append(">\n")
            .append(VARIABLE).append(idAndName(INPUT_DATA + i + VARIABLE_ID, name)).append(TypeWriter.optionalType(typeRef)).append("/>\n")
            .append("  </inputData>\n");
     }
 
     /** A decision of a model, at position {@code d}: its variable, its requirements and its logic. */
-    private static void decision(StringBuilder xml, int d, DecisionModel.Decision decision, String type, String prefix,
+    private static void decision(StringBuilder xml, int d, DecisionModel.Decision decision, @Nullable String type, String prefix,
             Map<String, String> ids, BoxedTypes boxedTypes) {
         var where = "Decision '" + decision.name() + "'";
         xml.append("  <decision").append(idAndName(DECISION + d, decision.name())).append(">\n")

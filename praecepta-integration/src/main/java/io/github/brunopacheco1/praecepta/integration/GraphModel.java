@@ -16,6 +16,8 @@ import java.util.Objects;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
@@ -135,14 +137,15 @@ public final class GraphModel {
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException if a table's hit policy
      *         is violated
      */
-    public List<Map<String, String>> evaluate(String decision, Map<String, String> inputData) {
+    public List<Map<String, @Nullable String>> evaluate(String decision, Map<String, @Nullable String> inputData) {
         var needed = graph.requiredInputData(decision);
         var types = graph.inputData();
-        var values = new HashMap<String, Object>();
+        var values = new HashMap<String, @Nullable Object>();
         for (var name : needed) {
-            values.put(name, value(name, types.get(name), inputData, 0));
+            values.put(name, value(name, Objects.requireNonNull(types.get(name), "each input data has a type"), inputData, 0));
         }
-        return maps(graph.evaluate(decision, values), valueNames.get(decision));
+        // every decision of the model has a value name; requiredInputData has rejected any other name
+        return maps(graph.evaluate(decision, values), Objects.requireNonNull(valueNames.get(decision), decision));
     }
 
     /**
@@ -150,8 +153,8 @@ public final class GraphModel {
      * {@code decisions} (their names, in the model's order), {@code inputData} (each {@code name} and {@code type}, as
      * FEEL writes it) and {@code issues}, as {@link Decision#describe()} describes a table's.
      */
-    public Map<String, Object> describe() {
-        var description = new LinkedHashMap<String, Object>();
+    public Map<String, @Nullable Object> describe() {
+        var description = new LinkedHashMap<String, @Nullable Object>();
         description.put("name", name());
         description.put("location", location);
         description.put("decisions", graph.decisions());
@@ -199,7 +202,7 @@ public final class GraphModel {
      *
      * @param depth how many contexts enclose it, bounded so that no input recurses without limit
      */
-    private static Object value(String name, FeelType type, Map<String, String> text, int depth) {
+    private static @Nullable Object value(String name, FeelType type, Map<String, @Nullable String> text, int depth) {
         if (depth > MAX_DEPTH) {
             throw new InvalidInputException(name, null, "nests more than %d components".formatted(MAX_DEPTH));
         }
@@ -226,9 +229,9 @@ public final class GraphModel {
      *
      * @throws InvalidInputException if a path both holds text and continues ({@code A.b} and {@code A.b.c})
      */
-    private static Map<String, Object> paths(String name, Map<String, String> text) {
+    private static @Nullable Map<String, @Nullable Object> paths(String name, Map<String, @Nullable String> text) {
         var prefix = name + ".";
-        Map<String, Object> root = null;
+        Map<String, @Nullable Object> root = null;
         for (var entry : new TreeMap<>(text).entrySet()) {
             if (!entry.getKey().startsWith(prefix) || entry.getKey().length() == prefix.length()) {
                 continue;
@@ -254,17 +257,18 @@ public final class GraphModel {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> cast(Object context) {
-        return (Map<String, Object>) context;
+    private static Map<String, @Nullable Object> cast(Object context) {
+        return (Map<String, @Nullable Object>) context;
     }
 
     /** Text, or null where it is blank: a missing value, as for a decision table's map-based inputs. */
-    private static String present(String text) {
+    private static @Nullable String present(@Nullable String text) {
         return text == null || text.isBlank() ? null : text;
     }
 
     /** A context's value: missing (null) if none of its components' paths is given, else the context of them. */
-    private static Object contextValue(String name, Map<String, FeelType> components, Map<String, String> text, int depth) {
+    private static @Nullable Object contextValue(String name, Map<String, FeelType> components, Map<String, @Nullable String> text,
+            int depth) {
         if (text.get(name) != null && !text.get(name).isBlank()) {
             throw new InvalidInputException(name, text.get(name), "is a context; give its components by path, such as '%s.%s'"
                     .formatted(name, components.keySet().stream().findFirst().orElse("component")));
@@ -274,14 +278,15 @@ public final class GraphModel {
     }
 
     /** A context from the text under its components' paths, each starting with {@code prefix}. */
-    private static Map<String, Object> context(String prefix, Map<String, FeelType> components, Map<String, String> text, int depth) {
-        var values = new HashMap<String, Object>();
+    private static Map<String, @Nullable Object> context(String prefix, Map<String, FeelType> components, Map<String, @Nullable String> text,
+            int depth) {
+        var values = new HashMap<String, @Nullable Object>();
         components.forEach((component, type) -> values.put(component, value(prefix + component, type, text, depth + 1)));
         return values;
     }
 
     /** A list's value: missing (null) for null or blank text, else the list the text gives ({@link #list}). */
-    private static Object listValue(String name, ColumnType type, String text) {
+    private static @Nullable Object listValue(String name, ColumnType type, @Nullable String text) {
         return text == null || text.isBlank() ? null : list(name, type, text);
     }
 
@@ -319,7 +324,7 @@ public final class GraphModel {
     // ---- values as maps of text --------------------------------------------------------------------
 
     /** A decision's value as maps of text: one per element of a list, none for null. */
-    private static List<Map<String, String>> maps(Object value, String valueName) {
+    private static List<Map<String, @Nullable String>> maps(@Nullable Object value, String valueName) {
         return switch (value) {
             case null -> List.of();
             case List<?> list -> list.stream().map(element -> map(element, valueName)).toList();
@@ -328,9 +333,9 @@ public final class GraphModel {
     }
 
     /** One value as a map of text: a context's components by name, any other value under {@code valueName}. */
-    private static Map<String, String> map(Object value, String valueName) {
+    private static Map<String, @Nullable String> map(@Nullable Object value, String valueName) {
         if (value instanceof Map<?, ?> context) {
-            var map = new LinkedHashMap<String, String>();
+            var map = new LinkedHashMap<String, @Nullable String>();
             context.forEach((component, componentValue) -> map.put(String.valueOf(component), text(componentValue)));
             return Collections.unmodifiableMap(map);
         }
@@ -338,14 +343,14 @@ public final class GraphModel {
     }
 
     /** A value as text, as a decision table's outputs are: a list or a context as FEEL writes them; null for null. */
-    private static String text(Object value) {
+    private static @Nullable String text(@Nullable Object value) {
         return switch (value) {
             case null -> null;
             case List<?> list -> list.stream().map(FeelLiterals::literal).collect(Collectors.joining(", ", "[", "]"));
             case Map<?, ?> context -> context.entrySet().stream()
                     .map(component -> component.getKey() + ": " + FeelLiterals.literal(component.getValue()))
                     .collect(Collectors.joining(", ", "{", "}"));
-            default -> FeelLiterals.text(value);
+            case Object other -> FeelLiterals.text(other);
         };
     }
 }

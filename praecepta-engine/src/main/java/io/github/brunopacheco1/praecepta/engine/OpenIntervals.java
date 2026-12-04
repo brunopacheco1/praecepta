@@ -17,6 +17,9 @@ import java.time.OffsetTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Objects;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelStrings;
@@ -66,7 +69,7 @@ final class OpenIntervals {
      * is empty when no instant lies in it: between instants a nanosecond apart, or for times, outside the
      * instants that times of day with an offset from -14:00 to +14:00 denote.
      */
-    static boolean isEmpty(ColumnType type, Comparable<?> low, Comparable<?> high, boolean zoned) {
+    static boolean isEmpty(ColumnType type, @Nullable Comparable<?> low, @Nullable Comparable<?> high, boolean zoned) {
         if (zoned) {
             return type == ColumnType.TIME ? emptyZonedTimes((OffsetTime) low, (OffsetTime) high)
                     : low != null && high != null && !((ZonedDateTime) low).toInstant().plusNanos(1).isBefore(((ZonedDateTime) high).toInstant());
@@ -88,7 +91,7 @@ final class OpenIntervals {
      * bound, or a fixed value (zero, 1970-01-01, noon; at offset zero on the line with a time zone) when
      * unbounded.
      */
-    static Object valueInside(ColumnType type, Comparable<?> low, Comparable<?> high, boolean zoned) {
+    static Object valueInside(ColumnType type, @Nullable Comparable<?> low, @Nullable Comparable<?> high, boolean zoned) {
         if (zoned) {
             return type == ColumnType.TIME ? betweenZonedTimes((OffsetTime) low, (OffsetTime) high)
                     : betweenZonedDateTimes((ZonedDateTime) low, (ZonedDateTime) high);
@@ -113,9 +116,14 @@ final class OpenIntervals {
      * {@code low} and {@code high} both that boundary), or those strictly between two boundaries, null
      * meaning unbounded.
      */
-    record Span(Comparable<?> low, Comparable<?> high, boolean point) {
+    record Span(@Nullable Comparable<?> low, @Nullable Comparable<?> high, boolean point) {
         boolean unbounded() {
             return low == null && high == null;
+        }
+
+        /** The boundary a {@link #point} span is. */
+        Object boundary() {
+            return Objects.requireNonNull(low, "a point has its boundary as its low end");
         }
     }
 
@@ -137,10 +145,10 @@ final class OpenIntervals {
      */
     static Object valueInside(ColumnType type, Span instants, Span localTimes) {
         if (localTimes.unbounded()) {
-            return instants.point() ? instants.low() : valueInside(type, instants.low(), instants.high(), true);
+            return instants.point() ? instants.boundary() : valueInside(type, instants.low(), instants.high(), true);
         }
         if (instants.unbounded()) {
-            var local = localTimes.point() ? localTimes.low() : valueInside(type, localTimes.low(), localTimes.high(), false);
+            var local = localTimes.point() ? localTimes.boundary() : valueInside(type, localTimes.low(), localTimes.high(), false);
             return type == ColumnType.TIME ? OffsetTime.of((LocalTime) local, ZoneOffset.UTC) : ((LocalDateTime) local).atZone(ZoneOffset.UTC);
         }
         return new ZonedBox(type, instants, localTimes).value();
@@ -153,10 +161,10 @@ final class OpenIntervals {
      */
     private static final class ZonedBox {
         private final ColumnType type;
-        private final BigInteger instantLow;
-        private final BigInteger instantHigh;
-        private final BigInteger localLow;
-        private final BigInteger localHigh;
+        private final @Nullable BigInteger instantLow;
+        private final @Nullable BigInteger instantHigh;
+        private final @Nullable BigInteger localLow;
+        private final @Nullable BigInteger localHigh;
 
         ZonedBox(ColumnType type, Span instants, Span localTimes) {
             this.type = type;
@@ -168,20 +176,22 @@ final class OpenIntervals {
         }
 
         /** The first nanosecond of a span: its value, or the one after its lower bound; null if unbounded. */
-        private static BigInteger lowest(Span span) {
-            if (span.low() == null) {
+        private static @Nullable BigInteger lowest(Span span) {
+            var boundary = span.low();
+            if (boundary == null) {
                 return null;
             }
-            var low = nanos(span.low());
+            var low = nanos(boundary);
             return span.point() ? low : low.add(BigInteger.ONE);
         }
 
         /** The last nanosecond of a span: its value, or the one before its upper bound; null if unbounded. */
-        private static BigInteger highest(Span span) {
-            if (span.high() == null) {
+        private static @Nullable BigInteger highest(Span span) {
+            var boundary = span.high();
+            if (boundary == null) {
                 return null;
             }
-            var high = nanos(span.high());
+            var high = nanos(boundary);
             return span.point() ? high : high.subtract(BigInteger.ONE);
         }
 
@@ -200,7 +210,7 @@ final class OpenIntervals {
         }
 
         /** The larger of two lower bounds; null is unbounded. */
-        private static BigInteger max(BigInteger a, BigInteger b) {
+        private static @Nullable BigInteger max(@Nullable BigInteger a, @Nullable BigInteger b) {
             if (a == null) {
                 return b;
             }
@@ -211,7 +221,7 @@ final class OpenIntervals {
         }
 
         /** The smaller of two upper bounds; null is unbounded. */
-        private static BigInteger min(BigInteger a, BigInteger b) {
+        private static @Nullable BigInteger min(@Nullable BigInteger a, @Nullable BigInteger b) {
             if (a == null) {
                 return b;
             }
@@ -221,7 +231,7 @@ final class OpenIntervals {
             return a.min(b);
         }
 
-        private static boolean empty(BigInteger low, BigInteger high) {
+        private static boolean empty(@Nullable BigInteger low, @Nullable BigInteger high) {
             return low != null && high != null && low.compareTo(high) > 0;
         }
 
@@ -230,7 +240,7 @@ final class OpenIntervals {
          * zero. Null if the box holds no value. Local time minus instant spans every whole number of
          * nanoseconds from {@code localLow - instantHigh} to {@code localHigh - instantLow}.
          */
-        BigInteger offsetSeconds() {
+        @Nullable BigInteger offsetSeconds() {
             if (empty(instantLow, instantHigh) || empty(localLow, localHigh)) {
                 return null;
             }
@@ -282,9 +292,9 @@ final class OpenIntervals {
         }
 
         /** Between two bounds, the middle; beyond a single one (date-times only: a time's day bounds it), a day away. */
-        private static BigInteger localInside(BigInteger low, BigInteger high) {
+        private static BigInteger localInside(@Nullable BigInteger low, @Nullable BigInteger high) {
             if (low == null) {
-                return high.subtract(NANOS_IN_A_DAY);
+                return Objects.requireNonNull(high, "the local times of a box have a bound").subtract(NANOS_IN_A_DAY);
             }
             if (high == null) {
                 return low.add(NANOS_IN_A_DAY);
@@ -307,7 +317,8 @@ final class OpenIntervals {
          * that offset leaves (a day from their only bound, if they have one), on a whole minute or second if one is as near.
          */
         Object value() {
-            var offset = offsetSeconds();
+            // the box is not empty, so it has an offset
+            var offset = Objects.requireNonNull(offsetSeconds(), "a value is asked of a box that is not empty");
             var shift = offset.multiply(NANOS_PER_SECOND);
             var low = max(localLow, instantLow == null ? null : instantLow.add(shift));
             var high = min(localHigh, instantHigh == null ? null : instantHigh.add(shift));
@@ -335,7 +346,7 @@ final class OpenIntervals {
     }
 
     /** A day beyond a single bound, zero when unbounded, else the midpoint (at least two nanoseconds apart, so inside). */
-    private static Duration betweenDurations(Duration low, Duration high) {
+    private static Duration betweenDurations(@Nullable Duration low, @Nullable Duration high) {
         if (low == null) {
             return high == null ? Duration.ZERO : high.minusDays(1);
         }
@@ -346,7 +357,7 @@ final class OpenIntervals {
     }
 
     /** A month beyond a single bound, zero when unbounded, else the midpoint (at least two months apart, so inside). */
-    private static YearsAndMonths betweenMonths(YearsAndMonths low, YearsAndMonths high) {
+    private static YearsAndMonths betweenMonths(@Nullable YearsAndMonths low, @Nullable YearsAndMonths high) {
         if (low == null) {
             return new YearsAndMonths(high == null ? 0 : high.months() - 1);
         }
@@ -356,7 +367,7 @@ final class OpenIntervals {
         return new YearsAndMonths(Math.floorDiv(low.months() + high.months(), 2));
     }
 
-    private static boolean emptyStrings(String low, String high) {
+    private static boolean emptyStrings(@Nullable String low, @Nullable String high) {
         if (high == null) {
             return false;
         }
@@ -371,7 +382,7 @@ final class OpenIntervals {
      * readable suffix if one fits, else by U+0000, which is the lower bound's successor and so lies
      * inside any non-empty interval.
      */
-    private static String betweenStrings(String low, String high) {
+    private static String betweenStrings(@Nullable String low, @Nullable String high) {
         var prefix = low == null ? "" : low;
         for (var suffix : READABLE_SUFFIXES) {
             var candidate = prefix + suffix;
@@ -382,7 +393,7 @@ final class OpenIntervals {
         return prefix + LOWEST_CHARACTER;
     }
 
-    private static boolean emptyTimes(LocalTime low, LocalTime high) {
+    private static boolean emptyTimes(@Nullable LocalTime low, @Nullable LocalTime high) {
         if (low == null) {
             return LocalTime.MIDNIGHT.equals(high);
         }
@@ -392,18 +403,18 @@ final class OpenIntervals {
         return !low.plusNanos(1).isBefore(high);
     }
 
-    private static LocalDate betweenDates(LocalDate low, LocalDate high) {
+    private static LocalDate betweenDates(@Nullable LocalDate low, @Nullable LocalDate high) {
         if (low != null) {
             return low.plusDays(1);
         }
         return high == null ? LocalDate.EPOCH : high.minusDays(1);
     }
 
-    private static LocalTime betweenTimes(LocalTime low, LocalTime high) {
-        if (low == null && high == null) {
-            return LocalTime.NOON;
-        }
+    private static LocalTime betweenTimes(@Nullable LocalTime low, @Nullable LocalTime high) {
         if (low == null) {
+            if (high == null) {
+                return LocalTime.NOON;
+            }
             // the interval is not empty, so high is after midnight: step back an hour unless that wraps around
             return high.getHour() >= 1 ? high.minusHours(1) : LocalTime.MIDNIGHT;
         }
@@ -414,7 +425,7 @@ final class OpenIntervals {
         return LocalTime.ofNanoOfDay((low.toNanoOfDay() + high.toNanoOfDay()) / 2);
     }
 
-    private static LocalDateTime betweenDateTimes(LocalDateTime low, LocalDateTime high) {
+    private static LocalDateTime betweenDateTimes(@Nullable LocalDateTime low, @Nullable LocalDateTime high) {
         if (low == null) {
             return high == null ? LocalDate.EPOCH.atStartOfDay() : high.minusDays(1);
         }
@@ -427,7 +438,7 @@ final class OpenIntervals {
         return LocalDateTime.ofInstant(middle, ZoneOffset.UTC);
     }
 
-    private static boolean emptyZonedTimes(OffsetTime low, OffsetTime high) {
+    private static boolean emptyZonedTimes(@Nullable OffsetTime low, @Nullable OffsetTime high) {
         if (low == null) {
             return high != null && PrimitiveKeys.utcNanos(high) <= EARLIEST_ZONED_TIME;
         }
@@ -441,7 +452,7 @@ final class OpenIntervals {
      * Noon at offset zero when unbounded, an hour beyond a single bound (but no further than the earliest
      * or latest instant), else the midpoint; at the offset of a bound when the time of day fits.
      */
-    private static OffsetTime betweenZonedTimes(OffsetTime low, OffsetTime high) {
+    private static OffsetTime betweenZonedTimes(@Nullable OffsetTime low, @Nullable OffsetTime high) {
         long key;
         if (low == null) {
             key = high == null ? NANOS_PER_DAY / 2 : Math.max(EARLIEST_ZONED_TIME, PrimitiveKeys.utcNanos(high) - NANOS_PER_HOUR);
@@ -474,7 +485,7 @@ final class OpenIntervals {
     }
 
     /** As for date-times without a zone, measured by instant; the midpoint in the lower bound's zone. */
-    private static ZonedDateTime betweenZonedDateTimes(ZonedDateTime low, ZonedDateTime high) {
+    private static ZonedDateTime betweenZonedDateTimes(@Nullable ZonedDateTime low, @Nullable ZonedDateTime high) {
         if (low == null) {
             return high == null ? Instant.EPOCH.atZone(ZoneOffset.UTC) : high.minusDays(1);
         }
@@ -485,7 +496,7 @@ final class OpenIntervals {
         return start.plus(Duration.between(start, high.toInstant()).dividedBy(2)).atZone(low.getZone());
     }
 
-    private static BigDecimal betweenNumbers(BigDecimal low, BigDecimal high) {
+    private static BigDecimal betweenNumbers(@Nullable BigDecimal low, @Nullable BigDecimal high) {
         if (low == null) {
             return high == null ? BigDecimal.ZERO : high.subtract(BigDecimal.ONE);
         }

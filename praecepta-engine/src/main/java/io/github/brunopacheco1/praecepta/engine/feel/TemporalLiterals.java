@@ -17,7 +17,10 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 
@@ -69,11 +72,11 @@ final class TemporalLiterals {
 
     private final String text;
     /** The type the literal should have, which names it in messages and tells a duration's kind; null to infer it. */
-    private final ColumnType expected;
+    private final @Nullable ColumnType expected;
     private int position;
     private int depth;
 
-    private TemporalLiterals(String text, int from, ColumnType expected) {
+    private TemporalLiterals(String text, int from, @Nullable ColumnType expected) {
         this.text = text;
         this.position = from;
         this.expected = expected;
@@ -120,7 +123,7 @@ final class TemporalLiterals {
      * @param arguments the arguments' values
      * @throws IllegalArgumentException if the arguments do not make a valid value of the function's type
      */
-    static Object invoke(String function, List<Object> arguments) {
+    static Object invoke(String function, List<@Nullable Object> arguments) {
         return new TemporalLiterals(function, 0, null).invocation(function, arguments);
     }
 
@@ -148,7 +151,7 @@ final class TemporalLiterals {
     }
 
     /** The name of the function whose invocation starts at {@code from}, or null if none does. */
-    private static String function(String text, int from) {
+    private static @Nullable String function(String text, int from) {
         for (var name : FUNCTIONS) {
             int end = afterName(text, from, name);
             if (end >= 0) {
@@ -217,8 +220,8 @@ final class TemporalLiterals {
     }
 
     /** The arguments up to the closing parenthesis, which is consumed. */
-    private List<Object> arguments() {
-        var arguments = new ArrayList<Object>();
+    private List<@Nullable Object> arguments() {
+        var arguments = new ArrayList<@Nullable Object>();
         position = skipWhitespace(text, position);
         if (text.startsWith(")", position)) {
             position++;
@@ -241,7 +244,7 @@ final class TemporalLiterals {
     }
 
     /** A string, a number, {@code null} or a date time literal. */
-    private Object argument() {
+    private @Nullable Object argument() {
         position = skipWhitespace(text, position);
         if (text.startsWith("\"", position)) {
             return string();
@@ -310,7 +313,7 @@ final class TemporalLiterals {
         return time(iso);
     }
 
-    private Object invocation(String name, List<Object> arguments) {
+    private Object invocation(String name, List<@Nullable Object> arguments) {
         return switch (name) {
             case "date" -> dateOf(arguments);
             case "time" -> timeOf(arguments);
@@ -320,7 +323,7 @@ final class TemporalLiterals {
     }
 
     /** {@code date(from)} of a date string or a date and time, or {@code date(year, month, day)}. */
-    private LocalDate dateOf(List<Object> arguments) {
+    private LocalDate dateOf(List<@Nullable Object> arguments) {
         if (arguments.size() == 1) {
             return switch (arguments.getFirst()) {
                 case String iso -> date(iso.strip());
@@ -341,7 +344,7 @@ final class TemporalLiterals {
     }
 
     /** {@code time(from)} of a time string, a time or a date and time, or {@code time(hour, minute, second, offset?)}. */
-    private Object timeOf(List<Object> arguments) {
+    private Object timeOf(List<@Nullable Object> arguments) {
         if (arguments.size() == 1) {
             return switch (arguments.getFirst()) {
                 case String iso -> time(iso.strip());
@@ -380,7 +383,7 @@ final class TemporalLiterals {
     }
 
     /** {@code date and time(from)} of a date time string, or {@code date and time(date, time)}. */
-    private Object dateTimeOf(List<Object> arguments) {
+    private Object dateTimeOf(List<@Nullable Object> arguments) {
         if (arguments.size() == 1 && arguments.getFirst() instanceof String iso) {
             return dateTime(iso.strip());
         }
@@ -411,7 +414,7 @@ final class TemporalLiterals {
         throw takes(DATE_AND_TIME, "a date time string, or a date (or date and time) and a time");
     }
 
-    private Object durationOf(List<Object> arguments) {
+    private Object durationOf(List<@Nullable Object> arguments) {
         if (arguments.size() == 1 && arguments.getFirst() instanceof String iso) {
             return duration(iso.strip());
         }
@@ -490,8 +493,8 @@ final class TemporalLiterals {
         return new IllegalArgumentException(function + "(...) takes " + what);
     }
 
-    /** A whole number, as an int. */
-    private static int whole(Object number) {
-        return ((BigDecimal) number).intValueExact();
+    /** A whole number, as an int, of an argument already checked to be a number. */
+    private static int whole(@Nullable Object number) {
+        return ((BigDecimal) Objects.requireNonNull(number, "a number argument")).intValueExact();
     }
 }

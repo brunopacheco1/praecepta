@@ -12,6 +12,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A decision a build plugin compiled into typed classes: its name, the Java types it takes and gives, and how to
  * evaluate it. The Maven and Gradle plugins generate one for each decision they compile ({@code Discount.decision()})
@@ -25,9 +27,10 @@ import java.util.stream.Collectors;
  *
  * @param <I> the input record
  * @param <O> what {@link #evaluate} returns: of a decision table, an {@code Optional} or a {@code List} of its output
- *            record, as the generated class's {@code evaluate} does; of a decision of a graph, its value
+ *            record, as the generated class's {@code evaluate} does; of a decision of a graph, its value, which may be
+ *            null (a nullable type: FEEL's null)
  */
-public abstract class TypedDecision<I, O> {
+public abstract class TypedDecision<I, O extends @Nullable Object> {
 
     private final String name;
     private final Class<I> inputType;

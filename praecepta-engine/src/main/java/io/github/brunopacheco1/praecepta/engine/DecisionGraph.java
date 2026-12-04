@@ -28,6 +28,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
@@ -136,9 +138,9 @@ public final class DecisionGraph {
      * The value of each business knowledge model, then of each decision service: a function made once when the graph is
      * built, which the last slots of every evaluation hold; null for one that cannot be evaluated.
      */
-    private final Object[] knowledge;
+    private final @Nullable Object[] knowledge;
     /** Why each business knowledge model, then each decision service, cannot be evaluated; null where it can. */
-    private final String[] knowledgeBlocked;
+    private final @Nullable String[] knowledgeBlocked;
     /** The decision services, by index in the model. */
     private final Service[] services;
     private final Map<String, Integer> serviceIndexes = new HashMap<>();
@@ -157,7 +159,7 @@ public final class DecisionGraph {
     private final int[][] requiredDecisions;
     private final int[][] requiredInputs;
     /** By decision: why it cannot be evaluated, or null if it can. */
-    private final String[] blocked;
+    private final @Nullable String[] blocked;
     /** Each decision's position in an order where every decision comes after those it requires. */
     private final int[] rank;
     /** The plans worked out so far, by decision index: each the first time its decision is evaluated. */
@@ -167,7 +169,7 @@ public final class DecisionGraph {
     /** The validation report of the decision tables within each business knowledge model's logic, by its name. */
     private final Map<String, ValidationReport> knowledgeReports;
 
-    private DecisionGraph(DecisionModel original, Severity failOn, boolean log) {
+    private DecisionGraph(DecisionModel original, @Nullable Severity failOn, boolean log) {
         // 1. the model as one with the models it imports, and its analysis: slots, resolved names, types and issues
         this.original = original;
         var flat = ImportedModels.flatten(original);
@@ -237,9 +239,9 @@ public final class DecisionGraph {
      * whose body reads the others it invokes, and itself, when it is invoked: a closure over them all. The array has
      * room for the decision services' functions, after them.
      */
-    private static Object[] knowledgeFunctions(GraphAnalysis analysis) {
+    private static @Nullable Object[] knowledgeFunctions(GraphAnalysis analysis) {
         var slots = analysis.slots;
-        var functions = new Object[slots.knowledgeCount + slots.serviceCount];
+        var functions = new @Nullable Object[slots.knowledgeCount + slots.serviceCount];
         for (int k = 0; k < slots.knowledgeCount; k++) {
             var expression = analysis.knowledgeExpressions[k];
             if (expression == null || analysis.knowledgeBlocked[k] != null) {
@@ -325,7 +327,7 @@ public final class DecisionGraph {
         return new ValidationReport(issues);
     }
 
-    private void enforce(Severity failOn) {
+    private void enforce(@Nullable Severity failOn) {
         if (failOn == null) {
             return;
         }
@@ -380,7 +382,7 @@ public final class DecisionGraph {
      *                                       rejects a value (one outside its column's input values)
      * @throws HitPolicyViolationException   if a decision table's hit policy is violated (UNIQUE, ANY)
      */
-    public Object evaluate(String decision, Map<String, ?> inputData) {
+    public @Nullable Object evaluate(String decision, Map<String, ?> inputData) {
         var plan = plan(decision);
         var values = slots();
         assign(plan.inputs(), values, inputData);
@@ -399,7 +401,7 @@ public final class DecisionGraph {
      * @param errors the errors' messages, by the name of the decision whose logic reported them, in the order the
      *               decisions were evaluated; a decision that reported none is not there
      */
-    public record Outcome(Object value, Map<String, List<String>> errors) {
+    public record Outcome(@Nullable Object value, Map<String, List<String>> errors) {
         public Outcome {
             var copy = new LinkedHashMap<String, List<String>>();
             errors.forEach((name, messages) -> copy.put(name, List.copyOf(messages)));
@@ -463,7 +465,7 @@ public final class DecisionGraph {
             throw new InvalidDecisionTableException("Business knowledge model '%s' cannot be evaluated: %s".formatted(knowledgeModel,
                     Objects.requireNonNullElse(knowledgeBlocked[k], "its logic is not a function")));
         }
-        var values = new ArrayList<>();
+        var values = new ArrayList<@Nullable Object>();
         function.parameters().forEach(parameter -> values.add(arguments.get(parameter)));
         var messages = new ArrayList<String>();
         var value = function.invoke(values, messages::add);
@@ -500,10 +502,12 @@ public final class DecisionGraph {
         if (target.blocked() != null) {
             throw new InvalidDecisionTableException("Decision service '%s' cannot be evaluated: %s".formatted(service, target.blocked()));
         }
-        var values = new ArrayList<>();
+        var values = new ArrayList<@Nullable Object>();
         target.declared().forEach(parameter -> values.add(arguments.get(parameter.name())));
         var messages = new ArrayList<String>();
-        var value = ((FeelFunction) knowledge[model.knowledgeModels().size() + index]).invoke(values, messages::add);
+        var function = (FeelFunction) Objects.requireNonNull(knowledge[model.knowledgeModels().size() + index],
+                "a decision service that is not blocked has its function");
+        var value = function.invoke(values, messages::add);
         var outputs = new LinkedHashMap<String, Object>();
         for (int d : target.outputs()) {
             var name = model.decisions().get(d).name();
@@ -513,7 +517,7 @@ public final class DecisionGraph {
     }
 
     /** A component of a context by name; null if the value is no context. */
-    private static Object component(Object value, String name) {
+    private static @Nullable Object component(@Nullable Object value, String name) {
         return value instanceof Map<?, ?> context ? context.get(name) : null;
     }
 
@@ -524,7 +528,7 @@ public final class DecisionGraph {
      * @throws NoSuchElementException        if the graph has no decision of one of the names
      * @throws InvalidDecisionTableException if one of the decisions cannot be evaluated (see {@link #evaluate(String, Map)})
      */
-    public Map<String, Object> evaluate(Collection<String> decisions, Map<String, ?> inputData) {
+    public Map<String, @Nullable Object> evaluate(Collection<String> decisions, Map<String, ?> inputData) {
         var selected = decisions.stream().map(this::plan).toList();
         var inputs = new TreeSet<Integer>();
         var needed = new TreeSet<Integer>((a, b) -> Integer.compare(rank[a], rank[b]));
@@ -583,7 +587,7 @@ public final class DecisionGraph {
      */
     public FeelType type(String decision) {
         index(decision);
-        return types.get(decision);
+        return Objects.requireNonNull(types.get(decision), "every decision has a type");
     }
 
     /**
@@ -625,7 +629,7 @@ public final class DecisionGraph {
             return knowledgeReport;
         }
         index(decision);
-        return tableReports.get(decision);
+        return Objects.requireNonNull(tableReports.get(decision), "every decision has a validation report");
     }
 
     // ---- evaluation -----------------------------------------------------------------------------------
@@ -692,13 +696,13 @@ public final class DecisionGraph {
     }
 
     /** The slots of an evaluation: empty, but for the functions of the business knowledge models and decision services. */
-    private Object[] slots() {
-        var values = new Object[slotCount];
+    private @Nullable Object[] slots() {
+        var values = new @Nullable Object[slotCount];
         System.arraycopy(knowledge, 0, values, slotCount - knowledge.length, knowledge.length);
         return values;
     }
 
-    private void assign(int[] inputs, Object[] values, Map<String, ?> inputData) {
+    private void assign(int[] inputs, @Nullable Object[] values, Map<String, ?> inputData) {
         for (int slot : inputs) {
             values[slot] = GraphValues.normalise(inputData.get(inputNames[slot]), inputTypes[slot], inputNames[slot]);
         }
@@ -719,7 +723,7 @@ public final class DecisionGraph {
      * @param blocked        why it cannot be evaluated, or null if it can
      */
     record Service(String name, int[] parameters, List<DecisionLogic.Parameter> declared, int[] decisions, int[] outputs,
-            FeelType result, FeelType declaredResult, String blocked) {
+            FeelType result, FeelType declaredResult, @Nullable String blocked) {
 
         @Override
         public boolean equals(Object other) {
@@ -763,7 +767,7 @@ public final class DecisionGraph {
         }
 
         @Override
-        public Object evaluate(Function<String, Object> values, Consumer<String> errors) {
+        public @Nullable Object evaluate(Function<String, @Nullable Object> values, @Nullable Consumer<String> errors) {
             var outputs = run(values, errors == null ? null : (decision, message) -> errors.accept(message));
             return result(outputs);
         }
@@ -774,7 +778,7 @@ public final class DecisionGraph {
          *
          * @return the slots, its output decisions' values in theirs
          */
-        private Object[] run(Function<String, Object> arguments, BiConsumer<String, String> errors) {
+        private @Nullable Object[] run(Function<String, @Nullable Object> arguments, @Nullable BiConsumer<String, String> errors) {
             var values = slots();
             for (int i = 0; i < service.parameters().length; i++) {
                 int slot = service.parameters()[i];
@@ -790,7 +794,7 @@ public final class DecisionGraph {
         }
 
         /** A decision service's value: its one output decision's, or a context of its output decisions' by name. */
-        private Object result(Object[] values) {
+        private @Nullable Object result(@Nullable Object[] values) {
             Object value;
             if (service.outputs().length == 1) {
                 value = values[inputNames.length + service.outputs()[0]];
@@ -826,7 +830,7 @@ public final class DecisionGraph {
         private final List<DecisionModel.Import> imports = new ArrayList<>();
         private String namespace = "";
         private final Map<String, FeelType> types = new LinkedHashMap<>();
-        private Severity failOn;
+        private @Nullable Severity failOn;
         private boolean log = true;
 
         private Builder() {

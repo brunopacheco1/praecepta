@@ -13,7 +13,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 import io.github.brunopacheco1.praecepta.loader.BaseLoader;
@@ -58,7 +61,7 @@ public final class CsvLoader extends BaseLoader {
     /**
      * @param source the classpath resource to read if {@code stream} is null; else names the stream in error messages
      */
-    private List<Praeceptum> read(String source, InputStream stream) {
+    private List<Praeceptum> read(String source, @Nullable InputStream stream) {
         try {
             var lines = readLines(source, stream);
             var headers = readHeaders(lines.get(0));
@@ -69,7 +72,7 @@ public final class CsvLoader extends BaseLoader {
         }
     }
 
-    private List<String> readLines(String source, InputStream stream) {
+    private List<String> readLines(String source, @Nullable InputStream stream) {
         var lines = new ArrayList<String>();
         try (
             var inputStream = stream != null ? stream : getClass().getClassLoader().getResourceAsStream(source);
@@ -112,7 +115,7 @@ public final class CsvLoader extends BaseLoader {
         var position = 0;
         // split drops trailing empty cells, so a row ending in empty cells lacks those columns and is rejected
         for (var cell : line.split(SEPARATOR)) {
-            row.set(headers.get(position++), cell.trim());
+            row.set(Objects.requireNonNull(headers.get(position++), "a row has more cells than the header"), cell.trim());
         }
         return row;
     }

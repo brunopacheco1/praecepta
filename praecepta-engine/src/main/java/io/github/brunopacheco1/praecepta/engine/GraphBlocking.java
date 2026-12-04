@@ -7,6 +7,8 @@ package io.github.brunopacheco1.praecepta.engine;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 
 /**
@@ -45,7 +47,7 @@ final class GraphBlocking {
                 }
                 for (var required : knowledgeModels.get(k).requiredKnowledge()) {
                     var slot = slots.of(required);
-                    if (slots.isInvocable(slot) && graph.knowledgeBlocked[slots.invocableAt(slot)] != null) {
+                    if (slot != null && slots.isInvocable(slot) && graph.knowledgeBlocked[slots.invocableAt(slot)] != null) {
                         graph.knowledgeBlocked[k] = requiresBlocked(slot, required);
                         changed = true;
                         break;
@@ -118,10 +120,10 @@ final class GraphBlocking {
     }
 
     /** Why what requires these invocables cannot be evaluated: the first of them that cannot be; null if they all can. */
-    private String blockedInvocable(List<String> required) {
+    private @Nullable String blockedInvocable(List<String> required) {
         for (var name : required) {
             var slot = slots.of(name);
-            if (slots.isInvocable(slot) && graph.knowledgeBlocked[slots.invocableAt(slot)] != null) {
+            if (slot != null && slots.isInvocable(slot) && graph.knowledgeBlocked[slots.invocableAt(slot)] != null) {
                 return requiresBlocked(slot, name);
             }
         }

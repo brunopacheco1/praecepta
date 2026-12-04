@@ -20,6 +20,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
@@ -66,7 +68,7 @@ public final class Decisions {
      *                            table that is not valid DMN or cannot be built, two decisions with the same
      *                            name, and validation issues at least as severe as {@code failOn}
      */
-    public static Decisions load(Collection<TableSource> sources, Severity failOn) {
+    public static Decisions load(Collection<TableSource> sources, @Nullable Severity failOn) {
         return load(sources, failOn, true);
     }
 
@@ -97,7 +99,7 @@ public final class Decisions {
      *                            built, two decisions with the same name, and validation issues at least as
      *                            severe as {@code failOn}, a graph's included
      */
-    public static Decisions load(Collection<TableSource> sources, Severity failOn, boolean logReports) {
+    public static Decisions load(Collection<TableSource> sources, @Nullable Severity failOn, boolean logReports) {
         return load(sources, failOn, logReports, logReports ? message -> LOG.log(Level.INFO, message) : message -> {
             // the caller does not log
         });
@@ -107,19 +109,21 @@ public final class Decisions {
      * As {@link #load(Collection, Severity, boolean)}, giving {@code fallbacks} the line to log of each file whose
      * decision tables are read alone ({@link #fallbackMessage}), whether or not loading then fails.
      */
-    static Decisions load(Collection<TableSource> sources, Severity failOn, boolean logReports, Consumer<String> fallbacks) {
+    static Decisions load(Collection<TableSource> sources, @Nullable Severity failOn, boolean logReports, Consumer<String> fallbacks) {
         var problems = new ArrayList<String>();
         var byName = new TreeMap<String, Decision>();
         var models = new ArrayList<GraphModel>();
         var imports = imports(sources);
         for (var source : sources) {
             var read = read(source, imports, logReports, problems);
-            if (read.fallback() != null) {
-                fallbacks.accept(read.fallback());
+            var fallback = read.fallback();
+            if (fallback != null) {
+                fallbacks.accept(fallback);
             }
-            if (read.model() != null) {
-                models.add(read.model());
-                check(read.model(), failOn, problems);
+            var model = read.model();
+            if (model != null) {
+                models.add(model);
+                check(model, failOn, problems);
             }
             for (var decision : read.decisions()) {
                 var other = byName.putIfAbsent(decision.name(), decision);
@@ -138,7 +142,7 @@ public final class Decisions {
     }
 
     /** Adds to {@code problems} the issues of a model's graph at least as severe as {@code failOn}. */
-    private static void check(GraphModel model, Severity failOn, List<String> problems) {
+    private static void check(GraphModel model, @Nullable Severity failOn, List<String> problems) {
         if (failOn != null && model.report().hasIssuesAtLeast(failOn)) {
             problems.add("%s: decision model '%s' has validation issues at %s or above:%n  %s".formatted(model.location(),
                     model.name(), failOn, model.report().toString().replace("\n", "\n  ")));
@@ -149,7 +153,7 @@ public final class Decisions {
      * What a source holds: its decisions, the graph they are evaluated through, or null if they need none, and the line
      * to log if its decision tables are read alone because its model uses what Praecepta does not evaluate, else null.
      */
-    private record Read(List<Decision> decisions, GraphModel model, String fallback) {
+    private record Read(List<Decision> decisions, @Nullable GraphModel model, @Nullable String fallback) {
 
         static final Read NOTHING = new Read(List.of(), null, null);
     }
@@ -297,13 +301,13 @@ public final class Decisions {
      * @throws NoSuchElementException if there is no decision by this name, or it has no table (a literal expression of
      *                                a decision model)
      */
-    public PraeceptaEngine<Map<String, String>, Map<String, String>> engine(String name) {
-        var decision = get(name);
-        if (decision.engine() == null) {
+    public PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engine(String name) {
+        var engine = get(name).engine();
+        if (engine == null) {
             throw new NoSuchElementException(("Decision '%s' is a literal expression, which has no engine of its own; evaluate it "
                     + "with evaluate(\"%s\", inputData)").formatted(name, name));
         }
-        return decision.engine();
+        return engine;
     }
 
     /**
@@ -318,7 +322,7 @@ public final class Decisions {
      * Evaluates the decision with this name: a table read alone from its columns, a decision of a model from the
      * model's input data; see {@link Decision#evaluate(Map)} and {@link #get(String)}.
      */
-    public List<Map<String, String>> evaluate(String name, Map<String, String> input) {
+    public List<Map<String, @Nullable String>> evaluate(String name, Map<String, @Nullable String> input) {
         return get(name).evaluate(input);
     }
 
@@ -361,7 +365,7 @@ public final class Decisions {
      * @throws IllegalArgumentException for any other value, null included:
      *                                  {@code fail-on must be ERROR, WARNING or NONE, not <value>}
      */
-    public static Severity failOn(String value) {
+    public static @Nullable Severity failOn(@Nullable String value) {
         try {
             return Severity.failOn(value);
         } catch (IllegalArgumentException e) {

@@ -17,6 +17,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
@@ -49,9 +51,9 @@ final class GraphAnalysis {
      * component may be a property of a date, time or duration ({@code Birth.year}, DMN 1.5, Table 65), which the decision
      * then reads as FEEL does ({@link GraphAnalysis#readProperty}).
      */
-    record Resolution(int slot, String[] path, FeelType type, String error, boolean property) {
+    record Resolution(int slot, String[] path, @Nullable FeelType type, @Nullable String error, boolean property) {
 
-        Resolution(int slot, String[] path, FeelType type) {
+        Resolution(int slot, String[] path, @Nullable FeelType type) {
             this(slot, path, type, null, false);
         }
 
@@ -96,7 +98,7 @@ final class GraphAnalysis {
      * 65), which it computes as FEEL does from the value of the requirement the name resolves to, and gives the
      * property's type; null, noting nothing, if FEEL has no such property there.
      */
-    FeelType readProperty(int d, String name, Resolution resolution) {
+    @Nullable FeelType readProperty(int d, String name, Resolution resolution) {
         var root = resolution.root(name);
         var expression = FeelExpression.parse(name, FeelExpression.scope(List.of(root), Map.of()));
         var type = expression.type(read -> types[resolution.slot()]); // it reads the root alone
@@ -134,7 +136,7 @@ final class GraphAnalysis {
     /** By decision: how its logic's value is bound to it (DMN 1.5, 10.3.2.9.4). */
     final GraphValues.Binding[] bindings;
     /** By decision: why it cannot be evaluated, or null if it can. */
-    final String[] blocked;
+    final @Nullable String[] blocked;
     /** The decisions that can be ordered, required ones first, as their indexes: those in no cycle and requiring none in one. */
     final int[] order;
 
@@ -150,7 +152,7 @@ final class GraphAnalysis {
     /** By business knowledge model: the decision tables within its logic, each with its validation report. */
     final List<List<GraphNodes.EmbeddedTable>> knowledgeTables;
     /** By invocable: why it cannot be evaluated, or null if it can. */
-    final String[] knowledgeBlocked;
+    final @Nullable String[] knowledgeBlocked;
     /** By decision service: the slots of its parameters, its input data then its input decisions; -1 for one the model has not. */
     final int[][] serviceParameters;
     /** By decision service: the decisions it evaluates, by index, required ones first; its input decisions are not among them. */
@@ -190,7 +192,7 @@ final class GraphAnalysis {
         knowledgeExpressions = new FeelExpression[slots.knowledgeCount];
         knowledgeReads = each(slots.knowledgeCount, LinkedHashMap::new);
         knowledgeTables = each(slots.knowledgeCount, ArrayList::new);
-        knowledgeBlocked = new String[slots.knowledgeCount + slots.serviceCount];
+        knowledgeBlocked = new @Nullable String[slots.knowledgeCount + slots.serviceCount];
         serviceParameters = new int[slots.serviceCount][];
         serviceDecisions = new int[slots.serviceCount][];
         serviceOutputs = new int[slots.serviceCount][];

@@ -12,6 +12,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.TypedDecision;
 
 /**
@@ -28,8 +30,8 @@ public final class TypedDescriptions {
      * "java.util.Optional<com.acme.DiscountOutput>", "engine": "io.github...PraeceptaEngine<...>", "issues": [...]}},
      * {@code engine} null for a decision of a graph, the issues as {@link Decision#describe()} gives them.
      */
-    public static Map<String, Object> describe(TypedDecision<?, ?> decision) {
-        var description = new LinkedHashMap<String, Object>();
+    public static Map<String, @Nullable Object> describe(TypedDecision<?, ?> decision) {
+        var description = new LinkedHashMap<String, @Nullable Object>();
         description.put("name", decision.name());
         description.put("input", decision.inputType().getName());
         description.put("output", decision.outputType().getTypeName());
@@ -54,7 +56,7 @@ public final class TypedDescriptions {
     }
 
     /** The loaded decision of this name as {@link Decision#describe()} gives it, else the typed one of this name. */
-    public static Optional<Map<String, Object>> find(Decisions decisions, Collection<? extends TypedDecision<?, ?>> typed, String name) {
+    public static Optional<Map<String, @Nullable Object>> find(Decisions decisions, Collection<? extends TypedDecision<?, ?>> typed, String name) {
         return decisions.find(name).map(Decision::describe)
                 .or(() -> typed.stream().filter(decision -> decision.name().equals(name)).findFirst().map(TypedDescriptions::describe));
     }

@@ -29,6 +29,8 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 
 /**
@@ -88,8 +90,8 @@ final class ConversionFunctions {
     }
 
     /** {@code date}, {@code time}, {@code date and time} or {@code duration} of its arguments (Table 72). */
-    private static Object temporal(String function, List<Object> arguments) {
-        var values = arguments.size() == 1 ? Collections.singletonList(Arguments.single(arguments.getFirst())) : arguments;
+    private static Object temporal(String function, List<@Nullable Object> arguments) {
+        var values = arguments.size() == 1 ? Collections.<@Nullable Object>singletonList(Arguments.single(arguments.getFirst())) : arguments;
         for (int i = 0; i < values.size(); i++) {
             // time(hour, minute, second, offset) takes a null offset, for a time without one
             if (values.get(i) == null && !(i == 3 && function.equals("time"))) {
@@ -131,7 +133,7 @@ final class ConversionFunctions {
      * {@code number(from, grouping separator?, decimal separator?)}: the number a string writes, its digits grouped
      * by a space, a comma or a period, its fraction after a period or a comma; the two separators differ.
      */
-    private static Object number(List<Object> arguments, Env env) {
+    private static @Nullable Object number(List<@Nullable Object> arguments, Env env) {
         var from = string(arguments.get(0), FROM);
         var grouping = separator(arguments, 1, "grouping separator", List.of(" ", ",", "."));
         var decimal = separator(arguments, 2, "decimal separator", List.of(".", ","));
@@ -159,7 +161,7 @@ final class ConversionFunctions {
         }
     }
 
-    private static String separator(List<Object> arguments, int index, String parameter, List<String> allowed) {
+    private static @Nullable String separator(List<@Nullable Object> arguments, int index, String parameter, List<String> allowed) {
         if (arguments.size() <= index || arguments.get(index) == null) {
             return null;
         }
@@ -223,7 +225,7 @@ final class ConversionFunctions {
     }
 
     /** The value of a literal endpoint, a negative number included; null for any other. */
-    private static Object literal(Node node) {
+    private static @Nullable Object literal(Node node) {
         return switch (node) {
             case Node.Constant(var value) -> value;
             case Node.Negation(Node.Constant(BigDecimal number)) -> number.negate();
@@ -236,7 +238,7 @@ final class ConversionFunctions {
      * 10.3.4.2): of the same type, and equal as values of it, so that a time at an offset is not the same as one in a
      * zone, nor as one at another offset, though they are equal, and a date is not the date and time of its midnight.
      */
-    private static Object same(Object value1, Object value2, Env env) {
+    private static Object same(@Nullable Object value1, @Nullable Object value2, Env env) {
         if (value1 == null || value2 == null) {
             return value1 == null && value2 == null;
         }

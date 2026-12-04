@@ -7,6 +7,8 @@ package io.github.brunopacheco1.praecepta.engine.exceptions;
 
 import java.io.Serial;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
 
 /**
@@ -19,7 +21,7 @@ public class InvalidDecisionTableException extends RuntimeException {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    private final transient ValidationReport report;
+    private final transient @Nullable ValidationReport report;
 
     /** The definition is inconsistent, as the message explains; there is no report. */
     public InvalidDecisionTableException(String message) {
@@ -33,8 +35,11 @@ public class InvalidDecisionTableException extends RuntimeException {
         this.report = report;
     }
 
-    /** The report that failed the build, or {@code null} if the definition itself was invalid. */
-    public ValidationReport getReport() {
+    /**
+     * The report that failed the build, or {@code null} if the definition itself was invalid (and once the exception is
+     * deserialized, as the report is not serialized).
+     */
+    public @Nullable ValidationReport getReport() {
         return report;
     }
 }

@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
@@ -147,7 +149,7 @@ public sealed interface DecisionLogic {
      * @param result  the final result, or null for none
      * @param type    the type the model declares for its value
      */
-    record Context(List<ContextEntry> entries, DecisionLogic result, FeelType type) implements DecisionLogic {
+    record Context(List<ContextEntry> entries, @Nullable DecisionLogic result, FeelType type) implements DecisionLogic {
         public Context {
             entries = List.copyOf(entries);
             Objects.requireNonNull(type, "type");
@@ -198,7 +200,7 @@ public sealed interface DecisionLogic {
      * A binding of a boxed invocation: the parameter it names and the expression whose value it is given; null for
      * none, which gives null.
      */
-    record Binding(String parameter, DecisionLogic value) {
+    record Binding(String parameter, @Nullable DecisionLogic value) {
         public Binding {
             Objects.requireNonNull(parameter, "parameter");
         }

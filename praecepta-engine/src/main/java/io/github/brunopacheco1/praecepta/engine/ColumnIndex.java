@@ -27,6 +27,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
@@ -98,24 +100,24 @@ final class ColumnIndex {
     /** TIME and DATE_TIME: a value with a time zone lies on the zoned line. */
     private final boolean temporal;
     /**
-     * STRING fast path: written value -> mask, plus the masks of other values (null when the column
+     * STRING fast path: written value -> mask (empty for other types), plus the masks of other values (null when the column
      * compares, as its other values fall in intervals) and of missing values.
      */
     private final Map<String, long[]> stringMasks;
-    private final long[] otherMask;
+    private final long @Nullable [] otherMask;
     private final long[] nullMask;
     /** STRING values written in the rules but outside the declared input values (null if none declared). */
-    private final Set<String> disallowedStrings;
+    private final @Nullable Set<String> disallowedStrings;
     /**
      * Ordered columns (all but STRING, and STRING columns whose cells compare): the line of values without
      * a time zone, which is every value of types other than TIME and DATE_TIME. Null for other STRING
      * columns, and for TIME and DATE_TIME columns whose inputs all have a zone.
      */
-    final Line localLine;
+    final @Nullable Line localLine;
     /** TIME and DATE_TIME columns whose inputs may have a time zone: the line of their instants; else null. */
-    final Line zonedLine;
+    final @Nullable Line zonedLine;
     /** With {@link #zonedLine}: the line of the local times of values with a zone, split by the boundaries without one. */
-    final Line wallLine;
+    final @Nullable Line wallLine;
     /** The number of the first class of values with a time zone: the classes of {@link #localLine} come before. */
     final int zonedBase;
     /** TIME columns that take times with a zone id: the line of local times of each zone id the cells name; else empty. */
@@ -143,11 +145,11 @@ final class ColumnIndex {
     final boolean[] allowed;
     final boolean hasAllowedValues;
     /** Enum-bound STRING column: mask per constant ordinal; null otherwise. */
-    private final long[][] ordinalMasks;
+    private final long @Nullable [][] ordinalMasks;
     /** Enum-bound STRING column: each constant's value, by ordinal; null otherwise. */
-    private final String[] enumValues;
+    private final String @Nullable [] enumValues;
     /** A column whose values are lists: how they match; null for a column of single values. */
-    private final ListColumn lists;
+    private final @Nullable ListColumn lists;
 
     /**
      * A column's cells and how its masks are stored.
@@ -165,7 +167,7 @@ final class ColumnIndex {
      * @param enumValues for a STRING column bound to an enum: each constant's value, by ordinal; else null
      * @throws InvalidDecisionTableException if an enum value is outside the declared input values
      */
-    ColumnIndex(String name, ColumnType type, Cells cells, UnaryTests allowedValues, Zoning zoning, String[] enumValues) {
+    ColumnIndex(String name, ColumnType type, Cells cells, @Nullable UnaryTests allowedValues, Zoning zoning, String @Nullable [] enumValues) {
         this.name = name;
         this.type = type;
         this.isString = type == ColumnType.STRING;
@@ -193,7 +195,7 @@ final class ColumnIndex {
         allowed = new boolean[classes.size()];
         fillClasses(cells, allowedValues);
 
-        stringMasks = isString ? masksByString(partition.stringClasses()) : null;
+        stringMasks = isString ? masksByString(partition.stringClasses()) : Map.of();
         otherMask = partition.otherClass() < 0 ? null : masks[partition.otherClass()];
         disallowedStrings = isString && hasAllowedValues ? writtenButNotAllowed(partition.stringClasses()) : null;
         nullMask = masks[nullClass];
@@ -210,7 +212,7 @@ final class ColumnIndex {
      *
      * @param cells the column's cells; the class masks of single elements are stored in their form, the list masks are dense
      */
-    static ColumnIndex ofLists(String name, ColumnType type, Cells cells, UnaryTests allowedValues, Zoning zoning) {
+    static ColumnIndex ofLists(String name, ColumnType type, Cells cells, @Nullable UnaryTests allowedValues, Zoning zoning) {
         var elementCells = new Cells(ListColumn.elementCells(cells.byBit()), cells.words(), cells.form());
         var elements = new ColumnIndex(name, type, elementCells, allowedValues, zoning, null);
         var lists = new ListColumn(name, type, elements, cells.byBit(), cells.words());
@@ -224,7 +226,7 @@ final class ColumnIndex {
         isString = false;
         temporal = false;
         hasAllowedValues = lists.elements().hasAllowedValues; // they apply to the elements
-        stringMasks = null;
+        stringMasks = Map.of();
         otherMask = null;
         disallowedStrings = null;
         localLine = null;
@@ -259,12 +261,16 @@ final class ColumnIndex {
 
     /** A column that holds lists: the rules whose cell is {@code -}, which accept every list. */
     long[] rulesAcceptingAnyList() {
-        return lists.anyRules();
+        return holdingLists().anyRules();
     }
 
     /** A column that holds lists: how its lists match, for the static analysis ({@link ListAnalysis}). */
     ListColumn lists() {
-        return lists;
+        return holdingLists();
+    }
+
+    private ListColumn holdingLists() {
+        return Objects.requireNonNull(lists, "only a column that holds lists is asked for them");
     }
 
     /**
@@ -294,11 +300,11 @@ final class ColumnIndex {
      * @param zoneIdBase    the number of the first class of times with a zone id (the missing class's if none)
      * @param otherZoneIdClass the class of times in zone ids no cell names, or -1
      */
-    private record Partition(Line localLine, Line zonedLine, Line wallLine, List<ValueClass> classes,
+    private record Partition(@Nullable Line localLine, @Nullable Line zonedLine, @Nullable Line wallLine, List<ValueClass> classes,
             Map<String, Integer> stringClasses, int otherClass, Map<ZoneId, Line> zoneLines, Map<ZoneId, Integer> zoneBases,
             int zoneIdBase, int otherZoneIdClass) {
 
-        static Partition of(ColumnType type, List<UnaryTests> cellsByBit, UnaryTests allowedValues, Zoning zoning) {
+        static Partition of(ColumnType type, List<UnaryTests> cellsByBit, @Nullable UnaryTests allowedValues, Zoning zoning) {
             var classes = new ArrayList<ValueClass>();
             if (type == ColumnType.STRING && !hasOrderTests(cellsByBit)) {
                 var stringClasses = addStringClasses(cellsByBit, allowedValues, classes);
@@ -336,13 +342,15 @@ final class ColumnIndex {
                 classes.add(new ValueClass.OtherZoneId());
             }
             classes.add(new ValueClass.Missing());
-            var stringClasses = type == ColumnType.STRING ? boundaryClasses(localLine.boundaries) : null;
+            // a STRING column is not temporal, so it has a line of local values
+            var stringClasses = type == ColumnType.STRING
+                    ? boundaryClasses(Objects.requireNonNull(localLine, "a STRING column has a local line").boundaries) : Map.<String, Integer>of();
             return new Partition(localLine, zonedLine, wallLine, List.copyOf(classes), stringClasses, -1, Collections.unmodifiableMap(zoneLines),
                     Collections.unmodifiableMap(zoneBases), zoneIdBase, otherZoneIdClass);
         }
 
         /** The times with a zone id the cells and the allowed values name, by zone id (in the order of their ids), sorted. */
-        private static Map<ZoneId, TreeSet<ZonedTime>> zoneIdBoundaries(List<UnaryTests> cellsByBit, UnaryTests allowedValues) {
+        private static Map<ZoneId, TreeSet<ZonedTime>> zoneIdBoundaries(List<UnaryTests> cellsByBit, @Nullable UnaryTests allowedValues) {
             var values = new ArrayList<Comparable<?>>();
             cellsByBit.forEach(cell -> collectBoundaries(cell, values));
             if (allowedValues != null) {
@@ -360,7 +368,7 @@ final class ColumnIndex {
          * STRING: adds one class per value written in the cells or the allowed values, in first-seen
          * order, and returns the class of each value.
          */
-        private static Map<String, Integer> addStringClasses(List<UnaryTests> cellsByBit, UnaryTests allowedValues,
+        private static Map<String, Integer> addStringClasses(List<UnaryTests> cellsByBit, @Nullable UnaryTests allowedValues,
                 List<ValueClass> into) {
             var written = new LinkedHashSet<String>();
             cellsByBit.forEach(cell -> collectStrings(cell, written));
@@ -399,7 +407,7 @@ final class ColumnIndex {
             WITHOUT_ZONE;
 
             /** The boundary a value is on this line, or null if it is none; a time with a zone id is on a line of its zone. */
-            Object of(Comparable<?> value) {
+            @Nullable Object of(Comparable<?> value) {
                 if (value instanceof ZonedTime) {
                     return null;
                 }
@@ -412,7 +420,7 @@ final class ColumnIndex {
         }
 
         /** Ordered columns: the distinct boundaries of a line, sorted. */
-        private static Comparable<?>[] sortedBoundaries(ColumnType type, List<UnaryTests> cellsByBit, UnaryTests allowedValues,
+        private static Comparable<?>[] sortedBoundaries(ColumnType type, List<UnaryTests> cellsByBit, @Nullable UnaryTests allowedValues,
                 Boundaries which) {
             var values = new ArrayList<Comparable<?>>();
             if (type == ColumnType.BOOLEAN) {
@@ -471,7 +479,7 @@ final class ColumnIndex {
      * Fills in each class whether it is empty and allowed, and the mask of the rules accepting it: built
      * dense one class at a time, then stored in its form, so never all dense at once.
      */
-    private void fillClasses(Cells cells, UnaryTests allowedValues) {
+    private void fillClasses(Cells cells, @Nullable UnaryTests allowedValues) {
         for (int k = 0; k < classes.size(); k++) {
             var valueClass = classes.get(k);
             empty[k] = isEmpty(valueClass);
@@ -496,7 +504,7 @@ final class ColumnIndex {
     }
 
     /** The local time of a boundary of a zone id's line, a {@link ZonedTime}; null for an unbounded end. */
-    static LocalTime localTime(Comparable<?> boundary) {
+    static @Nullable LocalTime localTime(@Nullable Comparable<?> boundary) {
         return boundary == null ? null : ((ZonedTime) boundary).time();
     }
 
@@ -567,7 +575,7 @@ final class ColumnIndex {
      * @throws InvalidInputException if the value is outside the declared input values, or text that
      *                               is not a valid value of the column's type (for a list, an element)
      */
-    long[] maskFor(Object raw) {
+    long[] maskFor(@Nullable Object raw) {
         // a list column is not a STRING column (isString is false), so the STRING hot path below never asks
         if (isString) {
             if (ordinalMasks != null) {
@@ -589,7 +597,7 @@ final class ColumnIndex {
         return maskOf(convert(raw));
     }
 
-    private long[] stringMaskSlow(String text) {
+    private long[] stringMaskSlow(@Nullable String text) {
         if (text == null) {
             return nullMask;
         }
@@ -604,7 +612,8 @@ final class ColumnIndex {
             if (hasAllowedValues) {
                 throw new InvalidInputException(name, text);
             }
-            return otherMask;
+            // a STRING column without an order has a class of the other strings
+            return Objects.requireNonNull(otherMask, "a STRING column without a line has a class of other strings");
         }
         if (disallowedStrings != null && disallowedStrings.contains(text)) {
             throw new InvalidInputException(name, text);
@@ -613,7 +622,7 @@ final class ColumnIndex {
     }
 
     /** The mask of a converted value of an ordered column (null if missing), checked against the declared values. */
-    private long[] maskOf(Object value) {
+    private long[] maskOf(@Nullable Object value) {
         int valueClass = classOf(value);
         if (hasAllowedValues && !allowed[valueClass]) {
             throw new InvalidInputException(name, value);
@@ -622,28 +631,31 @@ final class ColumnIndex {
     }
 
     /** The class of a converted value of an ordered column, or the missing class for null. */
-    private int classOf(Object value) {
+    private int classOf(@Nullable Object value) {
         if (value == null) {
             return nullClass;
         }
         if (!temporal) {
-            return localLine.classOf(value);
+            // only a temporal column has no line of local values
+            return Objects.requireNonNull(localLine, "a column that is not temporal has a local line").classOf(value);
         }
         if (value instanceof ZonedTime time) {
             return zoneIdClassOf(time);
         }
         boolean zoned = FeelTemporals.hasZone(value);
-        if ((zoned ? zonedLine : localLine) == null) { // only a getter that breaks its declared type can get here
+        var line = zoned ? zonedLine : localLine;
+        if (line == null) { // only a getter that breaks its declared type can get here
             throw new InvalidInputException(name, value, zoned
                     ? "has a time zone, which the column's input binding does not take"
                     : "has no time zone, which the column's input binding requires");
         }
         if (!zoned) {
-            return localLine.classOf(value);
+            return line.classOf(value);
         }
         // a boundary with a zone is compared with the value's instant, one without with its local time
-        int wall = wallLine.boundaries.length == 0 ? 0 : wallLine.classOf(FeelTemporals.local(value));
-        return zonedBase + zonedLine.classOf(value) * wallLine.classCount() + wall;
+        var walls = Objects.requireNonNull(wallLine, "a line of instants comes with a line of local times");
+        int wall = walls.boundaries.length == 0 ? 0 : walls.classOf(FeelTemporals.local(value));
+        return zonedBase + line.classOf(value) * walls.classCount() + wall;
     }
 
     /** The class of a time with a zone id: on its zone's line, or the class of the zones no cell names. */
@@ -652,7 +664,10 @@ final class ColumnIndex {
             throw new InvalidInputException(name, time, "has a zone id, which the column's input binding does not take");
         }
         var line = zoneLines.get(time.zone());
-        return line == null ? otherZoneIdClass : zoneBases.get(time.zone()) + line.classOf(time.time());
+        if (line == null) {
+            return otherZoneIdClass;
+        }
+        return Objects.requireNonNull(zoneBases.get(time.zone()), "a zone id's line has a base") + line.classOf(time.time());
     }
 
     /**
@@ -668,15 +683,15 @@ final class ColumnIndex {
      * STRING column, else the column's Java type; null if missing. The value has already been checked
      * by {@link #maskFor}, when the input was matched.
      */
-    Object value(Object raw) {
+    @Nullable Object value(@Nullable Object raw) {
         if (lists != null) {
-            return ListColumn.isMissing(raw) ? null : lists.values(raw);
+            return raw == null || ListColumn.isMissing(raw) ? null : lists.values(raw);
         }
         if (!isString) {
             return convert(raw);
         }
         if (raw instanceof Enum<?> constant) {
-            return enumValues[constant.ordinal()];
+            return Objects.requireNonNull(enumValues, "a column bound to an enum has its values")[constant.ordinal()];
         }
         return raw == null || ((String) raw).isBlank() ? null : raw;
     }
@@ -684,7 +699,7 @@ final class ColumnIndex {
     // ---- converting raw values --------------------------------------------------------------------
 
     /** Converts a raw input of an ordered column to the column's Java type; null if missing. */
-    private Object convert(Object raw) {
+    private @Nullable Object convert(@Nullable Object raw) {
         if (raw == null) {
             return null;
         }
@@ -799,7 +814,7 @@ final class ColumnIndex {
      * A concrete value inside a non-empty class, as a getter of the column returns it (a Period for a
      * years and months duration), or null for the missing class / any other string.
      */
-    Object representative(int valueClass) {
+    @Nullable Object representative(int valueClass) {
         return switch (classes.get(valueClass)) {
             case ValueClass.Point(var value) -> bindable(value);
             case ValueClass.Between(var low, var high, var zoned) -> bindable(OpenIntervals.valueInside(type, low, high, zoned));
@@ -858,7 +873,7 @@ final class ColumnIndex {
         }
 
         /** Open interval between two boundaries of a line, of instants ({@code zoned}) or not; null means unbounded. */
-        record Between(Comparable<?> low, Comparable<?> high, boolean zoned) implements ValueClass {
+        record Between(@Nullable Comparable<?> low, @Nullable Comparable<?> high, boolean zoned) implements ValueClass {
         }
 
         /**
@@ -896,7 +911,7 @@ final class ColumnIndex {
     static final class Line {
         final Comparable<?>[] boundaries;
         /** The boundaries as primitive keys, searched first; null for strings, booleans, or boundaries that do not fit. */
-        final PrimitiveKeys keys;
+        final @Nullable PrimitiveKeys keys;
 
         Line(Comparable<?>[] boundaries, ColumnType type) {
             this.boundaries = boundaries;

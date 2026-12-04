@@ -22,9 +22,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Element;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
@@ -45,17 +47,17 @@ final class ItemDefinitions {
      * A column's type: a built-in type, the allowed values of the item definitions it was reached
      * through (the most derived one that declares any), or null, and whether it is a list of that type.
      */
-    record Type(ColumnType columnType, String allowedValues, boolean list) {
+    record Type(ColumnType columnType, @Nullable String allowedValues, boolean list) {
     }
 
     private final Map<String, Element> byName = new LinkedHashMap<>();
     private final Element root;
     /** The names of the model's input data and decisions, found once for all its tables; null until asked for. */
-    private Set<String> elementNames;
-    private FeelExpression.Scope expressionScope;
-    private ModelTypes modelTypes;
+    private @Nullable Set<String> elementNames;
+    private FeelExpression.@Nullable Scope expressionScope;
+    private @Nullable ModelTypes modelTypes;
     /** Every type the item definitions define ({@link #all}), read once. */
-    private Map<String, FeelType> all;
+    private @Nullable Map<String, FeelType> all;
 
     /** The item definitions of the models the model imports, by import name. */
     private final Map<String, ItemDefinitions> imported = new LinkedHashMap<>();
@@ -132,7 +134,7 @@ final class ItemDefinitions {
                 allowedValues = allowed.strip();
                 allowedBy = name;
             }
-            ref = child(definition, TYPE_REF).getTextContent();
+            ref = Objects.requireNonNull(child(definition, TYPE_REF), "an item definition read has a base type").getTextContent();
             builtIn = builtInType(ref);
         }
         var type = builtIn.get();

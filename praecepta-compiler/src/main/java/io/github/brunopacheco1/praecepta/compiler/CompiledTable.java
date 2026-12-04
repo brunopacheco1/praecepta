@@ -14,6 +14,9 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
@@ -38,8 +41,8 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
  *                    in the package's directory beside {@link #resourcePath()}, where the model class reads them; empty
  *                    for a model that imports none, and for a table
  */
-public record CompiledTable(DecisionTable table, String packageName, String className, ValidationReport report, String dmn,
-        Map<String, String> sources, DecisionModel model, Map<String, ValidationReport> reports, Map<String, String> imports) {
+public record CompiledTable(@Nullable DecisionTable table, String packageName, String className, ValidationReport report, String dmn,
+        Map<String, String> sources, @Nullable DecisionModel model, Map<String, ValidationReport> reports, Map<String, String> imports) {
 
     public CompiledTable {
         sources = Collections.unmodifiableMap(new LinkedHashMap<>(sources));
@@ -48,8 +51,8 @@ public record CompiledTable(DecisionTable table, String packageName, String clas
     }
 
     /** A compiled decision model that imports no other. */
-    public CompiledTable(DecisionTable table, String packageName, String className, ValidationReport report, String dmn,
-            Map<String, String> sources, DecisionModel model, Map<String, ValidationReport> reports) {
+    public CompiledTable(@Nullable DecisionTable table, String packageName, String className, ValidationReport report, String dmn,
+            Map<String, String> sources, @Nullable DecisionModel model, Map<String, ValidationReport> reports) {
         this(table, packageName, className, report, dmn, sources, model, reports, Map.of());
     }
 
@@ -76,7 +79,7 @@ public record CompiledTable(DecisionTable table, String packageName, String clas
      */
     public String summary() {
         return table != null ? "%d rules, %s".formatted(table.rules().size(), table.hitPolicy())
-                : "%d decisions".formatted(model.decisions().size());
+                : "%d decisions".formatted(Objects.requireNonNull(model, "what is not a table is a decision model").decisions().size());
     }
 
     /**

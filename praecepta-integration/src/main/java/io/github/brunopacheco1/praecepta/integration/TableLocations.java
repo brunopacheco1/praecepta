@@ -26,6 +26,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Finds DMN files by location patterns, the way the framework integrations configure them
  * ({@code praecepta.locations}):
@@ -72,7 +74,7 @@ public final class TableLocations {
          *                                  not start with a directory ({@code classpath*:**}{@code /*.dmn}):
          *                                  the class path's roots cannot be listed inside jars
          */
-        public static Location parse(String text) {
+        public static Location parse(@Nullable String text) {
             var trimmed = text == null ? "" : text.strip();
             boolean classpath = true;
             String path;
@@ -159,7 +161,7 @@ public final class TableLocations {
     }
 
     /** The patterns of a comma-separated list, as a property holds them; blank entries are dropped. */
-    public static List<String> split(String locations) {
+    public static List<String> split(@Nullable String locations) {
         if (locations == null) {
             return List.of();
         }

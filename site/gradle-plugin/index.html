@@ -149,6 +149,7 @@ praecepta {
             <tr><td><code>packageName</code></td><td>Package of the generated classes and DMN resources (required; empty for the default package).</td></tr>
             <tr><td><code>failOn</code></td><td>Fail the build when validation finds issues at least this severe: <code>ERROR</code> (default), <code>WARNING</code> or <code>NONE</code>. A table that cannot be read fails the build whatever this says. Every finding is logged.</td></tr>
             <tr><td><code>fileHeader</code></td><td>Text put first in every generated source as <code>//</code> comments, such as your project's SPDX lines. None by default: generated code belongs to your project.</td></tr>
+            <tr><td><code>nullMarked</code></td><td>Put <a href="https://jspecify.dev">JSpecify</a>'s <code>@NullMarked</code> on the generated classes, and <code>@Nullable</code> on what may be missing (inputs, outputs, a decision's value), so that Kotlin sees <code>BigDecimal?</code> rather than <code>BigDecimal!</code>. False by default; when true, add <code>compileOnly("org.jspecify:jspecify:1.0.1")</code>, which the engine does not bring.</td></tr>
             <tr><td><code>skip</code></td><td>Write nothing. Defaults to the Gradle property <code>praecepta.skip</code> (<code>-Ppraecepta.skip=true</code>).</td></tr>
             <tr><td><code>tables</code></td><td>The tables to compile, each registered under a name of its own (used in Gradle's messages).</td></tr>
           </tbody>

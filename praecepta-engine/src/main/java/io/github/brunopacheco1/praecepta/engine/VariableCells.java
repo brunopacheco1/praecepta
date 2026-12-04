@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals;
 import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
 import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests.Compare;
@@ -38,7 +40,7 @@ final class VariableCells {
      * @param value  the column's value, null if missing
      * @param inputs the value of each named input, null if missing
      */
-    static boolean accepts(UnaryTests cell, Object value, Function<String, Object> inputs) {
+    static boolean accepts(UnaryTests cell, @Nullable Object value, Function<String, @Nullable Object> inputs) {
         return switch (cell) {
             case UnaryTests.Any any -> true;
             case UnaryTests.Positive(var tests) -> any(tests, value, inputs) == Truth.TRUE;
@@ -47,7 +49,7 @@ final class VariableCells {
     }
 
     /** True if a test is true; else unknown if one is unknown; else false. */
-    private static Truth any(List<Test> tests, Object value, Function<String, Object> inputs) {
+    private static Truth any(List<Test> tests, @Nullable Object value, Function<String, @Nullable Object> inputs) {
         var result = Truth.FALSE;
         for (var test : tests) {
             var outcome = test(test, value, inputs);
@@ -61,7 +63,7 @@ final class VariableCells {
         return result;
     }
 
-    private static Truth test(Test test, Object value, Function<String, Object> inputs) {
+    private static Truth test(Test test, @Nullable Object value, Function<String, @Nullable Object> inputs) {
         return switch (test) {
             case NullTest n -> Truth.of(value == null);
             case UnaryTests.NullElement n -> Truth.of(value == null); // only list columns' cells hold it, and they name no input
@@ -82,7 +84,7 @@ final class VariableCells {
     }
 
     /** {@code value = other}: a member of {@code other} if it is a list; true if both are missing, false if one is. */
-    private static Truth equalTo(Object value, Object other) {
+    private static Truth equalTo(@Nullable Object value, @Nullable Object other) {
         if (other instanceof List<?> list) {
             return in(value, list);
         }
@@ -93,7 +95,7 @@ final class VariableCells {
     }
 
     /** {@code value operator other}: unknown if either is missing, or FEEL does not compare them. */
-    private static Truth compare(Object value, Operator operator, Object other) {
+    private static Truth compare(@Nullable Object value, Operator operator, @Nullable Object other) {
         if (value == null || other == null || !FeelTemporals.comparable(value, other)) {
             return Truth.UNKNOWN;
         }
@@ -112,7 +114,7 @@ final class VariableCells {
      * with it (a time in another zone), else false. A missing value equals only a missing element, and a missing
      * element only a missing value ({@code null = x} is false).
      */
-    private static Truth in(Object value, List<?> list) {
+    private static Truth in(@Nullable Object value, List<?> list) {
         if (value == null) {
             return Truth.of(list.stream().anyMatch(Objects::isNull)); // List.of(...) would throw on contains(null)
         }
@@ -130,7 +132,7 @@ final class VariableCells {
         return in;
     }
 
-    private static Object resolve(Comparable<?> literal, Function<String, Object> inputs) {
+    private static @Nullable Object resolve(Comparable<?> literal, Function<String, @Nullable Object> inputs) {
         return literal instanceof Name(var name) ? inputs.apply(name) : literal;
     }
 }

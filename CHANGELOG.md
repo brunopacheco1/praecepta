@@ -11,12 +11,34 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+### Added
+- **A null-safe API for Kotlin and other tools** ([#104](https://github.com/brunopacheco1/praecepta/issues/104)).
+  Every package of `praecepta-engine`, `praecepta-loader`, `praecepta-compiler` and `praecepta-integration` is
+  `@NullMarked` with [JSpecify](https://jspecify.dev), and what may be null is `@Nullable`: a missing input (a
+  binding's getter may return null), a decision's value and every FEEL value, a table's aggregation and an output's
+  default value, `Severity.failOn`'s result, `Decisions.load`'s `failOn`, a validation issue's detail, an exception's
+  report. Kotlin now sees `Any?` and `String` where it saw the platform types `Any!` and `String!`, so it reports a
+  missing null check and a needless one; NullAway and IntelliJ check Java code the same way. JSpecify is an optional
+  dependency, needed to compile Praecepta, not to run it: the engine still has no runtime dependencies, and an
+  application does not get the jar, nor needs it, as Kotlin and javac read the annotations from the class files.
+  The build plugins' new `nullMarked` setting (false by default) annotates the generated classes too: input and
+  output record components and a decision's value are `@Nullable`. It needs `org.jspecify:jspecify` on the
+  project's compile class path ([Null safety in generated code](docs/INTEGRATIONS.md#null-safety-in-generated-code)).
+  A test compiles Kotlin code against the engine and the generated classes, with and without the JSpecify jar, and
+  fails if a type becomes a platform type again. **Upgrade note for Kotlin:** code that used a nullable value as
+  non-null, such as `val value: Any = graph.evaluate(...)`, no longer compiles; Java code is unaffected.
+
 ### Fixed
 - **A model written as DMN reads back as it was written**, when a FEEL text of the model holds a name that `DmnWriter`
   would give an item definition of its own, such as `decision_3_input_0_list` for a decision table's list column.
   Read back, that item definition became a type of the model, which the text named, so writing the model again gave
   other ids and item definitions. The writer now leaves such names to the texts and takes the next free one
   (`decision_3_1_input_0_list`). Found by the scheduled fuzzing run.
+- **A duration divided by a number so small that the quotient is beyond what a number holds** (`duration("PT1H") /
+  1e-6170`) gives null, as FEEL's arithmetic does for any result out of range; it threw a `NullPointerException`.
+  Found while making the engine's internals null-correct
+  ([#104](https://github.com/brunopacheco1/praecepta/issues/104)).
+
 
 ## [0.14.0] - 2026-12-02
 

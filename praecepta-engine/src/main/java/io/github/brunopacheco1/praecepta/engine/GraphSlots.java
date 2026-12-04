@@ -8,6 +8,8 @@ package io.github.brunopacheco1.praecepta.engine;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 
 /**
@@ -49,7 +51,7 @@ final class GraphSlots {
     }
 
     /** The slot of the element of that name; null if the model has none. */
-    Integer of(String name) {
+    @Nullable Integer of(String name) {
         return byName.get(name);
     }
 
@@ -65,20 +67,20 @@ final class GraphSlots {
         return inputCount + decisionCount + knowledgeCount + k;
     }
 
-    boolean isInputData(Integer slot) {
+    boolean isInputData(@Nullable Integer slot) {
         return slot != null && slot < inputCount;
     }
 
-    boolean isDecision(Integer slot) {
+    boolean isDecision(@Nullable Integer slot) {
         return slot != null && slot >= inputCount && slot < inputCount + decisionCount;
     }
 
     /** Whether the slot is a business knowledge model's or a decision service's. */
-    boolean isInvocable(Integer slot) {
+    boolean isInvocable(@Nullable Integer slot) {
         return slot != null && slot >= inputCount + decisionCount;
     }
 
-    boolean isService(Integer slot) {
+    boolean isService(@Nullable Integer slot) {
         return slot != null && slot >= inputCount + decisionCount + knowledgeCount;
     }
 

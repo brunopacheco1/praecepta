@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 
 /**
@@ -46,7 +48,7 @@ final class ExpressionWriter {
     }
 
     /** The parts of a boxed expression; null for logic that is not one: a literal expression, a decision table, no logic. */
-    static List<DecisionLogic> partsOf(DecisionLogic logic) {
+    static @Nullable List<DecisionLogic> partsOf(DecisionLogic logic) {
         return switch (logic) {
             case DecisionLogic.Context(var entries, var result, var type) -> {
                 var parts = new ArrayList<DecisionLogic>();
@@ -72,7 +74,7 @@ final class ExpressionWriter {
      * A boxed expression, or a part of one, at {@code indent}, with its type as {@code typeRef} unless {@code typeRef}
      * is given in its place (null: none, a decision's or a context entry's type being its variable's).
      */
-    static void boxed(StringBuilder xml, DecisionLogic logic, String typeRef, String indent, BoxedTypes types) {
+    static void boxed(StringBuilder xml, DecisionLogic logic, @Nullable String typeRef, String indent, BoxedTypes types) {
         var type = typeRef == null ? "" : typeRef;
         var inner = indent + "  ";
         switch (logic) {
@@ -133,10 +135,11 @@ final class ExpressionWriter {
         xml.append(indent).append("<invocation").append(type).append(">\n").append(inner).append("<literalExpression><text>")
            .append(escapeText(invocation.function())).append("</text></literalExpression>\n");
         for (var binding : invocation.bindings()) {
+            var value = binding.value();
             xml.append(inner).append("<binding>\n").append(inner).append("  <parameter").append(attribute("name", binding.parameter()))
-               .append(binding.value() == null ? "" : types.attributeOf(binding.value().type())).append("/>\n");
-            if (binding.value() != null) {
-                boxed(xml, binding.value(), "", inner + "  ", types);
+               .append(value == null ? "" : types.attributeOf(value.type())).append("/>\n");
+            if (value != null) {
+                boxed(xml, value, "", inner + "  ", types);
             }
             xml.append(inner).append("</binding>\n");
         }

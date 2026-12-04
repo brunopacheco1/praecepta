@@ -18,6 +18,8 @@ import java.util.Map;
 import java.util.RandomAccess;
 import java.util.function.Predicate;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The iteration contexts of {@code for}, {@code some} and {@code every} (DMN 1.5, 10.3.2.14): each variable takes
  * each element of its list in turn, the later ones varying fastest, a later list being evaluated in the scope of the
@@ -104,7 +106,7 @@ final class Iteration {
      * computed as they are read, at a step an element; null, with an error, for any other endpoints or one of more than
      * {@link Env#MAX_STEPS} elements.
      */
-    static Object range(Object from, Object to, Env env) {
+    static @Nullable Object range(@Nullable Object from, @Nullable Object to, Env env) {
         var start = from instanceof Number number ? FeelNumbers.decimal(number) : null;
         var end = to instanceof Number number ? FeelNumbers.decimal(number) : null;
         if (start != null && end != null && isWhole(start) && isWhole(end)) {
@@ -123,7 +125,7 @@ final class Iteration {
                 FeelValues.text(to)));
     }
 
-    private static Object numbers(BigInteger from, BigInteger to, Env env) {
+    private static @Nullable Object numbers(BigInteger from, BigInteger to, Env env) {
         var span = to.subtract(from).abs();
         if (span.compareTo(BigInteger.valueOf(Env.MAX_STEPS)) >= 0) {
             return tooMany(env);
@@ -133,7 +135,7 @@ final class Iteration {
         return env.step(size) ? new Numbers(new BigDecimal(from), step, size) : null;
     }
 
-    private static Object tooMany(Env env) {
+    private static @Nullable Object tooMany(Env env) {
         return env.error("an iteration context's range has more than " + Env.MAX_STEPS + " elements");
     }
 

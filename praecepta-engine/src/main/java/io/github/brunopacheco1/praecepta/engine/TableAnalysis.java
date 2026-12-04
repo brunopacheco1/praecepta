@@ -18,6 +18,8 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.beans.HitPolicy;
@@ -70,7 +72,7 @@ final class TableAnalysis {
     /** The columns in the order the searches fix them, as positions in the index: those of single values, then those of lists. */
     private final int[] order;
     /** Per column of the index, its analysis if it holds lists; else null. */
-    private final ListAnalysis[] lists;
+    private final @Nullable ListAnalysis[] lists;
     /** Whether a gap search met a list column with more outcomes than it searches: no gap is then reported. */
     private boolean undecidedGaps;
 
@@ -100,7 +102,7 @@ final class TableAnalysis {
     }
 
     /** The analysis of the column at {@code position} if it holds lists; else null. */
-    private ListAnalysis lists(int position) {
+    private @Nullable ListAnalysis lists(int position) {
         return lists[order[position]];
     }
 
@@ -236,7 +238,7 @@ final class TableAnalysis {
     private final class CoverSearch {
         private final int bit;
         /** The last column the search fixes, if it holds lists, which is decided directly; else null. */
-        private final ListAnalysis lastLists;
+        private final @Nullable ListAnalysis lastLists;
         /** False if a list column has too many outcomes to search: the rule is then not reported. */
         private boolean decidable = true;
         /** Per column, the masks of the non-empty, allowed classes this rule accepts. */
@@ -280,8 +282,9 @@ final class TableAnalysis {
          * {@code decidable}, if those sets are too many to search.
          */
         private List<long[]> masksAcceptedIn(int c, long[] candidates) {
-            if (lists(c) != null) {
-                var outcomes = lists(c).outcomes(candidates, bit, true);
+            var listColumn = lists(c);
+            if (listColumn != null) {
+                var outcomes = listColumn.outcomes(candidates, bit, true);
                 decidable = outcomes.isPresent();
                 return outcomes.orElse(List.of()).stream().map(ListAnalysis.Outcome::matches).toList();
             }
@@ -357,7 +360,7 @@ final class TableAnalysis {
      * One column along a gap's path (its position in the search), and the classes it takes there; for a column
      * that holds lists, the lists it takes there, described, and one of them.
      */
-    private record Step(int column, List<Integer> classes, String listDetail, List<Object> listExample) {
+    private record Step(int column, List<Integer> classes, @Nullable String listDetail, @Nullable List<Object> listExample) {
         Step(int column, List<Integer> classes) {
             this(column, classes, null, null);
         }
@@ -372,7 +375,7 @@ final class TableAnalysis {
         final List<Integer> classes = new ArrayList<>();
         /** Whether the column holds lists; its lists are then {@link #listStep}, or every list if that is null. */
         boolean lists;
-        Step listStep;
+        @Nullable Step listStep;
 
         Branch(long[] candidates) {
             this.candidates = candidates;
@@ -443,8 +446,9 @@ final class TableAnalysis {
         if (gaps.size() >= MAX_GAPS || column == index.columnCount() || undecidedGaps) {
             return;
         }
-        if (column == index.columnCount() - 1 && lists(column) != null) {
-            lastListGap(column, candidates, path, gaps);
+        var lastColumnLists = column == index.columnCount() - 1 ? lists(column) : null;
+        if (lastColumnLists != null) {
+            lastListGap(column, lastColumnLists, candidates, path, gaps);
             return;
         }
         var branches = branches(column, candidates);
@@ -462,7 +466,7 @@ final class TableAnalysis {
     }
 
     /** The step a branch adds to a gap's path; null if the column does not discriminate here ("any value"), so is left out. */
-    private static Step stepOf(Branch branch, int column, int branchCount) {
+    private static @Nullable Step stepOf(Branch branch, int column, int branchCount) {
         if (branch.lists) {
             return branch.listStep;
         }
@@ -470,7 +474,7 @@ final class TableAnalysis {
     }
 
     /** The path with a step added, or the path as it is if the step is null. */
-    private static List<Step> withStep(List<Step> path, Step step) {
+    private static List<Step> withStep(List<Step> path, @Nullable Step step) {
         if (step == null) {
             return path;
         }
@@ -483,29 +487,29 @@ final class TableAnalysis {
      * The last column the search fixes, which holds lists: a gap if some list of values escapes the candidates,
      * described as every such list.
      */
-    private void lastListGap(int column, long[] candidates, List<Step> path, List<Issue> gaps) {
-        var region = lists(column).escape(candidates, -1, false);
+    private void lastListGap(int column, ListAnalysis analysis, long[] candidates, List<Step> path, List<Issue> gaps) {
+        var region = analysis.escape(candidates, -1, false);
         if (region != null) {
-            gaps.add(gapIssue(withStep(path, listStep(column, region))));
+            gaps.add(gapIssue(withStep(path, listStep(column, analysis, region))));
         }
     }
 
     /** The lists of a region as a step of a gap's path; null if they are every list (the column is then left out). */
-    private Step listStep(int column, ListAnalysis.Region region) {
-        var detail = lists(column).describe(region);
+    private @Nullable Step listStep(int column, ListAnalysis analysis, ListAnalysis.Region region) {
+        var detail = analysis.describe(region);
         if (detail == null) {
             return null;
         }
         // the missing list's example is a missing value
-        return new Step(column, List.of(), detail, region.missing() ? null : lists(column).example(region));
+        return new Step(column, List.of(), detail, region.missing() ? null : analysis.example(region));
     }
 
     /**
      * A column that holds lists, before the last: one branch per minimal set of candidates its lists of values
      * leave ({@link ListAnalysis#outcomes}), with the lists that leave no more than that set.
      */
-    private Collection<Branch> listBranches(int column, long[] candidates) {
-        var outcomes = lists(column).outcomes(candidates, -1, false);
+    private Collection<Branch> listBranches(int column, ListAnalysis analysis, long[] candidates) {
+        var outcomes = analysis.outcomes(candidates, -1, false);
         if (outcomes.isEmpty()) {
             undecidedGaps = true;
             return List.of();
@@ -516,7 +520,8 @@ final class TableAnalysis {
             var left = candidates.clone();
             BitsetIndex.andNot(left, outcome.matches()); // the candidates these lists match none of
             branch.lists = true;
-            branch.listStep = listStep(column, lists(column).escape(left, -1, false));
+            var escaping = Objects.requireNonNull(analysis.escape(left, -1, false), "an outcome's lists escape the other candidates");
+            branch.listStep = listStep(column, analysis, escaping);
             branches.add(branch);
         }
         return branches;
@@ -524,8 +529,9 @@ final class TableAnalysis {
 
     /** The column's valid, non-missing classes, grouped by the candidates each leaves, in class order. */
     private Collection<Branch> branches(int column, long[] candidates) {
-        if (lists(column) != null) {
-            return listBranches(column, candidates);
+        var analysis = lists(column);
+        if (analysis != null) {
+            return listBranches(column, analysis, candidates);
         }
         var col = column(column);
         var byCandidates = new LinkedHashMap<List<Long>, Branch>();
@@ -542,7 +548,7 @@ final class TableAnalysis {
 
     private Issue gapIssue(List<Step> path) {
         var detail = path.isEmpty() ? "any input" : path.stream().map(this::describe).collect(Collectors.joining(", "));
-        var example = new LinkedHashMap<String, Object>();
+        var example = new LinkedHashMap<String, @Nullable Object>();
         for (var step : path) {
             var col = column(step.column());
             example.put(col.name, step.listDetail() != null ? step.listExample() : col.representative(step.classes().getFirst()));
@@ -552,8 +558,9 @@ final class TableAnalysis {
 
     /** {@code age = 18}, {@code age in [18..65)} or {@code age in {[0..18), [65..+inf)}}. */
     private String describe(Step step) {
-        if (step.listDetail() != null) {
-            return step.listDetail();
+        var listDetail = step.listDetail();
+        if (listDetail != null) {
+            return listDetail;
         }
         var col = column(step.column());
         var parts = col.describe(step.classes());

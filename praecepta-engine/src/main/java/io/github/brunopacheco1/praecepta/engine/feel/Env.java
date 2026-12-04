@@ -10,6 +10,8 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Where an expression is evaluated: a {@linkplain Scope scope} of names (DMN 1.5, 10.3.2.11), and what one evaluation
  * shares: where its errors go, and the limits that keep a small expression from taking unbounded time, memory or stack.
@@ -54,10 +56,10 @@ final class Env implements FeelValues.Budget {
      */
     static final class Scope {
         private final Map<String, ?> frame;
-        private final Scope parent;
-        private final Function<String, Object> names;
+        private final @Nullable Scope parent;
+        private final Function<String, @Nullable Object> names;
 
-        private Scope(Map<String, ?> frame, Scope parent, Function<String, Object> names) {
+        private Scope(Map<String, ?> frame, @Nullable Scope parent, Function<String, @Nullable Object> names) {
             this.frame = frame;
             this.parent = parent;
             this.names = names;
@@ -68,7 +70,7 @@ final class Env implements FeelValues.Budget {
             return new Scope(frame, this, names);
         }
 
-        Object lookup(String name) {
+        @Nullable Object lookup(String name) {
             for (var scope = this; scope != null; scope = scope.parent) {
                 if (scope.frame.containsKey(name)) {
                     return scope.frame.get(name);
@@ -95,14 +97,14 @@ final class Env implements FeelValues.Budget {
      * is a budget too, unless an embedded expression started it (#157: one object fewer per evaluation).
      */
     private static final class Shared extends Budget {
-        private final Consumer<String> errors;
+        private final @Nullable Consumer<String> errors;
         private final Budget budget;
         /** The nesting this evaluation started with, given back when it finishes. */
         private int depth;
         private int reported;
         private int dropped;
 
-        Shared(Consumer<String> errors, Budget budget) {
+        Shared(@Nullable Consumer<String> errors, @Nullable Budget budget) {
             this.errors = errors;
             this.budget = budget == null ? this : budget;
         }
@@ -134,7 +136,7 @@ final class Env implements FeelValues.Budget {
      * @param errors receives each error's message; null to ignore them
      * @param depth  the depth of the expression's tree, the nesting its evaluation starts with
      */
-    static Env root(Function<String, Object> names, Consumer<String> errors, int depth) {
+    static Env root(Function<String, @Nullable Object> names, @Nullable Consumer<String> errors, int depth) {
         return new Env(new Scope(Map.of(), null, names), start(errors, depth), false);
     }
 
@@ -142,12 +144,12 @@ final class Env implements FeelValues.Budget {
      * An evaluation of its own with no names in scope, as a function invoked from Java is; one an embedded expression
      * starts counts against the limits of the evaluation that embeds it.
      */
-    static Env detached(Consumer<String> errors) {
+    static Env detached(@Nullable Consumer<String> errors) {
         return new Env(EMPTY, start(errors, 0), false);
     }
 
     /** Starts an evaluation, counting against that of the embedded expression being evaluated on this thread, if any. */
-    private static Shared start(Consumer<String> errors, int depth) {
+    private static Shared start(@Nullable Consumer<String> errors, int depth) {
         var shared = new Shared(errors, EMBEDDING.get());
         shared.depth = depth;
         shared.budget.nesting += depth;
@@ -158,7 +160,7 @@ final class Env implements FeelValues.Budget {
      * Evaluates an embedded expression ({@link FeelExpression.Embedded}, a decision table within a boxed expression) in
      * this evaluation: the evaluations it starts on this thread count against this one's limits.
      */
-    Object embedding(Supplier<Object> evaluation) {
+    @Nullable Object embedding(Supplier<@Nullable Object> evaluation) {
         if (!enter(EMBEDDED_WEIGHT)) {
             return error("functions invoke one another more deeply than Praecepta evaluates (" + MAX_NESTING + " levels)");
         }
@@ -202,7 +204,7 @@ final class Env implements FeelValues.Budget {
     }
 
     /** The value of a name: the innermost binding of it, else the value the expression is given for it. */
-    Object lookup(String name) {
+    @Nullable Object lookup(String name) {
         return scope.lookup(name);
     }
 
@@ -212,11 +214,12 @@ final class Env implements FeelValues.Budget {
     }
 
     /** Reports an error (DMN 1.5, 10.3.2.16), and gives null, FEEL's value for it. */
-    Object error(String message) {
-        if (reporting()) {
+    @Nullable Object error(String message) {
+        var sink = shared.errors;
+        if (sink != null && !quiet) {
             if (shared.reported < MAX_ERRORS) {
                 shared.reported++;
-                shared.errors.accept(message);
+                sink.accept(message);
             } else {
                 shared.dropped++;
             }
@@ -228,11 +231,12 @@ final class Env implements FeelValues.Budget {
      * Reports an error whose message is built only if it is reported: where errors are, and fewer than
      * {@link #MAX_ERRORS} have been; gives null.
      */
-    Object error(Supplier<String> message) {
-        if (reporting()) {
+    @Nullable Object error(Supplier<String> message) {
+        var sink = shared.errors;
+        if (sink != null && !quiet) {
             if (shared.reported < MAX_ERRORS) {
                 shared.reported++;
-                shared.errors.accept(message.get());
+                sink.accept(message.get());
             } else {
                 shared.dropped++;
             }
@@ -245,8 +249,9 @@ final class Env implements FeelValues.Budget {
      * nesting it started with to the evaluation it counted against.
      */
     void finish() {
-        if (shared.dropped > 0 && shared.errors != null) {
-            shared.errors.accept("and %d more errors".formatted(shared.dropped));
+        var sink = shared.errors;
+        if (shared.dropped > 0 && sink != null) {
+            sink.accept("and %d more errors".formatted(shared.dropped));
             shared.dropped = 0;
         }
         shared.budget.nesting -= shared.depth;
@@ -288,7 +293,7 @@ final class Env implements FeelValues.Budget {
     }
 
     /** The evaluation's value: its root's, or null if it stopped on the way, beyond its limits. */
-    Object result(Object value) {
+    @Nullable Object result(@Nullable Object value) {
         return stopped() ? null : value;
     }
 

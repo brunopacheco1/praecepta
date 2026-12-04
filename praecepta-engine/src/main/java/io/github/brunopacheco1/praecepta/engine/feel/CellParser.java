@@ -16,6 +16,8 @@ import java.util.function.Function;
 import java.util.function.IntPredicate;
 import java.util.regex.Pattern;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests.Compare;
 import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests.Equals;
@@ -171,8 +173,8 @@ public final class CellParser {
      *
      * @throws CellSyntaxException if the cell is not valid for the column type
      */
-    public static UnaryTests parse(String cell, ColumnType type) {
-        return new Parser(type, cell, false).parse();
+    public static UnaryTests parse(@Nullable String cell, ColumnType type) {
+        return new Parser(type, written(cell), false).parse();
     }
 
     /**
@@ -183,8 +185,8 @@ public final class CellParser {
      *
      * @throws CellSyntaxException if the cell is not valid for the column type
      */
-    public static UnaryTests parseFeel(String cell, ColumnType type) {
-        return new Parser(type, cell, true).parse();
+    public static UnaryTests parseFeel(@Nullable String cell, ColumnType type) {
+        return new Parser(type, written(cell), true).parse();
     }
 
     /**
@@ -211,8 +213,13 @@ public final class CellParser {
      * @param type the type of the list's elements
      * @throws CellSyntaxException if a part of the cell is none of these forms, or a value is not valid for the type
      */
-    public static UnaryTests parseFeelList(String cell, ColumnType type) {
-        return new Parser(type, cell, true).parseList();
+    public static UnaryTests parseFeelList(@Nullable String cell, ColumnType type) {
+        return new Parser(type, written(cell), true).parseList();
+    }
+
+    /** A cell as written; an empty one for null, which, as an empty one, tests nothing. */
+    private static String written(@Nullable String cell) {
+        return cell == null ? "" : cell;
     }
 
     /**
@@ -242,16 +249,13 @@ public final class CellParser {
          * {@code //}, as a URL does.
          */
         private String text() {
-            if (cell == null) {
-                return "";
-            }
             if (!strictFeel && type == ColumnType.STRING) {
                 return cell.strip();
             }
             try {
                 return FeelStrings.withoutComments(cell).strip();
             } catch (IllegalArgumentException e) {
-                throw new CellSyntaxException(cell, e.getMessage());
+                throw new CellSyntaxException(cell, String.valueOf(e.getMessage()));
             }
         }
 
@@ -305,7 +309,7 @@ public final class CellParser {
          * missing (DMN 1.5, Table 75: the element is "any element of the semantic domain including null");
          * null if the text is not that.
          */
-        private Test containsTest(String text) {
+        private @Nullable Test containsTest(String text) {
             var contains = after(text, "list contains(");
             if (contains == null || !contains.endsWith(")")) {
                 return null;
@@ -321,7 +325,7 @@ public final class CellParser {
          * {@code some x in ? satisfies x < value} or {@code some x in ? satisfies x in [low..high]}: an element
          * passes the comparison or lies in the interval; null if the text is not that.
          */
-        private Test someTest(String text) {
+        private @Nullable Test someTest(String text) {
             var some = after(text, "some");
             var element = some == null ? "" : firstWord(some);
             if (!isName(element) || KEYWORDS.contains(element)) {
@@ -355,7 +359,7 @@ public final class CellParser {
          * The text after {@code prefix}, both stripped, or null if the text is null or does not start with
          * it. A prefix ending in a letter must end a word: {@code in} does not match {@code inside}.
          */
-        private static String after(String text, String prefix) {
+        private static @Nullable String after(@Nullable String text, String prefix) {
             if (text == null) {
                 return null;
             }
@@ -637,7 +641,7 @@ public final class CellParser {
             try {
                 read = TemporalLiterals.read(text, 0, type);
             } catch (IllegalArgumentException e) {
-                throw new CellSyntaxException(cell, e.getMessage());
+                throw new CellSyntaxException(cell, String.valueOf(e.getMessage()));
             }
             if (read.end() < text.length()) {
                 throw new CellSyntaxException(cell, "unexpected '" + text.substring(read.end()).strip() + "' after a " + type.feelName());
@@ -647,7 +651,7 @@ public final class CellParser {
                 throw new CellSyntaxException(cell, "'" + text + "' is a " + literalType.feelName() + ", not a " + type.feelName());
             }
             // a cell's time in a zone with one fixed offset is the time at that offset, as the index reads it (Table 72)
-            return (Comparable<?>) FeelTemporals.withFixedOffset(read.value());
+            return (Comparable<?>) FeelTemporals.atFixedOffset(read.value());
         }
 
         // ---- scanners: where tests, strings and intervals end ------------------------------------

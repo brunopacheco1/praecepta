@@ -92,7 +92,8 @@ tables to load and how strictly to check them.
   read the clock. Praecepta rejects external Java and PMML functions, by design
   ([DMN conformance](DMN-CONFORMANCE.md#known-deviations)). So evaluating a table or a graph cannot run arbitrary
   code, and each built-in function's work, a regular expression's matching included, counts against the
-  evaluation's limits. The engine has no runtime dependencies.
+  evaluation's limits. The engine has no runtime dependencies (JSpecify's annotations, which it is compiled
+  with, are optional and hold no code).
 - **Fail-safe defaults:** Praecepta rejects unsupported DMN features, unknown cell syntax and undeclared
   values; it does not ignore them. It reads a decision without logic but does not evaluate it, as its value is a
   person's to give. XML features are off unless needed.
@@ -116,7 +117,7 @@ tables to load and how strictly to check them.
 | CWE-94, code injection (build plugins) | Identifiers sanitised; string literals and comment text escaped |
 | CWE-400, resource exhaustion | Fuzzed parsers; JDK limits; FIRST and PRIORITY validation is fast on large realistic tables, but a crafted table can still be slow |
 | CWE-362, race conditions | Immutable engines, no shared mutable state |
-| CWE-1104, unmaintained components | One third-party dependency Praecepta ships (Apache POI, in the loader and the build-time modules only; frameworks are the application's own), monitored by Dependabot and OSV |
+| CWE-1104, unmaintained components | One third-party dependency Praecepta ships (Apache POI, in the loader and the build-time modules only; frameworks are the application's own), and JSpecify's nullness annotations, an optional dependency that no application needs at runtime, monitored by Dependabot and OSV |
 
 ## Evidence
 - **Tests:** line coverage above 90% (the SonarCloud badge has the current figure); property-based tests

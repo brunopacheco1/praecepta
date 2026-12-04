@@ -19,6 +19,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLexer.Kind;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLexer.Token;
@@ -178,7 +180,7 @@ final class FeelParser {
     private final List<Token> tokens;
     private final Names given;
     /** The types the model names (its item definitions); null to read any unknown type name as {@code Any}. */
-    private final Map<String, FeelType> types;
+    private final @Nullable Map<String, FeelType> types;
     private final Deque<Names> locals = new ArrayDeque<>();
     private final Set<String> free = new LinkedHashSet<>();
     private final Set<FeelExpression.Unsupported> unsupported = new LinkedHashSet<>();
@@ -190,9 +192,9 @@ final class FeelParser {
     private int filters;
     private int questionMarks;
     /** The first type name read that is neither FEEL's nor one the model defines; null if none was. */
-    private String unknownType;
+    private @Nullable String unknownType;
 
-    private FeelParser(String text, Names names, Map<String, FeelType> types) {
+    private FeelParser(String text, Names names, @Nullable Map<String, FeelType> types) {
         this.text = text;
         this.tokens = FeelLexer.tokens(text);
         this.given = names;
@@ -207,7 +209,7 @@ final class FeelParser {
      * @throws ExpressionSyntaxException if it is not a FEEL expression, or nests too deeply ({@link #MAX_DEPTH},
      *                                   {@link #MAX_CALLS})
      */
-    static Parsed parse(String text, Names names, Map<String, FeelType> types) {
+    static Parsed parse(String text, Names names, @Nullable Map<String, FeelType> types) {
         return parse(text, names, types, List.of(), false);
     }
 
@@ -220,7 +222,7 @@ final class FeelParser {
      * @param filter whether it is a filter's match, where a name in no scope may name an entry of the element tested
      * @throws ExpressionSyntaxException if it is not a FEEL expression, or nests too deeply
      */
-    static Parsed parse(String text, Names names, Map<String, FeelType> types, List<String> locals, boolean filter) {
+    static Parsed parse(String text, Names names, @Nullable Map<String, FeelType> types, List<String> locals, boolean filter) {
         var parser = new FeelParser(text, names, types);
         if (!locals.isEmpty()) {
             parser.locals.push(new Names(locals));
@@ -244,7 +246,7 @@ final class FeelParser {
      *
      * @throws ExpressionSyntaxException if it is not unary tests, or nests too deeply
      */
-    static ParsedTests parseUnaryTests(String text, Names names, Map<String, FeelType> types) {
+    static ParsedTests parseUnaryTests(String text, Names names, @Nullable Map<String, FeelType> types) {
         var negation = new FeelParser(text, names, types);
         if (negation.peek().isWord("not") && negation.peek(1).is("(")) {
             try {
@@ -600,7 +602,7 @@ final class FeelParser {
     }
 
     /** A name that is twice among an invocation's named arguments, or null if none is. */
-    private static String twice(List<String> names) {
+    private static @Nullable String twice(List<String> names) {
         var unique = new HashSet<String>();
         for (var name : names) {
             if (!unique.add(name)) {
@@ -857,7 +859,7 @@ final class FeelParser {
      * A built-in function the words at the current token name, longer than the name in scope there: invoked, or, where
      * a name nothing gives cannot be read, given as a value; null if they name none.
      */
-    private Node builtInWord(Match known) {
+    private @Nullable Node builtInWord(@Nullable Match known) {
         var builtIn = builtIn();
         if (builtIn != null && (known == null || builtIn.length() > known.length())) {
             at += builtIn.length();
@@ -878,7 +880,7 @@ final class FeelParser {
     }
 
     /** The name in scope at the current token, else the name its words make, which the expression reads. */
-    private Node nameWord(Match known) {
+    private Node nameWord(@Nullable Match known) {
         String name;
         if (known != null) {
             at += known.length();
@@ -905,7 +907,7 @@ final class FeelParser {
     }
 
     /** The longest name in scope at the current token: one the expression binds, else one it is given. */
-    private Match known() {
+    private @Nullable Match known() {
         Match best = null;
         for (var names : locals) {
             best = longer(best, match(names, true));
@@ -914,19 +916,19 @@ final class FeelParser {
     }
 
     /** The longest built-in function's name at the current token, if a parenthesis follows it. */
-    private Match builtIn() {
+    private @Nullable Match builtIn() {
         var match = match(BUILT_INS, false);
         return match != null && peek(match.length()).is("(") ? match : null;
     }
 
-    private static Match longer(Match a, Match b) {
+    private static @Nullable Match longer(@Nullable Match a, @Nullable Match b) {
         if (a == null) {
             return b;
         }
         return b == null || b.length() <= a.length() ? a : b;
     }
 
-    private Match match(Names names, boolean local) {
+    private @Nullable Match match(Names names, boolean local) {
         var candidates = names.byFirst.get(peek().text());
         if (candidates == null || peek().kind() != Kind.WORD) {
             return null;
@@ -1109,7 +1111,7 @@ final class FeelParser {
      */
     private Node builtInInvocation(String name, List<Node> arguments, List<String> names) {
         if (names.isEmpty() && TemporalLiterals.isLiteralFunction(name) && arguments.stream().allMatch(Node.Constant.class::isInstance)) {
-            var values = new ArrayList<>();
+            var values = new ArrayList<@Nullable Object>();
             arguments.forEach(argument -> values.add(((Node.Constant) argument).value()));
             try {
                 return new Node.Constant(TemporalLiterals.invoke(name, values));

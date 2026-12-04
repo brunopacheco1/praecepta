@@ -8,6 +8,8 @@ package io.github.brunopacheco1.praecepta.engine;
 import java.util.Arrays;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 
 /**
@@ -26,7 +28,7 @@ final class BitsetIndex {
     /** Reads the raw value of column {@code column} (index order); the column converts it. */
     @FunctionalInterface
     interface ColumnReader<T> {
-        Object read(T input, int column);
+        @Nullable Object read(T input, int column);
     }
 
     /** The result of {@link #match} when no rule matches: a real result always has a bit set. */

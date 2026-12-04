@@ -20,6 +20,7 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 import io.github.brunopacheco1.praecepta.loader.BaseLoader;
@@ -67,7 +68,7 @@ public final class ExcelLoader extends BaseLoader {
      * ({@code 18.5}, not rounded; {@code 18}, not {@code 18.0}); date-formatted cells become ISO dates
      * ({@code 2025-01-31}), which DATE columns accept; formulas use their cached result.
      */
-    static String cellText(Cell cell) {
+    static @Nullable String cellText(Cell cell) {
         var type = cell.getCellType() == CellType.FORMULA ? cell.getCachedFormulaResultType() : cell.getCellType();
         return switch (type) {
             case NUMERIC -> DateUtil.isCellDateFormatted(cell) ? isoDate(cell) : exactNumber(cell);
@@ -80,7 +81,7 @@ public final class ExcelLoader extends BaseLoader {
     /**
      * @param source the classpath resource to read if {@code stream} is null; else names the stream in error messages
      */
-    private List<Praeceptum> read(String source, InputStream stream) {
+    private List<Praeceptum> read(String source, @Nullable InputStream stream) {
         try (var workbook = openWorkbook(source, stream)) {
             var sheet = workbook.getSheetAt(0);
             var headers = readHeaders(sheet.getRow(HEADER_ROW));
@@ -91,7 +92,7 @@ public final class ExcelLoader extends BaseLoader {
         }
     }
 
-    private Workbook openWorkbook(String source, InputStream stream) {
+    private Workbook openWorkbook(String source, @Nullable InputStream stream) {
         try (var inputStream = stream != null ? stream : getClass().getClassLoader().getResourceAsStream(source)) {
             return WorkbookFactory.create(inputStream);
         } catch (Exception e) {

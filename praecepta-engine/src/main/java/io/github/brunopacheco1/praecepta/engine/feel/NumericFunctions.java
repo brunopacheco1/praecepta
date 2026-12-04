@@ -15,7 +15,8 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.UnaryOperator;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 
@@ -54,13 +55,22 @@ final class NumericFunctions {
         add.accept(BuiltInFunction.of("abs", FeelType.ANY, fixed(1), (arguments, env) -> abs(arguments.getFirst()), N));
         add.accept(BuiltInFunction.of("modulo", NUMBER, fixed(2), NumericFunctions::modulo, "dividend", "divisor"));
         add.accept(BuiltInFunction.of("sqrt", NUMBER, fixed(1),
-                (arguments, env) -> defined(FeelNumbers::sqrt, number(arguments.getFirst(), NUMBER_PARAMETER), "a number of 0 or more"),
+                (arguments, env) -> {
+                    var number = number(arguments.getFirst(), NUMBER_PARAMETER);
+                    return defined(FeelNumbers.sqrt(number), number, "a number of 0 or more");
+                },
                 NUMBER_PARAMETER));
         add.accept(BuiltInFunction.of("log", NUMBER, fixed(1),
-                (arguments, env) -> defined(FeelNumbers::log, number(arguments.getFirst(), NUMBER_PARAMETER), "a number above 0"),
+                (arguments, env) -> {
+                    var number = number(arguments.getFirst(), NUMBER_PARAMETER);
+                    return defined(FeelNumbers.log(number), number, "a number above 0");
+                },
                 NUMBER_PARAMETER));
         add.accept(BuiltInFunction.of("exp", NUMBER, fixed(1),
-                (arguments, env) -> defined(FeelNumbers::exp, number(arguments.getFirst(), NUMBER_PARAMETER), "a number e can be raised to"),
+                (arguments, env) -> {
+                    var number = number(arguments.getFirst(), NUMBER_PARAMETER);
+                    return defined(FeelNumbers.exp(number), number, "a number e can be raised to");
+                },
                 NUMBER_PARAMETER));
         add.accept(BuiltInFunction.of("odd", BOOLEAN, fixed(1),
                 (arguments, env) -> whole(arguments.getFirst()).remainder(TWO).signum() != 0, NUMBER_PARAMETER));
@@ -73,7 +83,7 @@ final class NumericFunctions {
      * mode: {@code decimal(1/3, 2)} is {@code .33}; one of a scale not above it as it is. The scale is 0 if it is not
      * given.
      */
-    private static BigDecimal round(List<Object> arguments, RoundingMode mode) {
+    private static BigDecimal round(List<@Nullable Object> arguments, RoundingMode mode) {
         var n = number(arguments.getFirst(), N);
         int scale = arguments.size() > 1 ? Arguments.whole(arguments.get(1), SCALE) : 0;
         if (scale < MIN_SCALE || scale > MAX_SCALE) {
@@ -100,7 +110,7 @@ final class NumericFunctions {
      * {@code modulo(dividend, divisor)}: {@code dividend - divisor * floor(dividend / divisor)}, which has the
      * divisor's sign; null for a divisor of zero.
      */
-    private static Object modulo(List<Object> arguments, Env env) {
+    private static @Nullable Object modulo(List<@Nullable Object> arguments, Env env) {
         var dividend = number(arguments.get(0), "dividend");
         var divisor = number(arguments.get(1), "divisor");
         if (divisor.signum() == 0) {
@@ -121,8 +131,8 @@ final class NumericFunctions {
         return number;
     }
 
-    private static BigDecimal defined(UnaryOperator<BigDecimal> function, BigDecimal argument, String what) {
-        var value = function.apply(argument);
+    /** A function's value of a number argument, which must be defined ({@code what} the argument must be). */
+    private static BigDecimal defined(@Nullable BigDecimal value, BigDecimal argument, String what) {
         if (value == null) {
             throw Arguments.invalid(what, argument, NUMBER_PARAMETER);
         }

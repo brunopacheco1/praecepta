@@ -96,7 +96,7 @@ An arrow means "depends on".
 
 | Module | Depends on | Role |
 |---|---|---|
-| `praecepta-engine` | the JDK (`java.xml`) | Decision tables, the bitset index, validation, FEEL, decision graphs, DMN reading and writing. |
+| `praecepta-engine` | the JDK (`java.xml`); JSpecify's annotations, optional | Decision tables, the bitset index, validation, FEEL, decision graphs, DMN reading and writing. |
 | `praecepta-loader` | engine, Apache POI | Reads rules from Excel and CSV files. |
 | `praecepta-compiler` | engine, loader | The core of the build tools: loads a table, validates it, writes it as DMN and generates typed Java classes. Knows no build tool. |
 | `praecepta-integration` | engine | The core of the framework integrations: finds DMN files and builds one map-based engine per decision. Knows no framework. |
@@ -466,7 +466,7 @@ Praecepta does.
 | Matching | A bitset index, not a trie and not generated code. | A trie expands wildcards: 1,000 rules on 10 columns took 1.2 GB. Generated code moves that growth into bytecode. The index takes 160 KB for the same table and is faster. |
 | Generated code | The build plugins generate typed records around the engine, never per-rule code. | Same reason; and the generated classes then agree with the engine by construction. |
 | Exchange format | DMN. Excel and CSV compile to DMN at build time. | DMN carries the hit policy, the types and the value lists. Apache POI stays out of applications. |
-| Dependencies | The engine depends on the JDK only. | It is safe to add anywhere, and it builds as a native image without configuration. |
+| Dependencies | The engine depends on the JDK only at runtime; JSpecify's nullness annotations are an optional, compile-time dependency. | It is safe to add anywhere, and it builds as a native image without configuration. |
 | Baselines | Java 21, and the oldest framework and build-tool versions supported today. None changes before 1.0. CI builds on Java 25, the latest LTS, and tests on 21; each framework module is tested at the oldest and the latest version of its line. | 21 is the LTS most users run, and 1.0 should run where 0.x does. |
 | External functions | Never evaluated. | Evaluating a DMN file must not reach the class path or the file system ([security assurance](SECURITY-ASSURANCE.md)). |
 | Tables inside FEEL | A decision table inside a boxed expression or a business knowledge model keeps its own index and report. | The index and the analysis are what set Praecepta apart. |

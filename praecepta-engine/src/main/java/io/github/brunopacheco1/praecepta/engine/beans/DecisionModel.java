@@ -17,6 +17,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
 /**
@@ -126,7 +128,7 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
      *
      * @return the element's name, or null if no part of the name is in scope
      */
-    public static String elementOf(String name, Predicate<String> inScope) {
+    public static @Nullable String elementOf(String name, Predicate<String> inScope) {
         for (int end = name.length(); end > 0; end = name.lastIndexOf('.', end - 1)) {
             var prefix = name.substring(0, end);
             if (inScope.test(prefix)) {
