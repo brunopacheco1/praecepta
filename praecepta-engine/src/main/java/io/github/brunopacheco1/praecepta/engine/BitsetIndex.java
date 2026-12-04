@@ -60,17 +60,19 @@ final class BitsetIndex {
     }
 
     /**
-     * Rules matching {@code input}, as a bitmask (bit order), or {@link #NO_MATCH} if none match. A
-     * match is freshly allocated and owned by the caller.
+     * Rules matching {@code input}, as a bitmask (bit order) written in {@code into}, or {@link #NO_MATCH} if none match.
+     * The caller owns {@code into}: a new array, or a thread's {@link Scratch} (#208).
      *
+     * @param into {@link #words()} words, of any content, which are overwritten
      * @throws InvalidInputException if a value is outside its column's declared input values
      */
-    <T> long[] match(T input, ColumnReader<T> reader) {
+    <T> long[] match(T input, ColumnReader<T> reader, long[] into) {
         if (words == 0) {
             validate(input, reader, 0);
             return NO_MATCH;
         }
-        var matches = allRules.clone();
+        var matches = into;
+        System.arraycopy(allRules, 0, matches, 0, words);
         for (int c = 0; c < columns.length; c++) {
             var mask = columns[c].maskFor(reader.read(input, c));
             if (mask.length != words) { // a sparse mask (see Masks): few words are left to intersect

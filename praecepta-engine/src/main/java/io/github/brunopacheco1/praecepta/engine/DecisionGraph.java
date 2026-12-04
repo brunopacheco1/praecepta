@@ -384,12 +384,19 @@ public final class DecisionGraph {
      */
     public @Nullable Object evaluate(String decision, Map<String, ?> inputData) {
         var plan = plan(decision);
-        var values = slots();
-        assign(plan.inputs(), values, inputData);
-        for (int d : plan.decisions()) {
-            values[inputNames.length + d] = nodes[d].evaluate(values, null);
+        var scratch = Scratch.current();
+        var values = slots(scratch);
+        @Nullable Object value = null;
+        try {
+            assign(plan.inputs(), values, inputData);
+            for (int d : plan.decisions()) {
+                values[inputNames.length + d] = nodes[d].evaluate(values, null);
+            }
+            value = values[inputNames.length + plan.decision()];
+            return value;
+        } finally {
+            giveBack(scratch, values, value);
         }
-        return values[inputNames.length + plan.decision()];
     }
 
     /**
@@ -426,17 +433,24 @@ public final class DecisionGraph {
      */
     public Outcome evaluateWithErrors(String decision, Map<String, ?> inputData) {
         var plan = plan(decision);
-        var values = slots();
-        assign(plan.inputs(), values, inputData);
-        var errors = new LinkedHashMap<String, List<String>>();
-        for (int d : plan.decisions()) {
-            var messages = new ArrayList<String>();
-            values[inputNames.length + d] = nodes[d].evaluate(values, messages::add);
-            if (!messages.isEmpty()) {
-                errors.put(model.decisions().get(d).name(), messages);
+        var scratch = Scratch.current();
+        var values = slots(scratch);
+        @Nullable Object value = null;
+        try {
+            assign(plan.inputs(), values, inputData);
+            var errors = new LinkedHashMap<String, List<String>>();
+            for (int d : plan.decisions()) {
+                var messages = new ArrayList<String>();
+                values[inputNames.length + d] = nodes[d].evaluate(values, messages::add);
+                if (!messages.isEmpty()) {
+                    errors.put(model.decisions().get(d).name(), messages);
+                }
             }
+            value = values[inputNames.length + plan.decision()];
+            return new Outcome(value, errors);
+        } finally {
+            giveBack(scratch, values, value);
         }
-        return new Outcome(values[inputNames.length + plan.decision()], errors);
     }
 
     /** The business knowledge models' names, in the model's order. */
@@ -536,14 +550,21 @@ public final class DecisionGraph {
             IntStream.of(plan.inputs()).forEach(inputs::add);
             IntStream.of(plan.decisions()).forEach(needed::add);
         }
-        var values = slots();
-        assign(inputs.stream().mapToInt(Integer::intValue).toArray(), values, inputData);
-        for (int d : needed) {
-            values[inputNames.length + d] = nodes[d].evaluate(values, null);
+        var scratch = Scratch.current();
+        var values = slots(scratch);
+        Map<String, @Nullable Object> results = null;
+        try {
+            assign(inputs.stream().mapToInt(Integer::intValue).toArray(), values, inputData);
+            for (int d : needed) {
+                values[inputNames.length + d] = nodes[d].evaluate(values, null);
+            }
+            var byName = new LinkedHashMap<String, Object>();
+            selected.forEach(plan -> byName.put(model.decisions().get(plan.decision()).name(), values[inputNames.length + plan.decision()]));
+            results = Collections.unmodifiableMap(byName);
+            return results;
+        } finally {
+            giveBack(scratch, values, results);
         }
-        var results = new LinkedHashMap<String, Object>();
-        selected.forEach(plan -> results.put(model.decisions().get(plan.decision()).name(), values[inputNames.length + plan.decision()]));
-        return Collections.unmodifiableMap(results);
     }
 
     /** The model the graph evaluates; for a graph assembled in code, with the requirements its builder worked out. */
@@ -664,7 +685,8 @@ public final class DecisionGraph {
         if (blocked[d] != null) {
             throw new InvalidDecisionTableException("Decision '%s' cannot be evaluated: %s".formatted(decision, blocked[d]));
         }
-        return plans.computeIfAbsent(d, this::plan);
+        var plan = plans.get(d);
+        return plan != null ? plan : plans.computeIfAbsent(d, this::plan); // no method reference allocated once it is there (#208)
     }
 
     /**
@@ -695,11 +717,44 @@ public final class DecisionGraph {
         return d;
     }
 
-    /** The slots of an evaluation: empty, but for the functions of the business knowledge models and decision services. */
-    private @Nullable Object[] slots() {
-        var values = new @Nullable Object[slotCount];
+    /**
+     * The slots of an evaluation: empty, but for the functions of the business knowledge models and decision services;
+     * the thread's {@link Scratch}, if it has some free, which the evaluation gives back with {@link #giveBack} (#208).
+     */
+    private @Nullable Object[] slots(@Nullable Scratch scratch) {
+        var values = scratch == null ? new @Nullable Object[slotCount] : scratch.slots(slotCount);
         System.arraycopy(knowledge, 0, values, slotCount - knowledge.length, knowledge.length);
         return values;
+    }
+
+    /**
+     * Gives an evaluation's slots back to the thread's scratch space, cleared, when it ends, even if it failed: unless
+     * its value holds a function, whose scope may read them after the evaluation (a literal expression whose value is a
+     * function definition: DMN 1.5, 10.3.2.13.2).
+     */
+    private void giveBack(@Nullable Scratch scratch, @Nullable Object[] values, @Nullable Object value) {
+        if (scratch != null && !holdsFunction(value, 0)) {
+            scratch.giveBack(values, slotCount);
+        }
+    }
+
+    /** Whether a value is a function or holds one: in a list or a context, to a depth; beyond it, taken as one. */
+    private static boolean holdsFunction(@Nullable Object value, int depth) {
+        if (value instanceof FeelFunction) {
+            return true;
+        }
+        if (value instanceof Collection<?> || value instanceof Map<?, ?>) {
+            if (depth == 16) {
+                return true;
+            }
+            var elements = value instanceof Map<?, ?> context ? context.values() : (Collection<?>) value;
+            for (var element : elements) {
+                if (holdsFunction(element, depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void assign(int[] inputs, @Nullable Object[] values, Map<String, ?> inputData) {
@@ -768,18 +823,24 @@ public final class DecisionGraph {
 
         @Override
         public @Nullable Object evaluate(Function<String, @Nullable Object> values, @Nullable Consumer<String> errors) {
-            var outputs = run(values, errors == null ? null : (decision, message) -> errors.accept(message));
-            return result(outputs);
+            var scratch = Scratch.current();
+            var slots = slots(scratch);
+            @Nullable Object value = null;
+            try {
+                run(slots, values, errors == null ? null : (decision, message) -> errors.accept(message));
+                value = result(slots);
+                return value;
+            } finally {
+                giveBack(scratch, slots, value);
+            }
         }
 
         /**
          * Evaluates a decision service's decisions from its arguments, which take the slots of its input data and input
-         * decisions, each decision once, in dependency order; the model's own values are untouched.
-         *
-         * @return the slots, its output decisions' values in theirs
+         * decisions, each decision once, in dependency order, into {@code values}, its output decisions' values in their
+         * slots; the model's own values are untouched.
          */
-        private @Nullable Object[] run(Function<String, @Nullable Object> arguments, @Nullable BiConsumer<String, String> errors) {
-            var values = slots();
+        private void run(@Nullable Object[] values, Function<String, @Nullable Object> arguments, @Nullable BiConsumer<String, String> errors) {
             for (int i = 0; i < service.parameters().length; i++) {
                 int slot = service.parameters()[i];
                 if (slot >= 0) {
@@ -790,7 +851,6 @@ public final class DecisionGraph {
                 var name = model.decisions().get(d).name();
                 values[inputNames.length + d] = nodes[d].evaluate(values, errors == null ? null : message -> errors.accept(name, message));
             }
-            return values;
         }
 
         /** A decision service's value: its one output decision's, or a context of its output decisions' by name. */

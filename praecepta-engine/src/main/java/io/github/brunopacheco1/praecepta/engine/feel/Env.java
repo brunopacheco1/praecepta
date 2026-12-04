@@ -57,7 +57,8 @@ final class Env implements FeelValues.Budget {
     static final class Scope {
         private final Map<String, ?> frame;
         private final @Nullable Scope parent;
-        private final Function<String, @Nullable Object> names;
+        /** The values given; replaced only in a thread's {@link Pool} root, which no function value keeps. */
+        private Function<String, @Nullable Object> names;
 
         private Scope(Map<String, ?> frame, @Nullable Scope parent, Function<String, @Nullable Object> names) {
             this.frame = frame;
@@ -90,6 +91,13 @@ final class Env implements FeelValues.Budget {
         private int steps;
         private int nesting;
         private long characters;
+
+        /** Counts nothing, as a new budget does. */
+        void clear() {
+            steps = 0;
+            nesting = 0;
+            characters = 0;
+        }
     }
 
     /**
@@ -97,18 +105,46 @@ final class Env implements FeelValues.Budget {
      * is a budget too, unless an embedded expression started it (#157: one object fewer per evaluation).
      */
     private static final class Shared extends Budget {
-        private final @Nullable Consumer<String> errors;
-        private final Budget budget;
+        private @Nullable Consumer<String> errors;
+        private Budget budget;
         /** The nesting this evaluation started with, given back when it finishes. */
         private int depth;
         private int reported;
         private int dropped;
+        /** Whether a function value keeps a scope of this evaluation, so that its root cannot be reused ({@link Pool}). */
+        private boolean kept;
 
         Shared(@Nullable Consumer<String> errors, @Nullable Budget budget) {
             this.errors = errors;
             this.budget = budget == null ? this : budget;
         }
+
+        /** Makes this the start of a new evaluation, as a new one is: nothing counted, nothing reported. */
+        void restart(@Nullable Consumer<String> errors, @Nullable Budget budget) {
+            this.errors = errors;
+            this.budget = budget == null ? this : budget;
+            clear();
+            depth = 0;
+            reported = 0;
+            dropped = 0;
+        }
     }
+
+    /**
+     * A platform thread's root of an evaluation, reused from one evaluation to the next, which so allocates no
+     * environment, scope or shared state (#208). An evaluation takes it, and gives it back when it finishes, unless a
+     * function value keeps its scope ({@link #scope()}), which reads the values it was given. While it is taken, an
+     * evaluation started on the same thread (an embedded decision table, a decision service) makes a root of its own. A
+     * virtual thread has none, as it would make it again for each thread.
+     */
+    private static final class Pool {
+        private @Nullable Env free;
+    }
+
+    private static final ThreadLocal<Pool> POOL = ThreadLocal.withInitial(Pool::new);
+
+    /** The values of a root given back to its {@link Pool}: none, so that the thread keeps no value of the evaluation. */
+    private static final Function<String, @Nullable Object> NO_VALUES = name -> null;
 
     /**
      * The budget of the evaluation that is evaluating an embedded expression on each thread ({@link #embedding}), which
@@ -122,11 +158,18 @@ final class Env implements FeelValues.Budget {
     private final Shared shared;
     /** Whether this part of the evaluation reports no error, as a filter's probe of its condition does not. */
     private final boolean quiet;
+    /** The pool a root goes back to when its evaluation finishes; null for every other environment. */
+    private final @Nullable Pool pool;
 
     private Env(Scope scope, Shared shared, boolean quiet) {
+        this(scope, shared, quiet, null);
+    }
+
+    private Env(Scope scope, Shared shared, boolean quiet, @Nullable Pool pool) {
         this.scope = scope;
         this.shared = shared;
         this.quiet = quiet;
+        this.pool = pool;
     }
 
     /**
@@ -137,7 +180,21 @@ final class Env implements FeelValues.Budget {
      * @param depth  the depth of the expression's tree, the nesting its evaluation starts with
      */
     static Env root(Function<String, @Nullable Object> names, @Nullable Consumer<String> errors, int depth) {
-        return new Env(new Scope(Map.of(), null, names), start(errors, depth), false);
+        if (Thread.currentThread().isVirtual()) {
+            return new Env(new Scope(Map.of(), null, names), start(errors, depth), false);
+        }
+        var pool = POOL.get();
+        var env = pool.free;
+        if (env == null) {
+            return new Env(new Scope(Map.of(), null, names), start(errors, depth), false, pool);
+        }
+        pool.free = null;
+        env.scope.names = names;
+        var shared = env.shared;
+        shared.restart(errors, EMBEDDING.get());
+        shared.depth = depth;
+        shared.budget.nesting += depth;
+        return env;
     }
 
     /**
@@ -188,8 +245,9 @@ final class Env implements FeelValues.Budget {
         return EMPTY;
     }
 
-    /** The names in scope, as a function value keeps them. */
+    /** The names in scope, as a function value keeps them: the evaluation's root is then not reused ({@link Pool}). */
     Scope scope() {
+        shared.kept = true;
         return scope;
     }
 
@@ -256,6 +314,13 @@ final class Env implements FeelValues.Budget {
         }
         shared.budget.nesting -= shared.depth;
         shared.depth = 0;
+        var home = pool;
+        if (home != null && !shared.kept && home.free == null) {
+            scope.names = NO_VALUES;
+            shared.errors = null;
+            shared.budget = shared;
+            home.free = this;
+        }
     }
 
     /** Counts a step; false once there have been more than {@link #MAX_STEPS} in this evaluation, with an error reported. */

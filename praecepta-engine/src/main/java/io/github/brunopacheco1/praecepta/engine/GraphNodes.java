@@ -232,11 +232,16 @@ final class GraphNodes {
 
         @Override
         public @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors) {
+            if (!listResult) {
+                // one output at most, without the list around it (#208)
+                var result = engine.evaluateOne(values, errors);
+                return result == null ? null : GraphValues.bind(value(result), binding, declared);
+            }
             var results = engine.evaluate(values, errors);
             if (results.isEmpty()) {
                 return null; // DMN 1.5, 10.3.2.10, step 2: no rule matches and no default output
             }
-            if (listResult && engine.isDefault(results)) {
+            if (engine.isDefault(results)) {
                 // DMN 1.5, 10.3.2.10, step 2: the default output is a single value, whatever the hit policy, which binds
                 // as 10.3.2.9.4 has it: to a decision typed by a list as a list of one (the DMN TCK's
                 // 0109-ruleOrder-hitpolicy), and to one of no declared type as it is (docs/DMN-CONFORMANCE.md, case 14)
@@ -246,12 +251,9 @@ final class GraphNodes {
                 }
                 return declared instanceof FeelType.Any ? single : GraphValues.conform(single, declared, 0);
             }
-            if (listResult) {
-                var list = new ArrayList<>(results.size());
-                results.forEach(result -> list.add(value(result)));
-                return GraphValues.bind(Collections.unmodifiableList(list), binding, declared);
-            }
-            return GraphValues.bind(value(results.getFirst()), binding, declared);
+            var list = new ArrayList<>(results.size());
+            results.forEach(result -> list.add(value(result)));
+            return GraphValues.bind(Collections.unmodifiableList(list), binding, declared);
         }
 
         private static @Nullable Object value(Object result) {
