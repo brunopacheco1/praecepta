@@ -119,7 +119,9 @@ public final class DmnReader {
      * data's type is its variable's {@code typeRef}: a built-in type, or an item definition, which may be a collection or
      * have components (a context), nested up to {@value #MAX_TYPE_DEPTH} levels; none if it has no {@code typeRef}. A
      * literal expression's type is the decision variable's {@code typeRef} (or the literal expression's own, where the
-     * variable has none), and so is a decision table's, which its value is bound to. Where a decision table's input
+     * variable has none), and so is a decision table's, which its value is bound to; logic whose own {@code typeRef}
+     * names another type than its variable's, which DMN 1.5, 7.3.1, does not allow, is noted
+     * ({@link DecisionModel.Decision#typeRefConflict()}), and {@code DecisionGraph} reports it. Where a decision table's input
      * expression or output declares no {@code typeRef}, the model gives it one: an input is of the type of the input data
      * or decision it reads (or of the component of it a path reads), and an output of the type the decision's variable
      * declares for it (the variable's for a single output, its component's of the output's name for several), else of

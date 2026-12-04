@@ -73,7 +73,8 @@ final class ExpressionReader {
             throw new InvalidDecisionTableException(where + ": its literal expression is empty");
         }
         // the value is bound to the decision's variable (DMN 1.5, 10.3.2.9.4), whose typeRef 7.3.1 requires the literal
-        // expression's to equal; the literal expression's own is read only where the variable has none
+        // expression's to equal (ModelReader notes one that does not, which the graph reports); the literal expression's
+        // own is read only where the variable has none
         var typeRef = variableTypeRef(decision);
         if (typeRef.isBlank()) {
             typeRef = literal.getAttribute(TYPE_REF);
