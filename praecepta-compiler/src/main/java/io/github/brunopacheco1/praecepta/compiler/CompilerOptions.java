@@ -144,7 +144,8 @@ public record CompilerOptions(String packageName, @Nullable Severity failOn, @Nu
      */
     void checkLanguageOptions() {
         if (java != null && language != Language.JAVA) {
-            throw new IllegalArgumentException("%s applies only when %s is JAVA, not %s".formatted(setting("java"), setting(LANGUAGE_SETTING), language));
+            throw new IllegalArgumentException("%s applies only when %s is JAVA, not %s".formatted(setting("java"), setting(LANGUAGE_SETTING),
+                    language));
         }
         if (kotlin != null && language != Language.KOTLIN) {
             throw new IllegalArgumentException("%s applies only when %s is KOTLIN, not %s".formatted(setting("kotlin"), setting(LANGUAGE_SETTING),
