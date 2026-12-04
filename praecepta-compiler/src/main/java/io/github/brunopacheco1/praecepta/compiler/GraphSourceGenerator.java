@@ -34,7 +34,7 @@ import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 final class GraphSourceGenerator {
 
     /** The template slot of the model class's name. */
-    private static final String MODEL = "Model";
+    private static final String MODEL_SLOT = "Model";
     /** A {@code ${name}} slot in a template. */
     private static final Pattern SLOT = Pattern.compile("\\$\\{(\\w+)}");
 
@@ -252,12 +252,12 @@ final class GraphSourceGenerator {
     /** How the model class builds its graph, reading the resources of the models its model imports, if any. */
     private String build() {
         if (model.imports().isEmpty()) {
-            return fill(BUILD, Map.of(MODEL, modelClass));
+            return fill(BUILD, Map.of(MODEL_SLOT, modelClass));
         }
         var entries = new StringJoiner(", ");
         model.imports().forEach((namespace, resource) -> entries.add(SourceGenerator.stringLiteral(namespace) + ", "
                 + SourceGenerator.stringLiteral(resource)));
-        return fill(BUILD_WITH_IMPORTS, Map.of(MODEL, modelClass, "imports", entries.toString()));
+        return fill(BUILD_WITH_IMPORTS, Map.of(MODEL_SLOT, modelClass, "imports", entries.toString()));
     }
 
     /** The generated sources by class name: the model class, then for each decision its input, output and class. */
@@ -285,7 +285,7 @@ final class GraphSourceGenerator {
         return fill(MODEL_CLASS, Map.of(
                 "model", SourceGenerator.javadoc(model.modelName()),
                 "decisions", GraphModel.names(model.decisionNames(), GraphSourceGenerator::code),
-                MODEL, modelClass,
+                MODEL_SLOT, modelClass,
                 "generator", SourceGenerator.javadoc(generator),
                 "source", SourceGenerator.javadoc(model.sourceFile()),
                 "resource", SourceGenerator.stringLiteral(modelClass + ".dmn"),
@@ -322,7 +322,7 @@ final class GraphSourceGenerator {
         slots.put("decision", SourceGenerator.javadoc(decision.name()));
         slots.put("model", SourceGenerator.javadoc(model.modelName()));
         slots.put("logic", code == null ? logic.format() : logic.format().formatted(code(code)));
-        slots.put(MODEL, modelClass);
+        slots.put(MODEL_SLOT, modelClass);
         slots.put("Decision", decision.className());
         slots.put(INPUT, decision.inputType());
         slots.put("name", SourceGenerator.stringLiteral(decision.name()));
@@ -344,12 +344,12 @@ final class GraphSourceGenerator {
     /** The code that turns {@code value}, an {@code Object} of the graph, into the Java type. */
     private String fromValue(GraphModel.Type type, String value, int depth) {
         return switch (type) {
-            case GraphModel.Simple simple -> switch (simple.conversion()) {
+            case GraphModel.Simple(var javaType, var conversion) -> switch (conversion) {
                 case AS_IS -> value;
-                case CAST -> "(" + simple.javaType() + ") " + value;
+                case CAST -> "(" + javaType + ") " + value;
                 case PERIOD -> "%s.period(%s)".formatted(modelClass, value);
             };
-            case GraphModel.ListOf list -> "%s.list(%s, e%d -> %s)".formatted(modelClass, value, depth, fromValue(list.element(), "e" + depth,
+            case GraphModel.ListOf(var element) -> "%s.list(%s, e%d -> %s)".formatted(modelClass, value, depth, fromValue(element, "e" + depth,
                     depth + 1));
             case GraphModel.Context context -> context.name().qualified() + ".of(" + value + ")";
         };
@@ -359,8 +359,8 @@ final class GraphSourceGenerator {
     private String toValue(GraphModel.Type type, String value, int depth) {
         return switch (type) {
             case GraphModel.Simple simple -> value;
-            case GraphModel.ListOf list -> list.element() instanceof GraphModel.Simple ? value
-                    : "%s.values(%s, e%d -> %s)".formatted(modelClass, value, depth, toValue(list.element(), "e" + depth, depth + 1));
+            case GraphModel.ListOf(var element) -> element instanceof GraphModel.Simple ? value
+                    : "%s.values(%s, e%d -> %s)".formatted(modelClass, value, depth, toValue(element, "e" + depth, depth + 1));
             case GraphModel.Context context -> value + " == null ? null : " + value + ".toMap()";
         };
     }
@@ -368,12 +368,12 @@ final class GraphSourceGenerator {
     /** The source of the records of the contexts a type holds. */
     private String records(GraphModel.Type type) {
         var records = new StringBuilder();
-        GraphModel.contexts(type).forEach(context -> records.append(record(context)));
+        GraphModel.contexts(type).forEach(context -> records.append(recordSource(context)));
         return records.toString();
     }
 
     /** A record of a context's components, nested records for the contexts among them. */
-    private String record(GraphModel.Context context) {
+    private String recordSource(GraphModel.Context context) {
         var indent = "    ".repeat(context.name().level());
         var recordComponents = new StringJoiner(", ");
         var arguments = new StringJoiner(", ");

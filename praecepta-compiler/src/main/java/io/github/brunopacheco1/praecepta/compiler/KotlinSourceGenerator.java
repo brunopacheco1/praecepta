@@ -248,6 +248,16 @@ final class KotlinSourceGenerator {
 
     // ---- the decision object ------------------------------------------------------------------------
 
+    /** The {@code evaluate} function: the selected output or null, or every output. */
+    private String evaluate(boolean single) {
+        if (single) {
+            var noMatch = model.hasDefaultOutput() ? "the table's default output" : "null";
+            return fill(EVALUATE_ONE, Map.of("result", model.result(), "noMatch", noMatch));
+        }
+        var noMatch = model.hasDefaultOutput() ? "the table's default output alone" : "an empty list";
+        return fill(EVALUATE_ALL, Map.of("noMatch", noMatch));
+    }
+
     private String decisionObject() {
         var table = model.table();
         var bindings = new StringBuilder();
@@ -270,11 +280,7 @@ final class KotlinSourceGenerator {
                 Map.entry("generator", KotlinSyntax.kdoc(generator)),
                 Map.entry("source", KotlinSyntax.code(model.sourceFile())),
                 Map.entry("resource", KotlinSyntax.stringLiteral(model.className() + ".dmn")),
-                Map.entry("evaluate", single
-                        ? fill(EVALUATE_ONE, Map.of("result", model.result(), "noMatch", model.hasDefaultOutput() ? "the table's default output"
-                                : "null"))
-                        : fill(EVALUATE_ALL, Map.of("noMatch", model.hasDefaultOutput() ? "the table's default output alone"
-                                : "an empty list"))),
+                Map.entry("evaluate", evaluate(single)),
                 Map.entry("decision", KotlinSyntax.code(table.name())),
                 Map.entry("Result", result),
                 Map.entry("name", KotlinSyntax.stringLiteral(table.name())),

@@ -34,7 +34,7 @@ final class KotlinGraphSourceGenerator {
     /** A {@code ${name}} slot in a template. */
     private static final Pattern SLOT = Pattern.compile("\\$\\{(\\w+)}");
     /** The template slot of the model object's name. */
-    private static final String MODEL = "Model";
+    private static final String MODEL_SLOT = "Model";
     /** The template slot of a decision's input class's name. */
     private static final String INPUT = "Input";
 
@@ -297,13 +297,13 @@ final class KotlinGraphSourceGenerator {
     /** The code that turns {@code value}, an {@code Any?} of the graph, into the type, nullable. */
     private String fromValue(GraphModel.Type type, String value, int depth) {
         return switch (type) {
-            case GraphModel.Simple simple -> switch (simple.conversion()) {
+            case GraphModel.Simple(var javaType, var conversion) -> switch (conversion) {
                 case AS_IS -> value;
-                case CAST -> value + " as " + KotlinSyntax.nullable(simple.javaType());
+                case CAST -> value + " as " + KotlinSyntax.nullable(javaType);
                 case PERIOD -> "%s.period(%s)".formatted(modelClass, value);
             };
-            case GraphModel.ListOf list -> "%s.list(%s) { e%d -> %s }".formatted(modelClass, value, depth,
-                    fromValue(list.element(), "e" + depth, depth + 1));
+            case GraphModel.ListOf(var element) -> "%s.list(%s) { e%d -> %s }".formatted(modelClass, value, depth,
+                    fromValue(element, "e" + depth, depth + 1));
             case GraphModel.Context context -> context.name().qualified() + ".of(" + value + ")";
         };
     }
@@ -312,8 +312,8 @@ final class KotlinGraphSourceGenerator {
     private String toValue(GraphModel.Type type, String value, int depth) {
         return switch (type) {
             case GraphModel.Simple simple -> value;
-            case GraphModel.ListOf list -> list.element() instanceof GraphModel.Simple ? value
-                    : "%s.values(%s) { e%d -> %s }".formatted(modelClass, value, depth, toValue(list.element(), "e" + depth, depth + 1));
+            case GraphModel.ListOf(var element) -> element instanceof GraphModel.Simple ? value
+                    : "%s.values(%s) { e%d -> %s }".formatted(modelClass, value, depth, toValue(element, "e" + depth, depth + 1));
             case GraphModel.Context context -> value + "?.toMap()";
         };
     }
@@ -363,7 +363,7 @@ final class KotlinGraphSourceGenerator {
     /** The template with every slot replaced by its value, in one pass, so a value is never searched for slots. */
     private String fill(String template, Map<String, String> slots) {
         return SLOT.matcher(template).replaceAll(slot -> Matcher.quoteReplacement(switch (slot.group(1)) {
-            case MODEL -> modelClass;
+            case MODEL_SLOT -> modelClass;
             case "Graph" -> KotlinSyntax.ENGINE + "DecisionGraph";
             case "Report" -> KotlinSyntax.ENGINE + "ValidationReport";
             case "Typed" -> TypedSources.TYPED_DECISION;

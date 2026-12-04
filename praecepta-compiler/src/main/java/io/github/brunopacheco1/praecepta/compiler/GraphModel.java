@@ -254,8 +254,8 @@ final class GraphModel {
     /** The JVM type of a type, as Java writes it: {@code java.util.List<CreditModel.Loan>}. */
     static String javaType(Type type) {
         return switch (type) {
-            case Simple simple -> simple.javaType();
-            case ListOf list -> "java.util.List<" + javaType(list.element()) + ">";
+            case Simple(var javaType, var conversion) -> javaType;
+            case ListOf(var element) -> "java.util.List<" + javaType(element) + ">";
             case Context context -> context.name().qualified();
         };
     }
@@ -264,7 +264,7 @@ final class GraphModel {
     static List<Context> contexts(Type type) {
         return switch (type) {
             case Simple simple -> List.of();
-            case ListOf list -> contexts(list.element());
+            case ListOf(var element) -> contexts(element);
             case Context context -> List.of(context);
         };
     }

@@ -116,11 +116,13 @@ class PraeceptaPluginTest {
         fees("fees");
         extension.getLanguage().set("KOTLIN");
         extension.java(java -> java.getNullMarked().set(false));
-        Assertions.assertThatThrownBy(() -> task().generate()).isInstanceOf(GradleException.class)
+        var kotlinTask = task();
+        Assertions.assertThatThrownBy(kotlinTask::generate).isInstanceOf(GradleException.class)
                 .hasMessage("'java' applies only when 'language' is JAVA, not KOTLIN");
 
         extension.getLanguage().set("Scala");
-        Assertions.assertThatThrownBy(() -> task().generate()).isInstanceOf(GradleException.class)
+        var scalaTask = task();
+        Assertions.assertThatThrownBy(scalaTask::generate).isInstanceOf(GradleException.class)
                 .hasMessage("Praecepta: 'language' must be one of JAVA, KOTLIN, not Scala");
     }
 

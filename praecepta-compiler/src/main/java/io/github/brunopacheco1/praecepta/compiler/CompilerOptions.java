@@ -43,6 +43,9 @@ public record CompilerOptions(String packageName, @Nullable Severity failOn, @Nu
         UnaryOperator<String> settingNames, Consumer<String> log, Language language, @Nullable JavaOptions java,
         @Nullable KotlinOptions kotlin) {
 
+    /** The name of the language setting, as messages name it. */
+    private static final String LANGUAGE = "language";
+
     /**
      * Names settings as the elements of a Maven pom: {@code <hitPolicy>}, and a nested one with its block:
      * {@code java.nullMarked} as {@code <java><nullMarked>}.
@@ -62,7 +65,7 @@ public record CompilerOptions(String packageName, @Nullable Severity failOn, @Nu
         Objects.requireNonNull(generator, "generator");
         Objects.requireNonNull(settingNames, "settingNames");
         Objects.requireNonNull(log, "log");
-        Objects.requireNonNull(language, "language");
+        Objects.requireNonNull(language, LANGUAGE);
     }
 
     /** Options generating Java sources with the default {@link JavaOptions} ({@link #withLanguage} picks another language). */
@@ -141,10 +144,10 @@ public record CompilerOptions(String packageName, @Nullable Severity failOn, @Nu
      */
     void checkLanguageOptions() {
         if (java != null && language != Language.JAVA) {
-            throw new IllegalArgumentException("%s applies only when %s is JAVA, not %s".formatted(setting("java"), setting("language"), language));
+            throw new IllegalArgumentException("%s applies only when %s is JAVA, not %s".formatted(setting("java"), setting(LANGUAGE), language));
         }
         if (kotlin != null && language != Language.KOTLIN) {
-            throw new IllegalArgumentException("%s applies only when %s is KOTLIN, not %s".formatted(setting("kotlin"), setting("language"),
+            throw new IllegalArgumentException("%s applies only when %s is KOTLIN, not %s".formatted(setting("kotlin"), setting(LANGUAGE),
                     language));
         }
     }

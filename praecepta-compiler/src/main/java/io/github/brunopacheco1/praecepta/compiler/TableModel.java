@@ -31,6 +31,9 @@ import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
  */
 final class TableModel {
 
+    /** The static method that parses a temporal type's text: {@code LocalTime.parse}. */
+    private static final String PARSE = "parse";
+
     private final String className;
     private final DecisionTable table;
     private final String sourceFile;
@@ -255,10 +258,10 @@ final class TableModel {
                 // a year of more than four digits is written without Java's '+' (99999-12-31), which LocalDate.parse wants
                 case DATE -> new Converter("java.time.LocalDate", "dateInput", "date", TEMPORALS, "parseDate");
                 case BOOLEAN -> new Converter("Boolean", "booleanInput", "bool", "Boolean", "valueOf");
-                case TIME -> new Converter("java.time.LocalTime", "timeInput", "time", "java.time.LocalTime", "parse");
+                case TIME -> new Converter("java.time.LocalTime", "timeInput", "time", "java.time.LocalTime", PARSE);
                 case DATE_TIME -> new Converter("java.time.LocalDateTime", "dateTimeInput", "dateTime", TEMPORALS, "parseLocalDateTime");
-                case DAY_TIME_DURATION -> new Converter("java.time.Duration", "durationInput", "duration", "java.time.Duration", "parse");
-                case YEAR_MONTH_DURATION -> new Converter("java.time.Period", "periodInput", "period", "java.time.Period", "parse");
+                case DAY_TIME_DURATION -> new Converter("java.time.Duration", "durationInput", "duration", "java.time.Duration", PARSE);
+                case YEAR_MONTH_DURATION -> new Converter("java.time.Period", "periodInput", "period", "java.time.Period", PARSE);
             };
         }
     }
