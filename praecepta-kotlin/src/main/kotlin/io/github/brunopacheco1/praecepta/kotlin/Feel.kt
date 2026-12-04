@@ -62,9 +62,8 @@ public object Feel {
         when (value) {
             null -> null
             is String -> value
-            is Char -> value.toString()
             is Enum<*> -> value.name
-            is Boolean -> value.toString()
+            is Char, is Boolean -> value.toString()
             is Number -> number(value).toPlainString()
             else -> FeelLiterals.text(temporal(value))
         }
@@ -72,21 +71,27 @@ public object Feel {
     /** A number as the exact decimal FEEL compares. */
     private fun number(value: Number): BigDecimal =
         when (value) {
-            is BigDecimal -> value
-            is BigInteger -> BigDecimal(value)
-            is Double -> finite(value.isFinite(), value)
-            is Float -> finite(value.isFinite(), value)
-            is Byte, is Short, is Int, is Long -> BigDecimal.valueOf(value.toLong())
-            else -> BigDecimal(value.toString())
-        }
+            is BigDecimal -> {
+                value
+            }
 
-    private fun finite(
-        finite: Boolean,
-        value: Number,
-    ): BigDecimal {
-        require(finite) { "$value is not a FEEL number: FEEL has no NaN or infinity" }
-        return BigDecimal(value.toString())
-    }
+            is BigInteger -> {
+                BigDecimal(value)
+            }
+
+            is Double, is Float -> {
+                require(value.toDouble().isFinite()) { "$value is not a FEEL number: FEEL has no NaN or infinity" }
+                BigDecimal(value.toString())
+            }
+
+            is Byte, is Short, is Int, is Long -> {
+                BigDecimal.valueOf(value.toLong())
+            }
+
+            else -> {
+                BigDecimal(value.toString())
+            }
+        }
 
     /** A date, time or duration as the engine's literals take it. */
     private fun temporal(value: Any): Any =

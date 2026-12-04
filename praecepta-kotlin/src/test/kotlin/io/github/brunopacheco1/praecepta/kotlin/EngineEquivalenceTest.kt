@@ -143,7 +143,7 @@ class EngineEquivalenceTest {
         private val aggregated: Boolean,
     ) : OutputStrategy<String> {
         override fun transform(output: PraeceptaOutput): String =
-            if (aggregated) output.values()["points"]!! else "${output.values()["tier"]}:${output.values()["points"]}"
+            if (aggregated) output["points"]!! else "${output["tier"]}:${output["points"]}"
 
         override fun sum(
             obj1: String,

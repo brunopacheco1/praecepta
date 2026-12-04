@@ -78,7 +78,7 @@ class TypedColumnsTest {
                         rule(11, "tags", "\"vip\", \"say \\\"hi\\\"\""),
                         rule(12, "scores", "> 2.5"),
                     ),
-                ).output { it.values()["rule"]!! }
+                ).output { it["rule"]!! }
                 .logValidationReport(false)
                 .build()
         val dsl =
@@ -242,7 +242,7 @@ class TypedColumnsTest {
                 .table(read())
                 .input("country") { it.country }
                 .numberInput("age") { it.age }
-                .output { it.values()["tier"]!! }
+                .output { it["tier"]!! }
                 .logValidationReport(false)
                 .build()
         val dsl =
