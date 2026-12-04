@@ -88,7 +88,7 @@ class ModesTest {
 
             assertThat(line).startsWith("result mode=" + mode + " model=" + model + " main_us=")
                     .contains(" threads=4 ", " seconds=0.2 ", " ops_ms=", " rss_kb=").doesNotContain("mean_ns");
-            var opsPerMilli = Double.parseDouble(field(line, "ops_ms"));
+            var opsPerMilli = number(field(line, "ops_ms"));
             assertThat(opsPerMilli).isPositive();
         }
     }
@@ -116,6 +116,14 @@ class ModesTest {
             }
         }
         throw new AssertionError("No " + key + " in " + line);
+    }
+
+    private static double number(String text) {
+        try {
+            return Double.parseDouble(text);
+        } catch (NumberFormatException e) {
+            throw new AssertionError("Not a number: " + text, e);
+        }
     }
 
     /** The harness's output line. */
