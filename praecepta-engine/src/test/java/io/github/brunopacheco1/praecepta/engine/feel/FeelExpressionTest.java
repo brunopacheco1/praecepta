@@ -640,6 +640,49 @@ class FeelExpressionTest {
     }
 
     @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "[1..10[ = [1..10[          | true",
+        "[1..10[ = [1..10)          | true",
+        "[1..10) = [1..10[          | true",
+        "[1..10[ = [1..10]          | false",
+        "[1..10[ != [1..10[         | false",
+        "[1..10[ != [1..10]         | true",
+        "]1..10[ = (1..10)          | true",
+        "(1..10[ = ]1..10[          | true",
+        "]1..10[ = [1..10[          | false",
+        "5 in [1..10[ = true        | true",
+        "10 in (1..10[ != true      | true",
+        "[1..10[ = 5                | null",
+        "5 = [1..10[                | null",
+        "[1..10[ = [1..10[ and [2..3[ != [2..3] | true",
+        "{a: [1..10[ = [1..10)}.a   | true",
+        "[1..[5, 10][-1][ = [1..10) | true",
+        "[1..[5, 10][item > 5][1][ = [1..10) | true",
+    })
+    void a_range_open_at_its_end_compares_with_another_value(String expression, String expected) {
+        // grammar rule 11: [ ends a range as ) does; before a comparison, as before the end, it is the range's end (#233)
+        assertFeel(expression, expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[1..10[ < [1..10[", "[1..10[ <= 5", "]1..10[ > (1..10[", "[1..10[ >= [1..10)"})
+    void a_range_open_at_its_end_does_not_order(String expression) {
+        // ranges are not ordered (10.3.2.7): null, with an error, once the range is read as one (#233)
+        assertNullWithAnError(expression);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "[1, 2, 3][= 2]             | []",
+        "[1, 2, 3][item = 2]        | [2]",
+        "[[1, 2], [3]][1][-1]       | 2",
+    })
+    void a_filter_outside_a_range_end_may_start_with_a_comparison(String expression, String expected) {
+        // = 2 is a unary test (grammar rule 7), a range, which selects no element; only a range's end reads [ = as its close
+        assertFeel(expression, expected);
+    }
+
+    @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
         "``                          | it is empty",
         "if true than 1 else 2       | 'then' expected at 'than 1 else 2'",
