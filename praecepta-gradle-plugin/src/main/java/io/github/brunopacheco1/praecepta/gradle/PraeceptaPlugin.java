@@ -6,17 +6,23 @@
 package io.github.brunopacheco1.praecepta.gradle;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
+import org.gradle.api.file.SourceDirectorySet;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.SourceSetContainer;
+
+import io.github.brunopacheco1.praecepta.compiler.Language;
 
 /**
  * The Gradle plugin {@value #ID}: compiles decision tables at build time, as {@code praecepta-maven-plugin} does.
  * It adds the {@value #EXTENSION_NAME} extension ({@link PraeceptaExtension}) and the {@value #TASK_NAME} task
  * ({@link GeneratePraecepta}). With the {@code java} plugin, the task's generated sources and DMN resources join
- * the {@code main} source set, so {@code compileJava} and {@code processResources} run it first.
+ * the {@code main} source set, so {@code compileJava} and {@code processResources} run it first; with the Kotlin plugin
+ * ({@value #KOTLIN_PLUGIN_ID}), the sources join the {@code main} source set's {@code kotlin} sources too, so
+ * {@code compileKotlin} runs it first, and {@code language = "KOTLIN"} generates Kotlin.
  *
  * <pre>{@code
  * plugins {
@@ -54,6 +60,9 @@ public class PraeceptaPlugin implements Plugin<Project> {
     /** The name of the task that compiles the tables. */
     public static final String TASK_NAME = "generatePraecepta";
 
+    /** The Kotlin JVM plugin's id, with which the generated sources join the {@code kotlin} sources too. */
+    public static final String KOTLIN_PLUGIN_ID = "org.jetbrains.kotlin.jvm";
+
     /** The Gradle property that skips generation, as {@code -Dpraecepta.skip} does in Maven. */
     public static final String SKIP_PROPERTY = "praecepta.skip";
 
@@ -67,7 +76,7 @@ public class PraeceptaPlugin implements Plugin<Project> {
         var extension = project.getExtensions().create(EXTENSION_NAME, PraeceptaExtension.class);
         var providers = project.getProviders();
         extension.getFailOn().convention("ERROR");
-        extension.getNullMarked().convention(false);
+        extension.getLanguage().convention(Language.JAVA.name());
         extension.getSkip().convention(providers.gradleProperty(SKIP_PROPERTY).map(Boolean::parseBoolean).orElse(false));
 
         var buildDirectory = project.getLayout().getBuildDirectory();
@@ -77,12 +86,15 @@ public class PraeceptaPlugin implements Plugin<Project> {
             generate.getPackageName().set(extension.getPackageName());
             generate.getFailOn().set(extension.getFailOn());
             generate.getFileHeader().set(extension.getFileHeader());
-            generate.getNullMarked().set(extension.getNullMarked());
+            generate.getLanguage().set(extension.getLanguage());
+            generate.getJava().getNullMarked().set(extension.getJava().getNullMarked());
             generate.getSkip().set(extension.getSkip());
             // in the order of their names (as a NamedDomainObjectContainer iterates), read when the task runs, so
             // tables registered after this are included
             generate.getTables().set(providers.provider(() -> List.copyOf(extension.getTables())));
-            generate.getSourceDirectory().convention(buildDirectory.dir("generated/sources/praecepta/java/main"));
+            // build/generated/sources/praecepta/java/main, or .../kotlin/main
+            generate.getSourceDirectory().convention(buildDirectory.dir(extension.getLanguage()
+                    .map(language -> "generated/sources/praecepta/" + language.strip().toLowerCase(Locale.ROOT) + "/main")));
             generate.getResourceDirectory().convention(buildDirectory.dir("generated/resources/praecepta/main"));
         });
 
@@ -91,6 +103,12 @@ public class PraeceptaPlugin implements Plugin<Project> {
             // directories given as the task's outputs carry the dependency on it
             main.getJava().srcDir(task.flatMap(GeneratePraecepta::getSourceDirectory));
             main.getResources().srcDir(task.flatMap(GeneratePraecepta::getResourceDirectory));
+        });
+        // Kotlin sources join the main source set's Kotlin sources, which the Kotlin plugin adds to every source set as
+        // an extension named kotlin: no compile dependency on the Kotlin Gradle plugin
+        project.getPluginManager().withPlugin(KOTLIN_PLUGIN_ID, kotlin -> {
+            var main = project.getExtensions().getByType(SourceSetContainer.class).getByName(SourceSet.MAIN_SOURCE_SET_NAME);
+            ((SourceDirectorySet) main.getExtensions().getByName("kotlin")).srcDir(task.flatMap(GeneratePraecepta::getSourceDirectory));
         });
     }
 }

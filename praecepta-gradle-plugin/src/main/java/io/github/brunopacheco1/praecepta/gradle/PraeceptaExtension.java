@@ -8,6 +8,7 @@ package io.github.brunopacheco1.praecepta.gradle;
 import org.gradle.api.Action;
 import org.gradle.api.NamedDomainObjectContainer;
 import org.gradle.api.provider.Property;
+import org.gradle.api.tasks.Nested;
 
 /**
  * The {@code praecepta} extension: the settings of {@code praecepta-maven-plugin}, with the same names and values.
@@ -17,6 +18,8 @@ import org.gradle.api.provider.Property;
  *     packageName = "com.acme.pricing"
  *     failOn = "WARNING"
  *     fileHeader = "SPDX-FileCopyrightText: Acme"
+ *     language = "JAVA"
+ *     java { nullMarked = true }
  *     tables {
  *         register("shipping") { source = file("src/main/rules/shipping.dmn") }
  *     }
@@ -55,14 +58,47 @@ public abstract class PraeceptaExtension {
     public abstract Property<String> getFileHeader();
 
     /**
-     * Whether the generated classes carry JSpecify's nullness annotations: {@code @NullMarked}, and {@code @Nullable}
-     * on what may be missing (inputs, outputs, a decision's value), so that Kotlin and nullness checkers see which
-     * values may be null. False by default. When true, the project needs {@code org.jspecify:jspecify} on its compile
-     * class path ({@code compileOnly("org.jspecify:jspecify:1.0.1")}), which the engine does not bring.
+     * The language of the generated sources: {@code JAVA} (default) or {@code KOTLIN}, in any case. With the Kotlin
+     * plugin ({@code org.jetbrains.kotlin.jvm}), Kotlin sources join the {@code main} source set's {@code kotlin}
+     * sources.
      *
-     * @return whether to annotate
+     * @return the language
      */
-    public abstract Property<Boolean> getNullMarked();
+    public abstract Property<String> getLanguage();
+
+    /**
+     * The options of Java sources, only with {@code language = "JAVA"}.
+     *
+     * @return the options
+     */
+    @Nested
+    public abstract JavaSpec getJava();
+
+    /**
+     * Configures the options of Java sources: {@code java { nullMarked = true }}.
+     *
+     * @param action the configuration
+     */
+    public void java(Action<? super JavaSpec> action) {
+        action.execute(getJava());
+    }
+
+    /**
+     * The options of Kotlin sources, only with {@code language = "KOTLIN"}; there are none yet.
+     *
+     * @return the options
+     */
+    @Nested
+    public abstract KotlinSpec getKotlin();
+
+    /**
+     * Configures the options of Kotlin sources: {@code kotlin { }}.
+     *
+     * @param action the configuration
+     */
+    public void kotlin(Action<? super KotlinSpec> action) {
+        action.execute(getKotlin());
+    }
 
     /**
      * Whether to skip generation: the task then writes nothing. Defaults to the Gradle property

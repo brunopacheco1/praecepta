@@ -140,6 +140,7 @@
                                 <praecepta.repository>${project.build.directory}/it-repo</praecepta.repository>
                                 <praecepta.marker>${project.basedir}/../praecepta-gradle-plugin-marker/pom.xml</praecepta.marker>
                                 <praecepta.golden>${project.basedir}/../praecepta-compiler/src/test/resources/golden</praecepta.golden>
+                                <praecepta.kotlin.version>${kotlin.version}</praecepta.kotlin.version>
                             </systemPropertyVariables>
                         </configuration>
                         <executions>
