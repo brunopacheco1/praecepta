@@ -187,7 +187,6 @@ final class GraphEvaluator {
         return new Evaluation.Value(value(outcome.value()), ordered);
     }
 
-    /** The model of a file, read once with the models it imports, and its graph. */
     /**
      * The validation reports of a model's graph, the model read with the models it imports as a result node's is: the
      * graph's, then each decision's table's; none where the reader rejects the model.
@@ -203,6 +202,7 @@ final class GraphEvaluator {
         return reports;
     }
 
+    /** The model of a file, read once with the models it imports, and its graph. */
     private Read read(Path file) {
         return models.computeIfAbsent(file, model -> {
             try (InputStream dmn = Files.newInputStream(model)) {
