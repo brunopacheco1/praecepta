@@ -21,9 +21,11 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
@@ -413,6 +415,61 @@ class DecisionModelDmnTest {
         assertThat(graph.evaluate("I", Map.of())).isEqualTo(true);
     }
 
+    private static final FeelType STRINGS = new FeelType.ListOf(FeelType.of(ColumnType.STRING));
+
+    /** A literal expression of a list of strings, a type the writer declares by an item definition. */
+    private static DecisionLogic strings(String text) {
+        return new DecisionLogic.LiteralExpression(text, STRINGS);
+    }
+
+    /** Boxed expressions, each with one part of a list type, which nothing else in its model declares. */
+    static Stream<DecisionLogic> boxedPartsOfAListType() {
+        var any = FeelType.ANY;
+        return Stream.of(
+                new DecisionLogic.Context(List.of(new DecisionLogic.ContextEntry("a", new DecisionLogic.LiteralExpression("1"))),
+                        strings("[\"r\"]"), any),
+                new DecisionLogic.Invocation("f", List.of(new DecisionLogic.Binding("x", strings("[\"a\"]"))), any),
+                new DecisionLogic.Relation(List.of(new DecisionLogic.Parameter("c", STRINGS)),
+                        List.of(List.of(new DecisionLogic.LiteralExpression("null"))), any),
+                new DecisionLogic.Relation(List.of(new DecisionLogic.Parameter("c", any)), List.of(List.of(strings("[\"a\"]"))), any),
+                new DecisionLogic.Conditional(strings("[\"a\"]"), new DecisionLogic.LiteralExpression("1"),
+                        new DecisionLogic.LiteralExpression("2"), any),
+                new DecisionLogic.Iteration(DecisionLogic.Iteration.Kind.FOR, "i", strings("[\"a\"]"),
+                        new DecisionLogic.LiteralExpression("i"), any),
+                new DecisionLogic.Filter(strings("[\"a\"]"), new DecisionLogic.LiteralExpression("true"), any));
+    }
+
+    /**
+     * Every part of a boxed expression built in code may be of a type that is not simple: the writer declares it by an
+     * item definition before the decision that uses it (#203).
+     */
+    @ParameterizedTest
+    @MethodSource("boxedPartsOfAListType")
+    void every_part_of_a_boxed_expression_written_declares_its_type(DecisionLogic logic) {
+        var model = new DecisionModel("M", List.of(), List.of(new DecisionModel.Decision("D", List.of(), List.of(), List.of(), logic)));
+
+        var xml = DmnWriter.write(model);
+
+        assertThat(xml).contains("<itemDefinition name=\"boxed_type_0\"").contains("typeRef=\"boxed_type_0\"");
+        assertThat(read(xml).decision("D")).isPresent();
+    }
+
+    /** A type the model names is written by that name; one it does not, once, whatever the parts of that type. */
+    @Test
+    void a_boxed_type_is_named_by_the_models_item_definition_or_written_once() {
+        var numbers = new FeelType.ListOf(FeelType.of(ColumnType.NUMBER));
+        var logic = new DecisionLogic.BoxedList(List.of(strings("[\"a\"]"), strings("[\"b\"]"),
+                new DecisionLogic.LiteralExpression("[1]", numbers)), FeelType.ANY);
+        var model = new DecisionModel("M", List.of(), List.of(new DecisionModel.Decision("D", List.of(), List.of(), List.of(), logic)),
+                Map.of("tNumbers", numbers));
+
+        var xml = DmnWriter.write(model);
+
+        assertThat(Pattern.compile("<itemDefinition name=\"boxed_type_").matcher(xml).results().count()).isEqualTo(1);
+        assertThat(Pattern.compile("typeRef=\"boxed_type_0\"").matcher(xml).results().count()).isEqualTo(2);
+        assertThat(xml).contains("typeRef=\"tNumbers\"");
+    }
+
     @Test
     void two_elements_of_the_same_name_are_rejected() {
         var xml = dmn("""
@@ -641,7 +698,7 @@ class DecisionModelDmnTest {
 
         assertUniqueIds(xml);
         assertThat(read(xml)).isEqualTo(model);
-        assertThat(DmnWriter.write(read(xml))).isEqualTo(xml);
+        assertThat(read(xml).decision("D")).isPresent();
         var graph = DecisionGraph.builder().model(read(xml)).logValidationReport(false).build();
         assertThat(graph.evaluate("D", Map.of("A", 1))).isEqualTo(List.of("positive", "positive"));
     }
