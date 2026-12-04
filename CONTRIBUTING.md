@@ -100,8 +100,11 @@ them fails before the tests run:
   `snake_case`), 4-space indentation without tabs, braces on every block, explicit imports with
   none unused, whitespace around operators and after commas and keywords, no trailing whitespace,
   and lines of at most 150 characters (long string literals, imports and URLs excepted).
-- **Compiler warnings are errors** (`-Xlint:all -Werror`). Suppress a warning only where it cannot be
-  fixed, as narrowly as possible, with a comment saying why.
+- **ktlint** (its `ktlint_official` style, in the `validate` phase) checks the Kotlin of `praecepta-kotlin`,
+  the one Kotlin module; `./mvnw -pl praecepta-kotlin ktlint:format` fixes most of what it reports.
+- **Compiler warnings are errors** (`-Xlint:all -Werror`; for Kotlin, `-Werror`, with explicit API mode for
+  the published API). Suppress a warning only where it cannot be fixed, as narrowly as possible, with a
+  comment saying why.
 - **SonarCloud** reviews every pull request. Its quality gate must pass: on new code, A ratings for
   reliability, security and maintainability, at least 80 % coverage, at most 3 % duplication, and every
   security hotspot reviewed. Beyond the gate, a pull request must leave **no open SonarCloud issue**: CI
