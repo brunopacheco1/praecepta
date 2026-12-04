@@ -331,18 +331,19 @@ public final class PraeceptaEngine<I, O> {
      *                                     element is of another type)
      */
     public List<O> evaluate(I input) {
-        return evaluate(input, null);
+        return evaluate(input, null, null);
     }
 
     /**
      * Evaluates the decision table, as {@link #evaluate(Object)} does, telling {@code errors} of each error FEEL reports
      * while computing its outputs (DMN 1.5, 10.3.2.15); for {@link DecisionGraph}.
      *
-     * @param errors receives each error's message; null to ignore them
+     * @param errors  receives each error's message; null to ignore them
+     * @param scratch the thread's scratch space, which the graph took; null to allocate what the evaluation needs
      */
     @SuppressWarnings("unchecked") // a list, as evaluating for a list gives
-    List<O> evaluate(I input, @Nullable Consumer<String> errors) {
-        return (List<O>) Objects.requireNonNull(evaluate(input, errors, false), "a list is never null");
+    List<O> evaluate(I input, @Nullable Consumer<String> errors, @Nullable Scratch scratch) {
+        return (List<O>) Objects.requireNonNull(evaluate(input, errors, false, scratch), "a list is never null");
     }
 
     /**
@@ -367,39 +368,41 @@ public final class PraeceptaEngine<I, O> {
      *                                     element is of another type)
      */
     public @Nullable O evaluateOne(I input) {
-        return evaluateOne(input, null);
+        return evaluateOne(input, null, null);
     }
 
     /**
      * Evaluates the decision table, as {@link #evaluateOne(Object)} does, telling {@code errors} of each error FEEL
      * reports while computing its output; for {@link DecisionGraph}.
      *
-     * @param errors receives each error's message; null to ignore them
+     * @param errors  receives each error's message; null to ignore them
+     * @param scratch the thread's scratch space, which the graph took; null to allocate what the evaluation needs
      */
     @SuppressWarnings("unchecked") // an output, as evaluating for one gives
-    @Nullable O evaluateOne(I input, @Nullable Consumer<String> errors) {
+    @Nullable O evaluateOne(I input, @Nullable Consumer<String> errors, @Nullable Scratch scratch) {
         if (!singleResult) {
             throw new IllegalStateException("A %s decision table selects several outputs, which evaluateOne cannot give; use evaluate"
                     .formatted(hitPolicy));
         }
-        return (O) evaluate(input, errors, true);
+        return (O) evaluate(input, errors, true, scratch);
     }
 
     /**
      * Evaluates the decision table: its outputs as a list, or, for {@link #evaluateOne}, its one output alone.
      *
-     * @param one whether to give the one output, or null, instead of a list
+     * @param one     whether to give the one output, or null, instead of a list
+     * @param scratch where to find the matching rules; null to allocate them
      */
-    private @Nullable Object evaluate(I input, @Nullable Consumer<String> errors, boolean one) {
+    private @Nullable Object evaluate(I input, @Nullable Consumer<String> errors, boolean one, @Nullable Scratch scratch) {
         if (inputStrategy == null) {
             return computingExtractorReader == null
-                    ? evaluate(input, Objects.requireNonNull(extractorReader, "inputs bound per column have a reader"), errors, one)
-                    : evaluate(new Computing<>(input, computedColumns.length), computingExtractorReader, errors, one);
+                    ? evaluate(input, Objects.requireNonNull(extractorReader, "inputs bound per column have a reader"), errors, one, scratch)
+                    : evaluate(new Computing<>(input, computedColumns.length), computingExtractorReader, errors, one, scratch);
         }
         var values = inputStrategy.transform(input).values();
         return computingMapReader == null
-                ? evaluate(values, Objects.requireNonNull(mapReader, "inputs bound with a strategy have a reader"), errors, one)
-                : evaluate(new Computing<>(values, computedColumns.length), computingMapReader, errors, one);
+                ? evaluate(values, Objects.requireNonNull(mapReader, "inputs bound with a strategy have a reader"), errors, one, scratch)
+                : evaluate(new Computing<>(values, computedColumns.length), computingMapReader, errors, one, scratch);
     }
 
     /** Whether a result of {@link #evaluate} is the default output: no rule matched (DMN 1.5, 10.3.2.10, step 2). */
@@ -436,12 +439,13 @@ public final class PraeceptaEngine<I, O> {
 
     /**
      * Evaluates an input read column by column with {@code reader}, which also fills in outputs that name inputs. The
-     * matching rules are found in the thread's {@link Scratch}, given back when the evaluation ends, even if it fails.
+     * matching rules are found in a new array, or in {@code scratch}, given back when the evaluation ends, even if it
+     * fails.
      *
      * @param one whether to give the one output, or null, instead of a list
      */
-    private <T> @Nullable Object evaluate(T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors, boolean one) {
-        var scratch = Scratch.current();
+    private <T> @Nullable Object evaluate(T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors, boolean one,
+            @Nullable Scratch scratch) {
         var into = scratch == null ? new long[index.words()] : scratch.match(index.words());
         try {
             long[] matches = index.match(input, reader, into);

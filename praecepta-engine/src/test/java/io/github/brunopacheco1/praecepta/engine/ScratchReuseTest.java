@@ -221,19 +221,23 @@ class ScratchReuseTest {
 
     @Test
     void a_feel_evaluation_that_its_values_start_shares_nothing_with_it() {
+        // reading a evaluates two expressions on the same thread; the outer one then reads b, and reports an error
         var inner = FeelExpression.parse("b * 2 + \"x\"");
         var innerErrors = new ArrayList<String>();
-        var outer = FeelExpression.parse("a + 1");
+        var outer = FeelExpression.parse("{sum: a + b, odd: \"x\" + 1}.sum", List.of("a", "b"));
         var outerErrors = new ArrayList<String>();
 
         var value = outer.evaluate(name -> {
+            if (name.equals("b")) {
+                return new BigDecimal("1");
+            }
             inner.evaluate(other -> BigDecimal.TEN, innerErrors::add); // an error, reported to the inner listener
-            return FeelExpression.parse("b * 2").evaluate(other -> new BigDecimal("5"));
+            return FeelExpression.parse("b * 2", List.of("b")).evaluate(other -> new BigDecimal("5"));
         }, outerErrors::add);
 
         assertThat(value).isEqualTo(new BigDecimal("11"));
         assertThat(innerErrors).hasSize(1);
-        assertThat(outerErrors).isEmpty();
+        assertThat(outerErrors).hasSize(1);
     }
 
     @Test

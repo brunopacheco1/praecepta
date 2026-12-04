@@ -109,36 +109,71 @@ final class Env implements FeelValues.Budget {
         private Budget budget;
         /** The nesting this evaluation started with, given back when it finishes. */
         private int depth;
-        private int reported;
-        private int dropped;
-        /** Whether a function value keeps a scope of this evaluation, so that its root cannot be reused ({@link Pool}). */
-        private boolean kept;
+        /** The errors reported so far, those beyond {@link #MAX_ERRORS} included, which are only counted. */
+        private int errorCount;
+        /**
+         * The pool of a thread's reusable root whose evaluation this is, to give it back to when it finishes; null for
+         * another, or once a function value keeps its scope (#208). The object is no larger for it (#157).
+         */
+        private @Nullable Pool pool;
 
         Shared(@Nullable Consumer<String> errors, @Nullable Budget budget) {
             this.errors = errors;
             this.budget = budget == null ? this : budget;
         }
-
-        /** Makes this the start of a new evaluation, as a new one is: nothing counted, nothing reported. */
-        void restart(@Nullable Consumer<String> errors, @Nullable Budget budget) {
-            this.errors = errors;
-            this.budget = budget == null ? this : budget;
-            clear();
-            depth = 0;
-            reported = 0;
-            dropped = 0;
-        }
     }
 
     /**
-     * A platform thread's root of an evaluation, reused from one evaluation to the next, which so allocates no
-     * environment, scope or shared state (#208). An evaluation takes it, and gives it back when it finishes, unless a
-     * function value keeps its scope ({@link #scope()}), which reads the values it was given. While it is taken, an
-     * evaluation started on the same thread (an embedded decision table, a decision service) makes a root of its own. A
-     * virtual thread has none, as it would make it again for each thread.
+     * A platform thread's reusable root of an evaluation: its environment, scope and shared state, so that an
+     * evaluation allocates none of them (#208). An evaluation takes it, and gives it back when it finishes, unless a
+     * function value keeps its scope ({@link #scope()}), which reads the values it was given: the pool then makes a new
+     * one. While it is taken, an evaluation started on the same thread (an embedded decision table, a decision service)
+     * makes a root of its own. A virtual thread has none, as it would be made again for each thread. Taking and giving
+     * back only set a flag, so as to write no reference into an object that has lived long, which costs the garbage
+     * collector more than allocating anew.
      */
     private static final class Pool {
-        private @Nullable Env free;
+        private Env root = fresh();
+        private boolean taken;
+
+        private Env fresh() {
+            var shared = new Shared(null, null);
+            shared.pool = this;
+            return new Env(new Scope(Map.of(), null, NO_VALUES), shared, false);
+        }
+
+        /** Takes the root for an evaluation, which starts as {@link #start} starts one; null if it is taken. */
+        @Nullable Env take(Function<String, @Nullable Object> names, @Nullable Consumer<String> errors, int depth) {
+            if (taken) {
+                return null;
+            }
+            taken = true;
+            var env = root;
+            env.scope.names = names;
+            var shared = env.shared;
+            shared.errors = errors;
+            var embedding = EMBEDDING.get();
+            shared.budget = embedding == null ? shared : embedding;
+            shared.clear();
+            shared.errorCount = 0;
+            shared.depth = depth;
+            shared.budget.nesting += depth;
+            return env;
+        }
+
+        /** Gives the root back, holding no value of the evaluation. */
+        void giveBack(Env env) {
+            env.scope.names = NO_VALUES;
+            env.shared.errors = null;
+            env.shared.budget = env.shared;
+            taken = false;
+        }
+
+        /** Lets the evaluation that has taken the root keep it, as a function value keeps its scope, and makes another. */
+        void renew() {
+            root = fresh();
+            taken = false;
+        }
     }
 
     private static final ThreadLocal<Pool> POOL = ThreadLocal.withInitial(Pool::new);
@@ -158,18 +193,11 @@ final class Env implements FeelValues.Budget {
     private final Shared shared;
     /** Whether this part of the evaluation reports no error, as a filter's probe of its condition does not. */
     private final boolean quiet;
-    /** The pool a root goes back to when its evaluation finishes; null for every other environment. */
-    private final @Nullable Pool pool;
 
     private Env(Scope scope, Shared shared, boolean quiet) {
-        this(scope, shared, quiet, null);
-    }
-
-    private Env(Scope scope, Shared shared, boolean quiet, @Nullable Pool pool) {
         this.scope = scope;
         this.shared = shared;
         this.quiet = quiet;
-        this.pool = pool;
     }
 
     /**
@@ -180,21 +208,13 @@ final class Env implements FeelValues.Budget {
      * @param depth  the depth of the expression's tree, the nesting its evaluation starts with
      */
     static Env root(Function<String, @Nullable Object> names, @Nullable Consumer<String> errors, int depth) {
-        if (Thread.currentThread().isVirtual()) {
-            return new Env(new Scope(Map.of(), null, names), start(errors, depth), false);
+        if (!Thread.currentThread().isVirtual()) {
+            var pooled = POOL.get().take(names, errors, depth);
+            if (pooled != null) {
+                return pooled;
+            }
         }
-        var pool = POOL.get();
-        var env = pool.free;
-        if (env == null) {
-            return new Env(new Scope(Map.of(), null, names), start(errors, depth), false, pool);
-        }
-        pool.free = null;
-        env.scope.names = names;
-        var shared = env.shared;
-        shared.restart(errors, EMBEDDING.get());
-        shared.depth = depth;
-        shared.budget.nesting += depth;
-        return env;
+        return new Env(new Scope(Map.of(), null, names), start(errors, depth), false);
     }
 
     /**
@@ -247,7 +267,11 @@ final class Env implements FeelValues.Budget {
 
     /** The names in scope, as a function value keeps them: the evaluation's root is then not reused ({@link Pool}). */
     Scope scope() {
-        shared.kept = true;
+        var pool = shared.pool;
+        if (pool != null) {
+            pool.renew();
+            shared.pool = null;
+        }
         return scope;
     }
 
@@ -274,13 +298,8 @@ final class Env implements FeelValues.Budget {
     /** Reports an error (DMN 1.5, 10.3.2.16), and gives null, FEEL's value for it. */
     @Nullable Object error(String message) {
         var sink = shared.errors;
-        if (sink != null && !quiet) {
-            if (shared.reported < MAX_ERRORS) {
-                shared.reported++;
-                sink.accept(message);
-            } else {
-                shared.dropped++;
-            }
+        if (sink != null && !quiet && ++shared.errorCount <= MAX_ERRORS) {
+            sink.accept(message);
         }
         return null;
     }
@@ -291,13 +310,8 @@ final class Env implements FeelValues.Budget {
      */
     @Nullable Object error(Supplier<String> message) {
         var sink = shared.errors;
-        if (sink != null && !quiet) {
-            if (shared.reported < MAX_ERRORS) {
-                shared.reported++;
-                sink.accept(message.get());
-            } else {
-                shared.dropped++;
-            }
+        if (sink != null && !quiet && ++shared.errorCount <= MAX_ERRORS) {
+            sink.accept(message.get());
         }
         return null;
     }
@@ -308,18 +322,15 @@ final class Env implements FeelValues.Budget {
      */
     void finish() {
         var sink = shared.errors;
-        if (shared.dropped > 0 && sink != null) {
-            sink.accept("and %d more errors".formatted(shared.dropped));
-            shared.dropped = 0;
+        if (shared.errorCount > MAX_ERRORS && sink != null) {
+            sink.accept("and %d more errors".formatted(shared.errorCount - MAX_ERRORS));
+            shared.errorCount = MAX_ERRORS;
         }
         shared.budget.nesting -= shared.depth;
         shared.depth = 0;
-        var home = pool;
-        if (home != null && !shared.kept && home.free == null) {
-            scope.names = NO_VALUES;
-            shared.errors = null;
-            shared.budget = shared;
-            home.free = this;
+        var pool = shared.pool;
+        if (pool != null && pool.root == this) {
+            pool.giveBack(this);
         }
     }
 

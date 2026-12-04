@@ -390,7 +390,7 @@ public final class DecisionGraph {
         try {
             assign(plan.inputs(), values, inputData);
             for (int d : plan.decisions()) {
-                values[inputNames.length + d] = nodes[d].evaluate(values, null);
+                values[inputNames.length + d] = nodes[d].evaluate(values, null, scratch);
             }
             value = values[inputNames.length + plan.decision()];
             return value;
@@ -441,7 +441,7 @@ public final class DecisionGraph {
             var errors = new LinkedHashMap<String, List<String>>();
             for (int d : plan.decisions()) {
                 var messages = new ArrayList<String>();
-                values[inputNames.length + d] = nodes[d].evaluate(values, messages::add);
+                values[inputNames.length + d] = nodes[d].evaluate(values, messages::add, scratch);
                 if (!messages.isEmpty()) {
                     errors.put(model.decisions().get(d).name(), messages);
                 }
@@ -556,7 +556,7 @@ public final class DecisionGraph {
         try {
             assign(inputs.stream().mapToInt(Integer::intValue).toArray(), values, inputData);
             for (int d : needed) {
-                values[inputNames.length + d] = nodes[d].evaluate(values, null);
+                values[inputNames.length + d] = nodes[d].evaluate(values, null, scratch);
             }
             var byName = new LinkedHashMap<String, Object>();
             selected.forEach(plan -> byName.put(model.decisions().get(plan.decision()).name(), values[inputNames.length + plan.decision()]));
@@ -733,7 +733,12 @@ public final class DecisionGraph {
      * function definition: DMN 1.5, 10.3.2.13.2).
      */
     private void giveBack(@Nullable Scratch scratch, @Nullable Object[] values, @Nullable Object value) {
-        if (scratch != null && !holdsFunction(value, 0)) {
+        if (scratch == null) {
+            return;
+        }
+        if (holdsFunction(value, 0)) {
+            scratch.keep(values);
+        } else {
             scratch.giveBack(values, slotCount);
         }
     }
@@ -827,7 +832,7 @@ public final class DecisionGraph {
             var slots = slots(scratch);
             @Nullable Object value = null;
             try {
-                run(slots, values, errors == null ? null : (decision, message) -> errors.accept(message));
+                run(slots, values, errors == null ? null : (decision, message) -> errors.accept(message), scratch);
                 value = result(slots);
                 return value;
             } finally {
@@ -840,7 +845,8 @@ public final class DecisionGraph {
          * decisions, each decision once, in dependency order, into {@code values}, its output decisions' values in their
          * slots; the model's own values are untouched.
          */
-        private void run(@Nullable Object[] values, Function<String, @Nullable Object> arguments, @Nullable BiConsumer<String, String> errors) {
+        private void run(@Nullable Object[] values, Function<String, @Nullable Object> arguments, @Nullable BiConsumer<String, String> errors,
+                @Nullable Scratch scratch) {
             for (int i = 0; i < service.parameters().length; i++) {
                 int slot = service.parameters()[i];
                 if (slot >= 0) {
@@ -849,7 +855,7 @@ public final class DecisionGraph {
             }
             for (int d : service.decisions()) {
                 var name = model.decisions().get(d).name();
-                values[inputNames.length + d] = nodes[d].evaluate(values, errors == null ? null : message -> errors.accept(name, message));
+                values[inputNames.length + d] = nodes[d].evaluate(values, errors == null ? null : message -> errors.accept(name, message), scratch);
             }
         }
 

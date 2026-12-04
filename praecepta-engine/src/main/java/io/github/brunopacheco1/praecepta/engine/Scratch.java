@@ -10,29 +10,34 @@ import java.util.Arrays;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The scratch space of the evaluations on one platform thread, reused from one evaluation to the next so that they
- * allocate less (#208): a decision table's matching rules ({@link BitsetIndex#match}) and a graph's slots
- * ({@link DecisionGraph}). Engines and graphs stay immutable: this belongs to the thread, never to them.
+ * The scratch space of a decision graph's evaluations on one platform thread, reused from one evaluation to the next so
+ * that they allocate less (#208): the graph's slots, and its decision tables' matching rules
+ * ({@link BitsetIndex#match}). Graphs and engines stay immutable: this belongs to the thread, never to them.
  *
  * <p>An evaluation takes an array and gives it back when it is done, in a {@code finally}. While it holds it, an
- * evaluation it starts on the same thread (a business knowledge model whose decision table invokes the model again, a
- * decision service) finds none and allocates its own, so no two evaluations share one. One that fails halfway gives its
- * array back as it is; the next fills it before reading it.
+ * evaluation it starts on the same thread (a decision service, a business knowledge model whose decision table invokes
+ * the model again) finds it taken and allocates its own, so no two evaluations share one. One that fails halfway gives
+ * its array back as it is; the next fills it before reading it. Taking and giving back only set a flag: storing an array
+ * in a field of an object that has lived long costs the garbage collector more than allocating it anew.
  *
  * <p>A virtual thread has none ({@link #current()} is null): it would be made again for each, as a server that starts
- * one per request does, and cost more than it saves.
+ * one per request does, and cost more than it saves. A decision table evaluated alone has none either
+ * ({@link PraeceptaEngine#evaluate(Object)}): looking it up costs more than its few words of matching rules.
  */
 final class Scratch {
 
-    /** The largest match, in words of 64 rules, kept: a larger one is allocated each time. */
-    static final int MAX_WORDS = 1024;
+    /** The longest match kept, in words of 64 rules; a longer one is allocated each time. */
+    static final int MAX_WORDS = 64;
 
     private static final ThreadLocal<Scratch> PER_THREAD = ThreadLocal.withInitial(Scratch::new);
 
-    /** A free match of each length, in words; null where it is taken, or none was made yet. */
-    private long[] @Nullable [] matches = new long[4][];
-    /** The free slots of a graph's evaluation, all null; null while taken. */
-    private @Nullable Object @Nullable [] slots;
+    /** A match of each length, in words, made the first time one of that length was asked for. */
+    private final long[][] matches = new long[MAX_WORDS + 1][];
+    /** Whether the match of each length is taken. */
+    private final boolean[] taken = new boolean[MAX_WORDS + 1];
+    /** The slots, all null while they are free; made, or made larger, when asked for more than they hold. */
+    private @Nullable Object[] slots = new @Nullable Object[0];
+    private boolean slotsTaken;
 
     private Scratch() {
     }
@@ -42,52 +47,65 @@ final class Scratch {
         return Thread.currentThread().isVirtual() ? null : PER_THREAD.get();
     }
 
-    /** A match of {@code words} words, of any content, which the caller gives back with {@link #giveBack(long[])}. */
+    /**
+     * A match of {@code words} words, of any content, which the caller gives back with {@link #giveBack(long[])}; a new
+     * one if this one is taken, or longer than those kept.
+     */
     long[] match(int words) {
-        if (words < matches.length) {
-            var free = matches[words];
-            if (free != null) {
-                matches[words] = null;
-                return free;
-            }
+        if (words > MAX_WORDS || taken[words]) {
+            return new long[words];
         }
-        return new long[words];
+        var match = matches[words];
+        if (match == null) {
+            match = new long[words];
+            matches[words] = match;
+        }
+        taken[words] = true;
+        return match;
     }
 
-    /** Gives back a match taken with {@link #match(int)}, for the next evaluation. */
+    /** Gives back a match {@link #match(int)} gave: frees it if it is this thread's. */
     void giveBack(long[] match) {
         int words = match.length;
-        if (words > MAX_WORDS) {
-            return;
+        if (words <= MAX_WORDS && matches[words] == match) {
+            taken[words] = false;
         }
-        if (words >= matches.length) {
-            matches = Arrays.copyOf(matches, Math.max(words + 1, 2 * matches.length));
-        }
-        matches[words] = match;
     }
 
     /**
-     * The slots of a graph's evaluation, at least {@code count} of them, all null, which the caller gives back with
-     * {@link #giveBack(Object[], int)}.
+     * Slots for a graph's evaluation, at least {@code count} of them, all null, which the caller gives back with
+     * {@link #giveBack(Object[], int)}; new ones if these are taken.
      */
     @Nullable Object[] slots(int count) {
-        var free = slots;
-        if (free != null && free.length >= count) {
-            slots = null;
-            return free;
+        if (slotsTaken) {
+            return new @Nullable Object[count];
         }
-        return new @Nullable Object[count];
+        if (slots.length < count) {
+            slots = new @Nullable Object[count];
+        }
+        slotsTaken = true;
+        return slots;
     }
 
     /**
-     * Gives back slots taken with {@link #slots(int)}, of which the first {@code count} were used: they are cleared, so
-     * that the thread keeps no value of the evaluation.
+     * Gives back slots {@link #slots(int)} gave, of which the first {@code count} were used: if they are this thread's,
+     * they are cleared, so that the thread keeps no value of the evaluation, and freed.
      */
     void giveBack(@Nullable Object[] used, int count) {
-        Arrays.fill(used, 0, count, null);
-        var free = slots;
-        if (free == null || free.length < used.length) {
-            slots = used;
+        if (used == slots) {
+            Arrays.fill(used, 0, count, null);
+            slotsTaken = false;
+        }
+    }
+
+    /**
+     * Keeps slots {@link #slots(int)} gave from being reused, as a value of the evaluation may read them: the thread's
+     * are replaced by new ones.
+     */
+    void keep(@Nullable Object[] used) {
+        if (used == slots) {
+            slots = new @Nullable Object[used.length];
+            slotsTaken = false;
         }
     }
 }
