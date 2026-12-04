@@ -235,7 +235,8 @@ class ConformanceCasesTest {
                   <literalExpression><text>n + 1</text></literalExpression></decision>""");
 
         assertThat(graph.evaluate("d", inputs("age", BigDecimal.valueOf(200)))).isEqualTo(BigDecimal.valueOf(200));
-        assertThatThrownBy(() -> graph.evaluate("e", inputs("n", "abc"))).isInstanceOf(InvalidInputException.class);
+        var text = inputs("n", "abc");
+        assertThatThrownBy(() -> graph.evaluate("e", text)).isInstanceOf(InvalidInputException.class);
         var blank = graph.evaluateWithErrors("e", inputs("n", ""));
         assertThat(blank.value()).isNull();
         assertThat(blank.errors()).isNotEmpty();
@@ -249,7 +250,8 @@ class ConformanceCasesTest {
 
         assertThat(graph.evaluate("t", inputs("x", BigDecimal.TEN))).isEqualTo("big");
         assertThat(graph.evaluate("t", inputs("x", "10"))).isEqualTo("big");
-        assertThatThrownBy(() -> graph.evaluate("t", inputs("x", "ten"))).isInstanceOf(InvalidInputException.class);
+        var ten = inputs("x", "ten");
+        assertThatThrownBy(() -> graph.evaluate("t", ten)).isInstanceOf(InvalidInputException.class);
     }
 
     // ---- names and scopes -----------------------------------------------------------------------
@@ -336,7 +338,8 @@ class ConformanceCasesTest {
         var graph = graph(input("s", "string") + table("FIRST", column("s", "string", "\"a\",\"b\""), "<output/>",
                 rule("-", "\"any\""), "s"));
 
-        assertThatThrownBy(() -> graph.evaluate("t", inputs("s", "c"))).isInstanceOf(InvalidInputException.class);
+        var outside = inputs("s", "c");
+        assertThatThrownBy(() -> graph.evaluate("t", outside)).isInstanceOf(InvalidInputException.class);
         assertThat(graph.evaluate("t", inputs("s", null))).isEqualTo("any");
     }
 
