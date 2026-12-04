@@ -214,6 +214,12 @@ final class GraphModel {
 
     /** A value's type. */
     sealed interface Type permits Simple, ListOf, Context {
+
+        /** Its JVM type, as Java writes it: {@code java.util.List<CreditModel.Loan>}. */
+        String javaType();
+
+        /** The contexts it holds, outermost first, each with those nested in its own class left to it. */
+        List<Context> contexts();
     }
 
     /** How a value of the graph becomes one of a {@link Simple} type, and back. */
@@ -232,14 +238,39 @@ final class GraphModel {
      * @param javaType its JVM type
      */
     record Simple(String javaType, Conversion conversion) implements Type {
+
+        @Override
+        public List<Context> contexts() {
+            return List.of();
+        }
     }
 
     /** A list. */
     record ListOf(Type element) implements Type {
+
+        @Override
+        public String javaType() {
+            return "java.util.List<" + element.javaType() + ">";
+        }
+
+        @Override
+        public List<Context> contexts() {
+            return element.contexts();
+        }
     }
 
     /** A context: a class of its components, which classes nested in it hold the contexts among. */
     record Context(Name name, List<Component> components) implements Type {
+
+        @Override
+        public String javaType() {
+            return name.qualified();
+        }
+
+        @Override
+        public List<Context> contexts() {
+            return List.of(this);
+        }
     }
 
     /**
@@ -249,24 +280,6 @@ final class GraphModel {
      * @param member its member in the context's class
      */
     record Component(String key, String member, Type type) {
-    }
-
-    /** The JVM type of a type, as Java writes it: {@code java.util.List<CreditModel.Loan>}. */
-    static String javaType(Type type) {
-        return switch (type) {
-            case Simple(var javaType, var conversion) -> javaType;
-            case ListOf(var element) -> "java.util.List<" + javaType(element) + ">";
-            case Context context -> context.name().qualified();
-        };
-    }
-
-    /** The contexts a type holds, outermost first, each with those nested in its own class left to it. */
-    static List<Context> contexts(Type type) {
-        return switch (type) {
-            case Simple simple -> List.of();
-            case ListOf(var element) -> contexts(element);
-            case Context context -> List.of(context);
-        };
     }
 
     /** The type of a FEEL type, with the classes of its contexts named after {@code name}. */

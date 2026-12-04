@@ -173,15 +173,12 @@ class KotlinGeneratedSourcesTest {
             files.add(program.toString());
         }
         var classes = Files.createDirectories(directory.resolve("classes"));
+        var arguments = new ArrayList<>(List.of("-no-stdlib", "-no-reflect", "-jvm-target", "21", "-Werror",
+                "-classpath", NullMarkedClasses.join(List.of(NullMarkedClasses.engine(), codeSource(kotlin.Unit.class), classes)),
+                "-d", classes.toString()));
+        arguments.addAll(files);
         var output = new ByteArrayOutputStream();
-        ExitCode status;
-        try (var messages = new PrintStream(output, true, StandardCharsets.UTF_8)) {
-            var arguments = new ArrayList<>(List.of("-no-stdlib", "-no-reflect", "-jvm-target", "21", "-Werror",
-                    "-classpath", NullMarkedClasses.join(List.of(NullMarkedClasses.engine(), codeSource(kotlin.Unit.class), classes)),
-                    "-d", classes.toString()));
-            arguments.addAll(files);
-            status = new K2JVMCompiler().exec(messages, arguments.toArray(String[]::new));
-        }
+        var status = kotlinc(arguments, output);
         Assertions.assertThat(output.toString(StandardCharsets.UTF_8)).as("the Kotlin compiler's messages").isEmpty();
         Assertions.assertThat(status).as("the Kotlin compiler's exit code").isEqualTo(ExitCode.OK);
         return classes;
@@ -189,5 +186,12 @@ class KotlinGeneratedSourcesTest {
 
     private static Path codeSource(Class<?> type) throws URISyntaxException {
         return Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI());
+    }
+
+    /** Runs the Kotlin compiler with these arguments, writing its messages to {@code output}. */
+    private static ExitCode kotlinc(List<String> arguments, ByteArrayOutputStream output) {
+        try (var messages = new PrintStream(output, true, StandardCharsets.UTF_8)) {
+            return new K2JVMCompiler().exec(messages, arguments.toArray(String[]::new));
+        }
     }
 }

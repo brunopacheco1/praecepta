@@ -304,7 +304,7 @@ final class GraphSourceGenerator {
         var components = new StringJoiner(", ");
         for (var input : decision.inputs()) {
             // any input data may be missing
-            components.add(TypedSources.nullableType(GraphModel.javaType(input.type()), nullMarked) + " " + input.member());
+            components.add(TypedSources.nullableType(input.type().javaType(), nullMarked) + " " + input.member());
         }
         return fill(INPUT_RECORD, Map.of("Decision", decision.className(), INPUT, decision.inputType(), "components", components.toString()));
     }
@@ -330,12 +330,12 @@ final class GraphSourceGenerator {
         slots.put("noMatch", decision.table() ? ", as when no rule matches and the table has no default output" : "");
         slots.put("Exceptions", EXCEPTIONS);
         // a decision's value may be FEEL's null
-        slots.put("Value", TypedSources.nullableType(GraphModel.javaType(value), nullMarked));
+        slots.put("Value", TypedSources.nullableType(value.javaType(), nullMarked));
         slots.put("puts", puts.toString());
         slots.put("result", fromValue(value, modelClass + ".graph().evaluate(DECISION, inputData)", 0));
         slots.put("Report", REPORT_TYPE);
         slots.put("Typed", TypedSources.TYPED_DECISION);
-        slots.put("valueType", TypedSources.typeExpression(GraphModel.javaType(value)));
+        slots.put("valueType", TypedSources.typeExpression(value.javaType()));
         return fill(DECISION_CLASS, slots);
     }
 
@@ -368,7 +368,7 @@ final class GraphSourceGenerator {
     /** The source of the records of the contexts a type holds. */
     private String records(GraphModel.Type type) {
         var records = new StringBuilder();
-        GraphModel.contexts(type).forEach(context -> records.append(recordSource(context)));
+        type.contexts().forEach(context -> records.append(recordSource(context)));
         return records.toString();
     }
 
@@ -381,7 +381,7 @@ final class GraphSourceGenerator {
         var records = new StringBuilder();
         for (var component : context.components()) {
             var member = component.member();
-            recordComponents.add(TypedSources.nullableType(GraphModel.javaType(component.type()), nullMarked) + " " + member);
+            recordComponents.add(TypedSources.nullableType(component.type().javaType(), nullMarked) + " " + member);
             arguments.add(fromValue(component.type(), "context.get(" + SourceGenerator.stringLiteral(component.key()) + ")", 0));
             puts.append('\n').append(indent).append("        context.put(").append(SourceGenerator.stringLiteral(component.key()))
                 .append(", ").append(toValue(component.type(), member, 0)).append(");");

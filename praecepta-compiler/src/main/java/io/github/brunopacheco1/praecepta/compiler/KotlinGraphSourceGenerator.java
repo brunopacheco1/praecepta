@@ -260,7 +260,7 @@ final class KotlinGraphSourceGenerator {
         var properties = new StringJoiner("\n");
         // any input data may be missing
         decision.inputs().forEach(input -> properties.add("    val " + input.member() + ": "
-                + KotlinSyntax.nullable(GraphModel.javaType(input.type())) + ","));
+                + KotlinSyntax.nullable(input.type().javaType()) + ","));
         var declaration = properties.length() == 0 ? "class " + decision.inputType()
                 : "data class " + decision.inputType() + "(\n" + properties + "\n)";
         return fill(INPUT_CLASS, Map.of("Decision", decision.className(), "declaration", declaration));
@@ -285,10 +285,10 @@ final class KotlinGraphSourceGenerator {
         slots.put("type", KotlinSyntax.code(decision.feelType()));
         slots.put("noMatch", decision.table() ? ", as when no rule matches and the table has no default output" : "");
         // a decision's value may be FEEL's null
-        slots.put("Value", KotlinSyntax.nullable(GraphModel.javaType(value)));
+        slots.put("Value", KotlinSyntax.nullable(value.javaType()));
         slots.put("puts", puts.toString());
         slots.put("result", fromValue(value, modelClass + ".graph().evaluate(DECISION, inputData)", 0));
-        slots.put("valueType", KotlinSyntax.typeExpression(GraphModel.javaType(value)));
+        slots.put("valueType", KotlinSyntax.typeExpression(value.javaType()));
         return fill(DECISION_OBJECT, slots);
     }
 
@@ -321,7 +321,7 @@ final class KotlinGraphSourceGenerator {
     /** The source of the classes of the contexts a type holds. */
     private String records(GraphModel.Type type) {
         var records = new StringBuilder();
-        GraphModel.contexts(type).forEach(context -> records.append(contextClass(context)));
+        type.contexts().forEach(context -> records.append(contextClass(context)));
         return records.toString();
     }
 
@@ -339,7 +339,7 @@ final class KotlinGraphSourceGenerator {
         for (var component : context.components()) {
             var member = component.member();
             var key = KotlinSyntax.stringLiteral(component.key());
-            properties.add(indent + "    val " + member + ": " + KotlinSyntax.nullable(GraphModel.javaType(component.type())) + ",");
+            properties.add(indent + "    val " + member + ": " + KotlinSyntax.nullable(component.type().javaType()) + ",");
             arguments.add(fromValue(component.type(), "value[" + key + "]", 0));
             puts.append('\n').append(indent).append("        context[").append(key).append("] = ").append(toValue(component.type(), member, 0));
             records.append(records(component.type()));
