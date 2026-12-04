@@ -23,7 +23,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.HitPolicy;
 
 /**
  * What the tests of the nullness annotations (#104) compile against: the engine's classes, the JSpecify jar, and the
- * classes generated with {@link CompilerOptions#nullMarked()} from a decision table ({@code Discount}, with an enum,
+ * classes generated with {@link JavaOptions#nullMarked()} from a decision table ({@code Discount}, with an enum,
  * a number and a date input) and a decision model ({@code PricingModel}, whose {@code Pricing} decision gives a
  * context), in the package {@link #PACKAGE}, compiled with javac against the engine and JSpecify.
  */
@@ -53,7 +53,7 @@ final class NullMarkedClasses {
                 List.of(new ColumnDefinition("discount", ColumnType.NUMBER, null, List.of()),
                         new ColumnDefinition("tier", ColumnType.STRING, null, List.of())));
         var pricing = TableDefinition.dmn(table("graph/multi-output.dmn"));
-        var options = CompilerOptions.of(PACKAGE, "praecepta-maven-plugin").withNullMarked(true);
+        var options = CompilerOptions.of(PACKAGE, "praecepta-maven-plugin").withJava(new JavaOptions(true));
         var files = new ArrayList<String>();
         for (var definition : List.of(discount, pricing)) {
             for (var file : TableCompiler.compile(definition, options).write(sources, classes)) {

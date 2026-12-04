@@ -70,7 +70,7 @@ class GeneratedSourcesGoldenTest {
     void generated_files_match_the_golden_files(String name, TableDefinition config, String packageName, String header,
             boolean nullMarked) throws IOException {
         var result = TableCompiler.compile(config, new CompilerOptions(packageName, Severity.ERROR, header, "praecepta-maven-plugin",
-                CompilerOptions.XML_ELEMENTS).withNullMarked(nullMarked));
+                CompilerOptions.XML_ELEMENTS).withJava(nullMarked ? new JavaOptions(true) : null));
         var generated = new TreeMap<String, String>();
         result.sources().forEach((className, source) -> generated.put(className + ".java.txt", source));
         generated.put(result.className() + ".dmn.txt", result.dmn());

@@ -27,9 +27,9 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureExc
 /**
  * Compiles a DMN source whose decisions require other decisions, or are literal expressions, as a decision requirements
  * graph: validates the graph as {@link DecisionGraph} does, writes the model as DMN, and generates its classes
- * ({@link GraphSourceGenerator}). A DMN source compiles as a graph when the decision it names requires another decision
- * or is a literal expression, or when it names none and one of its decisions does; any other compiles as a table, as
- * before.
+ * ({@link GraphModel}, in the language's {@link Generator}). A DMN source compiles as a graph when the decision it
+ * names requires another decision or is a literal expression, or when it names none and one of its decisions does; any
+ * other compiles as a table, as before.
  */
 final class GraphCompiler {
 
@@ -150,13 +150,14 @@ final class GraphCompiler {
         var naming = naming(definition, model, graph);
         checkClassNames(model, naming.modelClass(), naming.decisionClasses());
         var imports = Imports.of(naming.modelClass(), model);
-        var sources = new GraphSourceGenerator(options, source.getFileName().toString(), graph, naming.modelClass(),
-                naming.decisionClasses(), imports.resources()).generate();
+        var generator = Generator.of(options.language());
+        var sources = generator.graph(new GraphModel(graph, source.getFileName().toString(), naming.modelClass(), naming.decisionClasses(),
+                imports.resources(), generator), options);
         var reports = new LinkedHashMap<String, ValidationReport>();
         reports.put(naming.modelClass(), graph.validationReport());
         naming.decisionClasses().forEach((decision, className) -> reports.put(className, graph.validationReport(decision)));
         return new CompiledTable(null, options.packageName(), naming.modelClass(), graph.validationReport(), DmnWriter.write(graph.model()),
-                sources, graph.model(), reports, imports.dmn());
+                sources, graph.model(), reports, imports.dmn(), options.language());
     }
 
     /** The model's graph, failing at the options' severity; a model the graph rejects is a compile error. */

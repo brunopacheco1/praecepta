@@ -21,6 +21,7 @@ import org.apache.maven.project.MavenProject;
 
 import io.github.brunopacheco1.praecepta.compiler.CompiledTable;
 import io.github.brunopacheco1.praecepta.compiler.CompilerOptions;
+import io.github.brunopacheco1.praecepta.compiler.JavaOptions;
 import io.github.brunopacheco1.praecepta.compiler.TableCompiler;
 import io.github.brunopacheco1.praecepta.compiler.TypedDecisionsServices;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
@@ -123,7 +124,7 @@ public class GenerateMojo extends AbstractMojo {
         // a DMN file compiled as its decision table alone, as its model uses what Praecepta does not evaluate: once per file
         var logged = new HashSet<String>();
         var options = new CompilerOptions(packageName, severity(failOn), fileHeader, GENERATOR, CompilerOptions.XML_ELEMENTS)
-                .withNullMarked(nullMarked)
+                .withJava(nullMarked ? new JavaOptions(true) : null)
                 .withLog(line -> {
                     if (logged.add(line)) {
                         getLog().info(line);

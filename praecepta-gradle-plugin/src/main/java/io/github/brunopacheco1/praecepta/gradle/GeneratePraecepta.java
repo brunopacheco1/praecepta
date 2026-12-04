@@ -33,6 +33,7 @@ import org.gradle.api.tasks.TaskAction;
 import io.github.brunopacheco1.praecepta.compiler.ColumnDefinition;
 import io.github.brunopacheco1.praecepta.compiler.CompiledTable;
 import io.github.brunopacheco1.praecepta.compiler.CompilerOptions;
+import io.github.brunopacheco1.praecepta.compiler.JavaOptions;
 import io.github.brunopacheco1.praecepta.compiler.TableCompiler;
 import io.github.brunopacheco1.praecepta.compiler.TypedDecisionsServices;
 import io.github.brunopacheco1.praecepta.compiler.TableDefinition;
@@ -174,7 +175,7 @@ public abstract class GeneratePraecepta extends DefaultTask {
         var options = CompilerOptions.of(packageName, GENERATOR)
                 .withFailOn(severity(getFailOn().get()))
                 .withFileHeader(getFileHeader().getOrNull())
-                .withNullMarked(getNullMarked().get())
+                .withJava(getNullMarked().get().booleanValue() ? new JavaOptions(true) : null)
                 .withSettingNames(SETTING_NAMES)
                 .withLog(line -> {
                     if (logged.add(line)) {
