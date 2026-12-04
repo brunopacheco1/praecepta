@@ -135,7 +135,9 @@ see [the end](#how-a-null-result-is-returned).
   the value's own date and time.
 - **Other engines.** Drools agrees: `time("10:00:00") = time("10:00:00+01:00")` and `time("09:00:00") <
   time("10:00:00+01:00")` are true, and so are the same with date-times, at an offset or in a zone. Camunda gives null
-  for each: it compares no value without a zone with one that has one.
+  for each: it compares no value without a zone with one that has one. The test the TCK comments out,
+  `datetime_007` (`date and time("2018-12-08T00:00:00") = date and time("2018-12-08T00:00:00@Asia/Dhaka")`), expects
+  false, which Praecepta and Drools do not give; the RTF has not decided it.
 - **Pinned by** `ConformanceCasesTest.case_04_a_value_without_a_zone_takes_the_others_offset`.
 - **Upstream.** A TCK test proposal is drafted for the maintainer to post.
 

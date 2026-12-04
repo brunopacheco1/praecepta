@@ -93,6 +93,16 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   decision's (a string). A `switch` over `ValidationReport.Kind` without a `default` branch
   must handle the new kind.
 
+- **The cases DMN 1.5 leaves open, checked again and compared with Camunda and Drools**
+  ([#214](https://github.com/brunopacheco1/praecepta/issues/214)). [DMN conformance](docs/DMN-CONFORMANCE.md) records,
+  for each of the 24 open cases, that DMN 1.6 (published in September 2026) and the TCK's `master` decide none of them,
+  and what Camunda 8 (dmn-scala 1.12.7) and Drools 10.2.0 give on the same models. All three engines agree on six
+  (cases 1, 7, 8, 11, 22 and 32), which is the behaviour in practice; where they differ, the case keeps Praecepta's
+  choice and says why. DMN 1.6's new error handling (7.3.8) bears on cases 2, 13 and 16, where Praecepta's
+  `InvalidInputException` and `TYPE_MISMATCH` are its strict mode. `ConformanceCasesTest` pins Praecepta's choice in
+  each case, so it cannot change unnoticed. Case 12 now says that an empty string matches a cell that names it. No
+  behaviour changes.
+
 ### Fixed
 - **A model written as DMN reads back as it was written**, when a FEEL text of the model holds a name that `DmnWriter`
   would give an item definition of its own, such as `decision_3_input_0_list` for a decision table's list column.
