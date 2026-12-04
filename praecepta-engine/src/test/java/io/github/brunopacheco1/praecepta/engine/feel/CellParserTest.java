@@ -561,6 +561,22 @@ class CellParserTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = ';', value = {
+            "DATE;   date (\"2020-01-01\"); 2020-01-01",
+            "DATE;   date(date(date(date(date(date(date(date(\"2020-01-01\")))))))); 2020-01-01",
+            "DATE_TIME; date and  time(\"2020-01-01T10:00:00\"); 2020-01-01T10:00",
+            "TIME;   time(10, 0, 0, null); 10:00",
+            "TIME;   time(10, 0, 0, duration(\"PT1H\")); 10:00+01:00",
+            "YEAR_MONTH_DURATION; duration(\"P0Y\"); P0M",
+    })
+    void a_date_time_literal_reads_its_function_s_name_and_arguments_as_feel_writes_them(ColumnType type, String cell, String value) {
+        // Table 72: whitespace between a name's words and before its parenthesis; time's offset is optional, or null
+        Assertions.assertThat(CellParser.parse(cell, type)).isInstanceOfSatisfying(UnaryTests.Positive.class,
+                tests -> Assertions.assertThat(tests.tests()).singleElement().isInstanceOfSatisfying(Equals.class,
+                        equals -> Assertions.assertThat(equals.value()).hasToString(value)));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', value = {
             "BOOLEAN; < true;         comparisons are not supported on BOOLEAN columns",
             "BOOLEAN; [false..true];  intervals are not supported on BOOLEAN columns",
             "BOOLEAN; yes;            is not a boolean",
@@ -598,6 +614,19 @@ class CellParserTest {
             "STRING; ab\"c\";          unexpected characters in",
             "NUMBER; [1];             unterminated interval",
             "NUMBER; 1..5;            is not a number",
+            "DATE;   date();          takes a date string, a date and time, or a year, a month and a day",
+            "DATE;   date(\"2020-01-01\"!; unexpected '!'",
+            "DATE;   date(\"2020-01-01); unterminated string",
+            "DATE;   date(\"2020-01-01\\; unterminated string",
+            "DATE;   dates(\"2020-01-01\"); is not a date",
+            "DATE;   date_x(\"2020-01-01\"); is not a date",
+            "DATE;   date(date(date(date(date(date(date(date(date(\"2020-01-01\"))))))))); date time literals nested more than 8 deep",
+            "DATE_TIME; dateand time(\"2020-01-01T10:00:00\"); is not a date and time",
+            "DATE_TIME; date andtime(\"2020-01-01T10:00:00\"); is not a date and time",
+            "DAY_TIME_DURATION; duration(\"P1Y\"); invalid days and time duration 'P1Y'",
+            "YEAR_MONTH_DURATION; duration(\"P1D\"); invalid years and months duration 'P1D'",
+            "TIME;   time(10, 0, 0, 1); a second and an optional offset",
+            "TIME;   @\"T10\";         invalid time 'T10'",
     })
     void invalid_cells_are_rejected_with_a_reason(ColumnType type, String cell, String reason) {
         Assertions.assertThatThrownBy(() -> CellParser.parse(cell, type))
