@@ -377,4 +377,53 @@ class ConformanceCasesTest {
                 rule("&gt; 5", "0"), "x"));
         assertThat(constant.evaluate("t", inputs("x", BigDecimal.ONE))).isEqualTo(BigDecimal.valueOf(4));
     }
+
+    // ---- the rest -------------------------------------------------------------------------------
+
+    /** Case 21: the condition's value for the first element decides whether a filter is an index or a test. */
+    @Test
+    void case_21_the_first_element_decides_index_or_test() {
+        assertThat(value("[1, 2, 3][if item = 1 then 1 else item > 1]")).isEqualTo(BigDecimal.ONE);
+        assertThat(value("[1, 2, 3][if item = 1 then true else 1]")).isEqualTo(List.of(BigDecimal.ONE));
+        assertThat(value("[][1]")).isNull();
+        assertThat(value("[][item > 1]")).isEqualTo(List.of());
+        assertThat(value("3[item > 2]")).isEqualTo(List.of(BigDecimal.valueOf(3)));
+    }
+
+    /** Case 23: beyond a million steps, or 800 levels of invocation, an evaluation is null, with an error. */
+    @Test
+    void case_23_an_evaluation_beyond_its_limits_is_null() {
+        var steps = evaluate("count(for i in 1..2000000 return i)");
+        assertThat(steps.value()).isNull();
+        assertThat(steps.errors().get("d")).anyMatch(error -> error.contains("more than 1000000 elements"));
+        var depth = evaluate("{f: function(n) if n = 0 then 0 else 1 + f(n - 1), r: f(5000)}.r");
+        assertThat(depth.value()).isNull();
+        assertThat(depth.errors().get("d")).anyMatch(error -> error.contains("more deeply than Praecepta evaluates (800 levels)"));
+        assertThat(value("string length(string join(for i in 1..200000 return \"abcdefghij\"))")).isEqualTo(BigDecimal.valueOf(2_000_000));
+    }
+
+    /** Case 31: {@code string()} of a list, a context, a range and a function. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '\'', value = {
+            "string([1, \"a\", null])    | [1, \"a\", null]",
+            "string({a: 1, b: \"x\"})    | {a: 1, b: \"x\"}",
+            "string([1..10))             | [1..10)",
+            "string(abs)                 | abs",
+            "string(function(x) x + 1)   | function(x)",
+    })
+    void case_31_string_of_a_list_a_context_a_range_and_a_function(String text, String expected) {
+        assertThat(value(text)).isEqualTo(expected);
+    }
+
+    /** Case 33: real numbers have FEEL's 34 digits. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "exp(4)                                                   | 54.59815003314423907811026120286088",
+            "stddev([2, 4, 7, 5])                                     | 2.081665999466132735282297706979931",
+            "5 ** 2.55                                                | 60.58617166606633673745724928244262",
+            "(30000 * 0.0475 / 12) / (1 - (1 + 0.0475 / 12) ** -60)    | 562.7073593732659271562143285576524",
+    })
+    void case_33_real_numbers_have_34_digits(String text, String expected) {
+        assertThat(value(text)).isEqualTo(new BigDecimal(expected));
+    }
 }

@@ -59,9 +59,9 @@ have a TCK test or DMN RTF issue drafted for the maintainer to post.
 | 18 | [Times and date-times that differ below the millisecond](#18-times-and-date-times-that-differ-below-the-millisecond) | decided by the TCK |
 | 19 | [Hour 24 in a time and a date and time](#19-hour-24-in-a-time-and-a-date-and-time) | decided by DMN 1.5 for a time, by the TCK for a date and time |
 | 20 | [Which nulls are errors](#20-which-nulls-are-errors) | decided by the TCK, open beyond it |
-| 21 | [A filter whose condition is a number for some elements only](#21-a-filter-whose-condition-is-a-number-for-some-elements-only) | open; a value that is not a list decided by DMN 1.5 |
+| 21 | [A filter whose condition is a number for some elements only](#21-a-filter-whose-condition-is-a-number-for-some-elements-only) | open; a value that is not a list decided by DMN 1.5; the three engines differ |
 | 22 | [A name in no scope](#22-a-name-in-no-scope) | open in DMN; the three engines agree |
-| 23 | [Limits of one evaluation](#23-limits-of-one-evaluation) | open |
+| 23 | [Limits of one evaluation](#23-limits-of-one-evaluation) | open; Praecepta's alone: Camunda and Drools set no such limits |
 | 24 | [A unary test that does not name `?` and gives a boolean](#24-a-unary-test-that-does-not-name--and-gives-a-boolean) | decided by DMN 1.5 (7.3.2); followed |
 | 25 | [Names a table read alone does not have](#25-names-a-table-read-alone-does-not-have) | open; Praecepta's alone: Camunda and Drools read no table outside its model |
 | 26 | [A literal entry of another type than its column or output](#26-a-literal-entry-of-another-type-than-its-column-or-output) | decided by DMN 1.5 for output entries (8.3.3); open for input entries |
@@ -69,9 +69,9 @@ have a TCK test or DMN RTF issue drafted for the maintainer to post.
 | 28 | [A value of another type than its output](#28-a-value-of-another-type-than-its-output) | decided by DMN 1.5 for an entry whose type shows it (8.3.3); open for a value known only when evaluated |
 | 29 | [A position, length or scale that is not a whole number](#29-a-position-length-or-scale-that-is-not-a-whole-number) | decided by the TCK |
 | 30 | [The regular expressions of `matches`, `replace` and `split`](#30-the-regular-expressions-of-matches-replace-and-split) | decided by DMN 1.5 and the TCK where they say; open beyond |
-| 31 | [`string()` of a list, a context, a range or a function](#31-string-of-a-list-a-context-a-range-or-a-function) | open |
+| 31 | [`string()` of a list, a context, a range or a function](#31-string-of-a-list-a-context-a-range-or-a-function) | open; Praecepta and Camunda agree, Drools differs |
 | 32 | [The zone of `now()` and the day of `today()`](#32-the-zone-of-now-and-the-day-of-today) | open in DMN; the three engines agree on the zone |
-| 33 | [Real numbers the TCK states to some digits](#33-real-numbers-the-tck-states-to-some-digits) | open |
+| 33 | [Real numbers the TCK states to some digits](#33-real-numbers-the-tck-states-to-some-digits) | open; Praecepta and Drools agree, Camunda differs |
 | 34 | [A boxed condition that is not a boolean](#34-a-boxed-condition-that-is-not-a-boolean) | decided by the TCK for a value that is not a boolean; open for null |
 | 35 | [A business knowledge model that invokes itself](#35-a-business-knowledge-model-that-invokes-itself) | open; Praecepta and Drools agree, Camunda differs |
 | 36 | [A decision service nothing invokes, and a decision without logic nothing requires](#36-a-decision-service-nothing-invokes-and-a-decision-without-logic-nothing-requires) | settled: Praecepta reads both |
@@ -492,6 +492,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   element. An empty list filtered by a number is null (case 20: no error); filtered by anything else, it is the
   empty list. To tell the two apart, Praecepta evaluates the condition with `item` null, and reports no error from
   it. A value that is not a list is filtered as a list of one.
+- **Other engines.** For `[1, 2, 3][if item = 1 then 1 else item > 1]`, Camunda agrees (`1`, an index), Drools gives
+  `[2, 3]`. For `[1, 2, 3][if item = 1 then true else 1]`, Camunda and Drools give `1`, Praecepta `[1]`, the first
+  element deciding a test. All three give null for `[][1]` and `[]` for `[][item > 1]`. For `3[item > 2]`, which DMN
+  1.5 decides (`[3]`), Drools agrees and Camunda gives null.
+- **Pinned by** `ConformanceCasesTest.case_21_the_first_element_decides_index_or_test`.
 
 ## 22. A name in no scope
 - **DMN 1.5.** 10.3.1.2 lets names hold spaces, keywords and `. / - ' + *`, and resolves them by scope (10.3.2.11);
@@ -539,6 +544,13 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   - Each evaluation has limits of its own: a literal expression's, each of a decision table's cells and output
     entries for each rule it is applied to, and each invocation from Java of a function value
     (`FeelFunction.invoke`). A function value invoked inside an evaluation counts against that evaluation.
+- **Other engines.** Camunda and Drools set no limit on steps: `count(for i in 1..2000000 return i)` is 2,000,000 for
+  both, null with an error for Praecepta. A recursion 5,000 deep is null in all three (Drools fails the decision,
+  Camunda gives null; Praecepta stops at 800 levels, with an error). A string of 2,000,000 characters is within every
+  engine's reach. Praecepta keeps its limits, so that a model of a few characters cannot hold a thread or its memory
+  ([security assurance](SECURITY-ASSURANCE.md)).
+- **Pinned by** `ConformanceCasesTest.case_23_an_evaluation_beyond_its_limits_is_null`, and `FeelLimitsTest`.
+- **Upstream.** An issue for the DMN RTF is drafted for the maintainer to post.
 
 ## 24. A unary test that does not name `?` and gives a boolean
 - **DMN 1.5.** Grammar rule 13 makes a positive unary test any expression, and 7.3.2 says when unary tests are
@@ -654,6 +666,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   - a built-in function by its name.
 
   `string(null)` is null.
+- **Other engines.** Camunda agrees on a list (`[1, "a", null]`), a range (`[1..10)`) and a function defined in FEEL
+  (`function(x)`), and writes a context without spaces (`{a:1, b:"x"}`); it gives null for a built-in function.
+  Drools writes `[ 1, a, null ]`, `{ a : 1, b : x }` and `[ 1 .. 10 )`, without quotes, and a built-in function by its
+  Java class.
+- **Pinned by** `ConformanceCasesTest.case_31_string_of_a_list_a_context_a_range_and_a_function`.
 
 ## 32. The zone of `now()` and the day of `today()`
 - **DMN 1.5.** `now()` is "the current date and time" and `today()` "the current date" (10.3.4.11), whose zone is not
@@ -681,6 +698,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   formula that a business knowledge model computes, which the kit states as a double computes them
   (`0009-invocation-arithmetic`, `0003-iteration`, `0004-lending`, `0005-literal-invocation`,
   `0014-loan-comparison`).
+- **Other engines.** Drools agrees: `exp(4)`, `stddev([2, 4, 7, 5])`, `5 ** 2.55` and `sqrt(2)` have 34 digits.
+  Camunda gives a double's 17 (`54.598150033144236`). All three give the loan payment to 34 digits,
+  `562.7073593732659271562143285576524`, which differs from the TCK's `562.707359373292` in its last digits.
+- **Pinned by** `ConformanceCasesTest.case_33_real_numbers_have_34_digits`, and the TCK run.
+- **Upstream.** A correction of the TCK's expected values is drafted for the maintainer to post.
 
 ## 34. A boxed condition that is not a boolean
 - **DMN 1.5.** A boxed conditional, filter and iterator (10.2.7 to 10.2.9) are FEEL's `if`, filter, `some` and `every`
