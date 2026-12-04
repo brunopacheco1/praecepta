@@ -333,7 +333,7 @@ class OutputExpressionsTest {
     /** Outputs as a map that may hold nulls: key, value, key, value... */
     private static Map<String, String> values(String... keysAndValues) {
         var values = new HashMap<String, String>();
-        for (int i = 0; i < keysAndValues.length; i += 2) {
+        for (int i = 0; i + 1 < keysAndValues.length; i += 2) {
             values.put(keysAndValues[i], keysAndValues[i + 1]);
         }
         return values;

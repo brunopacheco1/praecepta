@@ -175,7 +175,7 @@ class MasksTest {
             inputs.add(Map.of("code", "k" + r, "group", "g" + (r + 1) % 50, "flag", "yes"));
             inputs.add(Map.of("code", "k" + r, "group", "g" + r % 50, "flag", "no"));
         }
-        List<List<String>> expected = null;
+        List<List<String>> expected = List.of();
         for (var form : Masks.Form.values()) {
             var engine = PraeceptaEngine.<Map<String, String>, String>builder()
                     .hitPolicy(HitPolicy.COLLECT)
@@ -187,7 +187,7 @@ class MasksTest {
                     .maskForm(form)
                     .build();
             var results = inputs.stream().map(engine::evaluate).toList();
-            if (expected == null) {
+            if (expected.isEmpty()) {
                 expected = results;
             }
             Assertions.assertThat(results).as("%s", form).isEqualTo(expected);

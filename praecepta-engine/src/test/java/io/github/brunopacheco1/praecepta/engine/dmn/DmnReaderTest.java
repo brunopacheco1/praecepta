@@ -169,13 +169,16 @@ class DmnReaderTest {
      * Each case is a decision with one input column and one rule. An empty input entry stands for
      * {@code -} and an empty output entry for {@code "x"}, which are both supported.
      */
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "{4}")
     @CsvSource(delimiter = '|', value = {
-            "untyped duration   | duration        | at      |                      |         | type 'duration' is not supported",
-            "times of two zones | time            | at      | [time(\"10:00:00@Europe/Paris\")..time(\"11:00:00@Asia/Dhaka\")] | | rule 1, column 'at': Invalid cell",
-            "external output    | string          | a       |                      | (function(x) external {java: {class: \"C\"}})(a) | rule 1, output 'result' uses an external function (Java or PMML), which Praecepta does not evaluate, by design",
+            // untyped duration
+            "duration        | at      |                      |         | type 'duration' is not supported",
+            // times of two zones
+            "time            | at      | [time(\"10:00:00@Europe/Paris\")..time(\"11:00:00@Asia/Dhaka\")] | | rule 1, column 'at': Invalid cell",
+            // external output
+            "string          | a       |                      | (function(x) external {java: {class: \"C\"}})(a) | rule 1, output 'result' uses an external function (Java or PMML), which Praecepta does not evaluate, by design",
     })
-    void unsupported_dmn_is_rejected_with_its_location(String description, String typeRef, String inputExpression,
+    void unsupported_dmn_is_rejected_with_its_location(String typeRef, String inputExpression,
             String inputEntry, String outputEntry, String message) {
         var xml = model("""
                   <decision id="t" name="t"><decisionTable>
@@ -196,19 +199,22 @@ class DmnReaderTest {
             <itemDefinition name="tStrings" isCollection="true"><typeRef>string</typeRef></itemDefinition>
             <itemDefinition name="tNumbers" isCollection="true"><typeRef>number</typeRef></itemDefinition>""";
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "{3}")
     @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
-            "input values of a list   | <input><inputExpression typeRef=\"tStrings\"><text>a</text></inputExpression>"
+            // input values of a list
+            "<input><inputExpression typeRef=\"tStrings\"><text>a</text></inputExpression>"
                     + "<inputValues><text>\"PT\"</text></inputValues></input> | <output name=\"result\" typeRef=\"string\"/> | `\"x\"` "
                     + "| input 'a': input values of a list are not supported",
-            "a list output            | <input><inputExpression typeRef=\"string\"><text>a</text></inputExpression></input> "
+            // a list output
+            "<input><inputExpression typeRef=\"string\"><text>a</text></inputExpression></input> "
                     + "| <output name=\"result\" typeRef=\"tStrings\"/> | `\"x\"` "
                     + "| output 'result': type 'tStrings' is a collection, which is not supported for outputs",
-            "an output naming a list  | <input><inputExpression typeRef=\"tStrings\"><text>a</text></inputExpression></input> "
+            // an output naming a list
+            "<input><inputExpression typeRef=\"tStrings\"><text>a</text></inputExpression></input> "
                     + "| <output name=\"result\" typeRef=\"string\"/> | a "
                     + "| rule 1, output 'result': names input 'a', a list, which outputs cannot hold",
     })
-    void lists_where_dmn_tables_cannot_hold_them_are_rejected(String description, String input, String output, String outputEntry,
+    void lists_where_dmn_tables_cannot_hold_them_are_rejected(String input, String output, String outputEntry,
             String message) {
         var dmn = stream(model(LIST_TYPES + """
                   <decision id="t" name="t"><decisionTable>
@@ -384,26 +390,34 @@ class DmnReaderTest {
         Assertions.assertThatThrownBy(() -> engine.evaluate(scoreOutOfRange)).isInstanceOf(InvalidInputException.class);
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "{1}")
     @CsvSource(delimiter = '|', value = {
-            "structured type      | <itemDefinition name=\"tT\"><itemComponent name=\"a\"><typeRef>string</typeRef></itemComponent></itemDefinition> "
+            // structured type
+            "<itemDefinition name=\"tT\"><itemComponent name=\"a\"><typeRef>string</typeRef></itemComponent></itemDefinition> "
                     + "| type 'tT' is a structured item definition",
-            "list of lists        | <itemDefinition name=\"tT\" isCollection=\"true\"><typeRef>tU</typeRef></itemDefinition>"
+            // list of lists
+            "<itemDefinition name=\"tT\" isCollection=\"true\"><typeRef>tU</typeRef></itemDefinition>"
                     + "<itemDefinition name=\"tU\" isCollection=\"true\"><typeRef>string</typeRef></itemDefinition> "
                     + "| type 'tU' is a collection of collections",
-            "constrained list     | <itemDefinition name=\"tT\" isCollection=\"true\"><typeRef>string</typeRef>"
+            // constrained list
+            "<itemDefinition name=\"tT\" isCollection=\"true\"><typeRef>string</typeRef>"
                     + "<allowedValues><text>\"a\"</text></allowedValues></itemDefinition> "
                     + "| type 'tT' constrains a collection as a whole",
-            "no base type         | <itemDefinition name=\"tT\"/> | type 'tT' is not supported; its item definition has no base type",
-            "unsupported base     | <itemDefinition name=\"tT\"><typeRef>context</typeRef></itemDefinition> "
+            // no base type
+            "<itemDefinition name=\"tT\"/> | type 'tT' is not supported; its item definition has no base type",
+            // unsupported base
+            "<itemDefinition name=\"tT\"><typeRef>context</typeRef></itemDefinition> "
                     + "| type 'context' is not supported",
-            "defined by itself    | <itemDefinition name=\"tT\"><typeRef>tU</typeRef></itemDefinition><itemDefinition name=\"tU\"><typeRef>tT</typeRef></itemDefinition> "
+            // defined by itself
+            "<itemDefinition name=\"tT\"><typeRef>tU</typeRef></itemDefinition><itemDefinition name=\"tU\"><typeRef>tT</typeRef></itemDefinition> "
                     + "| item definition 'tT' is defined in terms of itself",
-            "invalid allowed list | <itemDefinition name=\"tT\"><typeRef>number</typeRef><allowedValues><text>\"high\"</text></allowedValues></itemDefinition> "
+            // invalid allowed list
+            "<itemDefinition name=\"tT\"><typeRef>number</typeRef><allowedValues><text>\"high\"</text></allowedValues></itemDefinition> "
                     + "| input 'a', allowed values of type 'tT'",
-            "undefined type       | <itemDefinition name=\"tU\"><typeRef>string</typeRef></itemDefinition> | type 'tT' is not supported",
+            // undefined type
+            "<itemDefinition name=\"tU\"><typeRef>string</typeRef></itemDefinition> | type 'tT' is not supported",
     })
-    void unsupported_item_definitions_are_rejected(String description, String itemDefinitions, String message) {
+    void unsupported_item_definitions_are_rejected(String itemDefinitions, String message) {
         var dmn = stream(model(itemDefinitions + DECISION_ON_TYPE.formatted("tT")));
         Assertions.assertThatThrownBy(() -> DmnReader.read(dmn))
                 .isInstanceOf(InvalidDecisionTableException.class)

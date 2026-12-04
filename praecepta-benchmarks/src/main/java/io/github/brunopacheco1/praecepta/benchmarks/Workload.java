@@ -93,6 +93,7 @@ public final class Workload {
                 throw new IllegalStateException("A rule of " + table.name() + " matches any input");
             }
             var column = next.next();
+            // a new String on purpose, as a request's would be: not the table's (or a literal's) instance, so no engine matches by identity
             input.put(column, stringColumns.contains(column) ? new String("unknown") : null);
         }
         return input;
@@ -120,6 +121,7 @@ public final class Workload {
                     var options = cell.split(",");
                     value = options[random.nextInt(options.length)];
                 }
+                // a new String on purpose, as a request's would be: not the table's (or a literal's) instance, so no engine matches by identity
                 input.put(column, value == null ? null : new String(value));
             }
             inputs.add(input);
@@ -270,6 +272,7 @@ public final class Workload {
     private static Object fresh(Object value) {
         return switch (value) {
             case null -> null;
+            // a new String on purpose, as a request's would be: not the table's (or a literal's) instance, so no engine matches by identity
             case String text -> new String(text);
             case BigDecimal number -> new BigDecimal(number.unscaledValue(), number.scale());
             case LocalDate date -> LocalDate.of(date.getYear(), date.getMonth(), date.getDayOfMonth());
