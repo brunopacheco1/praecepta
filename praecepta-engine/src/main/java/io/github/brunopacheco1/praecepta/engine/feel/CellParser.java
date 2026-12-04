@@ -323,12 +323,14 @@ public final class CellParser {
 
         /**
          * {@code some x in ? satisfies x < value} or {@code some x in ? satisfies x in [low..high]}: an element
-         * passes the comparison or lies in the interval; null if the text is not that.
+         * passes the comparison or lies in the interval; null if the text is not that. The variable is one word the
+         * FEEL parser reads as a name ({@link FeelParser#isWordName}): neither a keyword nor an operator's word
+         * ({@code some in in ? satisfies in > 1}), nor a qualified name; a cell this rejects is left to that parser.
          */
         private @Nullable Test someTest(String text) {
             var some = after(text, "some");
             var element = some == null ? "" : firstWord(some);
-            if (!isName(element) || KEYWORDS.contains(element)) {
+            if (!isName(element) || !FeelParser.isWordName(element)) {
                 return null;
             }
             var test = after(after(after(after(after(some, element), "in"), "?"), SATISFIES), element);

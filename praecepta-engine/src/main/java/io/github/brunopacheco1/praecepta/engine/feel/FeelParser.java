@@ -1007,6 +1007,22 @@ final class FeelParser {
         return name.toString();
     }
 
+    /**
+     * Whether the text is one word that the parser reads as a name where it reads one word by word, as an iteration's
+     * variable ({@link #wordsName}): a word that is none of {@link #STOP_WORDS}, FEEL's keywords and the words of its
+     * operators ({@code in} is no variable: {@code some in in ? satisfies in > 1} is not FEEL).
+     */
+    static boolean isWordName(String text) {
+        List<Token> words;
+        try {
+            words = FeelLexer.tokens(text);
+        } catch (ExpressionSyntaxException e) {
+            return false;
+        }
+        var first = words.getFirst();
+        return words.size() == 2 && first.kind() == Kind.WORD && !STOP_WORDS.contains(first.text());
+    }
+
     private Node keyword(String keyword) {
         next();
         return switch (keyword) {
