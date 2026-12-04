@@ -95,7 +95,7 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 - **The cases DMN 1.5 leaves open, checked again and compared with Camunda and Drools**
   ([#214](https://github.com/brunopacheco1/praecepta/issues/214)). [DMN conformance](docs/DMN-CONFORMANCE.md) records,
-  for each of the 24 open cases, that DMN 1.6 (published in September 2026) and the TCK's `master` decide none of them,
+  for each of the 24 open cases, that DMN 1.6 (formal/25-12-02) and the TCK's `master` decide none of them,
   and what Camunda 8 (dmn-scala 1.12.7) and Drools 10.2.0 give on the same models. All three engines agree on six
   (cases 1, 7, 8, 11, 22 and 32), which is the behaviour in practice; where they differ, the case keeps Praecepta's
   choice and says why. DMN 1.6's new error handling (7.3.8) bears on cases 2, 13 and 16, where Praecepta's

@@ -25,7 +25,7 @@ as such. Where DMN 1.5 or the TCK decides and Praecepta does otherwise, the case
 [known deviation](#known-deviations), listed apart.
 
 **Checked again for [#214](https://github.com/brunopacheco1/praecepta/issues/214) (December 2026).** DMN 1.6
-(formal/25-12-02, published in September 2026) keeps DMN 1.5's text in every open case: the clauses each case quotes
+(formal/25-12-02, as OMG publishes it at omg.org/spec/DMN) keeps DMN 1.5's text in every open case: the clauses each case quotes
 are unchanged, but for the numbers of some tables, which this document gives as DMN 1.5 has them. DMN 1.6 adds error
 handling (7.3.8: an evaluation that "encounters a semantic error (e.g. type mismatch or duplicate keys in a context)
 [...] MUST report or log diagnostic information and SHALL return null", in a lenient mode by default, which goes on,
