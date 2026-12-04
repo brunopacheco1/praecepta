@@ -174,7 +174,7 @@ class EvaluateOneTest {
                 .output(new OutputStrategy<>() {
                     @Override
                     public Discount transform(PraeceptaOutput output) {
-                        return new Discount(output.values().get("grade"), Integer.parseInt(output.values().get("percent")));
+                        return new Discount(output.values().get("grade"), percent(output.values().get("percent")));
                     }
 
                     @Override
@@ -205,5 +205,14 @@ class EvaluateOneTest {
         cells.put("country", country);
         cells.put("segment", segment);
         return new Praeceptum(id, new PraeceptaInput(cells), new PraeceptaOutput(Map.of("grade", grade, "percent", percent)));
+    }
+
+    /** The table's percent output as a number; its rules write whole numbers only. */
+    private static int percent(String text) {
+        try {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException("the table gives a percent that is not a whole number: " + text, e);
+        }
     }
 }
