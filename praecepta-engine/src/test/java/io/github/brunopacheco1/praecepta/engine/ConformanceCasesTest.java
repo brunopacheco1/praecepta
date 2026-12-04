@@ -24,6 +24,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
+import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaInput;
+import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 
@@ -246,5 +249,81 @@ class ConformanceCasesTest {
         assertThat(graph.evaluate("t", inputs("x", BigDecimal.TEN))).isEqualTo("big");
         assertThat(graph.evaluate("t", inputs("x", "10"))).isEqualTo("big");
         assertThatThrownBy(() -> graph.evaluate("t", inputs("x", "ten"))).isInstanceOf(InvalidInputException.class);
+    }
+
+    // ---- names and scopes -----------------------------------------------------------------------
+
+    /** Case 15: a name is the requirement of that whole name if there is one, else a path into the longest before a dot. */
+    @Test
+    void case_15_the_whole_name_wins_over_a_path() {
+        var both = graph("""
+                <inputData id="p" name="Pricing"><variable name="Pricing"/></inputData>
+                <inputData id="pd" name="Pricing.discount"><variable name="Pricing.discount" typeRef="number"/></inputData>
+                <decision id="d" name="d">
+                  <informationRequirement><requiredInput href="#p"/></informationRequirement>
+                  <informationRequirement><requiredInput href="#pd"/></informationRequirement>
+                  <literalExpression><text>Pricing.discount</text></literalExpression></decision>""");
+        var pathOnly = graph("""
+                <inputData id="p" name="Pricing"><variable name="Pricing"/></inputData>
+                <decision id="d" name="d"><informationRequirement><requiredInput href="#p"/></informationRequirement>
+                  <literalExpression><text>Pricing.discount</text></literalExpression></decision>""");
+        var pricing = Map.of("discount", new BigDecimal("0.1"));
+
+        assertThat(both.evaluate("d", inputs("Pricing", pricing, "Pricing.discount", new BigDecimal("0.5")))).isEqualTo(new BigDecimal("0.5"));
+        assertThat(pathOnly.evaluate("d", inputs("Pricing", pricing))).isEqualTo(new BigDecimal("0.1"));
+    }
+
+    /**
+     * Case 22: a name in no scope is one the decision reads, which no requirement provides; in a filter, an entry of the
+     * element tested, null where it has none; a built-in function's name there is the function only where invoked.
+     */
+    @Test
+    void case_22_a_name_in_no_scope() {
+        var graph = graph("<decision id=\"d\" name=\"d\"><literalExpression><text>Unknown Name + 1</text></literalExpression></decision>");
+
+        assertThat(graph.canEvaluate("d")).isFalse();
+        assertThat(graph.validationReport().issues(ValidationReport.Kind.MISSING_REQUIREMENT)).singleElement().asString()
+                .contains("reads 'Unknown Name'");
+        assertThat(value("[{a: 1}, {a: 2}][a > 1]")).isEqualTo(List.of(Map.of("a", BigDecimal.valueOf(2))));
+        assertThat(evaluate("[{a: 1}, {b: 2}][a > 0]").value()).isEqualTo(List.of(Map.of("a", BigDecimal.ONE)));
+        assertThat(value("[{count: 1}][count > 0]")).isEqualTo(List.of(Map.of("count", BigDecimal.ONE)));
+        assertThat(value("[1, 2][count(item) = 0]")).isEqualTo(List.of());
+    }
+
+    /**
+     * Case 25: a decision table read alone reads a name that is not one of its columns as an input of the engine, of the
+     * type of the column whose cell names it.
+     */
+    @Test
+    void case_25_a_table_read_alone_reads_a_name_it_does_not_have_as_an_input() {
+        var dmn = DEFINITIONS.formatted(table("FIRST", column("x", "number", null), "<output/>",
+                rule("&gt; limit", "\"over\"") + rule("-", "\"under\"")));
+        var table = DmnReader.read(new ByteArrayInputStream(dmn.getBytes(StandardCharsets.UTF_8)));
+        var engine = PraeceptaEngine.<Map<String, String>, Map<String, String>>builder().table(table)
+                .inputs(PraeceptaInput::new)
+                .output(PraeceptaOutput::values).logValidationReport(false).build();
+
+        assertThat(table.namedInputs()).containsEntry("limit", ColumnType.NUMBER);
+        assertThat(engine.evaluate(Map.of("x", "10", "limit", "5"))).containsExactly(Map.of("t", "over"));
+    }
+
+    /** Case 35: a business knowledge model may invoke itself, with or without requiring itself; an endless one is null. */
+    @Test
+    void case_35_a_business_knowledge_model_may_invoke_itself() {
+        var model = """
+                <businessKnowledgeModel id="f" name="fact">%s
+                  <encapsulatedLogic><formalParameter name="n" typeRef="number"/>
+                    <literalExpression><text>%s</text></literalExpression></encapsulatedLogic>
+                </businessKnowledgeModel>
+                <decision id="d" name="d"><knowledgeRequirement><requiredKnowledge href="#f"/></knowledgeRequirement>
+                  <literalExpression><text>fact(5)</text></literalExpression></decision>""";
+        var factorial = "if n &lt;= 1 then 1 else n * fact(n - 1)";
+        var self = "<knowledgeRequirement><requiredKnowledge href=\"#f\"/></knowledgeRequirement>";
+
+        assertThat(graph(model.formatted("", factorial)).evaluate("d", Map.of())).isEqualTo(BigDecimal.valueOf(120));
+        assertThat(graph(model.formatted(self, factorial)).evaluate("d", Map.of())).isEqualTo(BigDecimal.valueOf(120));
+        var endless = graph(model.formatted("", "fact(n + 1)")).evaluateWithErrors("d", Map.of());
+        assertThat(endless.value()).isNull();
+        assertThat(endless.errors().get("d")).anyMatch(error -> error.contains("more deeply than Praecepta evaluates"));
     }
 }

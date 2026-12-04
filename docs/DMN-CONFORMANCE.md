@@ -53,17 +53,17 @@ have a TCK test or DMN RTF issue drafted for the maintainer to post.
 | 12 | [Blank text as a missing value](#12-blank-text-as-a-missing-value) | open; Praecepta differs from Camunda and Drools on blank text |
 | 13 | [A value of another type than the decision table input it feeds](#13-a-value-of-another-type-than-the-decision-table-input-it-feeds) | open |
 | 14 | [The default output of a table with several results](#14-the-default-output-of-a-table-with-several-results) | decided by DMN 1.5; followed |
-| 15 | [A name that both a requirement and a path into another could mean](#15-a-name-that-both-a-requirement-and-a-path-into-another-could-mean) | open |
+| 15 | [A name that both a requirement and a path into another could mean](#15-a-name-that-both-a-requirement-and-a-path-into-another-could-mean) | open; Praecepta and Drools agree, Camunda differs |
 | 16 | [Input data whose values are not of its type or allowed values](#16-input-data-whose-values-are-not-of-its-type-or-allowed-values) | open; the three engines agree on allowed values, Praecepta differs on a value of another type |
 | 17 | [An input data without a type](#17-an-input-data-without-a-type) | open; Praecepta differs from Camunda and Drools on text |
 | 18 | [Times and date-times that differ below the millisecond](#18-times-and-date-times-that-differ-below-the-millisecond) | decided by the TCK |
 | 19 | [Hour 24 in a time and a date and time](#19-hour-24-in-a-time-and-a-date-and-time) | decided by DMN 1.5 for a time, by the TCK for a date and time |
 | 20 | [Which nulls are errors](#20-which-nulls-are-errors) | decided by the TCK, open beyond it |
 | 21 | [A filter whose condition is a number for some elements only](#21-a-filter-whose-condition-is-a-number-for-some-elements-only) | open; a value that is not a list decided by DMN 1.5 |
-| 22 | [A name in no scope](#22-a-name-in-no-scope) | open |
+| 22 | [A name in no scope](#22-a-name-in-no-scope) | open in DMN; the three engines agree |
 | 23 | [Limits of one evaluation](#23-limits-of-one-evaluation) | open |
 | 24 | [A unary test that does not name `?` and gives a boolean](#24-a-unary-test-that-does-not-name--and-gives-a-boolean) | decided by DMN 1.5 (7.3.2); followed |
-| 25 | [Names a table read alone does not have](#25-names-a-table-read-alone-does-not-have) | open |
+| 25 | [Names a table read alone does not have](#25-names-a-table-read-alone-does-not-have) | open; Praecepta's alone: Camunda and Drools read no table outside its model |
 | 26 | [A literal entry of another type than its column or output](#26-a-literal-entry-of-another-type-than-its-column-or-output) | decided by DMN 1.5 for output entries (8.3.3); open for input entries |
 | 27 | [A default output that reads an input](#27-a-default-output-that-reads-an-input) | open |
 | 28 | [A value of another type than its output](#28-a-value-of-another-type-than-its-output) | decided by DMN 1.5 for an entry whose type shows it (8.3.3); open for a value known only when evaluated |
@@ -73,7 +73,7 @@ have a TCK test or DMN RTF issue drafted for the maintainer to post.
 | 32 | [The zone of `now()` and the day of `today()`](#32-the-zone-of-now-and-the-day-of-today) | open in DMN; the three engines agree on the zone |
 | 33 | [Real numbers the TCK states to some digits](#33-real-numbers-the-tck-states-to-some-digits) | open |
 | 34 | [A boxed condition that is not a boolean](#34-a-boxed-condition-that-is-not-a-boolean) | decided by the TCK for a value that is not a boolean; open for null |
-| 35 | [A business knowledge model that invokes itself](#35-a-business-knowledge-model-that-invokes-itself) | open |
+| 35 | [A business knowledge model that invokes itself](#35-a-business-knowledge-model-that-invokes-itself) | open; Praecepta and Drools agree, Camunda differs |
 | 36 | [A decision service nothing invokes, and a decision without logic nothing requires](#36-a-decision-service-nothing-invokes-and-a-decision-without-logic-nothing-requires) | settled: Praecepta reads both |
 | 37 | [What a decision service evaluates, and in what order it takes its arguments](#37-what-a-decision-service-evaluates-and-in-what-order-it-takes-its-arguments) | decided by the TCK for the order; open for decisions it does not list |
 | 38 | [Invoking a function nothing names](#38-invoking-a-function-nothing-names) | decided by the TCK; followed |
@@ -363,6 +363,10 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   the requirement of that whole name if there is one, else the path `discount` into `Pricing`. A path into a list
   of lists keeps the outer list and gives null for each inner one, as 10.3.2.5 defines the selection only on "a
   list of contexts".
+- **Other engines.** With input data `Pricing` (whose `discount` is 0.1) and `Pricing.discount` (0.5) both required,
+  Drools agrees: `Pricing.discount` is 0.5, the whole name. Camunda gives 0.1, the path. With `Pricing` alone, all
+  three give 0.1.
+- **Pinned by** `ConformanceCasesTest.case_15_the_whole_name_wins_over_a_path`.
 
 ## 16. Input data whose values are not of its type or allowed values
 - **DMN 1.5.** An input data's value comes from "a data source attached at runtime" (7.3.4), whose type the
@@ -485,6 +489,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   only where it is invoked: `[{count: 1}][count > 0]` reads the entry `count`, and `[1, 2][count(item) = 0]` invokes
   the function. Outside a filter, in a graph, a built-in function's name that no requirement provides is the function
   as a value ([case 39](#39-a-built-in-function-as-a-value-of-a-function-type)).
+- **Other engines.** All three agree. None evaluates a decision that reads a name in no scope: Camunda and Drools
+  reject the model (`Unknown Name + 1` does not parse), Praecepta reports a `MISSING_REQUIREMENT`. In a filter, all
+  three read a name as an entry of the element tested, null where it has none (Praecepta with an error, the others
+  without), and `count` as the entry where it is not invoked.
+- **Pinned by** `ConformanceCasesTest.case_22_a_name_in_no_scope`.
 
 ## 23. Limits of one evaluation
 - **DMN 1.5.** FEEL defines no limit; a function may invoke itself (10.3.2.13), and `for` iterates any list.
@@ -539,6 +548,10 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   `columnType(...)` declares, else that of the column or output whose entry reads it first
   (`DecisionTable.namedInputs`). In a decision graph it is the value of the requirement it names, of that
   requirement's type, as DMN 1.5 has it.
+- **Other engines.** Camunda and Drools evaluate a decision table within its model only, so the case does not arise
+  for them.
+- **Pinned by** `ConformanceCasesTest.case_25_a_table_read_alone_reads_a_name_it_does_not_have_as_an_input`, and
+  `VariableCellsTest`.
 
 ## 26. A literal entry of another type than its column or output
 - **DMN 1.5.** For outputs, 8.3.3 decides: "The ith outputEntry SHALL be consistent with the typeRef of the ith
@@ -669,6 +682,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   defines a function in (10.3.2.6), so it may invoke itself. Praecepta does not report business knowledge models
   that require one another in a cycle. Each is a function made once, so a cycle only recurses when invoked. An
   invocation that never ends is null, with an error, beyond the evaluation's limits (case 23).
+- **Other engines.** Drools agrees: a business knowledge model `fact` whose logic invokes `fact` gives `fact(5)` = 120,
+  with or without requiring itself. Camunda gives null, as the model's own name is not in its scope, and rejects a
+  model whose business knowledge model requires itself. One that recurses without end is null in all three
+  (Drools and Praecepta with an error).
+- **Pinned by** `ConformanceCasesTest.case_35_a_business_knowledge_model_may_invoke_itself`.
 
 ## 36. A decision service nothing invokes, and a decision without logic nothing requires
 - **DMN 1.5.** A decision service (6.3.9) is an invocable that encapsulates decisions; a decision's logic is optional
