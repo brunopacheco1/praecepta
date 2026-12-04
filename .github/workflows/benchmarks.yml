@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: 'smoke (checks the suites run), quick (about 20 minutes) or full (about 3 hours)'
+        description: 'smoke (checks the suites run), quick (about 25 minutes) or full (about 3.5 hours)'
         required: true
         default: quick
         type: choice

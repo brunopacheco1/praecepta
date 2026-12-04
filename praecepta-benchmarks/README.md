@@ -16,8 +16,8 @@ refuses to time engines that disagree.
 ## Running
 ```
 mvn -pl praecepta-benchmarks -am package -DskipTests
-praecepta-benchmarks/run-benchmarks.sh               # everything, about 3 hours
-praecepta-benchmarks/run-benchmarks.sh quick         # a few tables, about 20 minutes
+praecepta-benchmarks/run-benchmarks.sh               # everything, about 3.5 hours
+praecepta-benchmarks/run-benchmarks.sh quick         # a few tables, about 25 minutes
 praecepta-benchmarks/run-benchmarks.sh smoke         # every suite at its smallest: checks they run, measures nothing
 SUITES=features praecepta-benchmarks/run-benchmarks.sh full <directory>   # only these suites
 java -jar praecepta-benchmarks/target/benchmarks.jar EvaluationBenchmark -p table=real   # one benchmark

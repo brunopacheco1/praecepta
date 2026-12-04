@@ -91,6 +91,7 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   skips the native mode, saying so, without it. A new `smoke` profile runs every suite at its smallest, to check it
   works. The on-demand Benchmarks workflow sets up GraalVM, so its runs include the native mode, and takes the
   `smoke` profile and a list of suites: `smoke` with `modes` checks the suite, native image included, in minutes.
+  The `modes` suite adds about half an hour to a full run, now about 3.5 hours.
   The performance report shows the modes when a run has them. No published run has them yet.
 
 ### Changed

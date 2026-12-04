@@ -9,9 +9,9 @@
 #
 #   praecepta-benchmarks/run-benchmarks.sh [full|quick|smoke] [output directory]
 #
-# full  (default) every suite, 3 forks: about 3 hours. For publishing: use a quiet machine on
+# full  (default) every suite, 3 forks: about 3.5 hours. For publishing: use a quiet machine on
 #       mains power, with nothing else running.
-# quick a few tables, 1 short fork: about 20 minutes. For spotting large regressions, e.g. in CI.
+# quick a few tables, 1 short fork: about 25 minutes. For spotting large regressions, e.g. in CI.
 # smoke one table per suite, iterations of 100 ms: checks that the suites run, measures nothing.
 #
 # SUITES=features,graph runs only the suites it names, separated by commas; by default every suite runs:
