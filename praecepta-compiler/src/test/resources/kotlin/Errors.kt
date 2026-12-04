@@ -21,12 +21,19 @@ import io.github.brunopacheco1.praecepta.engine.ValidationReport
 import io.github.brunopacheco1.praecepta.engine.beans.AggregationOperator
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable
+import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression
 import io.github.brunopacheco1.praecepta.engine.feel.FeelRange
 import java.io.InputStream
 
+
+// What a record's canonical constructor takes may hold null where the record says so: no diagnostic. javac drops a
+// type argument's @Nullable from a compact constructor's parameters, so these records declare theirs in full (#106).
+fun missingOutput(): PraeceptaOutput = PraeceptaOutput(mapOf("tier" to null), mapOf(), mapOf())
+fun missingExample(): ValidationReport.Issue =
+    ValidationReport.Issue(ValidationReport.Kind.GAP, listOf(1), null, mapOf("age" to null))
 
 // What may be null is nullable: taking it as non-null is an error.
 fun decisionValue(graph: DecisionGraph): Any = graph.evaluate("d", mapOf<String, Any?>()) // ERROR

@@ -77,7 +77,10 @@ public record Decision(String name, String location, @Nullable DecisionTable tab
      * @throws IllegalArgumentException if it has a table but no engine, or an engine but no table, or neither and no
      *                                  model
      */
-    public Decision {
+    @SuppressWarnings("java:S6207") // not compact: javac drops a type argument's @Nullable from a compact one's parameters
+    public Decision(String name, String location, @Nullable DecisionTable table,
+            @Nullable PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engine, ValidationReport report,
+            @Nullable GraphModel model) {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(location, "location");
         Objects.requireNonNull(report, "report");
@@ -87,6 +90,12 @@ public record Decision(String name, String location, @Nullable DecisionTable tab
         if (table == null && model == null) {
             throw new IllegalArgumentException("Decision '%s' needs a table, or a model it belongs to".formatted(name));
         }
+        this.name = name;
+        this.location = location;
+        this.table = table;
+        this.engine = engine;
+        this.report = report;
+        this.model = model;
     }
 
     /** A decision table read alone: evaluated by its engine, from its columns. */

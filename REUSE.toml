@@ -30,6 +30,8 @@ path = [
     "praecepta-gradle-plugin/portal/gradle/verification-metadata.xml",
     # Maven's command-line options (no comments before Maven 4); CONTRIBUTING.md explains them
     ".mvn/maven.config",
+    # the Kotlin DSL's module page, which Dokka reads from its first line
+    "praecepta-kotlin/src/main/dokka/module.md",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "Bruno Pacheco"
