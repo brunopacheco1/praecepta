@@ -767,4 +767,35 @@ class BuiltInFunctionsTest {
         assertFeel("index of([], 1)", "[]");
         assertFeel("flatten([1, [2, [3, [4]]]])", "[1, 2, 3, 4]");
     }
+
+    @Test
+    void a_conversion_function_of_values_that_are_not_literals() {
+        // not folded into a literal when the expression is read: a singleton list is its element (10.3.2.9.4), and
+        // time's offset may be null (Table 72)
+        assertFeel("date([\"2020-01-01\"])", "date(\"2020-01-01\")");
+        assertFeel("time(10, 0, 0, [null][1])", "time(\"10:00:00\")");
+        // FEEL's digits are 0 to 9 (grammar rule 37), not the other scripts' digits Java reads
+        assertThat(errors("number(\"\u0661\u0662\")")).containsExactly("number(...) takes a string that writes a number, not \"\u0661\u0662\"");
+    }
+
+    /** A number in n lists, one inside the other, or in n contexts, each the entry {@code a} of the next. */
+    private static Object nested(int n, boolean contexts) {
+        Object value = BigDecimal.ONE;
+        for (int i = 0; i < n; i++) {
+            value = contexts ? Map.of("a", value) : List.of(value);
+        }
+        return value;
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void string_writes_a_value_nested_at_most_as_deeply_as_functions_invoke_one_another(boolean contexts) {
+        var string = FeelExpression.parse("string(x)", List.of("x"));
+        var deepest = nested(Env.MAX_NESTING, contexts);
+        assertThat(string.evaluate(name -> deepest)).asString().endsWith((contexts ? "}" : "]").repeat(Env.MAX_NESTING));
+        var errors = new ArrayList<String>();
+        var deeper = nested(Env.MAX_NESTING + 1, contexts);
+        assertThat(string.evaluate(name -> deeper, errors::add)).isNull();
+        assertThat(errors).containsExactly("string(...) takes a value nested at most 800 deep");
+    }
 }
