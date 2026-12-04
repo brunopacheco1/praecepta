@@ -42,7 +42,7 @@ Spring Boot, Quarkus or Micronaut.
   a time zone, and list inputs.
 - **Immutable, thread-safe engines** with no runtime dependencies.
 - **Null-safe from Kotlin**: the API is annotated with [JSpecify](https://jspecify.dev), so Kotlin, NullAway and
-  IntelliJ see which values may be null.
+  IntelliJ see which values may be null. A [Kotlin DSL](docs/INTEGRATIONS.md#kotlin-dsl) builds engines in code.
 - **[Maven and Gradle plugins](docs/INTEGRATIONS.md#build-plugins)** that validate tables at build time
   and generate typed classes, in Java or [Kotlin](docs/INTEGRATIONS.md#kotlin-in-generated-code).
 - **[Spring Boot, Micronaut and Quarkus integrations](docs/INTEGRATIONS.md#frameworks)** that inject one
@@ -80,6 +80,7 @@ Or let your build or framework do it:
 | Quarkus 3.40+ | [`praecepta-quarkus3`](docs/INTEGRATIONS.md#quarkus) | Validates the tables while Quarkus builds the application, and injects one engine per decision. Compiles the Excel and CSV tables you declare, and reloads tables in dev mode. |
 | Quarkus 4 | [`praecepta-quarkus4`](docs/INTEGRATIONS.md#quarkus) | The same, for Quarkus 4. |
 | Another framework, or none | [`praecepta-integration`](docs/INTEGRATIONS.md#without-a-framework) | Loads DMN files into named engines. |
+| Kotlin | [`praecepta-kotlin`](docs/INTEGRATIONS.md#kotlin-dsl) | A DSL that builds engines in Kotlin code: `praeceptaEngine { rule { "age" between 18..65 } }`. |
 
 [What each framework module adds](docs/INTEGRATIONS.md#what-each-module-adds-to-its-framework) compares the three side by side.
 The framework modules' engines take maps of text; for typed inputs and outputs in a framework application, use the
@@ -122,6 +123,19 @@ engine.validationReport();                 // static findings, such as unreachab
 
 In a cell, blank means "any value" and `PT,ES` means "PT or ES". Cells are DMN FEEL unary tests:
 `< 18`, `[18..65)`, `not("FR")`, `date("2025-01-31")`. See [cells](docs/GUIDE.md#cells).
+
+The same table in Kotlin, with [`praecepta-kotlin`](docs/INTEGRATIONS.md#kotlin-dsl):
+
+```kotlin
+val engine = praeceptaEngine<Order, Discount> {
+    hitPolicy = HitPolicy.FIRST
+    input("country") { it.country }
+    input("segment") { it.segment }
+    rule { "country" eq "PT"; "segment" eq "SMB"; output("grade", "A") }
+    rule { "country" oneOf listOf("PT", "ES"); output("grade", "B") }
+    output { Discount(it["grade"]!!) }
+}
+```
 
 ## A table from a DMN file
 ```java

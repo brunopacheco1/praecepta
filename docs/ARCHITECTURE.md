@@ -73,6 +73,7 @@ flowchart TB
         micronaut["<b>praecepta-micronaut4</b><br/>praecepta-micronaut5<br/>[Micronaut modules]"]
         quarkus["<b>praecepta-quarkus3</b><br/>praecepta-quarkus4<br/>[Quarkus extensions, runtime]"]
         integration["<b>praecepta-integration</b><br/>[Java library]<br/>Finds DMN files, builds named engines"]
+        kotlin["<b>praecepta-kotlin</b><br/>[Kotlin library]<br/>A DSL over the engine's builder"]
         engine["<b>praecepta-engine</b><br/>[Java library, JPMS module, JDK only]<br/>Tables, FEEL, decision graphs,<br/>DMN reading and writing"]
     end
     maven --> compiler
@@ -86,9 +87,10 @@ flowchart TB
     micronaut --> integration
     quarkus --> integration
     integration --> engine
+    kotlin --> engine
     classDef container fill:#1168bd,stroke:#0b4884,color:#fff
     classDef core fill:#08427b,stroke:#052e56,color:#fff
-    class maven,gradle,qdeploy,compiler,loader,spring,micronaut,quarkus,integration container
+    class maven,gradle,qdeploy,compiler,loader,spring,micronaut,quarkus,integration,kotlin container
     class engine core
 ```
 
@@ -110,6 +112,7 @@ An arrow means "depends on".
 | `praecepta-quarkus3-deployment` | quarkus, compiler | Finds, compiles and validates the tables while Quarkus builds the application. |
 | `praecepta-quarkus4` | integration, Quarkus 4 ArC | The same as `praecepta-quarkus3`, for Quarkus 4, through its services (`ServiceRegistrar`). |
 | `praecepta-quarkus4-deployment` | quarkus4, compiler | The same as `praecepta-quarkus3-deployment`, for Quarkus 4. |
+| `praecepta-kotlin` | engine, Kotlin's standard library | A Kotlin DSL over the engine's builder, with helpers that write cells as FEEL. The only Kotlin module: compiled by `kotlin-maven-plugin`, checked by ktlint, documented by Dokka. |
 
 Three more modules are never published: `praecepta-benchmarks` (JMH comparisons with Camunda and
 Drools), `praecepta-tck` (runs the DMN TCK) and `praecepta-native-tests` (builds an application per

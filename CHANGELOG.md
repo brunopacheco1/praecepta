@@ -42,6 +42,20 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   block of their own (`java { }`, `kotlin { }`), and a block of a language not in use fails the build. The
   Quarkus extensions' declared tables take `language` and `java.null-marked` too. Golden files pin the Kotlin
   output, and a test compiles each with the Kotlin compiler and evaluates it.
+- **A Kotlin DSL, `praecepta-kotlin`** ([#106](https://github.com/brunopacheco1/praecepta/issues/106)). A new
+  module builds engines in Kotlin code over the engine's builder, adding nothing to the engine:
+  `praeceptaEngine<Customer, String> { hitPolicy = HitPolicy.FIRST; input("country") { it.country }; rule { "country"
+  eq "PT"; "age" between 18..65; output("tier", "gold") }; output { it["tier"]!! } }`. Every setting and typed
+  binding of the builder is there (`numberInput`, `dateInput`, `enumInput<Segment>`, `listInput`, `inputs { map }`,
+  `allowedValues`, `outputPriority`, `defaultOutput`, `table(...)`, `failOn`), and every hit policy and aggregation,
+  whose functions `output(sum = ..., count = ...) { ... }` takes. A rule's cells are FEEL unary tests, written from
+  Kotlin values by typed helpers (`eq`, `ne`, `lt`, `le`, `gt`, `ge`, `between`, `interval`, `oneOf`, `noneOf`,
+  `not`, `or`) that quote and escape strings and write numbers, dates, times and durations as FEEL literals.
+  `@DslMarker` keeps a rule's block from reaching the engine's functions. It depends on `praecepta-engine` and
+  Kotlin's standard library only, is compiled for Java 21 with every warning an error, checked by ktlint, and
+  documented by Dokka on the website (`api/kotlin/`). Tests build each table with the builder and with the DSL and
+  compare their results over a set of inputs ([Kotlin DSL](docs/INTEGRATIONS.md#kotlin-dsl)). Decision graphs are
+  not in the DSL.
 
 ### Fixed
 - **A model written as DMN reads back as it was written**, when a FEEL text of the model holds a name that `DmnWriter`

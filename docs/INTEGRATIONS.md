@@ -19,6 +19,7 @@ same everywhere, and an invalid table fails the same way.
 | Quarkus 3.40+ | [`praecepta-quarkus3`](#quarkus) | when Quarkus builds the application |
 | Quarkus 4 | [`praecepta-quarkus4`](#quarkus) | when Quarkus builds the application |
 | Another framework, or none | [`praecepta-integration`](#without-a-framework) | when you call it |
+| Kotlin, tables in code | [`praecepta-kotlin`](#kotlin-dsl) | when the engine is built |
 | GraalVM | nothing | see [native images](#native-images) |
 
 Every module needs Java 21 or later. All are on Maven Central under the groupId
@@ -542,6 +543,106 @@ To write a build-tool integration, use `praecepta-compiler`: `TableCompiler.comp
 `TableDefinition` and `CompilerOptions`, and returns a `CompiledTable` that writes the DMN resource and
 the Java sources. The Javadoc of [praecepta-compiler](https://bruno.pacheco.lu/praecepta/api/compiler/)
 and [praecepta-integration](https://bruno.pacheco.lu/praecepta/api/integration/) has the details.
+
+## Kotlin DSL
+`praecepta-kotlin` builds engines in Kotlin code, with a DSL over the engine's builder (`PraeceptaEngine.builder()`).
+It adds nothing to the engine: the engine, its validation report and its errors are the builder's. It needs only the
+engine and Kotlin's standard library.
+
+```xml
+<dependency>
+  <groupId>io.github.brunopacheco1</groupId>
+  <artifactId>praecepta-kotlin</artifactId>
+  <version>0.14.0</version>
+</dependency>
+```
+
+```kotlin
+enum class Segment { RETAIL, SMB, CORPORATE }
+data class Customer(val country: String?, val age: Int?, val segment: Segment?, val since: LocalDate?)
+data class Offer(val tier: String, val discount: BigDecimal)
+
+val offers = praeceptaEngine<Customer, Offer> {
+    hitPolicy = HitPolicy.PRIORITY
+    failOn = Severity.ERROR                         // building fails on an ERROR of the validation report
+    input("country") { it.country }
+    numberInput("age") { it.age }
+    enumInput<Segment>("segment") { it.segment }    // the constants are the column's input values
+    dateInput("since") { it.since }
+    outputPriority("tier", "gold", "silver", "bronze")
+
+    rule {
+        "country" oneOf listOf("PT", "ES")          // "PT", "ES"
+        "age" between 18..65                        // [18..65]
+        "since" lt LocalDate.of(2020, 1, 1)         // < date("2020-01-01")
+        output("tier", "gold")
+        output("discount", 0.15)
+    }
+    rule {
+        "country" noneOf listOf("FR")               // not("FR")
+        "segment" matches (eq(Segment.SMB) or eq(Segment.CORPORATE))
+        "age" matches interval(18, 65, endIncluded = false)  // [18..65)
+        output("tier", "silver")
+        output("discount", 0.05)
+    }
+    rule(id = 10) {                                 // the id the validation report names; else its position
+        "age" ge 65
+        output("tier", "bronze")
+        output("discount", 0.02)
+    }
+    defaultOutput("tier" to "none", "discount" to 0)
+    output { Offer(it["tier"]!!, it["discount"]!!.toBigDecimal()) }
+}
+
+offers.evaluate(Customer("PT", 30, Segment.SMB, LocalDate.of(2019, 5, 1)))  // [Offer(tier=gold, discount=0.15)]
+offers.evaluate(Customer("FR", 30, Segment.SMB, null))                     // [Offer(tier=none, discount=0)]
+val issues = offers.validationReport().issues()
+```
+
+| In the DSL | The builder's |
+|---|---|
+| `hitPolicy`, `aggregation`, `failOn`, `logValidationReport` | `hitPolicy(...)`, `aggregation(...)`, `failOn(...)`, `logValidationReport(...)` |
+| `input`, `numberInput`, `dateInput`, `booleanInput`, `timeInput`, `offsetTimeInput`, `zonedTimeInput`, `dateTimeInput`, `zonedDateTimeInput`, `durationInput`, `periodInput`, `enumInput<E>`, `listInput` | the same bindings, with Kotlin lambdas, and `enumInput`'s class inferred |
+| `inputs { map }`, `columnType`, `listColumnType` | `inputs(...)`, reading every column from a map of text |
+| `allowedValues(column, interval(0, 150))`, `allowedValues(column, listOf("PT", "ES"))` | `allowedValues(...)` |
+| `outputPriority(output, "gold", "silver")` | `outputPriority(...)`, for PRIORITY and OUTPUT ORDER |
+| `defaultOutput("tier" to "none")` | `defaultOutput(...)` |
+| `rule { ... }`, `rules(list)` | `rules(...)`, in the order given |
+| `output { ... }`, `output(sum = ..., min = ..., max = ..., count = ...) { ... }`, `output(strategy)` | `output(...)`; COLLECT's aggregation needs the function it names |
+| `table(DmnReader.read(stream))` | `table(...)`, whose rules a `rule { }` cannot add to |
+
+**Cells.** A rule's cell is FEEL unary tests, as in any table, and the DSL writes them from Kotlin values: a string
+is quoted, with `"`, `\` and line breaks escaped (`eq("say \"hi\"")` is `"say \"hi\""`), a number is a
+decimal without an exponent (`0.1`, never NaN), and a date, time or duration is a FEEL literal
+(`date("2025-01-31")`, `duration("P1Y2M")` for `Period.of(1, 2, 0)`); an enum constant is its name. A column with no
+cell matches any value, missing ones too.
+
+| Write | Cell |
+|---|---|
+| `"country" eq "PT"`, `"country" eq null` | `"PT"`, `null` (only a missing value) |
+| `"country" ne "PT"`, `"country" ne null` | `!= "PT"`, `!= null` |
+| `"age" lt 18`, `le`, `gt`, `ge` | `< 18`, `<=`, `>`, `>=` |
+| `"age" between 18..65` | `[18..65]`: both ends included. `18..<65` is an `IntRange` too, `18..64`, so for a number column use `interval` |
+| `"age" matches interval(18, 65, endIncluded = false)` | `[18..65)` |
+| `"country" oneOf listOf("PT", "ES")` | `"PT", "ES"` |
+| `"country" noneOf listOf("FR", "DE")` | `not("FR", "DE")` |
+| `"age" matches (lt(18) or ge(65))` | `< 18, >= 65` |
+| `"age" matches not(between(18..65))` | `not([18..65])` |
+| `"age" matches feel("[18..65), > 100")` | the text as written, unquoted |
+
+A rule takes one cell per column; `or` lists several tests in it. An output is plain text, as in a rule written in
+Java: `output("discount", 0.15)` is `0.15`, `output("tier", Tier.GOLD)` is `GOLD`. `outputFrom("country",
+"country")` gives an input's value, and `outputExpression("limit", "income * 3")` computes a FEEL expression;
+`output { it["tier"] }` reads a value back. The same functions make the tests outside a rule:
+`FeelTests.interval(0, 150)`, and `Feel.literal(value)` writes any value as a FEEL literal.
+
+**Scopes.** The DSL is marked with `@DslMarker`, so a `rule { }` block reaches only the rule's functions: `input(...)`
+or the engine's `output { }` in it do not compile.
+
+Decision graphs and models are not in the DSL: read them with `DmnReader.readModel` and use `DecisionGraph`, which
+Kotlin sees null-safe ([Null safety in generated code](#null-safety-in-generated-code)), or generate Kotlin for
+them ([Kotlin in generated code](#kotlin-in-generated-code)). The
+[API documentation](https://bruno.pacheco.lu/praecepta/api/kotlin/) has the details.
 
 ## Native images
 Applications that use Praecepta build as GraalVM native executables with no configuration for Praecepta.
