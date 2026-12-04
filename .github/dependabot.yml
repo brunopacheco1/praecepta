@@ -26,9 +26,10 @@ updates:
       - dependency-name: "io.micronaut.platform:*"
         update-types: ["version-update:semver-major"]
     groups:
-      # one PR per week for build and test tooling; runtime dependencies stay separate
+      # one PR per week for build and test tooling; runtime dependencies stay separate, but for Kotlin's standard
+      # library, which praecepta-kotlin takes at kotlin.version, the version of the compiler and its Maven plugin
       build-and-test:
-        patterns: ['org.apache.maven.plugins:*', 'org.junit*', 'org.assertj:*', 'net.jqwik:*', 'org.jacoco:*', 'com.mycila:*', 'org.cyclonedx:*', 'org.jetbrains.kotlin:*']
+        patterns: ['org.apache.maven.plugins:*', 'org.junit*', 'org.assertj:*', 'net.jqwik:*', 'org.jacoco:*', 'com.mycila:*', 'org.cyclonedx:*', 'org.jetbrains.kotlin:*', 'org.jetbrains.dokka:*', 'com.github.gantsign.maven:*']
   - package-ecosystem: gradle
     # the Plugin Portal build: the plugin-publish plugin. Its jars are pinned by checksum, so an update
     # also needs gradle/verification-metadata.xml regenerated (see the build file's header)
