@@ -184,8 +184,7 @@ final class SourceGenerator {
                  * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException if a value is outside its column's value list
                  */
                 public static java.util.Optional<${Output}> evaluate(${Input} input) {
-                    var outputs = ENGINE.evaluate(input);
-                    return outputs.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(outputs.getFirst());
+                    return java.util.Optional.ofNullable(ENGINE.evaluateOne(input));
                 }
             """;
 

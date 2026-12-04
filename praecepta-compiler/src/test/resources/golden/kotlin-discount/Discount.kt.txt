@@ -20,7 +20,7 @@ object Discount {
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException if the hit policy is violated
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException if a value is outside its column's value list
      */
-    fun evaluate(input: DiscountInput): DiscountOutput? = ENGINE.evaluate(input).firstOrNull()
+    fun evaluate(input: DiscountInput): DiscountOutput? = ENGINE.evaluateOne(input)
 
     /** The underlying engine, e.g. to pass around as a function. */
     fun engine(): io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<DiscountInput, DiscountOutput> = ENGINE

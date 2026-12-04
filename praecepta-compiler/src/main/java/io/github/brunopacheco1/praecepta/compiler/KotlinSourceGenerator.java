@@ -138,7 +138,7 @@ final class KotlinSourceGenerator {
                  * @throws ${Exceptions}HitPolicyViolationException if the hit policy is violated
                  * @throws ${Exceptions}InvalidInputException if a value is outside its column's value list
                  */
-                fun evaluate(input: ${Input}): ${Output}? = ENGINE.evaluate(input).firstOrNull()
+                fun evaluate(input: ${Input}): ${Output}? = ENGINE.evaluateOne(input)
             """;
 
     /** {@code evaluate} of a table that returns the outputs of every matching rule. */

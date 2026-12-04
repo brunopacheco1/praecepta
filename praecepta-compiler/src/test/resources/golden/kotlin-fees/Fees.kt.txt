@@ -23,7 +23,7 @@ object Fees {
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException if the hit policy is violated
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException if a value is outside its column's value list
      */
-    fun evaluate(input: FeesInput): FeesOutput? = ENGINE.evaluate(input).firstOrNull()
+    fun evaluate(input: FeesInput): FeesOutput? = ENGINE.evaluateOne(input)
 
     /** The underlying engine, e.g. to pass around as a function. */
     fun engine(): io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<FeesInput, FeesOutput> = ENGINE
