@@ -109,6 +109,8 @@ MODES_RUN = RUN / "modes" if (RUN / "modes" / "modes.txt").exists() else RUN
 modes = summarise.modes(MODES_RUN)
 modes_jmh = summarise.jmh_modes(MODES_RUN)
 modes_inputs = {entry["params"]["input"]: entry for entry in summarise.load(MODES_RUN, "modes-inputs")}
+modes_throughput_jmh = summarise.jmh_modes_throughput(MODES_RUN)
+MODES_THREADS = sorted({t for entry in modes.values() for t in entry["throughput"]})
 modes_env = environment(MODES_RUN) if modes else {}
 
 
@@ -498,6 +500,24 @@ def modes_latency_table():
                  rows, numeric_from=2)
 
 
+def modes_throughput_table():
+    if not MODES_THREADS:
+        return ""
+    rows = []
+    for model, mode, e in modes_rows():
+        if not e["throughput"]:
+            continue
+        cells = []
+        for t in MODES_THREADS:
+            reference = modes_throughput_jmh.get((model, mode, t))
+            cells.append(optional(e["throughput"].get(t))
+                         + ("" if not reference else f" <small>(JMH {number(score(reference, {'ops/ms': 1}))})</small>"))
+        rows.append([f"<code>{esc(model)}</code>", esc(MODE_NAMES[mode])] + cells)
+    return table("Throughput: decisions per ms with one decider shared by every thread (JMH's measurement of the JVM "
+                 "modes in brackets)", ["Model", "Mode"] + [f"{t} thread{'' if t == 1 else 's'}" for t in MODES_THREADS],
+                 rows, numeric_from=2)
+
+
 def modes_agreement_table():
     rows = []
     for model, mode, e in modes_rows():
@@ -545,6 +565,22 @@ def modes_findings():
     native_cost = [n / g for n, g in zip(values("native", "mean_ns"), values("generated", "mean_ns"))]
     first_gap = max(abs(g / r - 1) for r, g in zip(values("runtime", "first_ms"), values("generated", "first_ms")))
     size_mb = modes[(models[0], "native")]["size_bytes"] / 1048576
+    threads = [t for t in MODES_THREADS if all(t in modes[(model, m)]["throughput"] for model in models
+                                                for m, _, _ in summarise.MODES)]
+    scaling = ""
+    if len(threads) > 1:
+        low, high = threads[0], threads[-1]
+
+        def gain(mode):
+            return [modes[(model, mode)]["throughput"][high] / modes[(model, mode)]["throughput"][low] for model in models]
+
+        def share(mode):
+            return [modes[(model, mode)]["throughput"][high] / modes[(model, "generated")]["throughput"][high]
+                    for model in models]
+        scaling = (f" With {high} threads sharing one decider, throughput is {span(gain('generated'), '×')} that of "
+                   f"{low} thread{'' if low == 1 else 's'} for the generated classes, {span(gain('runtime'), '×')} for "
+                   f"runtime loading and {span(gain('native'), '×')} for the native image, which then makes "
+                   f"{span([100 * v for v in share('native')], '%')} of the generated classes' decisions per ms.")
     jar_mb = modes[(models[0], "generated")]["size_bytes"] / 1048576
     return f"""
       <p>
@@ -558,7 +594,7 @@ def modes_findings():
         become enums (see the input paths below); the native image, with no JIT compiler, takes
         {span(native_cost, "×")} the time of the generated classes per decision. The generated classes do not start
         faster: they read the same DMN document when they load, and their first decision is within
-        {first_gap:.0%} of runtime loading's.
+        {first_gap:.0%} of runtime loading's.{scaling}
       </p>"""
 
 
@@ -587,6 +623,7 @@ def modes_section():
       <ul class="plain">{models}</ul>{modes_findings()}
       {modes_startup_table()}
       {modes_latency_table()}
+      {modes_throughput_table()}
       {numbers(modes_agreement_table(), modes_inputs_table(), label="Against JMH, and the input paths")}
     </section>"""
 

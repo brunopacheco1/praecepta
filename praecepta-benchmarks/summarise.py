@@ -195,8 +195,8 @@ def lifecycle_section(entries, title, description):
 def modes(directory):
     """The modes harness's runs (modes.txt), by (model, mode), in the order they ran: the median time to the first
     answer over the "first" runs (with their count, minimum and maximum), the peak memory at the first answer and
-    in the steady run (kB), the steady run's latencies (ns), and the jar or executable size (bytes). Empty without
-    modes.txt."""
+    in the steady run (kB), the steady run's latencies (ns), the jar or executable size (bytes), and the throughput
+    runs' decisions per ms by thread count ("throughput"). Empty without modes.txt."""
     path = directory / "modes.txt"
     if not path.exists():
         return {}
@@ -224,6 +224,8 @@ def modes(directory):
             "main_ms": statistics.median(main) if main else None,
             "rss_first_kb": statistics.median(rss_first) if rss_first else None,
             "size_bytes": value(rows[0]["size_bytes"]),
+            "throughput": {int(r["threads"]): value(r["ops_ms"]) for r in rows
+                           if r["run"] == "throughput" and value(r.get("ops_ms", "-")) is not None},
         }
         for name in ("rss_kb", "decisions", "mean_ns", "p50_ns", "p90_ns", "p99_ns", "p999_ns", "max_ns", "timer_ns"):
             entry[name] = value(steady[name]) if steady else None
@@ -234,6 +236,17 @@ def modes(directory):
 def jmh_modes(directory):
     """ModesBenchmark (modes-jmh.json) by (model, mode) and JMH mode ("avgt", "sample")."""
     return {(e["params"]["model"], e["params"]["mode"], e["mode"]): e for e in load(directory, "modes-jmh")}
+
+
+def jmh_modes_throughput(directory):
+    """ModesThroughputBenchmark (modes-throughput-<threads>.json) by (model, mode, threads)."""
+    return {(e["params"]["model"], e["params"]["mode"], e["threads"]): e for suite in modes_throughput_suites(directory)
+            for e in load(directory, suite)}
+
+
+def modes_throughput_suites(directory):
+    """The modes-throughput-<threads> suites of a run, by thread count."""
+    return sorted((p.stem for p in directory.glob("modes-throughput-*.json")), key=lambda name: int(name.rsplit("-", 1)[1]))
 
 
 def megabytes(kilobytes):
@@ -299,6 +312,24 @@ def modes_section(directory):
                 "nanoseconds per decision.", ""]
         out += grid(["Model", "Mode", "Harness mean", "JMH mean", "Harness / JMH", "Harness p50", "JMH p50",
                      "Harness p99", "JMH p99"], agreement, 2)
+    thread_counts = sorted({t for entry in runs.values() for t in entry["throughput"]})
+    if thread_counts:
+        jmh_throughput = jmh_modes_throughput(directory)
+        rows = []
+        for model, _ in models:
+            for mode, name, _ in MODES:
+                entry = runs.get((model, mode))
+                if not entry or not entry["throughput"]:
+                    continue
+                cells = []
+                for t in thread_counts:
+                    harness, reference = entry["throughput"].get(t), jmh_throughput.get((model, mode, t))
+                    cells.append(optional(harness) + ("" if not reference else f" ({measured(reference, {'ops/ms': 1})})"))
+                rows.append([f"`{model}`", name] + cells)
+        out += ["", "Throughput: decisions per millisecond with one decider shared by every thread, each thread "
+                "walking the workload from its own offset (the harness's `--threads`). In brackets, for the JVM "
+                "modes, JMH's measurement of the same (`ModesThroughputBenchmark`).", ""]
+        out += grid(["Model", "Mode"] + [f"{t} thread{'' if t == 1 else 's'}" for t in thread_counts], rows, 2)
     inputs = {e["params"]["input"]: e for e in load(directory, "modes-inputs")}
     if inputs:
         rows = [[f"`{name}`", text, measured(inputs[name], TO_NANOSECONDS), allocation(inputs[name])]
@@ -379,7 +410,8 @@ def main(directory):
 
     if (directory / "modes.txt").exists():
         out += modes_section(directory)
-        measurements += [(suite, e) for suite in ("modes-jmh", "modes-inputs") for e in load(directory, suite)]
+        measurements += [(suite, e) for suite in ["modes-jmh", *modes_throughput_suites(directory), "modes-inputs"]
+                         for e in load(directory, suite)]
 
     footprint = directory / "footprint.txt"
     if footprint.exists():
