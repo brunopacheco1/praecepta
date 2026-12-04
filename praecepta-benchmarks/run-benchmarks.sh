@@ -18,7 +18,8 @@
 #   footprint scale columns policies nomatch graph features tails throughput build first-decision modes
 #
 # modes times Praecepta in its three modes (runtime loading, generated classes, native image) with a plain
-# main harness (ModesHarness), each measurement in a fresh process. It builds the native image (the
+# main harness (ModesHarness), each measurement in a fresh process: the first decision, steady-state latency, peak
+# memory, and throughput with one decider shared by the throughput suite's thread counts. It builds the native image (the
 # modes-native Maven profile) when it finds GraalVM: GRAALVM_HOME, or native-image on the PATH. Without
 # GraalVM it skips the native mode and says so.
 #
@@ -51,6 +52,7 @@ case "$profile" in
     first_forks=10
     features=bkm,context,relation,lists,strings,dates,boxed
     modes_runs=(--warmup-seconds 10 --decisions 10000000)
+    modes_throughput=(--warmup-seconds 10 --seconds 10)
     ;;
   quick)
     runs=(-f 1 -wi 2 -w 1s -i 3 -r 1s)
@@ -65,6 +67,7 @@ case "$profile" in
     first_forks=3
     features=bkm,context,relation,lists,strings,dates,boxed
     modes_runs=(--warmup-seconds 3 --decisions 2000000)
+    modes_throughput=(--warmup-seconds 3 --seconds 3)
     ;;
   smoke)
     runs=(-f 1 -wi 1 -w 100ms -i 1 -r 100ms)
@@ -79,6 +82,7 @@ case "$profile" in
     first_forks=1
     features=bkm
     modes_runs=(--warmup-seconds 0.2 --decisions 20000)
+    modes_throughput=(--warmup-seconds 0.2 --seconds 0.2)
     ;;
   *)
     echo "Unknown profile '$profile': use full, quick or smoke" >&2
@@ -137,7 +141,8 @@ jmh() {
   "${command[@]}" > "$out/$suite.log" 2>&1 || { echo "$suite failed: see $out/$suite.log" >&2; exit 1; }
 }
 
-# One run of the modes harness in a fresh process, as one row of modes.txt: modes_run <run> <size> <command...>.
+# One run of the modes harness in a fresh process, as one row of modes.txt: modes_run <run> <size> <command...>; the
+# throughput runs fill threads and ops_ms, the others leave them "-".
 # The process start is the time python3 notes just before it replaces itself with the command (exec), so the time to
 # the first answer counts the whole process. Runs other than "first" measure the peak memory with /usr/bin/time on
 # macOS; on Linux the harness reads it from /proc.
@@ -172,11 +177,11 @@ os.execvp(sys.argv[2], sys.argv[2:])' "$out/modes.stamp" "${command[@]}" > "$out
   if [ "$(uname)" = Darwin ]; then
     rss=$(LC_ALL=C awk '/maximum resident set size/ { printf "%d", $1 / 1024 }' "$out/modes.err")
   fi
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(field mode)" "$(field model)" "$run" \
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(field mode)" "$(field model)" "$run" \
     "$(LC_ALL=C awk -v a="$(field answer_us)" -v s="$start" 'BEGIN { printf "%.1f", (a - s) / 1000 }')" \
     "$(LC_ALL=C awk -v m="$(field main_us)" -v s="$start" 'BEGIN { printf "%.1f", (m - s) / 1000 }')" \
     "${rss:--}" "$(field decisions)" "$(field mean_ns)" "$(field p50_ns)" "$(field p90_ns)" "$(field p99_ns)" "$(field p999_ns)" \
-    "$(field max_ns)" "$(field timer_ns)" "$size" >> "$out/modes.txt"
+    "$(field max_ns)" "$(field timer_ns)" "$size" "$(field threads)" "$(field ops_ms)" >> "$out/modes.txt"
 }
 
 sha256() {
@@ -279,8 +284,8 @@ if wanted first-decision; then
   rm -rf "$out/fixtures"
 fi
 
-# Praecepta in each mode, each measurement in a fresh process (ModesHarness), then the JVM modes under JMH, for
-# comparison, and the input paths of the generated classes
+# Praecepta in each mode, each measurement in a fresh process (ModesHarness), then the JVM modes under JMH (latency and
+# throughput), for comparison, and the input paths of the generated classes
 if wanted modes; then
   echo "== modes"
   fixtures=("$java" -cp "$jar" io.github.brunopacheco1.praecepta.benchmarks.ModeFixtures "$out/modes-fixtures")
@@ -288,7 +293,7 @@ if wanted modes; then
   "${fixtures[@]}" > "$out/modes.log" 2>&1 || { echo "modes fixtures failed: see $out/modes.log" >&2; exit 1; }
   modes=(runtime generated)
   [ -z "$native" ] || modes+=(native)
-  printf 'mode\tmodel\trun\tfirst_ms\tmain_ms\trss_kb\tdecisions\tmean_ns\tp50_ns\tp90_ns\tp99_ns\tp999_ns\tmax_ns\ttimer_ns\tsize_bytes\n' \
+  printf 'mode\tmodel\trun\tfirst_ms\tmain_ms\trss_kb\tdecisions\tmean_ns\tp50_ns\tp90_ns\tp99_ns\tp999_ns\tmax_ns\ttimer_ns\tsize_bytes\tthreads\tops_ms\n' \
     > "$out/modes.txt"
   for model in real mixed-1000 credit; do
     for mode in "${modes[@]}"; do
@@ -307,10 +312,17 @@ if wanted modes; then
       [ "$(uname)" != Darwin ] || modes_run first-rss "$size" "${command[@]}" --first
       record "${command[@]}" "${modes_runs[@]}"
       modes_run steady "$size" "${command[@]}" "${modes_runs[@]}"
+      for t in "${threads[@]}"; do
+        record "${command[@]}" --threads "$t" "${modes_throughput[@]}"
+        modes_run throughput "$size" "${command[@]}" --threads "$t" "${modes_throughput[@]}"
+      done
     done
   done
   rm -rf "$out/modes-fixtures" "$out/modes.stamp" "$out/modes.out" "$out/modes.err"
   jmh modes-jmh ModesBenchmark "${runs[@]}" -bm avgt,sample -tu ns
+  for t in "${threads[@]}"; do
+    jmh "modes-throughput-$t" ModesThroughputBenchmark "${runs[@]}" -t "$t"
+  done
   jmh modes-inputs InputPathBenchmark "${runs[@]}" -prof gc
 fi
 

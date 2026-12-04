@@ -500,4 +500,5 @@ What keeps the architecture honest:
 - **A layering test** (`LayeringTest`, with ArchUnit) fails when `feel`, `beans` or `dmn` starts to depend on the
   root package.
 - **Native images**: CI builds and runs a native application of each kind.
-- **Benchmarks** against Camunda and Drools ([praecepta-benchmarks](../praecepta-benchmarks/README.md)).
+- **Benchmarks** against Camunda and Drools, and of Praecepta's three modes
+  ([praecepta-benchmarks](../praecepta-benchmarks/README.md)).

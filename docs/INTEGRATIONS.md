@@ -55,6 +55,11 @@ There are two ways to use tables, and you can mix them:
 - **Framework integrations** load DMN files when the application starts and give you one engine per
   decision, which takes and returns maps of text.
 
+The generated classes are the faster per decision, 1.1 to 2.1 times as fast as maps read at runtime on the published
+[benchmarks](https://bruno.pacheco.lu/praecepta/performance/#modes) (the most on a table whose value lists become
+enums). They do not start faster: both read the DMN document when they load. Runtime loading is for DMN that changes
+without a build.
+
 In a Spring Boot, Micronaut or Quarkus application you can use the generated classes too, with or without the
 framework module: see [typed decisions in a framework application](#typed-decisions-in-a-framework-application).
 
@@ -678,6 +683,12 @@ Use each framework's own native build: Spring Boot's `native` profile, Micronaut
 the whole program, it stops `java.util.logging` from printing the engine's validation warnings unless you
 register the JDK's logging resources for your locale. To avoid that, limit it to your packages:
 `--exact-reachability-metadata=com.acme`.
+
+A native image trades a little speed per decision for start-up and memory. On the published
+[benchmarks](https://bruno.pacheco.lu/praecepta/performance/#modes) (an Apple M2 Pro, GraalVM CE 25.6), the generated
+classes compiled to a native executable answer their first decision 7.2–94 ms after the process starts, against
+155–349 ms on the JVM, and peak at 62–66 MB of resident memory, against 220–426 MB for a JVM with its default heap
+settings. Each decision takes 1.2–1.5 times as long as on the JVM, as the native image has no JIT compiler.
 
 CI builds and runs a native application of each kind: one without a framework (GraalVM for JDK 21 and
 25), and a Spring Boot, a Micronaut and a Quarkus application (`praecepta-native-tests`).

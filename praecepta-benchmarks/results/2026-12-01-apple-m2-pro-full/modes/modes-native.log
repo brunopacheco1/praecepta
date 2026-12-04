@@ -1,0 +1,406 @@
+[INFO] Scanning for projects...
+[INFO] Loaded 24749 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] praecepta                                                          [pom]
+[INFO] praecepta-engine                                                   [jar]
+[INFO] praecepta-loader                                                   [jar]
+[INFO] praecepta-integration                                              [jar]
+[INFO] praecepta-compiler                                                 [jar]
+[INFO] praecepta-maven-plugin                                    [maven-plugin]
+[INFO] praecepta-benchmarks                                               [jar]
+[INFO] 
+[INFO] -----------------< io.github.brunopacheco1:praecepta >------------------
+[INFO] Building praecepta 0.15.0-SNAPSHOT                                 [1/7]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-toolchain) @ praecepta ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.version.RequireJavaVersion passed
+[INFO] Rule 1: org.apache.maven.enforcer.rules.version.RequireMavenVersion passed
+[INFO] Rule 2: org.apache.maven.enforcer.rules.dependency.DependencyConvergence passed
+[INFO] 
+[INFO] --- checkstyle:3.6.0:check (code-style) @ praecepta ---
+[WARNING] Could not transfer metadata /.meta/prefixes.txt from/to jvnet-nexus-releases (https://maven.java.net/content/repositories/releases/): (certificate_expired) PKIX path validation failed: java.security.cert.CertPathValidatorException: validity check failed
+[INFO] Starting audit...
+Audit done.
+[INFO] You have 0 Checkstyle violations.
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ praecepta ---
+[INFO] argLine set to -javaagent:/Users/bruno.pacheco/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/Users/bruno.pacheco/dev/personal_git/praecepta/target/jacoco.exec
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeBom (default) @ praecepta ---
+[INFO] Loaded 24752 auto-discovered prefixes for remote repository maven-central (prefixes-maven-central.txt)
+[INFO] CycloneDX: Resolving Dependencies
+[INFO] CycloneDX: Creating BOM version 1.6 with 0 component(s)
+[INFO] CycloneDX: Writing and validating BOM (JSON): /Users/bruno.pacheco/dev/personal_git/praecepta/target/bom.json
+[WARNING] Unknown keyword meta:enum - you should define your own Meta Schema. If the keyword is irrelevant for validation, just use a NonValidationKeyword or if it should generate annotations AnnotationKeyword
+[WARNING] Unknown keyword deprecated - you should define your own Meta Schema. If the keyword is irrelevant for validation, just use a NonValidationKeyword or if it should generate annotations AnnotationKeyword
+[INFO]            attaching as praecepta-0.15.0-SNAPSHOT-cyclonedx.json
+[INFO] 
+[INFO] --------------< io.github.brunopacheco1:praecepta-engine >--------------
+[INFO] Building praecepta-engine 0.15.0-SNAPSHOT                          [2/7]
+[INFO]   from praecepta-engine/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-toolchain) @ praecepta-engine ---
+[INFO] Rule 2: org.apache.maven.enforcer.rules.dependency.DependencyConvergence passed
+[INFO] 
+[INFO] --- checkstyle:3.6.0:check (code-style) @ praecepta-engine ---
+[INFO] Starting audit...
+Audit done.
+[INFO] You have 0 Checkstyle violations.
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ praecepta-engine ---
+[INFO] argLine set to -javaagent:/Users/bruno.pacheco/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-engine/target/jacoco.exec
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ praecepta-engine ---
+[INFO] Copying 1 resource from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ praecepta-engine ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ praecepta-engine ---
+[INFO] Copying 90 resources from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ praecepta-engine ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.6.1:test (default-test) @ praecepta-engine ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- surefire:3.6.1:test (feel-stack) @ praecepta-engine ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.5.1:jar (default-jar) @ praecepta-engine ---
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeBom (default) @ praecepta-engine ---
+[INFO] CycloneDX: Resolving Dependencies
+[INFO] CycloneDX: Creating BOM version 1.6 with 1 component(s)
+[INFO] CycloneDX: Writing and validating BOM (JSON): /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-engine/target/bom.json
+[INFO]            attaching as praecepta-engine-0.15.0-SNAPSHOT-cyclonedx.json
+[INFO] 
+[INFO] --------------< io.github.brunopacheco1:praecepta-loader >--------------
+[INFO] Building praecepta-loader 0.15.0-SNAPSHOT                          [3/7]
+[INFO]   from praecepta-loader/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-toolchain) @ praecepta-loader ---
+[INFO] Rule 2: org.apache.maven.enforcer.rules.dependency.DependencyConvergence passed
+[INFO] 
+[INFO] --- checkstyle:3.6.0:check (code-style) @ praecepta-loader ---
+[INFO] Starting audit...
+Audit done.
+[INFO] You have 0 Checkstyle violations.
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ praecepta-loader ---
+[INFO] argLine set to -javaagent:/Users/bruno.pacheco/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-loader/target/jacoco.exec
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ praecepta-loader ---
+[INFO] skip non existing resourceDirectory /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-loader/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ praecepta-loader ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ praecepta-loader ---
+[INFO] Copying 2 resources from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ praecepta-loader ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.6.1:test (default-test) @ praecepta-loader ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.5.1:jar (default-jar) @ praecepta-loader ---
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeBom (default) @ praecepta-loader ---
+[INFO] CycloneDX: Resolving Dependencies
+[INFO] CycloneDX: Creating BOM version 1.6 with 15 component(s)
+[INFO] CycloneDX: Writing and validating BOM (JSON): /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-loader/target/bom.json
+[INFO]            attaching as praecepta-loader-0.15.0-SNAPSHOT-cyclonedx.json
+[INFO] 
+[INFO] -----------< io.github.brunopacheco1:praecepta-integration >------------
+[INFO] Building praecepta-integration 0.15.0-SNAPSHOT                     [4/7]
+[INFO]   from praecepta-integration/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-toolchain) @ praecepta-integration ---
+[INFO] Rule 2: org.apache.maven.enforcer.rules.dependency.DependencyConvergence passed
+[INFO] 
+[INFO] --- checkstyle:3.6.0:check (code-style) @ praecepta-integration ---
+[INFO] Starting audit...
+Audit done.
+[INFO] You have 0 Checkstyle violations.
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ praecepta-integration ---
+[INFO] argLine set to -javaagent:/Users/bruno.pacheco/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-integration/target/jacoco.exec
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ praecepta-integration ---
+[INFO] Copying 1 resource from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ praecepta-integration ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ praecepta-integration ---
+[INFO] Copying 11 resources from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ praecepta-integration ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.6.1:test (default-test) @ praecepta-integration ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.5.1:jar (default-jar) @ praecepta-integration ---
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeBom (default) @ praecepta-integration ---
+[INFO] CycloneDX: Resolving Dependencies
+[INFO] CycloneDX: Creating BOM version 1.6 with 2 component(s)
+[INFO] CycloneDX: Writing and validating BOM (JSON): /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-integration/target/bom.json
+[INFO]            attaching as praecepta-integration-0.15.0-SNAPSHOT-cyclonedx.json
+[INFO] 
+[INFO] -------------< io.github.brunopacheco1:praecepta-compiler >-------------
+[INFO] Building praecepta-compiler 0.15.0-SNAPSHOT                        [5/7]
+[INFO]   from praecepta-compiler/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-toolchain) @ praecepta-compiler ---
+[INFO] Rule 2: org.apache.maven.enforcer.rules.dependency.DependencyConvergence passed
+[INFO] 
+[INFO] --- checkstyle:3.6.0:check (code-style) @ praecepta-compiler ---
+[INFO] Starting audit...
+Audit done.
+[INFO] You have 0 Checkstyle violations.
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ praecepta-compiler ---
+[INFO] argLine set to -javaagent:/Users/bruno.pacheco/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-compiler/target/jacoco.exec
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ praecepta-compiler ---
+[INFO] skip non existing resourceDirectory /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-compiler/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ praecepta-compiler ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ praecepta-compiler ---
+[INFO] Copying 147 resources from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ praecepta-compiler ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.6.1:test (default-test) @ praecepta-compiler ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.5.1:jar (default-jar) @ praecepta-compiler ---
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeBom (default) @ praecepta-compiler ---
+[INFO] CycloneDX: Resolving Dependencies
+[INFO] CycloneDX: Creating BOM version 1.6 with 16 component(s)
+[INFO] CycloneDX: Writing and validating BOM (JSON): /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-compiler/target/bom.json
+[INFO]            attaching as praecepta-compiler-0.15.0-SNAPSHOT-cyclonedx.json
+[INFO] 
+[INFO] -----------< io.github.brunopacheco1:praecepta-maven-plugin >-----------
+[INFO] Building praecepta-maven-plugin 0.15.0-SNAPSHOT                    [6/7]
+[INFO]   from praecepta-maven-plugin/pom.xml
+[INFO] ----------------------------[ maven-plugin ]----------------------------
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-toolchain) @ praecepta-maven-plugin ---
+[INFO] Rule 2: org.apache.maven.enforcer.rules.dependency.DependencyConvergence passed
+[INFO] 
+[INFO] --- checkstyle:3.6.0:check (code-style) @ praecepta-maven-plugin ---
+[INFO] Starting audit...
+Audit done.
+[INFO] You have 0 Checkstyle violations.
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ praecepta-maven-plugin ---
+[INFO] argLine set to -javaagent:/Users/bruno.pacheco/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-maven-plugin/target/jacoco.exec
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ praecepta-maven-plugin ---
+[INFO] skip non existing resourceDirectory /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-maven-plugin/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ praecepta-maven-plugin ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- plugin:3.16.0:descriptor (default-descriptor) @ praecepta-maven-plugin ---
+[INFO] Using 'UTF-8' encoding to read mojo source files.
+[INFO] java-annotations mojo extractor found 1 mojo descriptor.
+[INFO] java-javadoc mojo extractor found 0 mojo descriptor.
+[INFO] ant mojo extractor found 0 mojo descriptor.
+[INFO] bsh mojo extractor found 0 mojo descriptor.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ praecepta-maven-plugin ---
+[INFO] Copying 3 resources from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ praecepta-maven-plugin ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.6.1:test (default-test) @ praecepta-maven-plugin ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.5.1:jar (default-jar) @ praecepta-maven-plugin ---
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeBom (default) @ praecepta-maven-plugin ---
+[INFO] CycloneDX: Resolving Dependencies
+[INFO] Loaded 50 auto-discovered prefixes for remote repository ow2-snapshot (prefixes-ow2-snapshot.txt)
+[INFO] Loaded 64 auto-discovered prefixes for remote repository apache.snapshots (prefixes-apache.snapshots.txt)
+[INFO] CycloneDX: Creating BOM version 1.6 with 16 component(s)
+[INFO] CycloneDX: Writing and validating BOM (JSON): /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-maven-plugin/target/bom.json
+[INFO]            attaching as praecepta-maven-plugin-0.15.0-SNAPSHOT-cyclonedx.json
+[INFO] 
+[INFO] ------------< io.github.brunopacheco1:praecepta-benchmarks >------------
+[INFO] Building praecepta-benchmarks 0.15.0-SNAPSHOT                      [7/7]
+[INFO]   from praecepta-benchmarks/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Loaded 24752 auto-discovered prefixes for remote repository maven-central (prefixes-maven-central.txt)
+[WARNING] Could not transfer metadata /.meta/prefixes.txt from/to camunda-nexus (https://artifacts.camunda.com/artifactory/internal): HTTP Status: 401
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-toolchain) @ praecepta-benchmarks ---
+[INFO] 
+[INFO] --- checkstyle:3.6.0:check (code-style) @ praecepta-benchmarks ---
+[INFO] Starting audit...
+Audit done.
+[INFO] You have 0 Checkstyle violations.
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ praecepta-benchmarks ---
+[INFO] Skipping JaCoCo execution because property jacoco.skip is set.
+[INFO] argLine set to empty
+[INFO] 
+[INFO] --- praecepta:0.15.0-SNAPSHOT:generate (default) @ praecepta-benchmarks ---
+2026-12-04T20:46:08.643845Z main ERROR Log4j API could not find a logging provider.
+[INFO] Compiled table decision_table.xlsx (119 rules, FIRST) into io.github.brunopacheco1.praecepta.benchmarks.generated.RealEnums
+[INFO] Compiled table decision_table.xlsx (119 rules, FIRST) into io.github.brunopacheco1.praecepta.benchmarks.generated.RealStrings
+[INFO] Compiled table mixed-1000.csv (1000 rules, COLLECT) into io.github.brunopacheco1.praecepta.benchmarks.generated.Mixed1000
+[INFO] Compiled decision model credit.dmn (3 decisions) into io.github.brunopacheco1.praecepta.benchmarks.generated.CreditModel
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ praecepta-benchmarks ---
+[INFO] Copying 9 resources from src/main/resources to target/classes
+[INFO] Copying 5 resources from target/generated-resources/praecepta to target/classes
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ praecepta-benchmarks ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 45 source files with javac [debug release 21] to target/classes
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ praecepta-benchmarks ---
+[INFO] skip non existing resourceDirectory /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ praecepta-benchmarks ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 5 source files with javac [debug release 21] to target/test-classes
+[INFO] 
+[INFO] --- surefire:3.6.1:test (default-test) @ praecepta-benchmarks ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.5.1:jar (default-jar) @ praecepta-benchmarks ---
+[INFO] Building jar: /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-benchmarks-0.15.0-SNAPSHOT.jar
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeBom (default) @ praecepta-benchmarks ---
+[INFO] Skipping CycloneDX goal
+[INFO] 
+[INFO] --- shade:3.6.2:shade (modes) @ praecepta-benchmarks ---
+[INFO] 
+[INFO] --- shade:3.6.2:shade (default) @ praecepta-benchmarks ---
+[WARNING] drools-alphanetwork-compiler-10.2.0.jar, drools-base-10.2.0.jar, drools-canonical-model-10.2.0.jar, drools-codegen-common-10.2.0.jar, drools-compiler-10.2.0.jar, drools-core-10.2.0.jar, drools-drl-ast-10.2.0.jar, drools-drl-extensions-10.2.0.jar, drools-drl-parser-10.2.0.jar, drools-ecj-10.2.0.jar, drools-io-10.2.0.jar, drools-kiesession-10.2.0.jar, drools-model-codegen-10.2.0.jar, drools-model-compiler-10.2.0.jar, drools-model-prototype-10.2.0.jar, drools-mvel-compiler-10.2.0.jar, drools-mvel-parser-10.2.0.jar, drools-util-10.2.0.jar, drools-wiring-api-10.2.0.jar, drools-wiring-static-10.2.0.jar, efesto-common-api-10.2.0.jar, efesto-common-core-10.2.0.jar, efesto-common-utils-10.2.0.jar, efesto-compilation-manager-api-10.2.0.jar, efesto-compilation-manager-core-10.2.0.jar, efesto-runtime-manager-api-10.2.0.jar, efesto-runtime-manager-core-10.2.0.jar, jackson-annotations-2.23.jar, jackson-core-2.23.0.jar, jackson-databind-2.23.0.jar, java-uuid-generator-5.2.0.jar, kie-api-10.2.0.jar, kie-dmn-api-10.2.0.jar, kie-dmn-backend-10.2.0.jar, kie-dmn-core-10.2.0.jar, kie-dmn-feel-10.2.0.jar, kie-dmn-model-10.2.0.jar, kie-dmn-xsd-resources-10.2.0.jar, kie-internal-10.2.0.jar, kie-memory-compiler-10.2.0.jar, kie-util-maven-support-10.2.0.jar, kie-util-xml-10.2.0.jar, log4j-api-2.26.1.jar, poi-6.0.0.jar, poi-ooxml-6.0.0.jar, poi-ooxml-lite-6.0.0.jar define 1 overlapping resource: 
+[WARNING]   - META-INF/NOTICE
+[WARNING] drools-alphanetwork-compiler-10.2.0.jar, drools-base-10.2.0.jar, drools-canonical-model-10.2.0.jar, drools-codegen-common-10.2.0.jar, drools-compiler-10.2.0.jar, drools-core-10.2.0.jar, drools-drl-ast-10.2.0.jar, drools-drl-extensions-10.2.0.jar, drools-drl-parser-10.2.0.jar, drools-ecj-10.2.0.jar, drools-io-10.2.0.jar, drools-kiesession-10.2.0.jar, drools-model-codegen-10.2.0.jar, drools-model-compiler-10.2.0.jar, drools-model-prototype-10.2.0.jar, drools-mvel-compiler-10.2.0.jar, drools-mvel-parser-10.2.0.jar, drools-util-10.2.0.jar, drools-wiring-api-10.2.0.jar, drools-wiring-static-10.2.0.jar, efesto-common-api-10.2.0.jar, efesto-common-core-10.2.0.jar, efesto-common-utils-10.2.0.jar, efesto-compilation-manager-api-10.2.0.jar, efesto-compilation-manager-core-10.2.0.jar, efesto-runtime-manager-api-10.2.0.jar, efesto-runtime-manager-core-10.2.0.jar, kie-api-10.2.0.jar, kie-dmn-api-10.2.0.jar, kie-dmn-backend-10.2.0.jar, kie-dmn-core-10.2.0.jar, kie-dmn-feel-10.2.0.jar, kie-dmn-model-10.2.0.jar, kie-dmn-xsd-resources-10.2.0.jar, kie-internal-10.2.0.jar, kie-memory-compiler-10.2.0.jar, kie-util-maven-support-10.2.0.jar, kie-util-xml-10.2.0.jar, log4j-api-2.26.1.jar define 1 overlapping resource: 
+[WARNING]   - META-INF/DEPENDENCIES
+[WARNING] drools-alphanetwork-compiler-10.2.0.jar, drools-base-10.2.0.jar, drools-canonical-model-10.2.0.jar, drools-codegen-common-10.2.0.jar, drools-compiler-10.2.0.jar, drools-core-10.2.0.jar, drools-drl-ast-10.2.0.jar, drools-drl-extensions-10.2.0.jar, drools-drl-parser-10.2.0.jar, drools-ecj-10.2.0.jar, drools-io-10.2.0.jar, drools-kiesession-10.2.0.jar, drools-model-codegen-10.2.0.jar, drools-model-compiler-10.2.0.jar, drools-model-prototype-10.2.0.jar, drools-mvel-compiler-10.2.0.jar, drools-mvel-parser-10.2.0.jar, drools-util-10.2.0.jar, drools-wiring-api-10.2.0.jar, drools-wiring-static-10.2.0.jar, efesto-common-api-10.2.0.jar, efesto-common-core-10.2.0.jar, efesto-common-utils-10.2.0.jar, efesto-compilation-manager-api-10.2.0.jar, efesto-compilation-manager-core-10.2.0.jar, efesto-runtime-manager-api-10.2.0.jar, efesto-runtime-manager-core-10.2.0.jar, jackson-annotations-2.23.jar, jackson-core-2.23.0.jar, jackson-databind-2.23.0.jar, jackson-module-scala_2.13-2.23.0.jar, java-uuid-generator-5.2.0.jar, kie-api-10.2.0.jar, kie-dmn-api-10.2.0.jar, kie-dmn-backend-10.2.0.jar, kie-dmn-core-10.2.0.jar, kie-dmn-feel-10.2.0.jar, kie-dmn-model-10.2.0.jar, kie-dmn-xsd-resources-10.2.0.jar, kie-internal-10.2.0.jar, kie-memory-compiler-10.2.0.jar, kie-util-maven-support-10.2.0.jar, kie-util-xml-10.2.0.jar, log4j-api-2.26.1.jar, mxparser-1.2.2.jar, poi-6.0.0.jar, poi-ooxml-6.0.0.jar, poi-ooxml-lite-6.0.0.jar define 1 overlapping resource: 
+[WARNING]   - META-INF/LICENSE
+[WARNING] Saxon-HE-12.7.jar, SparseBitSet-1.3.jar, antlr-runtime-3.5.2.jar, antlr4-runtime-4.13.2.jar, big-math-2.0.1.jar, camunda-dmn-model-7.24.0.jar, camunda-xml-model-7.24.0.jar, commons-codec-1.23.0.jar, commons-collections4-4.6.0.jar, commons-compress-1.28.0.jar, commons-io-2.22.0.jar, commons-lang3-3.18.0.jar, commons-math3-3.6.1.jar, curvesapi-1.08.jar, dmn-engine-1.12.7.jar, drools-alphanetwork-compiler-10.2.0.jar, drools-base-10.2.0.jar, drools-canonical-model-10.2.0.jar, drools-codegen-common-10.2.0.jar, drools-compiler-10.2.0.jar, drools-core-10.2.0.jar, drools-drl-ast-10.2.0.jar, drools-drl-extensions-10.2.0.jar, drools-drl-parser-10.2.0.jar, drools-ecj-10.2.0.jar, drools-io-10.2.0.jar, drools-kiesession-10.2.0.jar, drools-model-codegen-10.2.0.jar, drools-model-compiler-10.2.0.jar, drools-model-prototype-10.2.0.jar, drools-mvel-compiler-10.2.0.jar, drools-mvel-parser-10.2.0.jar, drools-util-10.2.0.jar, drools-wiring-api-10.2.0.jar, drools-wiring-static-10.2.0.jar, ecj-3.44.0.jar, efesto-common-api-10.2.0.jar, efesto-common-core-10.2.0.jar, efesto-common-utils-10.2.0.jar, efesto-compilation-manager-api-10.2.0.jar, efesto-compilation-manager-core-10.2.0.jar, efesto-runtime-manager-api-10.2.0.jar, efesto-runtime-manager-core-10.2.0.jar, fastparse_2.13-3.1.1.jar, feel-engine-1.22.1.jar, geny_2.13-1.1.0.jar, jackson-annotations-2.23.jar, jackson-core-2.23.0.jar, jackson-databind-2.23.0.jar, jackson-module-scala_2.13-2.23.0.jar, jakarta.xml.bind-api-3.0.1.jar, java-uuid-generator-5.2.0.jar, javaparser-core-3.27.0.jar, jmh-core-1.37.jar, jopt-simple-5.0.4.jar, kie-api-10.2.0.jar, kie-dmn-api-10.2.0.jar, kie-dmn-backend-10.2.0.jar, kie-dmn-core-10.2.0.jar, kie-dmn-feel-10.2.0.jar, kie-dmn-model-10.2.0.jar, kie-dmn-xsd-resources-10.2.0.jar, kie-internal-10.2.0.jar, kie-memory-compiler-10.2.0.jar, kie-util-maven-support-10.2.0.jar, kie-util-xml-10.2.0.jar, log4j-api-2.26.1.jar, mxparser-1.2.2.jar, paranamer-2.8.3.jar, pmml-model-1.6.4.jar, poi-6.0.0.jar, poi-ooxml-6.0.0.jar, poi-ooxml-lite-6.0.0.jar, praecepta-benchmarks-0.15.0-SNAPSHOT.jar, praecepta-engine-0.15.0-SNAPSHOT.jar, praecepta-loader-0.15.0-SNAPSHOT.jar, scala-library-2.13.18.jar, slf4j-api-2.0.20.jar, sourcecode_2.13-0.4.0.jar, xmlbeans-5.4.1.jar, xmlpull-1.1.3.1.jar, xmlresolver-5.3.3-data.jar, xmlresolver-5.3.3.jar, xstream-1.4.21.jar define 1 overlapping resource: 
+[WARNING]   - META-INF/MANIFEST.MF
+[WARNING] commons-codec-1.23.0.jar, commons-collections4-4.6.0.jar, commons-compress-1.28.0.jar, commons-io-2.22.0.jar, commons-lang3-3.18.0.jar, commons-math3-3.6.1.jar, xmlbeans-5.4.1.jar define 1 overlapping resource: 
+[WARNING]   - META-INF/NOTICE.txt
+[WARNING] commons-codec-1.23.0.jar, commons-collections4-4.6.0.jar, commons-compress-1.28.0.jar, commons-io-2.22.0.jar, commons-lang3-3.18.0.jar, commons-math3-3.6.1.jar, slf4j-api-2.0.20.jar, xmlbeans-5.4.1.jar define 1 overlapping resource: 
+[WARNING]   - META-INF/LICENSE.txt
+[WARNING] jmh-core-1.37.jar, scala-library-2.13.18.jar define 1 overlapping resource: 
+[WARNING]   - LICENSE
+[WARNING] maven-shade-plugin has detected that some files are
+[WARNING] present in two or more JARs. When this happens, only one
+[WARNING] single version of the file is copied to the uber jar.
+[WARNING] Usually this is not harmful and you can skip these warnings,
+[WARNING] otherwise try to manually exclude artifacts based on
+[WARNING] mvn dependency:tree -Ddetail=true and the above output.
+[WARNING] See https://maven.apache.org/plugins/maven-shade-plugin/
+[INFO] 
+[INFO] --- native:1.1.18:compile-no-fork (modes-native) @ praecepta-benchmarks ---
+[INFO] Found GraalVM installation from GRAALVM_HOME variable.
+[WARNING] No jdk toolchain configuration found
+[WARNING] No jdk toolchain configuration found
+[WARNING] No jdk toolchain configuration found
+[WARNING] No jdk toolchain configuration found
+[WARNING] No jdk toolchain configuration found
+[INFO] Executing: /Users/bruno.pacheco/.sdkman/candidates/java/25.6.5.1-graalce/bin/native-image -cp /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/modes.jar --color=never -o /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes io.github.brunopacheco1.praecepta.benchmarks.modes.ModesHarness
+========================================================================================================================
+GraalVM Native Image: Generating 'praecepta-modes' (executable)...
+========================================================================================================================
+For detailed information and explanations on the build output, visit:
+https://github.com/oracle/graal/blob/master/docs/reference-manual/native-image/BuildOutput.md
+------------------------------------------------------------------------------------------------------------------------
+[1/8] Initializing...                                                                                   (4.1s @ 0.17GiB)
+ Builder configuration:
+ - Java version: 25.0.5.1+2, vendor version: GraalVM CE 25.6.5.1+2.1
+ - Graal compiler: optimization level: 2, target machine: armv8.1-a
+ - C compiler: cc (apple, arm64, 21.0.0)
+ - Assertions: disabled, system assertions: disabled
+ Image configuration:
+ - Garbage collector: Serial GC (max heap size: 80% of RAM)
+ - Assertions: disabled (class-specific config may apply), system assertions: disabled
+------------------------------------------------------------------------------------------------------------------------
+Build resources:
+ - 8.32GiB of memory (52.0% of system memory, using all available memory)
+ - 12 thread(s) (100.0% of 12 available processor(s), determined at start)
+[2/8] Performing analysis...  [*****]                                                                   (7.0s @ 0.68GiB)
+    5,520 types,   7,771 fields, and  26,181 methods found reachable
+       85 types,      94 fields, and     334 methods registered for reflection
+       58 types,      58 fields, and      52 methods registered for JNI access
+       64 resource accesses registered with 1.14MiB total size
+        4 native libraries: -framework Foundation, dl, pthread, z
+[3/8] Building universe...                                                                              (1.4s @ 0.77GiB)
+[4/8] Parsing methods...      [*]                                                                       (1.1s @ 0.53GiB)
+[5/8] Inlining methods...     [***]                                                                     (0.5s @ 0.58GiB)
+[6/8] Compiling methods...    [***]                                                                    (11.1s @ 0.65GiB)
+[7/8] Laying out methods...   [*]                                                                       (1.7s @ 0.75GiB)
+[8/8] Creating image...       [*]                                                                       (1.6s @ 0.86GiB)
+   7.96MiB (43.57%) for code area:    15,892 compilation units
+  10.00MiB (54.71%) for image heap:  134,533 objects and 8 resources
+ 321.31KiB ( 1.72%) for other data
+  18.28MiB in total image size, 18.28MiB in total file size
+------------------------------------------------------------------------------------------------------------------------
+Top 10 origins of code area:                                Top 10 object types in image heap:
+ 763.11KiB java.base/java.util                                 2.01MiB byte[] for code metadata
+ 523.72KiB io.github.brunopacheco1.praecepta.engine            1.70MiB byte[] for string data
+ 497.82KiB io.github.brunopacheco1.praecepta.engine.feel       1.61MiB byte[] for general heap data
+ 332.70KiB java.base/java.lang                                 1.00MiB java.base/java.lang.String
+ 305.50KiB java.xml/com.sun.org.apache.xerces.internal.impl  682.09KiB java.base/java.lang.Class
+ 268.68KiB java.xml/c.s.o.a.x.internal.impl.xs.traversers    603.75KiB o.g.n.runtime/c.o.s.core.hub.DynamicHubCompanion
+ 247.16KiB java.xml/c.s.org.apache.xerces.internal.impl.xs   448.52KiB heap alignment
+ 224.64KiB java.base/java.text                               257.00KiB java.base/int[][]
+ 219.20KiB java.base/java.util.concurrent                    240.27KiB java.base/java.lang.Object[]
+ 206.66KiB java.base/java.util.stream                        196.25KiB java.base/java.util.HashMap$Node
+   4.46MiB for 198 more packages                               1.30MiB for 1522 more object types
+------------------------------------------------------------------------------------------------------------------------
+Recommendations:
+ FUTR: Use '--future-defaults=all' to prepare for future releases.
+ HEAP: Set max heap for improved and more predictable memory usage.
+ CPU:  Enable more CPU features with '-march=native' for improved performance.
+------------------------------------------------------------------------------------------------------------------------
+                       2.3s (7.8% of total time) in 1079 GCs | Peak RSS: 1.47GiB | CPU load: 8.07
+------------------------------------------------------------------------------------------------------------------------
+Build artifacts:
+ /Users/bruno.pacheco/dev/personal_git/praecepta/praecepta-benchmarks/target/praecepta-modes (executable, 18.28MiB)
+========================================================================================================================
+Finished generating 'praecepta-modes' in 29.2s.
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for praecepta 0.15.0-SNAPSHOT:
+[INFO] 
+[INFO] praecepta .......................................... SUCCESS [  1.412 s]
+[INFO] praecepta-engine ................................... SUCCESS [  1.025 s]
+[INFO] praecepta-loader ................................... SUCCESS [  0.440 s]
+[INFO] praecepta-integration .............................. SUCCESS [  0.209 s]
+[INFO] praecepta-compiler ................................. SUCCESS [  0.959 s]
+[INFO] praecepta-maven-plugin ............................. SUCCESS [  5.566 s]
+[INFO] praecepta-benchmarks ............................... SUCCESS [ 36.606 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  46.813 s
+[INFO] Finished at: 2026-12-04T21:46:44+01:00
+[INFO] ------------------------------------------------------------------------

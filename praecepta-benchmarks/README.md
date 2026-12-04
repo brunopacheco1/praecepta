@@ -113,9 +113,15 @@ native image is that jar compiled. Each run is a fresh process:
 3. It warms up for `--warmup-seconds`, then times `--decisions` decisions in one loop, for the mean, and as many
    again each on its own, for the percentiles (a histogram with buckets under 2% wide). The percentiles include
    reading the clock, whose cost it prints (`timer_ns`).
+4. With `--threads T` it measures throughput instead of step 3: `T` threads share the one decider, as the threads of
+   a web service share an engine, each walking the workload from its own offset. Each first checks one pass over the
+   workload against the answers, then they warm up together for `--warmup-seconds` and decide for `--seconds`. It
+   prints the decisions per millisecond of all threads together (`ops_ms`), the sum of each thread's count over its
+   own measured time, as JMH's throughput mode does.
 
 It prints one line: `result mode=... model=... main_us=... answer_us=... mean_ns=... p50_ns=... p90_ns=... p99_ns=...
-p999_ns=... max_ns=... timer_ns=... rss_kb=...`, where `rss_kb` is the peak resident memory from `/proc/self/status`
+p999_ns=... max_ns=... timer_ns=... rss_kb=...` (with `--threads`, `threads=... seconds=... decisions=... ops_ms=...`
+in place of the latencies), where `rss_kb` is the peak resident memory from `/proc/self/status`
 on Linux (`-` elsewhere).
 
 ```
@@ -123,17 +129,22 @@ java -cp praecepta-benchmarks/target/benchmarks.jar \
   io.github.brunopacheco1.praecepta.benchmarks.ModeFixtures modes-fixtures       # the models' DMN, inputs and answers
 java -jar praecepta-benchmarks/target/modes.jar generated real modes-fixtures --first
 java -jar praecepta-benchmarks/target/modes.jar runtime credit modes-fixtures --warmup-seconds 10 --decisions 10000000
+java -jar praecepta-benchmarks/target/modes.jar generated real modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10
 ./mvnw -pl praecepta-benchmarks -am package -DskipTests -Pmodes-native            # GraalVM only
 praecepta-benchmarks/target/praecepta-modes native mixed-1000 modes-fixtures
 SUITES=modes praecepta-benchmarks/run-benchmarks.sh full                          # the whole suite
 ```
 
 The `modes` suite runs, for each model in each mode, 10 runs (3 with `quick`) that stop at the first answer, and one
-steady-state run (10 seconds of warm-up and 10,000,000 decisions; 3 seconds and 2,000,000 with `quick`), each a row of `modes.txt` (tab-separated: the times in ms from process start, the peak
-memory in kB, the latencies in ns, and the size in bytes of `modes.jar` or of the executable). On Linux the harness
+steady-state run (10 seconds of warm-up and 10,000,000 decisions; 3 seconds and 2,000,000 with `quick`), and one
+throughput run for each thread count of the `throughput` suite (1, 4 and 8; 10 seconds of warm-up and 10 of
+measurement, 3 and 3 with `quick`), each a row of `modes.txt` (tab-separated: the times in ms from process start, the
+peak memory in kB, the latencies in ns, the size in bytes of `modes.jar` or of the executable, and the threads and
+decisions per ms of a throughput run). On Linux the harness
 reads the peak memory; on macOS, which has no `/proc`, `/usr/bin/time -l` measures it, in an extra run for the first
 decision, so that the runs timed for it are not wrapped. Then it runs `ModesBenchmark` (JMH's average and sample
-time, `modes-jmh.json`) on the JVM modes, for comparing the harness with JMH, and `InputPathBenchmark`
+time, `modes-jmh.json`) and `ModesThroughputBenchmark` (JMH's throughput with `-t` threads sharing one decider,
+`modes-throughput-<threads>.json`) on the JVM modes, for comparing the harness with JMH, and `InputPathBenchmark`
 (`modes-inputs.json`). `summarise.py` sets them side by side.
 
 The native mode needs GraalVM: the suite builds the image with the `modes-native` Maven profile when `GRAALVM_HOME`
@@ -141,6 +152,31 @@ is set or `native-image` is on the `PATH` (and the image is older than `modes.ja
 and version in `environment.txt`. Without GraalVM it skips the native mode and says so. To publish a run of the
 modes alone next to a full run, write it into the full run's `modes/` directory, as `features/` is; the performance
 report reads it from there.
+
+What each mode is good for, as the published run
+[`results/2026-12-01-apple-m2-pro-full/modes`](results/2026-12-01-apple-m2-pro-full/modes) shows it (Praecepta
+0.15.0-SNAPSHOT on an Apple M2 Pro, Temurin 25 for the JVM modes, GraalVM CE 25.6.5.1 for the native image):
+
+- **Start-up and memory: the native image.** Its first decision comes 7.2–94 ms after process start, against
+  155–349 ms on the JVM, and its peak resident memory is 15–64 MB at the first decision and 62–66 MB over the
+  steady-state run, against 80–141 MB and 220–426 MB (the JVM with its default heap settings, so the latter is how
+  far the heap grew, not what the engine needs). The executable is 18 MB and needs nothing else; `modes.jar` is
+  0.9 MB and needs a JVM. Reading a large table still costs it: on `mixed-1000` most of its 94 ms is spent there.
+- **Steady state: the generated classes.** A decision takes 110–476 ns, 1.1–2.1× as fast as runtime loading; the
+  most on `real`, whose value lists become enums (`InputPathBenchmark`: 237 ns as a map, 156 as a record of strings,
+  115 with enums). The native image takes 1.2–1.5× the time of the generated classes per decision.
+- **Throughput: every mode scales with threads.** One decider shared by 4 threads makes 3.8–4.0× the decisions per
+  ms of one thread, in every mode, and by 8 threads 7.2–9.5× (above 8×, runtime loading on `credit`, is the noise of
+  the 8-thread runs: JMH has it at 7.1×); the native image makes 69–82% of the generated classes' decisions per ms, with 1
+  thread as with 8 (`real`: 6,459 and 47,611 against 9,177 and 67,225).
+- **Runtime loading** starts no slower than the generated classes (their first decision is within 15% of each
+  other, both reading the DMN document when they start, runtime loading the faster on `real`): it is for DMN
+  documents that change without a build.
+
+The harness agrees with JMH on the JVM modes within 2–22% of the mean, and within 16% on throughput with 1 and 4
+threads. With 8 threads the two differ by up to 1.5× (`real`, generated classes: 67,225 against JMH's 44,861 ± 7,673),
+so the 8-thread figures are rough, and differences between modes at 8 threads that JMH does not show (runtime loading
+ahead of the generated classes on `credit`) are noise (`summary.md`).
 
 ## Engines
 Choose engines with `-p engine=praecepta,camunda,drools`.
