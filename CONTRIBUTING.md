@@ -187,7 +187,8 @@ A new integration or other module needs these, and nothing else:
    be published (test projects, samples) sets `skipPublishing`, `maven.deploy.skip`,
    `maven.install.skip`, `cyclonedx.skip` and `japicmp.skip` to `true`, as `praecepta-tck` does; it is
    still built and tested in the release. A published module's API is checked from the first release
-   that has it.
+   that has it: until then the module sets `japicmp.skip`, which the pull request that sets
+   `praecepta.api.baseline` to that release removes ([docs/RELEASING.md](docs/RELEASING.md), step 4).
 4. **SBOM and licences:** every published module writes `target/bom.json`, and CI checks all of them
    against the licence allowlist and scans them for known vulnerabilities, without being told about new
    modules. Framework dependencies the application always has (Spring Boot, Micronaut, the Gradle and Maven

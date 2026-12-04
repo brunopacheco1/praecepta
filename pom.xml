@@ -501,7 +501,8 @@ SPDX-License-Identifier: Apache-2.0</inlineHeader>
                 <!-- API compatibility (#159): each published module's public API compared with the same module of
                      the release praecepta.api.baseline names. Until 1.0 it only reports (target/japicmp), so that
                      every change is seen and noted in the changelog; CI shows the changes in the job summary. A
-                     module the baseline did not have is skipped; the modules never published set japicmp.skip. -->
+                     module the baseline did not have would be listed as all new: it sets japicmp.skip until the baseline
+                     has it, and the modules never published set it for good. -->
                 <groupId>com.github.siom79.japicmp</groupId>
                 <artifactId>japicmp-maven-plugin</artifactId>
                 <version>${japicmp-maven-plugin.version}</version>

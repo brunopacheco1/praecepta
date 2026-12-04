@@ -20,6 +20,11 @@
         A Kotlin DSL for building Praecepta engines in code: hit policy, typed input bindings, rules whose cells are
         written with typed helpers that produce FEEL unary tests, and outputs, over the engine's builder.
     </description>
+    <properties>
+        <!-- no API check until the release praecepta.api.baseline names has this module: against a release without it,
+             japicmp lists the whole API as changed. Remove when the baseline is 0.15.0 (docs/RELEASING.md, step 4). -->
+        <japicmp.skip>true</japicmp.skip>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>io.github.brunopacheco1</groupId>
