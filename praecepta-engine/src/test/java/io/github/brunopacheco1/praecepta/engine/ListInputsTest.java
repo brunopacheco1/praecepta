@@ -529,6 +529,24 @@ class ListInputsTest {
         Assertions.assertThat(dmn.evaluate(new Customer(null, null))).isEmpty();
     }
 
+    /** A word FEEL reserves is no element's variable, as in FEEL: the cell is rejected, as one FEEL does not read (#233). */
+    @Test
+    void a_cell_whose_variable_is_a_keyword_is_rejected() {
+        var table = new DecisionTable("ages", HitPolicy.COLLECT, null,
+                List.of(new DecisionTable.InputColumn("ages", ColumnType.NUMBER)),
+                List.of(new DecisionTable.OutputColumn("id", ColumnType.STRING)),
+                List.of(rule(1, Map.of("ages", "some in in ? satisfies in > 1"), "adult")),
+                true, Set.of("ages"));
+        var builder = PraeceptaEngine.<Customer, String>builder()
+                .table(table)
+                .listInput("ages", ColumnType.NUMBER, Customer::ages)
+                .output(output -> output.values().get("id"));
+        Assertions.assertThatThrownBy(builder::build)
+                .isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessageContaining("Rule 1, column 'ages'")
+                .hasMessageContaining("does not test a list's elements");
+    }
+
     // ---- DMN ---------------------------------------------------------------------------------
 
     @Test
