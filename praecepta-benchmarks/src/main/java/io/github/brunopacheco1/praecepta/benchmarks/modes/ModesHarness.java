@@ -79,7 +79,7 @@ public final class ModesHarness {
         var result = new StringBuilder("result mode=%s model=%s main_us=%d answer_us=%d".formatted(mode, model, mainMicros, answerMicros));
         if (!options.contains(FIRST)) {
             result.append(steadyState(mode, model, decider, ModeWorkload.read(inputs), answers,
-                    Double.parseDouble(option(options, "--warmup-seconds", "10")), Long.parseLong(option(options, "--decisions", "10000000"))));
+                    doubleOption(options, "--warmup-seconds", "10"), longOption(options, "--decisions", "10000000")));
         }
         result.append(" rss_kb=").append(peakRssKb());
         System.out.println(result);
@@ -173,7 +173,31 @@ public final class ModesHarness {
 
     private static String option(List<String> options, String name, String defaultValue) {
         int index = options.indexOf(name);
-        return index < 0 ? defaultValue : options.get(index + 1);
+        if (index < 0) {
+            return defaultValue;
+        }
+        if (index + 1 >= options.size()) {
+            throw new IllegalArgumentException(name + " needs a value");
+        }
+        return options.get(index + 1);
+    }
+
+    private static double doubleOption(List<String> options, String name, String defaultValue) {
+        var value = option(options, name, defaultValue);
+        try {
+            return Double.parseDouble(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(name + " takes a number, not '" + value + "'", e);
+        }
+    }
+
+    private static long longOption(List<String> options, String name, String defaultValue) {
+        var value = option(options, name, defaultValue);
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(name + " takes a whole number, not '" + value + "'", e);
+        }
     }
 
     private static InputStream open(Path file) {
