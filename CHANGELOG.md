@@ -65,6 +65,19 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   "Kotlin and null safety" section (JSpecify, `nullMarked`, `language`, the Kotlin DSL), which the Gradle page has
   now too. The website fills in the latest release's version on every guide page, not only the Gradle one.
   [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) stays the reference.
+- **The claim of DMN 1.5 conformance, for 1.0** ([#215](https://github.com/brunopacheco1/praecepta/issues/215)).
+  [DMN conformance](docs/DMN-CONFORMANCE.md#conformance-claim) states it as DMN 1.5's clause 2 asks: Conformance
+  Level 3, with one exception, externally defined functions (Java and PMML), which Praecepta rejects for security,
+  permanently; and Conformance Level 2 without exception, as clause 10 alone defines external functions. The
+  evidence is the DMN TCK at the pinned kit commit: 3,514 of 3,541 result nodes pass, 18 are the external functions,
+  and the 9 that fail are loan payments the kit states as a double computes them, reported upstream
+  ([#211](https://github.com/brunopacheco1/praecepta/issues/211)). No other deviation stands since #213, and the cases
+  DMN 1.5 and the TCK leave open are recorded with what Praecepta does (#214). The claim applies from 1.0, which
+  still waits for a test with a real use case ([#162](https://github.com/brunopacheco1/praecepta/issues/162)). The
+  README, the website and the roadmap link it where they said a claim was planned and linked #120. A script run by
+  the build and the release workflow (`.github/scripts/conformance_claim.py`) fails when the claim's TCK counts or
+  kit commit differ from `praecepta-tck/RESULTS.md`, and [releasing](docs/RELEASING.md#releasing-a-version) says to
+  check them before tagging.
 
 ### Changed
 - **A decision's logic that declares another type than the decision is reported**
