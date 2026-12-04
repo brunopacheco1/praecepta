@@ -176,7 +176,7 @@ final class GraphModel {
         }
         var logic = graph.model().decision(decision).orElseThrow().logic();
         var description = switch (logic) {
-            // a binding the case does not read: Java 21 needs its name, Java 22's _ does not (#227)
+            // a binding the case does not read: Java 21 needs its name; the LTS baseline after it, Java 25, has _ (#227)
             case DecisionLogic.Table(var table, var declared) -> new Logic("a decision table (hit policy %s%s)".formatted(table.hitPolicy(),
                     table.aggregation() == null ? "" : ", " + table.aggregation()), null);
             case DecisionLogic.LiteralExpression literal -> new Logic("the literal expression %s", literal.text().strip());
@@ -302,7 +302,7 @@ final class GraphModel {
             };
             case FeelType.ListOf(var element) -> new ListOf(type(element, name, depth + 1));
             case FeelType.Context(var components) -> context(components, name, depth);
-            // the bindings below are not read: Java 21 needs their names, Java 22's _ does not (#227)
+            // the bindings below are not read: Java 21 needs their names; the LTS baseline after it, Java 25, has _ (#227)
             case FeelType.RangeOf range -> new Simple("io.github.brunopacheco1.praecepta.engine.feel.FeelRange", Conversion.CAST);
             case FeelType.FunctionOf function -> new Simple("io.github.brunopacheco1.praecepta.engine.feel.FeelFunction", Conversion.CAST);
             case FeelType.Any any -> new Simple(OBJECT, Conversion.AS_IS);

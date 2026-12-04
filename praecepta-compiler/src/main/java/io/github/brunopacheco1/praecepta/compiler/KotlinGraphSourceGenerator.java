@@ -311,7 +311,8 @@ final class KotlinGraphSourceGenerator {
     /** The code that turns {@code value}, of the type, into a value the graph takes. */
     private String toValue(GraphModel.Type type, String value, int depth) {
         return switch (type) {
-            case GraphModel.Simple simple -> value; // a binding the case does not read: Java 21 needs its name, Java 22's _ does not (#227)
+            // a binding the case does not read: Java 21 needs its name; the LTS baseline after it, Java 25, has _ (#227)
+            case GraphModel.Simple simple -> value;
             case GraphModel.ListOf(var element) -> element instanceof GraphModel.Simple ? value
                     : "%s.values(%s) { e%d -> %s }".formatted(modelClass, value, depth, toValue(element, "e" + depth, depth + 1));
             case GraphModel.Context context -> value + "?.toMap()";
