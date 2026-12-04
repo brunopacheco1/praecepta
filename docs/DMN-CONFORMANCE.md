@@ -24,19 +24,32 @@ TCK decides. Do not describe any of these choices as "FEEL's behaviour". A settl
 as such. Where DMN 1.5 or the TCK decides and Praecepta does otherwise, the case is a
 [known deviation](#known-deviations), listed apart.
 
+**Checked again for [#214](https://github.com/brunopacheco1/praecepta/issues/214) (December 2026).** DMN 1.6
+(formal/25-12-02, published in September 2026) keeps DMN 1.5's text in every open case: the clauses each case quotes
+are unchanged, but for the numbers of some tables, which this document gives as DMN 1.5 has them. DMN 1.6 adds error
+handling (7.3.8: an evaluation that "encounters a semantic error (e.g. type mismatch or duplicate keys in a context)
+[...] MUST report or log diagnostic information and SHALL return null", in a lenient mode by default, which goes on,
+or a strict one, which halts), which bears on cases 2, 13 and 16, and it deprecates zone ids in time literals, which
+bears on cases 9 and 10. The TCK's `master` (`ce9dbb4`) has no new test since the commit `praecepta-tck` runs. The DMN
+RTF's issue list needs an OMG login, and was not read. Each case still open records what Camunda (Camunda 8's
+engine: dmn-scala 1.12.7 with FEEL 1.22.1) and Drools (KIE 10.2.0) give on the same models, run as
+`praecepta-benchmarks` runs them, and the test that pins Praecepta's choice (in `praecepta-engine` unless it says
+otherwise). Where all three engines agree, that is the behaviour in practice. Cases 4, 5, 9, 10, 13, 16, 23 and 33
+have a TCK test or DMN RTF issue drafted for the maintainer to post.
+
 | # | Case | Status |
 |---|---|---|
 | 1 | [`-` and a missing input](#1---and-a-missing-input) | open |
 | 2 | [Values outside the declared input values](#2-values-outside-the-declared-input-values) | open |
 | 3 | [An interval whose ends are inputs that are missing or out of order](#3-an-interval-whose-ends-are-inputs-that-are-missing-or-out-of-order) | open |
-| 4 | [`=` between a time or date-time with a zone and one without](#4--between-a-time-or-date-time-with-a-zone-and-one-without) | open |
-| 5 | [Two times with different offsets](#5-two-times-with-different-offsets) | open |
+| 4 | [`=` between a time or date-time with a zone and one without](#4--between-a-time-or-date-time-with-a-zone-and-one-without) | open; Praecepta and Drools agree, Camunda differs |
+| 5 | [Two times with different offsets](#5-two-times-with-different-offsets) | open; the three engines differ |
 | 6 | [COUNT when no rule matches](#6-count-when-no-rule-matches) | settled |
 | 7 | [A `null` default output value beside output values](#7-a-null-default-output-value-beside-output-values) | open |
 | 8 | [A complete table, and missing inputs](#8-a-complete-table-and-missing-inputs) | open |
-| 9 | [A time with a zone id against a time in another zone, at an offset or without a zone](#9-a-time-with-a-zone-id-against-a-time-in-another-zone-at-an-offset-or-without-a-zone) | open; settled for a zone with one fixed offset |
-| 10 | [The difference of two times in different zones, or one with a zone and one without](#10-the-difference-of-two-times-in-different-zones-or-one-with-a-zone-and-one-without) | open |
-| 11 | [A date and time moved by months onto a local time its zone skips](#11-a-date-and-time-moved-by-months-onto-a-local-time-its-zone-skips) | open |
+| 9 | [A time with a zone id against a time in another zone, at an offset or without a zone](#9-a-time-with-a-zone-id-against-a-time-in-another-zone-at-an-offset-or-without-a-zone) | open; settled for a zone with one fixed offset (#211); the three engines differ |
+| 10 | [The difference of two times in different zones, or one with a zone and one without](#10-the-difference-of-two-times-in-different-zones-or-one-with-a-zone-and-one-without) | open; the three engines differ |
+| 11 | [A date and time moved by months onto a local time its zone skips](#11-a-date-and-time-moved-by-months-onto-a-local-time-its-zone-skips) | open in DMN; the three engines agree |
 | 12 | [Blank text as a missing value](#12-blank-text-as-a-missing-value) | open |
 | 13 | [A value of another type than the decision table input it feeds](#13-a-value-of-another-type-than-the-decision-table-input-it-feeds) | open |
 | 14 | [The default output of a table with several results](#14-the-default-output-of-a-table-with-several-results) | decided by DMN 1.5; followed |
@@ -57,7 +70,7 @@ as such. Where DMN 1.5 or the TCK decides and Praecepta does otherwise, the case
 | 29 | [A position, length or scale that is not a whole number](#29-a-position-length-or-scale-that-is-not-a-whole-number) | decided by the TCK |
 | 30 | [The regular expressions of `matches`, `replace` and `split`](#30-the-regular-expressions-of-matches-replace-and-split) | decided by DMN 1.5 and the TCK where they say; open beyond |
 | 31 | [`string()` of a list, a context, a range or a function](#31-string-of-a-list-a-context-a-range-or-a-function) | open |
-| 32 | [The zone of `now()` and the day of `today()`](#32-the-zone-of-now-and-the-day-of-today) | open |
+| 32 | [The zone of `now()` and the day of `today()`](#32-the-zone-of-now-and-the-day-of-today) | open in DMN; the three engines agree on the zone |
 | 33 | [Real numbers the TCK states to some digits](#33-real-numbers-the-tck-states-to-some-digits) | open |
 | 34 | [A boxed condition that is not a boolean](#34-a-boxed-condition-that-is-not-a-boolean) | decided by the TCK for a value that is not a boolean; open for null |
 | 35 | [A business knowledge model that invokes itself](#35-a-business-knowledge-model-that-invokes-itself) | open |
@@ -107,6 +120,11 @@ see [the end](#how-a-null-result-is-returned).
 - **Praecepta.** `=` follows the rule of Table 54, because 10.3.2.15 defines `e1 <= e2` as
   `e1 < e2 or e1 = e2`: the two are equal when their local times are. A zone's offset is the one it has at
   the value's own date and time.
+- **Other engines.** Drools agrees: `time("10:00:00") = time("10:00:00+01:00")` and `time("09:00:00") <
+  time("10:00:00+01:00")` are true, and so are the same with date-times, at an offset or in a zone. Camunda gives null
+  for each: it compares no value without a zone with one that has one.
+- **Pinned by** `ConformanceCasesTest.case_04_a_value_without_a_zone_takes_the_others_offset`.
+- **Upstream.** A TCK test proposal is drafted for the maintainer to post.
 
 ## 5. Two times with different offsets
 - **DMN 1.5.** 10.3.2.3.4: a time is a value of the XML Schema time datatype, and one with an offset is
@@ -116,6 +134,13 @@ see [the end](#how-a-null-result-is-returned).
   time("10:30:00+01:00")` is commented out.
 - **Praecepta.** By instant, as XML Schema compares them: `time("09:00:00+01:00")` equals
   `time("08:00:00Z")`.
+- **Other engines.** Each differs. Camunda's `=` holds only for the same local time at the same offset (both
+  `time("09:00:00+01:00") = time("08:00:00Z")` and `time("10:30:00+02:00") = time("10:30:00+01:00")` are false), and
+  its `<` compares instants. Drools compares local times and ignores offsets: the second is true, the first false, and
+  `time("10:30:00+02:00") < time("10:00:00+01:00")` false. Praecepta keeps XML Schema's reading, which 10.3.2.3.4
+  points to: true, false, true.
+- **Pinned by** `ConformanceCasesTest.case_05_times_at_different_offsets_compare_by_instant`.
+- **Upstream.** A TCK test proposal is drafted for the maintainer to post.
 
 ## 6. COUNT when no rule matches
 **Settled.** DMN 1.5, 10.3.2.10, step 2, deals with "no rules match" before any aggregation: the
@@ -193,6 +218,15 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   ([#114](https://github.com/brunopacheco1/praecepta/issues/114)), as the completeness search does (case 8). So
   Praecepta does not report as unreachable a rule that only such a time reaches, and a table whose rules all
   compare in that column has a gap there.
+- **DMN 1.6.** It deprecates zone ids in time literals (10.3.4.1: "The usage of the IANA Time Zones identifiers has
+  been deprecated as of DMN 1.6 for time literals only"), and adds `date and time(date, time, timezone)` in their
+  place. It does not say how such a time compares.
+- **Other engines.** For `time("10:00:00@Europe/Paris")` against `time("09:00:00Z")`, `time("10:00:00")` and
+  `time("09:00:00@Europe/Lisbon")`, Camunda gives false, null and false, Drools false, true and false, Praecepta null,
+  with an error, for all three. All three agree within one zone. `time("00:01:00@Etc/UTC") = time("00:01:00Z")`,
+  Table 72's example, is true for Praecepta and Drools, false for Camunda.
+- **Pinned by** `ConformanceCasesTest.case_09_a_time_in_a_zone_compares_only_within_it`, and the tests of #82 and #211.
+- **Upstream.** A TCK test proposal is drafted for the maintainer to post.
 
 ## 10. The difference of two times in different zones, or one with a zone and one without
 - **DMN 1.5.** Table 57 defines `e1 - e2` of two times as the difference of their values (10.3.2.3.4), which
@@ -212,6 +246,15 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   ([0..86400]), within which Table 57's `valuet(e1) - valuet(e2)` would stay. Taking each time's seconds since
   midnight UTC instead would keep that range, but break the TCK's subtractions at one offset:
   `@"10:10:10+11:00" - @"11:10:10+11:00"` is `-PT1H`, where it would give `PT23H`. So neither reading is settled.
+- **DMN 1.6.** Unchanged, but for the deprecation of zone ids in time literals (case 9).
+- **Other engines.** All three give `PT0S` for `time("10:00:00+02:00") - time("09:00:00+01:00")`. For a time without
+  a zone minus one at an offset (`time("10:00:00") - time("09:00:00+01:00")`), Praecepta gives `PT1H`, Camunda null and
+  Drools an evaluation error. For a zone id minus an offset (`time("10:00:00@Europe/Paris") - time("09:00:00Z")`),
+  Camunda and Drools give `PT0S`, taking the zone's offset of some date, Praecepta null with an error. For
+  `@"00:00:00+14:00" - @"23:59:59-12:00"` and the TCK's `@"10:10:10+11:00" - @"11:10:10+11:00"`, Praecepta and Drools
+  give `-PT49H59M59S` and `-PT1H`, Camunda `PT49H59M59S` and `PT1H`.
+- **Pinned by** `ConformanceCasesTest.case_10_times_subtract_as_they_compare`.
+- **Upstream.** A TCK test proposal is drafted for the maintainer to post.
 
 ## 11. A date and time moved by months onto a local time its zone skips
 - **DMN 1.5.** Table 57 moves a date and time by a years and months duration as
@@ -223,6 +266,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   forward by the length of the gap, as `java.time` does:
   `date and time("2025-01-30T02:30:00@Europe/Paris") + @"P2M"` is `2025-03-30T03:30:00+02:00`. A days and time
   duration moves a date and time by instant (10.3.2.3.5), so it never meets this case.
+- **Other engines.** All three agree: `2025-03-30T03:30:00@Europe/Paris`. That is the behaviour in practice.
+- **Pinned by** `ConformanceCasesTest.case_11_a_skipped_local_time_moves_forward_by_the_gap`.
 
 ## 12. Blank text as a missing value
 - **DMN 1.5.** `""` is a string (10.3.2.3.2), distinct from null.
@@ -548,6 +593,9 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **TCK.** `1148-feel-now-function` and `1149-feel-today-function` check their types alone.
 - **Praecepta.** `now()` is the date and time in the JVM's default zone, with its zone id, to the millisecond;
   `today()` is the date there. Each invocation reads the clock, so two in one expression may differ.
+- **Other engines.** All three agree on the zone: the JVM's default zone, with its zone id. Camunda and Drools give
+  `now()` to the nanosecond, Praecepta to the millisecond.
+- **Pinned by** `ConformanceCasesTest.case_32_now_and_today_are_in_the_default_zone`.
 
 ## 33. Real numbers the TCK states to some digits
 - **DMN 1.5.** A number is a decimal128 (10.3.2.3.1): 34 significant digits. `exp`, `log`, `sqrt` and `stddev` give
