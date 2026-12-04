@@ -83,8 +83,7 @@ class FeelNestingTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("io.github.brunopacheco1.praecepta.engine.feel.FeelExpressionStackTest#constructs")
-    void constructs_side_by_side_take_no_more_of_the_bound_than_one(String construct, IntFunction<String> nested, int deepest)
-            throws Exception {
+    void constructs_side_by_side_take_no_more_of_the_bound_than_one(String construct, IntFunction<String> nested) throws Exception {
         assertThat(parses(sideBySide(nested.apply(1)))).as(construct).isEqualTo(PARSES);
     }
 
