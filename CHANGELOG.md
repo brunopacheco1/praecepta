@@ -66,6 +66,29 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   now too. The website fills in the latest release's version on every guide page, not only the Gradle one.
   [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) stays the reference.
 
+### Changed
+- **A decision's logic that declares another type than the decision is reported**
+  ([#213](https://github.com/brunopacheco1/praecepta/issues/213)), as DMN 1.5, 7.3.1, requires: "If an instance of
+  Expression that defines the output of a Decision element includes a typeRef, the referenced type SHALL be the same
+  as the type of the containing Decision element". Where a decision's variable and its literal expression, decision
+  table or other boxed expression (context, invocation, function definition, relation, list, conditional, `for`,
+  `some`, `every`, filter) both declare a `typeRef`, and they are not the same type, the graph's validation report has
+  a new kind, `CONFLICTING_TYPE_REF`, an ERROR, as the other "SHALL" violations of a model are. It names the decision,
+  the expression and both types: `decision 'Greeting' declares the type 'string', but its literal expression declares
+  'number'; ...`. Types are compared as the reader resolves them, through the item definitions: `number` and an item
+  definition `tNumber` of base type `number` are the same type, whatever its allowed values. The decision is still
+  evaluated, its value bound to its variable's type, as before. `DmnReader` notes the conflict on the decision
+  (`DecisionModel.Decision.typeRefConflict()`, a new record component, with a new record
+  `DecisionModel.TypeRefConflict`); the existing constructors of `Decision` are kept. This was the one known
+  deviation from DMN 1.5 besides external functions ([DMN conformance](docs/DMN-CONFORMANCE.md), case 40). No model
+  of the DMN TCK has such a conflict, and a test of `praecepta-tck` checks it. **Upgrade note:** a model whose logic
+  declares another type than its decision loaded before, and now fails at `failOn = ERROR`, the default of the build
+  plugins and framework integrations, and of `DecisionGraph.builder().failOn(Severity.ERROR)`. Make the two `typeRef`s
+  name the same type, or remove the expression's. Only a decision graph reports it: the tables of a file whose
+  decisions are all tables that require no other decision, which the plugins and integrations evaluate one by one, are
+  not checked. A `switch` over `ValidationReport.Kind` without a `default` branch
+  must handle the new kind.
+
 ### Fixed
 - **A model written as DMN reads back as it was written**, when a FEEL text of the model holds a name that `DmnWriter`
   would give an item definition of its own, such as `decision_3_input_0_list` for a decision table's list column.

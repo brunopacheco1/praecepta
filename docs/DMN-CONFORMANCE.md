@@ -65,6 +65,7 @@ as such. Where DMN 1.5 or the TCK decides and Praecepta does otherwise, the case
 | 37 | [What a decision service evaluates, and in what order it takes its arguments](#37-what-a-decision-service-evaluates-and-in-what-order-it-takes-its-arguments) | decided by the TCK for the order; open for decisions it does not list |
 | 38 | [Invoking a function nothing names](#38-invoking-a-function-nothing-names) | decided by the TCK; followed |
 | 39 | [A built-in function as a value, of a function type](#39-a-built-in-function-as-a-value-of-a-function-type) | decided by the TCK for binding; open for `instance of` |
+| 40 | [Logic that declares another type than its decision](#40-logic-that-declares-another-type-than-its-decision) | decided by DMN 1.5 (7.3.1); followed |
 
 How Praecepta returns DMN's null result is a choice of representation, not of semantics:
 see [the end](#how-a-null-result-is-returned).
@@ -644,12 +645,41 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   `number` as a value of a declared type is (10.3.2.9.4): a duration, which is not one, is null with an error. So
   binding follows the TCK, and `instance of` answers by the type the function has.
 
+## 40. Logic that declares another type than its decision
+- **DMN 1.5.** 7.3.1: an expression "references an optional typeRef", and "If an instance of Expression that defines
+  the output of a Decision element includes a typeRef, the referenced type SHALL be the same as the type of the
+  containing Decision element". That holds for any expression that is a decision's logic: a literal expression, a
+  decision table or an invocation (7.3: "DMN defines three concrete kinds of Expression"), and a context, a function
+  definition, a list, a relation, a conditional, a filter or an iterator (`for`, `some`, `every`), each of which
+  "inherits all the attributes and model associations from Expression" (10.5). It does not say so of the parts of a
+  boxed expression, or of a business knowledge model's logic. The decision's value is bound to the type its variable
+  declares (10.3.2.9.4).
+- **TCK.** None of its models has a decision whose logic declares another type than the decision; a test of
+  `praecepta-tck` checks it.
+- **Praecepta.** Where both the decision's variable and its logic declare a `typeRef` and they are not the same type,
+  the graph reports it as an ERROR (`CONFLICTING_TYPE_REF`), as it does the other "SHALL" of the decision
+  requirements graph it checks (a cycle, `DECISION_CYCLE`, 6.3.7; a missing requirement, `MISSING_REQUIREMENT`, 7.3.4;
+  a value of another type than a column, `TYPE_MISMATCH`, 7.3.4; a default output a complete table never gives,
+  `UNREACHABLE_DEFAULT_OUTPUT`, 10.3.2.10). The detail names the decision, the expression and both types:
+  `decision 'Greeting' declares the type 'string', but its literal expression declares 'number'; ...`. Two `typeRef`s
+  are the same type when they name the same type once the reader resolves their item definitions, as it types the
+  decision: an item definition `tNumber` of base type `number` is a `number`, and its allowed values do not count. A
+  `typeRef` that names no type of the model is not the same type as another. The decision is evaluated all the same,
+  its value bound to its variable's type, as before; a graph built with `failOn(Severity.ERROR)`, and every build
+  plugin and framework integration at `failOn = ERROR`, rejects the model. Where the variable declares no type, the
+  logic's own `typeRef` is the decision's type. A decision table's own `typeRef` also types its single output where
+  the output declares none, as before. Only a graph reports it: a decision table read alone (`DmnReader.read`, and
+  the tables of a file whose decisions are all tables that require no other decision, which the build plugins and
+  framework integrations evaluate one by one, without a graph) is not checked. A value bound to a context type conforms as 10.3.2.9.2 has it: `{a: 1}` bound
+  to `context<a: number, b: string>` is null, with an `ALWAYS_NULL` WARNING, and a context with components beyond the
+  type's keeps them.
+
 ## Known deviations
 Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports or documents each where it shows.
-One is deliberate and permanent: external functions are not evaluated, for security. The others are not choices of
-principle: each follows from how Praecepta works today, and could be lifted. The claim of DMN 1.5 conformance
-planned for 1.0 will name the deliberate one as its exception, and any other still standing then as a known
-deviation.
+One is left, and it is deliberate and permanent: external functions are not evaluated, for security. The claim of
+DMN 1.5 conformance planned for 1.0 will name it as its exception. A literal expression's own `typeRef` that differs
+from its decision's was a known deviation until [#213](https://github.com/brunopacheco1/praecepta/issues/213); it is
+reported now ([case 40](#40-logic-that-declares-another-type-than-its-decision)).
 
 - **External functions are not evaluated, by design.** DMN 1.5 lets a model define a function in Java or PMML. The
   model does so in FEEL
@@ -663,12 +693,6 @@ deviation.
   a graph built in code, reports it (`UNSUPPORTED_FEATURE`). The TCK's 18 nodes are not supported. This choice is
   permanent: Praecepta's claim of DMN 1.5 conformance, planned for 1.0, will name it as its one deliberate
   exception, for security.
-- **A literal expression's own `typeRef`.** A literal expression's value is bound to the type its decision's variable
-  declares (10.3.2.9.4). Praecepta reads the literal expression's own `typeRef` only where the variable has none,
-  and does not report one that differs from the variable's, though 7.3.1 says that "the referenced type SHALL be the
-  same as the type of the containing Decision element". (A value bound to a context type conforms as 10.3.2.9.2 has
-  it: `{a: 1}` bound to `context<a: number, b: string>` is null, with an `ALWAYS_NULL` WARNING, and a context with
-  components beyond the type's keeps them.)
 
 ## How a null result is returned
 DMN 1.5 gives a decision table one result, which may be null. Praecepta's engine returns a list of
