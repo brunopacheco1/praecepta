@@ -219,14 +219,54 @@ PraeceptaEngine&lt;DiscountInput, DiscountOutput&gt; engine = Discount.engine();
     </section>
 
     <section id="kotlin" class="wrap section prose" aria-labelledby="kotlin-title">
-      <h2 id="kotlin-title">Kotlin</h2>
+      <h2 id="kotlin-title">Kotlin and null safety</h2>
+      <h3 id="null-safe-api">A null-safe API</h3>
+      <p>Praecepta's API is annotated with <a href="https://jspecify.dev">JSpecify</a>: every package is
+        <code>@NullMarked</code>, and a value that may be missing is <code>@Nullable</code>. Kotlin sees
+        <code>String?</code> or <code>String</code> rather than the platform type <code>String!</code>, and requires a
+        null check where a value can be missing: an input the getter does not give, a decision whose value is null,
+        <code>Severity.failOn("NONE")</code>. IntelliJ, NullAway, Error Prone and Sonar read the same annotations in
+        Java code.</p>
+      <ul class="plain">
+        <li>JSpecify is an optional dependency of the engine: nothing ships with it, and Kotlin and javac read the
+          annotations from Praecepta's class files without the jar.</li>
+        <li>It is a compile-time contract: Kotlin enforces it and Java tools warn. At run time, Praecepta's public
+          methods still reject a null they do not accept.</li>
+      </ul>
+
+      <h3 id="null-marked">Annotated generated classes</h3>
+      <p>The generated Java classes carry the annotations when you ask, as they then need the jar to compile:</p>
+      <figure class="code">
+        <figcaption>build.gradle.kts</figcaption>
+<pre><code>dependencies {
+    compileOnly("org.jspecify:jspecify:1.0.1")
+}
+
+praecepta {
+    packageName = "com.acme.pricing"
+    java { nullMarked = true }
+    tables { register("discount") { source = file("src/main/rules/discount.dmn") } }
+}</code></pre>
+      </figure>
+      <p>Each generated class is then <code>@NullMarked</code>, and every input and output record component, a
+        decision's value and a list's elements are <code>@Nullable</code>, as each may be missing. A table's
+        <code>Optional</code> and <code>List</code> results are never null. <code>nullMarked</code> is off by default;
+        without it the generated code references nothing beyond the engine. A Spring Boot 4 application already has
+        JSpecify through Spring Framework.</p>
+
+      <h3 id="kotlin-generated">Generate Kotlin</h3>
       <p>With <code>language = "KOTLIN"</code> the task generates Kotlin. Apply the Kotlin plugin and nothing else
         is needed: the plugin adds its source directory to the <code>main</code> source set's Kotlin sources, so
         <code>compileKotlin</code> runs the task first.</p>
       <figure class="code">
+        <figcaption>build.gradle.kts</figcaption>
 <pre><code>plugins {
     kotlin("jvm") version "2.5.0"
-    id("io.github.brunopacheco1.praecepta") version "0.14.0"
+    id("io.github.brunopacheco1.praecepta") version "@VERSION@"
+}
+
+dependencies {
+    implementation("io.github.brunopacheco1:praecepta-engine:@VERSION@")
 }
 
 praecepta {
@@ -247,7 +287,29 @@ praecepta {
         <li>A name that is one of Kotlin's hard keywords gets a trailing underscore, as a Java keyword does in
           Java: a column <code>in</code> is the property <code>in_</code>.</li>
         <li>The generated code needs <code>praecepta-engine</code> and Kotlin's standard library, nothing else.</li>
+        <li>The <code>java { }</code> block applies to Java only, and <code>kotlin { }</code> has no options yet; a
+          block of the language not in use fails the build. A Kotlin project that keeps <code>language</code> at
+          <code>"JAVA"</code> compiles the Java classes too; with <code>nullMarked</code> Kotlin sees their types
+          without platform types.</li>
       </ul>
+
+      <h3 id="kotlin-dsl">Tables in Kotlin code</h3>
+      <p>To write a table in Kotlin rather than compile a file, <code>praecepta-kotlin</code> is a DSL over the
+        engine's builder (<a href="../api/kotlin/">API</a>,
+        <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#kotlin-dsl">guide</a>):</p>
+      <figure class="code">
+<pre><code>val offers = praeceptaEngine&lt;Customer, String&gt; {
+    hitPolicy = HitPolicy.FIRST
+    input("country") { it.country }
+    numberInput("age") { it.age }
+    rule {
+        "country" oneOf listOf("PT", "ES")
+        "age" between 18..65
+        output("tier", "gold")
+    }
+    output { it["tier"]!! }
+}</code></pre>
+      </figure>
     </section>
 
     <section id="task" class="wrap section prose" aria-labelledby="task-title">
@@ -266,6 +328,36 @@ praecepta {
       </ul>
     </section>
 
+    <section id="supported" class="wrap section prose" aria-labelledby="supported-title">
+      <h2 id="supported-title">What is supported</h2>
+      <aside class="box" aria-labelledby="versions-title">
+        <h3 id="versions-title">Supported versions</h3>
+        <dl>
+          <dt>Gradle</dt>
+          <dd>8.5 or later, the first Gradle that runs on Java 21. CI builds a sample project with Gradle 8.5, the
+            oldest tested, 8.14.7, the last 8.x, and 9.9.3, the latest, every week and on every change.</dd>
+          <dt>Java</dt>
+          <dd>21 or later; tested on Java 21 and 25.</dd>
+          <dt>Kotlin</dt>
+          <dd>The Kotlin project in CI applies the Kotlin Gradle plugin 2.5.0, and 2.1.21 on Gradle 8.5, which Kotlin
+            2.5 does not support.</dd>
+        </dl>
+        <p>Every Praecepta module has one version and is released together
+          (<a href="https://github.com/brunopacheco1/praecepta/blob/main/GOVERNANCE.md#what-is-supported">support policy</a>).
+          The Java baseline does not change before 1.0.</p>
+      </aside>
+      <ul class="plain">
+        <li>Tables: DMN 1.1 to 1.5 files, Excel workbooks (<code>.xlsx</code>, first sheet) and semicolon-separated
+          CSV files, every hit policy and aggregation; the
+          <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/GUIDE.md">user guide</a> has the cell
+          syntax and DMN support.</li>
+        <li><strong>Native images:</strong> the generated classes need nothing to run in a GraalVM native image. Excel
+          tables are not supported in a native image, as Apache POI does not run there, so compile them at build
+          time, as this plugin does
+          (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#native-images">native images</a>).</li>
+      </ul>
+    </section>
+
     <section class="wrap section prose" aria-labelledby="more-title">
       <h2 id="more-title">More</h2>
       <ul class="plain">
@@ -273,10 +365,14 @@ praecepta {
         <li>The <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#gradle-plugin">integrations guide</a>, and the
           <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/GUIDE.md">user guide</a> for the cell syntax, typed columns and DMN
           support.</li>
-        <li>The same tables at runtime, without generated code: the
-          <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#spring-boot">Spring Boot</a>,
-          <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#quarkus">Quarkus</a> and
-          <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#micronaut">Micronaut</a> integrations.</li>
+        <li>The sample projects CI builds with each Gradle version, in the plugin's
+          <a href="https://github.com/brunopacheco1/praecepta/blob/main/praecepta-gradle-plugin/src/test/java/io/github/brunopacheco1/praecepta/gradle/PraeceptaPluginFunctionalTest.java">functional test</a>,
+          and the framework applications in
+          <a href="https://github.com/brunopacheco1/praecepta/tree/main/praecepta-native-tests/src/it">praecepta-native-tests</a>,
+          which use the generated typed decisions.</li>
+        <li>The same tables at runtime, without generated code, and the generated classes as beans: the
+          <a href="../spring-boot/">Spring Boot</a>, <a href="../quarkus/">Quarkus</a> and
+          <a href="../micronaut/">Micronaut</a> guides. The <a href="../maven-plugin/">Maven plugin</a> guide.</li>
         <li><a href="https://github.com/brunopacheco1/praecepta/issues">Issues and questions</a> ·
           <a href="https://github.com/brunopacheco1/praecepta/blob/main/CHANGELOG.md">Changelog</a> ·
           Apache-2.0.</li>
