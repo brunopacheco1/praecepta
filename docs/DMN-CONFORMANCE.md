@@ -12,12 +12,62 @@ Two sources alone judge Praecepta's semantics: the
 [`22f109c`](https://github.com/dmn-tck/tck/tree/22f109c37cb55d5ac9bc84feaa1bb51b156f76ba) that
 `praecepta-tck` runs. No other engine is a reference.
 
-Of the kit's 3,541 result nodes, 3,514 pass. Nine fail: loan payments that the kit states as a double
-computes them ([case 33](#33-real-numbers-the-tck-states-to-some-digits)). Eighteen are not supported: all are in the
-kit's model of external functions (`0076-feel-external-java`), which Praecepta rejects by design.
-[praecepta-tck/RESULTS.md](../praecepta-tck/RESULTS.md) lists every model.
+This document states Praecepta's [conformance claim](#conformance-claim), then records the
+[open cases](#open-cases) and the [known deviations](#known-deviations).
 
-This document records the cases where the two sources leave the behaviour open: DMN 1.5 contradicts
+## Conformance claim
+**Praecepta conforms to DMN 1.5 at Conformance Level 3, with one stated exception: it does not evaluate externally
+defined functions (Java and PMML), for security. Without exception, it conforms to Conformance Level 2, and so to
+Conformance Level 1.**
+
+The claim is made for Praecepta 1.0 and applies from that release on. 1.0 is not released: it waits for a test with
+a real use case ([#162](https://github.com/brunopacheco1/praecepta/issues/162)). Until then, the claim describes the
+code on `main` that leads to 1.0, and the evidence below is that code's. Each release checks the counts below against
+its own run ([releasing](RELEASING.md#releasing-a-version)).
+
+- **The level.** DMN 1.5, clause 2.1: "An implementation claiming conformance to Conformance Level 3 SHALL comply
+  with all of the specifications set forth in clauses 6 (Decision Requirements), 7 (Decision Logic), 8 (Decision
+  Table) and 10 (Expression language) of this document", and "can also claim conformance to Conformance Level 2 (and
+  to Conformance Level 1)". Praecepta reads and evaluates decision requirements graphs, imported models and decision
+  services (clause 6), item definitions, literal expressions, invocations and business knowledge models (clause 7),
+  decision tables with every hit policy (clause 8), and the whole of FEEL with its built-in functions and every boxed
+  expression (clause 10), S-FEEL (clause 9) included. Of clause 2.2, which every level requires: Praecepta draws no
+  diagrams, so 2.2.1 (visual appearance) does not apply to it; it gives each element DMN's meaning (2.2.2), as the
+  evidence below checks; and a model's attributes are created and read in its DMN file, which Praecepta reads and
+  writes (`DmnReader`, `DmnWriter`), or in code (2.2.3).
+- **The exception.** Clause 2.1 also says: "Software may claim compliance or conformance with DMN if and only if the
+  software fully matches the applicable compliance points as stated in the specification." Externally defined
+  functions are compliance points of clause 10 alone (10.2.1.7, a boxed function of kind Java or PMML; 10.3.2.13.3,
+  externally defined functions), which Praecepta leaves out on purpose, so its Level 3 claim names them as its
+  exception, and its Level 2 claim, which does not include clause 10, has none. Praecepta runs no code from outside
+  the model it evaluates: it rejects a model that defines an external function when it reads it
+  ([known deviations](#known-deviations)). This exception is permanent.
+- **The evidence.** `praecepta-tck` runs the [DMN TCK](https://github.com/dmn-tck/tck) in every build: every model of
+  compliance levels 2 and 3 at the commit
+  [`22f109c`](https://github.com/dmn-tck/tck/tree/22f109c37cb55d5ac9bc84feaa1bb51b156f76ba).
+  **3,514 of 3,541 result nodes pass (99.2 %).** Failed: 9. Not supported: 18.
+  [praecepta-tck/RESULTS.md](../praecepta-tck/RESULTS.md) lists every model, and the build fails when it no longer
+  matches the run. The [DMN TCK results site](https://dmn-tck.github.io/tck/) counts test cases instead of result
+  nodes: the results of Praecepta 0.14.0, 3,410 of 3,437 test cases successful, 9 in error and 18 ignored, are
+  submitted to it in [dmn-tck/tck#764](https://github.com/dmn-tck/tck/pull/764)
+  ([#149](https://github.com/brunopacheco1/praecepta/issues/149)).
+- **The 9 failures are not deviations.** They are loan payments, which the kit states as a binary double computes
+  them. FEEL's numbers have 34 significant digits (10.3.2.3.1), and Praecepta's payments have them: a 50-digit
+  computation, Camunda and Drools all give Praecepta's value
+  ([case 33](#33-real-numbers-the-tck-states-to-some-digits)). They are reported to the kit as
+  [dmn-tck/tck#763](https://github.com/dmn-tck/tck/issues/763)
+  ([#211](https://github.com/brunopacheco1/praecepta/issues/211)); if it corrects them, Praecepta passes them
+  unchanged. The 18 nodes not supported are the kit's model of external functions, `0076-feel-external-java`: the
+  exception above.
+- **No other deviation stands.** The last one, a decision's logic that declares another type than the decision, is
+  reported since [#213](https://github.com/brunopacheco1/praecepta/issues/213)
+  ([case 40](#40-logic-that-declares-another-type-than-its-decision)).
+- **The open cases.** Where DMN 1.5 contradicts itself or says nothing, and the TCK has no test, neither source
+  decides, so Praecepta's behaviour is no deviation. The [open cases](#open-cases) record it case by case, with what
+  Camunda and Drools do and the test that pins it ([#214](https://github.com/brunopacheco1/praecepta/issues/214)).
+
+## Open cases
+These are the cases where the two sources leave the behaviour open: DMN 1.5 contradicts
 itself or says nothing, and the TCK has no test. In those cases Praecepta does not change what it does on
 its own reading. It records here what it does, so the case can be settled when a later DMN version or the
 TCK decides. Do not describe any of these choices as "FEEL's behaviour". A settled case stays here, marked
@@ -29,8 +79,8 @@ as such. Where DMN 1.5 or the TCK decides and Praecepta does otherwise, the case
 login, and was not read. Each case still open records what Camunda (Camunda 8's
 engine: dmn-scala 1.12.7 with FEEL 1.22.1) and Drools (KIE 10.2.0) give on the same models, run as
 `praecepta-benchmarks` runs them, and the test that pins Praecepta's choice (in `praecepta-engine` unless it says
-otherwise). Where all three engines agree, that is the behaviour in practice. Cases 4, 5, 9, 10, 13, 16, 23 and 33
-have a TCK test or DMN RTF issue drafted for the maintainer to post.
+otherwise). Where all three engines agree, that is the behaviour in practice. Cases 4, 5, 9, 10, 13, 16 and 23 have a
+TCK test or DMN RTF issue drafted for the maintainer to post; case 33's is posted.
 
 | # | Case | Status |
 |---|---|---|
@@ -686,7 +736,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   Camunda gives a double's 17 (`54.598150033144236`). All three give the loan payment to 34 digits,
   `562.7073593732659271562143285576524`, which differs from the TCK's `562.707359373292` in its last digits.
 - **Pinned by** `ConformanceCasesTest.case_33_real_numbers_have_34_digits`, and the TCK run.
-- **Upstream.** A correction of the TCK's expected values is drafted for the maintainer to post.
+- **Upstream.** A correction of the TCK's expected values is proposed in
+  [dmn-tck/tck#763](https://github.com/dmn-tck/tck/issues/763).
 
 ## 34. A boxed condition that is not a boolean
 - **DMN 1.5.** A boxed conditional, filter and iterator (10.2.7 to 10.2.9) are FEEL's `if`, filter, `some` and `every`
@@ -805,8 +856,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 
 ## Known deviations
 Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports or documents each where it shows.
-One is left, and it is deliberate and permanent: external functions are not evaluated, for security. The claim of
-DMN 1.5 conformance planned for 1.0 will name it as its exception. A literal expression's own `typeRef` that differs
+One is left, and it is deliberate and permanent: external functions are not evaluated, for security. The
+[conformance claim](#conformance-claim) names it as its one exception. A literal expression's own `typeRef` that differs
 from its decision's was a known deviation until [#213](https://github.com/brunopacheco1/praecepta/issues/213); it is
 reported now ([case 40](#40-logic-that-declares-another-type-than-its-decision)).
 
@@ -820,8 +871,8 @@ reported now ([case 40](#40-logic-that-declares-another-type-than-its-decision))
   classes deemed safe would be a judgement each application would have to trust. So Praecepta rejects a model that
   defines an external function when it reads it (an `UnsupportedFeatureException`), or, for a literal expression of
   a graph built in code, reports it (`UNSUPPORTED_FEATURE`). The TCK's 18 nodes are not supported. This choice is
-  permanent: Praecepta's claim of DMN 1.5 conformance, planned for 1.0, will name it as its one deliberate
-  exception, for security.
+  permanent: Praecepta's [conformance claim](#conformance-claim) names it as its one deliberate exception, for
+  security.
 
 ## How a null result is returned
 DMN 1.5 gives a decision table one result, which may be null. Praecepta's engine returns a list of

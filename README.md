@@ -24,8 +24,9 @@ them when you build. Evaluate them with an engine that has no runtime dependenci
 Spring Boot, Quarkus or Micronaut.
 
 > **Status: 0.x.** The API may change between minor versions until 1.0. Praecepta passes 3,514 of the
-> 3,541 checks of the DMN TCK (99.2 %) and rejects external functions by design. A formal claim of
-> DMN 1.5 conformance is planned for 1.0; see [DMN conformance](#dmn-conformance).
+> 3,541 checks of the DMN TCK (99.2 %) and rejects external functions by design. Its
+> [claim of DMN 1.5 conformance](docs/DMN-CONFORMANCE.md#conformance-claim), Level 3 with external functions as its
+> one exception, applies from 1.0.
 
 # Features
 - **Every DMN hit policy**: UNIQUE, ANY, PRIORITY, FIRST, OUTPUT ORDER, RULE ORDER, and COLLECT with SUM,
@@ -214,6 +215,8 @@ If you need one of these, use an engine that has it, such as Camunda or Drools.
 - The build fails when a check that passed stops passing.
 - Praecepta judges semantics by DMN 1.5 and the TCK alone. Where both leave a case open,
   [docs/DMN-CONFORMANCE.md](docs/DMN-CONFORMANCE.md) records what Praecepta does.
+- From 1.0, Praecepta [claims DMN 1.5 conformance](docs/DMN-CONFORMANCE.md#conformance-claim) at Level 3, with
+  external functions as its one exception, and at Level 2 without exception.
 
 # Benchmarks
 `praecepta-benchmarks` compares Praecepta in-process with Camunda 8's DMN engine and Drools DMN, using
@@ -257,8 +260,8 @@ implementation on random tables, and the DMN TCK. [CONTRIBUTING.md](CONTRIBUTING
 - [User guide](docs/GUIDE.md): tables, cells, DMN files and decision graphs.
 - [Integrations](docs/INTEGRATIONS.md): the build plugins, the framework integrations and native images.
 - [Architecture](docs/ARCHITECTURE.md): how Praecepta is built, in C4 diagrams.
-- [DMN conformance](docs/DMN-CONFORMANCE.md): the cases DMN 1.5 and its TCK leave open, and the known
-  deviations.
+- [DMN conformance](docs/DMN-CONFORMANCE.md): the conformance claim, the cases DMN 1.5 and its TCK leave
+  open, and the known deviations.
 - [Roadmap](docs/ROADMAP.md) and [changelog](CHANGELOG.md).
 - [Security assurance case](docs/SECURITY-ASSURANCE.md) and [security policy](SECURITY.md).
 - [Governance](GOVERNANCE.md), [contributing](CONTRIBUTING.md) and

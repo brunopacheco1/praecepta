@@ -36,8 +36,8 @@ today.
 models that an application depends on, run on a release candidate as a user would, with every problem it
 finds fixed first. Nothing else waits for 1.0.
 
-With 1.0 come the claim of DMN 1.5 conformance, with external functions as its one deliberate exception,
-and a stable API: after 1.0, breaking changes wait for a major version.
+With 1.0 come the [claim of DMN 1.5 conformance](DMN-CONFORMANCE.md#conformance-claim), with external functions as
+its one deliberate exception, and a stable API: after 1.0, breaking changes wait for a major version.
 
 ## The project itself
 - Find a second maintainer, so that someone other than its author reviews every change.
