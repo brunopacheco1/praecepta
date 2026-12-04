@@ -88,7 +88,7 @@ class ModesTest {
 
             assertThat(line).startsWith("result mode=" + mode + " model=" + model + " main_us=")
                     .contains(" threads=4 ", " seconds=0.2 ", " ops_ms=", " rss_kb=").doesNotContain("mean_ns");
-            var opsPerMilli = Double.parseDouble(line.replaceAll(".* ops_ms=(\\S+).*", "$1"));
+            var opsPerMilli = Double.parseDouble(field(line, "ops_ms"));
             assertThat(opsPerMilli).isPositive();
         }
     }
@@ -106,6 +106,16 @@ class ModesTest {
         var arguments = new String[] {Decider.NATIVE, Decider.REAL, fixtures.toString(), "--first"};
 
         assertThrows(IllegalArgumentException.class, () -> ModesHarness.main(arguments));
+    }
+
+    /** The value of one {@code key=value} field of the harness's output line. */
+    private static String field(String line, String key) {
+        for (var pair : line.split(" ")) {
+            if (pair.startsWith(key + "=")) {
+                return pair.substring(key.length() + 1);
+            }
+        }
+        throw new AssertionError("No " + key + " in " + line);
     }
 
     /** The harness's output line. */
