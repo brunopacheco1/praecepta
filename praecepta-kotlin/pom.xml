@@ -181,12 +181,6 @@
                             <noStdlibLink>true</noStdlibLink>
                             <reportUndocumented>true</reportUndocumented>
                             <failOnWarning>true</failOnWarning>
-                            <pluginsConfiguration>
-                                <!-- a fixed footer: Dokka's own names the current year, which a rebuild would change -->
-                                <org.jetbrains.dokka.base.DokkaBase>
-                                    <footerMessage>Praecepta, Apache-2.0</footerMessage>
-                                </org.jetbrains.dokka.base.DokkaBase>
-                            </pluginsConfiguration>
                         </configuration>
                         <executions>
                             <execution>
@@ -195,6 +189,31 @@
                                 <goals>
                                     <goal>dokka</goal>
                                 </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <!-- Dokka's footer names the year it runs in ("© 2026 Copyright"), which a later rebuild of the
+                             release would change, and its Maven plugin cannot set another: the pages name none -->
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <version>${maven-antrun-plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>api-documentation-footer</id>
+                                <phase>prepare-package</phase>
+                                <goals>
+                                    <goal>run</goal>
+                                </goals>
+                                <configuration>
+                                    <target>
+                                        <replaceregexp match="&lt;div&gt;© [0-9]+ Copyright&lt;/div&gt;"
+                                                       replace="&lt;div&gt;Praecepta, Apache-2.0&lt;/div&gt;"
+                                                       flags="g" encoding="UTF-8">
+                                            <fileset dir="${project.build.directory}/reports/apidocs" includes="**/*.html"/>
+                                        </replaceregexp>
+                                    </target>
+                                </configuration>
                             </execution>
                         </executions>
                     </plugin>

@@ -27,8 +27,10 @@ public class UnaryTest internal constructor(
         return UnaryTest("$text, ${other.text}", true)
     }
 
+    /** Whether [other] is a test of the same text. */
     override fun equals(other: Any?): Boolean = other is UnaryTest && other.text == text
 
+    /** The text's hash code. */
     override fun hashCode(): Int = text.hashCode()
 
     /** The unary tests' text. */
