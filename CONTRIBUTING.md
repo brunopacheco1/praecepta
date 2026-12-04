@@ -150,9 +150,23 @@ seconds per mutant: 4 minutes for `Masks` (126 mutants). Most of that goes to th
 which run hundreds of tries per mutant; `-Dpit.excludedTestClasses='**.*PropertiesTest'` leaves them
 out. The ten classes of the table engine (1,369 mutants) then take 10 minutes, but mutants that only
 a property kills count as survivors. `-Dpit.threads` sets the number of test JVMs (4). The fuzz tests
-and `FeelExpressionStackTest` never run under PIT. With two JVMs and without the property tests, the
+and `FeelExpressionStackTest` never run under PIT; `FeelNestingTest` checks the parser's nesting bounds in its place. With two JVMs and without the property tests, the
 whole `feel` package (about 3,000 mutants) takes 20 minutes and the `dmn` package (810) 4; the table engine
 with the property tests, 37 minutes.
+
+The engine's own tests do not reach everything the DMN TCK does. The profile `mutation-tck`, with `mutation`, counts
+the TCK too: it puts `praecepta-tck`'s test classes on PIT's class path and runs `TckMutationTest`, which evaluates the
+whole kit (about 3 seconds) and fails on the first result node that `baseline.txt` has passing and that no longer
+passes. PIT runs it only for a mutant the faster engine tests do not kill. Compile the TCK's tests first:
+
+```
+mvn -pl praecepta-tck -am test-compile
+mvn -pl praecepta-engine -P mutation,mutation-tck test-compile pitest:mutationCoverage \
+    -Dpit.targetClasses='io.github.brunopacheco1.praecepta.engine.feel.FeelParser' -Dpit.threads=2 \
+    -Dpit.excludedTestClasses='**.*PropertiesTest'
+```
+
+With the TCK, `FeelParser` (310 mutants) takes 10 minutes with two JVMs and without the property tests.
 
 The report is `praecepta-engine/target/pit-reports/index.html`, with `mutations.xml` beside it. It
 shows each class's source: a red line has a mutant that survived, and its number in the margin says

@@ -80,7 +80,8 @@ login, and was not read. Each case still open records what Camunda (Camunda 8's
 engine: dmn-scala 1.12.7 with FEEL 1.22.1) and Drools (KIE 10.2.0) give on the same models, run as
 `praecepta-benchmarks` runs them, and the test that pins Praecepta's choice (in `praecepta-engine` unless it says
 otherwise). Where all three engines agree, that is the behaviour in practice. Cases 4, 5, 9, 10, 13, 16 and 23 have a
-TCK test or DMN RTF issue drafted for the maintainer to post; case 33's is posted.
+TCK test or DMN RTF issue drafted for the maintainer to post; case 33's is posted. Cases 41 and up, which mutation testing
+found ([#203](https://github.com/brunopacheco1/praecepta/issues/203)), were not run on Camunda and Drools.
 
 | # | Case | Status |
 |---|---|---|
@@ -124,6 +125,8 @@ TCK test or DMN RTF issue drafted for the maintainer to post; case 33's is poste
 | 38 | [Invoking a function nothing names](#38-invoking-a-function-nothing-names) | decided by the TCK; followed |
 | 39 | [A built-in function as a value, of a function type](#39-a-built-in-function-as-a-value-of-a-function-type) | decided by the TCK for binding; open for `instance of` |
 | 40 | [Logic that declares another type than its decision](#40-logic-that-declares-another-type-than-its-decision) | decided by DMN 1.5 (7.3.1); followed |
+| 41 | [A name that starts with a keyword or a built-in function's name](#41-a-name-that-starts-with-a-keyword-or-a-built-in-functions-name) | open; Praecepta's choice, not compared with Camunda and Drools |
+| 42 | [A string as a context type's key, and a parameter of no known type](#42-a-string-as-a-context-types-key-and-a-parameter-of-no-known-type) | open; Praecepta's choice, not compared with Camunda and Drools |
 
 How Praecepta returns DMN's null result is a choice of representation, not of semantics:
 see [the end](#how-a-null-result-is-returned).
@@ -162,10 +165,14 @@ see [the end](#how-a-null-result-is-returned).
   a missing end makes the test unknown, so neither the cell nor its `not(...)` matches. (Table 55 read
   literally would let `not([low..high])` match a value above `high` when `low` is missing.) Ends out of
   order make the test false, so its `not(...)` matches.
+  In an expression, a range whose ends are out of order (`[2..1]`) or not of one type FEEL orders (`[1.."a"]`) is
+  null, with an error, and so is one with a null end it includes (`[null..1]`); a null end it excludes
+  (`(null..1]`) gives a range, which, as the TCK has it, includes no value there (`5 in (null..10]` is null).
 - **Other engines.** With `low` missing, Camunda agrees: neither `[low..high]` nor `not([low..high])` matches. Drools
   matches `not([low..high])`, as Table 55 read literally has it. With the ends out of order, all three match
   `not([low..high])`.
-- **Pinned by** `ConformanceCasesTest.case_03_an_interval_with_a_missing_end_is_unknown`, and the tests of #51.
+- **Pinned by** `ConformanceCasesTest.case_03_an_interval_with_a_missing_end_is_unknown`, and the tests of #51; for an
+  expression's range, `NodeTest.a_null_says_why_it_is_null` and `NodeTest.a_range_open_at_a_null_endpoint_is_a_range`.
 
 ## 4. `=` between a time or date-time with a zone and one without
 - **DMN 1.5.** Table 54 defines `<`: "If one input has a null timezone offset, that input uses the timezone
@@ -853,6 +860,34 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   conforms as 10.3.2.9.2 has it: `{a: 1}` bound to `context<a: number, b: string>` is null, with an `ALWAYS_NULL`
   WARNING, and a context with components beyond the type's keeps them. `TypeRefConflictsTest` pins all of this,
   and `DecisionsTest` the integrations' loading.
+
+## 41. A name that starts with a keyword or a built-in function's name
+- **DMN 1.5.** 10.3.1.2 lets a name hold spaces and keywords (`Another Date and Time`), and grammar rules 27 to 30 say
+  what it may be made of. They do not say how the text reads where a name in scope starts with a keyword (`for x`,
+  `if only`), and so does an expression (`for x in [1] return x`), or where a name in scope and a built-in function's
+  name both start at the same word (`date` and `date and time(...)`).
+- **TCK.** No model has a name that starts with a keyword. The only name a model gives that is also a built-in
+  function's is a context entry `max` in `0076-feel-external-java`, whose functions are external and not evaluated.
+- **Praecepta.** The longest name the text holds wins, as for names in scope ([case 22](#22-a-name-in-no-scope)): a name
+  in scope of two words or more that starts with a keyword is read as the name, so where `for x` is in scope,
+  `for x + 1` reads it, and `for x in [1] return x` is a syntax error. A keyword alone (`true`, `null`) is always the
+  keyword, even where a name `true` is in scope. A built-in function's name, where it is invoked, wins over a shorter
+  name in scope at the same word: with `date` in scope, `date and time("2020-01-01T10:00:00")` is the function's value.
+  A name in scope as long as the function's wins over it: with `date and time` in scope, the same text invokes that
+  name's value.
+- **Other engines.** Not compared.
+- **Pinned by** `ConformanceCasesTest.case_41_a_name_that_starts_with_a_keyword_or_a_built_in_function`.
+
+## 42. A string as a context type's key, and a parameter of no known type
+- **DMN 1.5.** Grammar rule 54 writes a context type's keys as names (`context<a: number>`), where a context's own
+  keys may be names or strings (rule 61). Table 61 makes `e instance of T` null where `T` is no type FEEL or the model
+  has; it does not say what a function definition whose parameter declares such a type is.
+- **TCK.** Its context types have names as keys, and its parameters' types are FEEL's or the model's.
+- **Praecepta.** A context type's key may be a string, as a context's may (`{"a b": 1} instance of context<"a b": number>`
+  is true). A function definition with a parameter of a type neither FEEL nor the model has is null, with an error,
+  as `instance of` that type is, whichever of its parameters declares it.
+- **Other engines.** Not compared.
+- **Pinned by** `ConformanceCasesTest.case_42_a_context_type_s_string_key_and_a_parameter_of_no_known_type`.
 
 ## Known deviations
 Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports or documents each where it shows.

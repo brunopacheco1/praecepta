@@ -528,9 +528,12 @@ class CellParserTest {
                         new Equals(LocalDate.of(2025, 3, 1))));
     }
 
-    @Test
-    void unquoted_text_over_several_lines_is_not_checked_for_feel_syntax() {
-        Assertions.assertThat(CellParser.parse("a(\nb", ColumnType.STRING)).isEqualTo(positive(new Equals("a(\nb")));
+    @ParameterizedTest
+    @ValueSource(strings = {"\n", "\r", "\u0085", "\u2028", "\u2029"})
+    void unquoted_text_over_several_lines_is_not_checked_for_feel_syntax(String lineTerminator) {
+        // every line terminator of Java's regular expressions, which read these cells before FEEL did
+        var text = "a(" + lineTerminator + "b";
+        Assertions.assertThat(CellParser.parse(text, ColumnType.STRING)).isEqualTo(positive(new Equals(text)));
     }
 
     @Test
@@ -554,6 +557,22 @@ class CellParserTest {
                 .isEqualTo(positive(new Range(start, true, end, true)));
         Assertions.assertThat(CellParser.parse("< 2025-01-01", ColumnType.DATE))
                 .isEqualTo(positive(new Compare(Operator.LT, start)));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', value = {
+            "DATE;   date (\"2020-01-01\"); 2020-01-01",
+            "DATE;   date(date(date(date(date(date(date(date(\"2020-01-01\")))))))); 2020-01-01",
+            "DATE_TIME; date and  time(\"2020-01-01T10:00:00\"); 2020-01-01T10:00",
+            "TIME;   time(10, 0, 0, null); 10:00",
+            "TIME;   time(10, 0, 0, duration(\"PT1H\")); 10:00+01:00",
+            "YEAR_MONTH_DURATION; duration(\"P0Y\"); P0M",
+    })
+    void a_date_time_literal_reads_its_function_s_name_and_arguments_as_feel_writes_them(ColumnType type, String cell, String value) {
+        // Table 72: whitespace between a name's words and before its parenthesis; time's offset is optional, or null
+        Assertions.assertThat(CellParser.parse(cell, type)).isInstanceOfSatisfying(UnaryTests.Positive.class,
+                tests -> Assertions.assertThat(tests.tests()).singleElement().isInstanceOfSatisfying(Equals.class,
+                        equals -> Assertions.assertThat(equals.value()).hasToString(value)));
     }
 
     @ParameterizedTest
@@ -591,6 +610,23 @@ class CellParserTest {
             "STRING; a), b;           unexpected characters in 'a), b'",
             "NUMBER; [1..(2, 3];      unterminated interval",
             "NUMBER; [1..\"2];        unterminated interval",
+            "STRING; \";              unterminated string",
+            "STRING; ab\"c\";          unexpected characters in",
+            "NUMBER; [1];             unterminated interval",
+            "NUMBER; 1..5;            is not a number",
+            "DATE;   date();          takes a date string, a date and time, or a year, a month and a day",
+            "DATE;   date(\"2020-01-01\"!; unexpected '!'",
+            "DATE;   date(\"2020-01-01); unterminated string",
+            "DATE;   date(\"2020-01-01\\; unterminated string",
+            "DATE;   dates(\"2020-01-01\"); is not a date",
+            "DATE;   date_x(\"2020-01-01\"); is not a date",
+            "DATE;   date(date(date(date(date(date(date(date(date(\"2020-01-01\"))))))))); date time literals nested more than 8 deep",
+            "DATE_TIME; dateand time(\"2020-01-01T10:00:00\"); is not a date and time",
+            "DATE_TIME; date andtime(\"2020-01-01T10:00:00\"); is not a date and time",
+            "DAY_TIME_DURATION; duration(\"P1Y\"); invalid days and time duration 'P1Y'",
+            "YEAR_MONTH_DURATION; duration(\"P1D\"); invalid years and months duration 'P1D'",
+            "TIME;   time(10, 0, 0, 1); a second and an optional offset",
+            "TIME;   @\"T10\";         invalid time 'T10'",
     })
     void invalid_cells_are_rejected_with_a_reason(ColumnType type, String cell, String reason) {
         Assertions.assertThatThrownBy(() -> CellParser.parse(cell, type))
@@ -639,6 +675,12 @@ class CellParserTest {
             "some value                   | true",
             "instance                     | true",
             "Is valid?                    | true",
+            // where a textual expression or instance of lacks a part, the words are a name
+            "instance of number           | true",
+            "a instance of                | true",
+            "if then b else c             | true",
+            "a.                           | false",
+            "a                            | true",
     })
     void feel_names_allow_single_spaces_between_words(String text, boolean name) {
         Assertions.assertThat(CellParser.isName(text)).as(text).isEqualTo(name);

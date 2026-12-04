@@ -93,6 +93,25 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   `smoke` profile and a list of suites: `smoke` with `modes` checks the suite, native image included, in minutes.
   The `modes` suite adds about half an hour to a full run, now about 3.5 hours.
   The performance report shows the modes when a run has them. No published run has them yet.
+- **Mutation testing that counts the DMN TCK, and the gaps it showed in the FEEL parser, `Node` and the DMN readers**
+  ([#203](https://github.com/brunopacheco1/praecepta/issues/203)). The new profile `mutation-tck`, beside `mutation`,
+  puts `praecepta-tck`'s `TckMutationTest` on PIT's class path, which evaluates the whole kit and fails on the first
+  node `baseline.txt` has passing that no longer passes ([CONTRIBUTING.md](CONTRIBUTING.md#mutation-testing)). With
+  it, survivors and mutants without coverage went, before and after the new tests: `FeelParser` 100 and 4 to 20 and
+  0; `Node` 60 and 9 to 15 and 2; `FeelValues` 40 and 4 to 9 and 1; `CellParser` 35 and 1 to 19 and 1;
+  `TemporalLiterals` 27 and 5 to 21 and 3; `ConversionFunctions` 26 and 3 to 20 and 2 (16 of them PIT's `register`
+  lines); `ModelTypes` 28 and 1 to 16 and 0; `TableReader` 21 and 12 to 17 and 1; `ExpressionReader` 20 to 3;
+  `ModelReader` 16 to 9; `BoxedTypes` 20 to 2. New tests cover what a caller would notice: `and` binding more
+  tightly than `or`, function types of several parameters, context keys with `. / - *`, a range open at its end
+  before `}` or a keyword, `<=` and `>=` of equal values, lists and contexts that compare as null, booleans not
+  ordered, the `timezone` of a value at an offset; syntax errors' messages and every null's error; the parser's
+  nesting bounds in any JVM (`FeelNestingTest`), and comparisons' bounds; the types and literals a FEEL tree gives;
+  date and time literals and list tests in cells; defaults bound to their output's type; the types a model gives a
+  table read alone or in a boxed expression; malformed boxed expressions and models named in their errors; the
+  writer declaring every boxed part's type; and the memo of `Completeness.covered` and `TableAnalysis.covered`,
+  which no table reached before. Two open cases join `docs/DMN-CONFORMANCE.md`: 41, a name that starts with a keyword
+  or a built-in function's name, and 42, a string as a context type's key and a parameter of no known type; case 3
+  now says what a range literal out of order or with a null end is in an expression. No bug was found.
 
 ### Changed
 - **A decision's logic that declares another type than the decision is reported**

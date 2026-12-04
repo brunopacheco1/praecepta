@@ -314,6 +314,45 @@ class TableAnalysisBehaviourTest {
                 .build();
     }
 
+    /** Any number, a missing one included, written out: the searches fix first the columns with fewer dashes. */
+    private static final String ANY = "< 0, >= 0, null";
+
+    /**
+     * A search that reaches the same state, the same rules left at the same column, along two paths remembers it as
+     * covered the first time and takes it as covered the second (#203): here rules 1 to 3 are left at column {@code c}
+     * after {@code b < 0} whether {@code a} is negative, where rule 4 also matches, or not. Both searches have it:
+     * whether the table is complete, and whether rule 7, which takes any input, is covered by the rules before it.
+     */
+    @Test
+    void a_state_reached_along_two_paths_is_searched_once_and_still_covered() {
+        var rules = new ArrayList<>(List.of(
+                rule(1, "out", "1", "a", ANY, "b", "< 0", "c", "< 0"),
+                rule(2, "out", "2", "a", ANY, "b", "< 0", "c", ">= 0"),
+                rule(3, "out", "3", "a", ANY, "b", "< 0", "c", "null"),
+                rule(4, "out", "4", "a", "< 0", "b", ">= 0", "c", "-"),
+                rule(5, "out", "5", "a", ANY, "b", ">= 0", "c", "-"),
+                rule(6, "out", "6", "a", ANY, "b", "null", "c", "-")));
+
+        Assertions.assertThat(numbers(rules, true).issues(Kind.UNREACHABLE_DEFAULT_OUTPUT)).as("complete").hasSize(1);
+        rules.add(rule(7, "out", "7", "a", "-", "b", "-", "c", "-"));
+        Assertions.assertThat(numbers(rules, false).issues(Kind.UNREACHABLE_RULE)).singleElement()
+                .satisfies(issue -> Assertions.assertThat(issue.ruleIds()).containsExactly(7));
+    }
+
+    /** The report of a FIRST table of the number columns a, b and c, with a default output or not. */
+    private static ValidationReport numbers(List<Praeceptum> rules, boolean withDefault) {
+        var builder = PraeceptaEngine.<Map<String, String>, String>builder()
+                .hitPolicy(HitPolicy.FIRST)
+                .inputs(PraeceptaInput::new)
+                .output(output -> output.values().get("out"))
+                .rules(rules);
+        if (withDefault) {
+            builder.defaultOutput(new PraeceptaOutput(Map.of("out", "default")));
+        }
+        List.of("a", "b", "c").forEach(column -> builder.columnType(column, ColumnType.NUMBER));
+        return builder.build().validationReport();
+    }
+
     // ---- large tables ----------------------------------------------------------------------------
 
     /**

@@ -91,6 +91,14 @@ class ImportsTest {
         var schemaImporting = stream(schema);
         assertThatThrownBy(() -> DmnReader.readModel(schemaImporting, (namespace, location) -> null))
                 .isInstanceOf(UnsupportedFeatureException.class).hasMessageContaining("which Praecepta does not read: it imports DMN models");
+        var notModel = stream(schema.replace("http://www.w3.org/2001/XMLSchema", "https://www.omg.org/spec/DMN/20230324/FEEL/"));
+        assertThatThrownBy(() -> DmnReader.readModel(notModel, (namespace, location) -> null))
+                .as("a DMN import of another kind than a model").isInstanceOf(UnsupportedFeatureException.class)
+                .hasMessageContaining("which Praecepta does not read: it imports DMN models");
+        var nowhere = stream(schema.replace("http://www.w3.org/2001/XMLSchema", "https://www.omg.org/spec/DMN/20230324/MODEL/"));
+        assertThatThrownBy(() -> DmnReader.readModel(nowhere, (namespace, location) -> null))
+                .as("an import without a location").isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessageContaining("imports the model 'https://example.com/types', which cannot be found");
     }
 
     @Test

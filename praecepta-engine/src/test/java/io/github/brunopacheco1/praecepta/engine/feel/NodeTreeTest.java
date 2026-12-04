@@ -8,6 +8,7 @@ package io.github.brunopacheco1.praecepta.engine.feel;
 import java.util.List;
 
 import org.assertj.core.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -27,7 +28,7 @@ class NodeTreeTest {
     @ValueSource(strings = {"1", "\"text\"", "a", "a + 1", "a < b", "a and b", "a = 1", "-a", "a in (1, 2)", "a instance of number",
         "{x: 1, y: a}", "a.b", "[1, 2]", "[1..2]", "if a then 1 else 2", "a between 1 and 2", "xs[item > 1]",
         "for x in xs return x", "for i in 1..3 return i", "some x in xs satisfies x > 1", "function(x: number) x + 1",
-        "f(a, 1)", "f(x: 1)", "not(a)"})
+        "f(a, 1)", "f(x: 1)", "not(a)", "< 1"})
     void an_expression_is_the_same_tree_as_itself_parsed_again(String text) {
         Assertions.assertThat(Node.sameTree(tree(text), tree(text))).as(text).isTrue();
     }
@@ -58,9 +59,20 @@ class NodeTreeTest {
         "function(x) x | function(y) y",
         "function(x: number) x | function(x: string) x",
         "f(x: 1) | f(y: 1)",
-        "f(1) | f(2)"
+        "f(1) | f(2)",
+        "< 1 | <= 1"
     })
     void expressions_that_differ_anywhere_are_not_the_same_tree(String one, String other) {
         Assertions.assertThat(Node.sameTree(tree(one), tree(other))).as(one + " vs " + other).isFalse();
+    }
+
+    @Test
+    void unary_tests_that_differ_in_their_comparison_are_not_the_same_tree() {
+        var names = new FeelParser.Names(List.of());
+        var equal = FeelParser.parseUnaryTests("= 1", names, null).tests().getFirst().expression();
+        var unequal = FeelParser.parseUnaryTests("!= 1", names, null).tests().getFirst().expression();
+
+        Assertions.assertThat(Node.sameTree(equal, FeelParser.parseUnaryTests("= 1", names, null).tests().getFirst().expression())).isTrue();
+        Assertions.assertThat(Node.sameTree(equal, unequal)).isFalse();
     }
 }

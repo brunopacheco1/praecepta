@@ -586,4 +586,123 @@ class FeelExpressionTest {
         assertThat(expression.evaluate(Map.of("Start", Duration.ofHours(1))::get)).isEqualTo(Duration.ofHours(25));
         assertThat(expression.text()).hasToString("Start + duration(\"P1D\")").isEqualTo(expression.toString());
     }
+
+    // ---- what the TCK does not reach (#203) --------------------------------------------------------
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "false and true or true     | true",
+        "false and false or true    | true",
+        "true or false and false    | true",
+        "not(false and true or true) | false",
+    })
+    void and_binds_more_tightly_than_or(String expression, String expected) {
+        // grammar rules 4 and 5: a disjunction of conjunctions
+        assertFeel(expression, expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "(function(a: number, b: number) a + b) instance of function<number, number>->number | true",
+        "(function(a: number, b: number) a + b) instance of function<number, number>->Any    | true",
+        "(function(a: number, b: number) a + b) instance of function<number>->Any            | false",
+        "(function(a: number, b: string) a) instance of function<number, number>->Any        | false",
+    })
+    void a_function_type_of_several_parameters_lists_them_in_order(String expression, String expected) {
+        assertFeel(expression, expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "get value({a.b: 1}, \"a.b\")        | 1",
+        "get value({a/b: 1}, \"a/b\")        | 1",
+        "get value({a-b: 1}, \"a-b\")        | 1",
+        "get value({a*b: 1}, \"a*b\")        | 1",
+        "get value({a - b: 1}, \"a - b\")    | 1",
+        "(function(a 1) a 1 + 1)(a 1: 2)    | 3",
+    })
+    void a_name_holds_the_additional_name_symbols_and_digits(String expression, String expected) {
+        // grammar rules 27 to 30: a context entry's key, a parameter's name
+        assertFeel(expression, expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "{a: [1..10[}.a.end included        | false",
+        "if 5 in [1..10[ then 1 else 2      | 1",
+        "10 in [1..10[ or false             | false",
+        "[1, 2][true]                       | [1, 2]",
+        "[1, 2][if item > 1 then true else false] | [2]",
+    })
+    void a_range_open_at_its_end_ends_where_an_expression_may_end(String expression, String expected) {
+        // a [ before a closing brace, a keyword that ends an expression or the end is the range's end; before a value, a filter
+        assertFeel(expression, expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+        "``                          | it is empty",
+        "if true than 1 else 2       | 'then' expected at 'than 1 else 2'",
+        "some x in [1] satisfy x     | 'satisfies' expected at 'satisfy x'",
+        "f(a: 1, 2)                  | an invocation mixes named and positional arguments at '2)'",
+        "f(1, a: 2)                  | an invocation mixes named and positional arguments at 'a: 2)'",
+        "x instance of 1             | a type is expected at '1'",
+        "{1: 2}                      | a context entry's key is missing at '1: 2}'",
+        "1 \"or\" true               | unexpected '\"or\" true'",
+        "for 1 in [1] return 2       | a name is expected at '1 in [1] return 2'",
+        "f(: 1)                      | unexpected ': 1)'",
+        "f(1: 2)                     | ')' expected at ': 2)'",
+        "if true then 1              | 'else' expected at the end",
+        "for in in [1] return 2      | a name is expected at 'in in [1] return 2'",
+        "{a = b: 1}                  | ':' expected at '= b: 1}'",
+    })
+    void a_syntax_error_says_what_is_wrong_and_where(String expression, String problem) {
+        assertThatThrownBy(() -> FeelExpression.parse(expression)).isInstanceOf(ExpressionSyntaxException.class)
+                .hasMessage("'%s' is not a valid FEEL expression: %s", expression, problem);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+        "1 2        | unexpected '2'",
+        "1, 2 3     | unexpected '3'",
+        "= 1 2      | unexpected '2'",
+        "not(1) 2   | unexpected '2'",
+    })
+    void unary_tests_followed_by_more_are_a_syntax_error(String cell, String problem) {
+        var scope = FeelExpression.scope(List.of(), Map.of());
+        assertThatThrownBy(() -> FeelUnaryTests.parse(cell, scope)).isInstanceOf(ExpressionSyntaxException.class)
+                .hasMessage("'%s' is not a valid FEEL expression: %s", cell, problem);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "f(a: 1, a: 2)                                                | a",
+        "substring(string: \"abc\", string: \"b\", start position: 2) | string",
+    })
+    void an_invocation_that_names_an_argument_twice_is_null_with_an_error(String expression, String name) {
+        assertThat(value(expression)).isNull();
+        assertThat(errors(expression)).contains("the invocation names the argument '%s' twice".formatted(name));
+    }
+
+    @Test
+    void the_names_an_expression_reads_are_neither_its_filters_entries_nor_its_own() {
+        assertThat(FeelExpression.parse("items[price > 5] = x").names()).containsExactly("items", "x");
+        assertThat(FeelExpression.parse("items[price > 5][1].price + y").names()).containsExactly("items", "y");
+        // a name the expression binds hides one it is given
+        assertThat(FeelExpression.parse("for x in [5] return x", List.of("x")).names()).isEmpty();
+        assertThat(FeelExpression.parse("some x in [5] satisfies x > y", List.of("x", "y")).names()).containsExactly("y");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "1 <= 1                                      | true",
+        "1 >= 1                                      | true",
+        "\"a\" <= \"a\"                          | true",
+        "date(\"2020-01-01\") <= date(\"2020-01-01\") | true",
+        "duration(\"P1D\") >= duration(\"PT24H\") | true",
+    })
+    void at_most_and_at_least_hold_for_equal_values(String expression, String expected) {
+        // Table 51: < or =, > or =
+        assertFeel(expression, expected);
+    }
 }

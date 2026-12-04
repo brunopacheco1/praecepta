@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable.InputColumn;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable.OutputColumn;
+import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
+import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaInput;
 import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 
@@ -131,6 +133,37 @@ class DmnReaderBehaviourTest {
         Assertions.assertThatThrownBy(() -> DmnReader.read(none))
                 .isInstanceOf(InvalidDecisionTableException.class)
                 .hasMessage("DMN model has no decision table");
+    }
+
+    @Test
+    void a_table_read_alone_without_outputs_is_rejected_and_its_single_untyped_output_takes_the_tables_type_ref() {
+        var noOutput = stream(model("", """
+                <decision id="d" name="D"><decisionTable><input><inputExpression><text>a</text></inputExpression></input>
+                </decisionTable></decision>"""));
+        Assertions.assertThatThrownBy(() -> DmnReader.read(noOutput))
+                .isInstanceOf(InvalidDecisionTableException.class).hasMessage("Decision 'D': the decision table has no output");
+
+        var typed = DmnReader.read(stream(model("", """
+                <decision id="d" name="D"><decisionTable typeRef="number">
+                  <input><inputExpression><text>a</text></inputExpression></input><output/>
+                  <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>1</text></outputEntry></rule>
+                </decisionTable></decision>""")));
+        Assertions.assertThat(typed.outputs().getFirst().type()).isEqualTo(ColumnType.NUMBER);
+    }
+
+    /** An output entry of a table read alone reads a column by its name, though the name holds a keyword. */
+    @Test
+    void an_entry_of_a_table_read_alone_reads_its_columns_by_their_names() {
+        var table = DmnReader.read(stream(model("", """
+                <decision id="d" name="D"><decisionTable>
+                  <input><inputExpression typeRef="number"><text>Days in Week</text></inputExpression></input><output name="o" typeRef="number"/>
+                  <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>Days in Week + 1</text></outputEntry></rule>
+                </decisionTable></decision>""")));
+        var engine = PraeceptaEngine.<Map<String, String>, PraeceptaOutput>builder()
+                .table(table).inputs(PraeceptaInput::new).output(output -> output).logValidationReport(false).build();
+
+        Assertions.assertThat(engine.inputs()).containsExactly("Days in Week");
+        Assertions.assertThat(engine.evaluate(Map.of("Days in Week", "7")).getFirst().values().get("o")).hasToString("8");
     }
 
     private static String table(String outputType, String outputEntry) {
