@@ -99,8 +99,12 @@
                     <localRepositoryPath>${project.build.directory}/it-repo</localRepositoryPath>
                     <settingsFile>src/it/settings.xml</settingsFile>
                     <streamLogsOnFailures>true</streamLogsOnFailures>
+                    <!-- resolved through this build's local repository, which CI caches, so that the integration
+                         tests do not each download them from Maven Central (kotlin-table builds with Kotlin) -->
                     <extraArtifacts>
                         <extraArtifact>io.github.brunopacheco1:praecepta-integration:${project.version}:jar</extraArtifact>
+                        <extraArtifact>org.jetbrains.kotlin:kotlin-maven-plugin:${kotlin.version}:maven-plugin</extraArtifact>
+                        <extraArtifact>org.jetbrains.kotlin:kotlin-stdlib:${kotlin.version}:jar</extraArtifact>
                     </extraArtifacts>
                 </configuration>
                 <executions>
