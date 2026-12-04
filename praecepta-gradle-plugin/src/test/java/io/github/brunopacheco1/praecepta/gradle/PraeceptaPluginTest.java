@@ -82,17 +82,48 @@ class PraeceptaPluginTest {
     }
 
     @Test
-    void null_marked_adds_jspecify_annotations_to_the_generated_classes_which_have_none_by_default() {
+    void java_null_marked_adds_jspecify_annotations_to_the_generated_classes_which_have_none_by_default() {
         fees("fees");
         var fees = projectDir.resolve("build/generated/sources/praecepta/java/main/com/acme/rules/FeesInput.java");
 
         task().generate();
         Assertions.assertThat(fees).content().doesNotContain("org.jspecify");
 
-        extension.getNullMarked().set(true);
+        extension.java(java -> java.getNullMarked().set(true));
         task().generate();
         Assertions.assertThat(fees).content().contains("@org.jspecify.annotations.NullMarked\npublic record FeesInput(")
                 .contains("@org.jspecify.annotations.Nullable String zone");
+    }
+
+    /** With {@code language = "kotlin"}, Kotlin files go to a directory of their own, which the main source set lists (#105). */
+    @Test
+    void kotlin_sources_go_to_a_directory_of_their_own() {
+        fees("fees");
+        extension.getLanguage().set("kotlin");
+
+        task().generate();
+
+        var sources = projectDir.resolve("build/generated/sources/praecepta/kotlin/main/com/acme/rules");
+        Assertions.assertThat(sources.resolve("Fees.kt")).content().contains("object Fees {");
+        Assertions.assertThat(sources.resolve("FeesDecisions.kt")).exists();
+        var main = project.getExtensions().getByType(SourceSetContainer.class).getByName("main");
+        Assertions.assertThat(main.getJava().getSrcDirs()).contains(project.file("build/generated/sources/praecepta/kotlin/main"));
+    }
+
+    /** The options of a language not in use fail the build, rather than being ignored; so does an unknown language. */
+    @Test
+    void the_java_options_apply_to_java_only() {
+        fees("fees");
+        extension.getLanguage().set("KOTLIN");
+        extension.java(java -> java.getNullMarked().set(false));
+        var kotlinTask = task();
+        Assertions.assertThatThrownBy(kotlinTask::generate).isInstanceOf(GradleException.class)
+                .hasMessage("'java' applies only when 'language' is JAVA, not KOTLIN");
+
+        extension.getLanguage().set("Scala");
+        var scalaTask = task();
+        Assertions.assertThatThrownBy(scalaTask::generate).isInstanceOf(GradleException.class)
+                .hasMessage("Praecepta: 'language' must be one of JAVA, KOTLIN, not Scala");
     }
 
     @Test

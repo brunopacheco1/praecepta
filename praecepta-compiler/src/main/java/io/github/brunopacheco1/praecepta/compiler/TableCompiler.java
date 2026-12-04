@@ -68,7 +68,8 @@ public final class TableCompiler {
      * @return the loaded table, its validation report, its DMN and the generated sources; for a decision model
      *         compiled as a graph, the model, its graph's report, its DMN and the generated sources
      * @throws IllegalArgumentException with a readable message, naming settings as
-     *                                  {@link CompilerOptions#settingNames()} does, if the definition or the
+     *                                  {@link CompilerOptions#settingNames()} does, if the definition, the options (a
+     *                                  language's options set for another language) or the
      *                                  table is invalid, or if validation finds issues at least as severe as
      *                                  {@link CompilerOptions#failOn()}; one whose cause is the
      *                                  {@code InvalidDecisionTableException} (or {@code UnsupportedFeatureException},
@@ -76,6 +77,7 @@ public final class TableCompiler {
      *                                  engine rejected the source with
      */
     public static CompiledTable compile(TableDefinition definition, CompilerOptions options) {
+        options.checkLanguageOptions();
         var source = definition.source();
         if (source == null) {
             throw new IllegalArgumentException("Every %s needs a %s".formatted(options.setting("table"), options.setting("source")));
@@ -97,8 +99,10 @@ public final class TableCompiler {
         var className = JavaNames.type(name != null ? name : table.name());
         var report = validate(table, options.failOn());
         var dmn = DmnWriter.write(table);
-        var sources = new SourceGenerator(options, className, table, fileName(source)).generate();
-        return new CompiledTable(table, options.packageName(), className, report, dmn, sources);
+        var generator = Generator.of(options.language());
+        var sources = generator.table(new TableModel(className, table, fileName(source), generator::member), options);
+        return new CompiledTable(table, options.packageName(), className, report, dmn, sources, null, Map.of(className, report), Map.of(),
+                options.language());
     }
 
     // ---- loading ----------------------------------------------------------------------------------

@@ -21,6 +21,7 @@ import org.apache.maven.project.MavenProject;
 
 import io.github.brunopacheco1.praecepta.compiler.CompiledTable;
 import io.github.brunopacheco1.praecepta.compiler.CompilerOptions;
+import io.github.brunopacheco1.praecepta.compiler.Language;
 import io.github.brunopacheco1.praecepta.compiler.TableCompiler;
 import io.github.brunopacheco1.praecepta.compiler.TypedDecisionsServices;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
@@ -34,7 +35,8 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableE
  * {@code failOn} severity and logging the rest;</li>
  * <li>writes it as a DMN resource ({@code <package>/<Name>.dmn});</li>
  * <li>generates {@code <Name>Input} and {@code <Name>Output} records and a {@code <Name>} class that
- * evaluates the DMN resource, so applications need only {@code praecepta-engine} at runtime.</li>
+ * evaluates the DMN resource, so applications need only {@code praecepta-engine} at runtime; with
+ * {@code <language>KOTLIN</language>}, data classes and an object in Kotlin.</li>
  * </ol>
  *
  * <pre>{@code
@@ -100,13 +102,19 @@ public class GenerateMojo extends AbstractMojo {
     private String fileHeader;
 
     /**
-     * Whether the generated classes carry JSpecify's nullness annotations: {@code @NullMarked}, and {@code @Nullable}
-     * on what may be missing (inputs, outputs, a decision's value), so that Kotlin and nullness checkers see which
-     * values may be null. When true, the project needs {@code org.jspecify:jspecify} as a dependency (scope
-     * {@code provided} is enough), which the engine does not bring.
+     * The language of the generated sources: {@code JAVA} (default) or {@code KOTLIN}. Kotlin sources ({@code .kt}) go to
+     * the same directory, which the project's compile source roots list, where {@code kotlin-maven-plugin} compiles them.
      */
-    @Parameter(defaultValue = "false")
-    private boolean nullMarked;
+    @Parameter(defaultValue = "JAVA")
+    private Language language = Language.JAVA;
+
+    /** The options of Java sources ({@link JavaConfig}): only with {@code <language>JAVA</language>}. */
+    @Parameter
+    private JavaConfig java;
+
+    /** The options of Kotlin sources ({@link KotlinConfig}): only with {@code <language>KOTLIN</language>}. */
+    @Parameter
+    private KotlinConfig kotlin;
 
     @Parameter(property = "praecepta.skip", defaultValue = "false")
     private boolean skip;
@@ -123,7 +131,9 @@ public class GenerateMojo extends AbstractMojo {
         // a DMN file compiled as its decision table alone, as its model uses what Praecepta does not evaluate: once per file
         var logged = new HashSet<String>();
         var options = new CompilerOptions(packageName, severity(failOn), fileHeader, GENERATOR, CompilerOptions.XML_ELEMENTS)
-                .withNullMarked(nullMarked)
+                .withLanguage(language)
+                .withJava(java == null ? null : java.options())
+                .withKotlin(kotlin == null ? null : kotlin.options())
                 .withLog(line -> {
                     if (logged.add(line)) {
                         getLog().info(line);

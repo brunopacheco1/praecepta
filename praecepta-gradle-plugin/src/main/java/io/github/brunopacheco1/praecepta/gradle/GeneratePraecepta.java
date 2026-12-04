@@ -33,6 +33,7 @@ import org.gradle.api.tasks.TaskAction;
 import io.github.brunopacheco1.praecepta.compiler.ColumnDefinition;
 import io.github.brunopacheco1.praecepta.compiler.CompiledTable;
 import io.github.brunopacheco1.praecepta.compiler.CompilerOptions;
+import io.github.brunopacheco1.praecepta.compiler.Language;
 import io.github.brunopacheco1.praecepta.compiler.TableCompiler;
 import io.github.brunopacheco1.praecepta.compiler.TypedDecisionsServices;
 import io.github.brunopacheco1.praecepta.compiler.TableDefinition;
@@ -51,7 +52,7 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableE
  * <li>writes it as a DMN resource ({@code <package>/<Name>.dmn}) under {@link #getResourceDirectory()};</li>
  * <li>generates {@code <Name>Input} and {@code <Name>Output} records and a {@code <Name>} class that evaluates the
  * DMN resource under {@link #getSourceDirectory()}, so applications need only {@code praecepta-engine} at
- * runtime.</li>
+ * runtime; with {@code language = "KOTLIN"}, data classes and an object in Kotlin.</li>
  * </ol>
  * The task is cacheable: its inputs are the table files (by name and content) and the settings, so moving the
  * project does not invalidate it. Each run first empties both output directories, so a table that was removed
@@ -107,12 +108,20 @@ public abstract class GeneratePraecepta extends DefaultTask {
     public abstract Property<String> getFileHeader();
 
     /**
-     * Whether the generated classes carry JSpecify's nullness annotations.
+     * The language of the generated sources: {@code JAVA} or {@code KOTLIN}, in any case.
      *
-     * @return whether to annotate
+     * @return the language
      */
     @Input
-    public abstract Property<Boolean> getNullMarked();
+    public abstract Property<String> getLanguage();
+
+    /**
+     * The options of Java sources.
+     *
+     * @return the options
+     */
+    @Nested
+    public abstract JavaSpec getJava();
 
     /**
      * Whether to write nothing.
@@ -131,7 +140,8 @@ public abstract class GeneratePraecepta extends DefaultTask {
     public abstract ListProperty<TableSpec> getTables();
 
     /**
-     * Where the Java sources go; {@code build/generated/sources/praecepta/java/main} by default.
+     * Where the sources go: {@code build/generated/sources/praecepta/java/main} by default, or
+     * {@code build/generated/sources/praecepta/kotlin/main} for Kotlin.
      *
      * @return the directory
      */
@@ -174,7 +184,8 @@ public abstract class GeneratePraecepta extends DefaultTask {
         var options = CompilerOptions.of(packageName, GENERATOR)
                 .withFailOn(severity(getFailOn().get()))
                 .withFileHeader(getFileHeader().getOrNull())
-                .withNullMarked(getNullMarked().get())
+                .withLanguage(parse(Language.class, getLanguage().get(), "Praecepta", "language"))
+                .withJava(getJava().options())
                 .withSettingNames(SETTING_NAMES)
                 .withLog(line -> {
                     if (logged.add(line)) {

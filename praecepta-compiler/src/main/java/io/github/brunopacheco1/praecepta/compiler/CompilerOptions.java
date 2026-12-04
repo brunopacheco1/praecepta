@@ -26,22 +26,31 @@ import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
  * @param settingNames how messages name a setting of the tool's configuration, given the setting's name
  *                     as {@link TableDefinition} and this record spell it ({@code table}, {@code source},
  *                     {@code name}, {@code decision}, {@code hitPolicy}, {@code aggregation}, {@code inputs},
- *                     {@code outputs}, {@code list}, {@code fileHeader}); {@link #XML_ELEMENTS} for a Maven
+ *                     {@code outputs}, {@code list}, {@code fileHeader}, {@code language}, {@code java}, {@code kotlin});
+ *                     {@link #XML_ELEMENTS} for a Maven
  *                     pom, {@link #QUOTED} by default
  * @param log          where the compiler sends a line the build tool should log at its informational level (Maven's
  *                     info, Gradle's lifecycle): one per DMN source whose decision table is compiled alone because
  *                     {@code DmnReader.readModel} rejects its model with what Praecepta does not evaluate, naming the
  *                     file and the feature, so that the graph left out is seen; none by default
- * @param nullMarked   whether the generated classes carry JSpecify's nullness annotations ({@code @NullMarked}, and
- *                     {@code @Nullable} where a value may be missing), for Kotlin and nullness checkers. They then
- *                     need {@code org.jspecify:jspecify} on the project's compile class path, which the engine does not
- *                     bring (it is optional there); false by default, so that a project needs nothing beyond the engine
+ * @param language     the language of the generated sources: {@link Language#JAVA} by default, or {@link Language#KOTLIN}
+ * @param java         the options of Java sources ({@link JavaOptions}); null when none are set, and then the defaults apply.
+ *                     Compiling fails if they are set and {@code language} is not {@code JAVA}
+ * @param kotlin       the options of Kotlin sources ({@link KotlinOptions}); null when none are set. Compiling fails if they
+ *                     are set and {@code language} is not {@code KOTLIN}
  */
 public record CompilerOptions(String packageName, @Nullable Severity failOn, @Nullable String fileHeader, String generator,
-        UnaryOperator<String> settingNames, Consumer<String> log, boolean nullMarked) {
+        UnaryOperator<String> settingNames, Consumer<String> log, Language language, @Nullable JavaOptions java,
+        @Nullable KotlinOptions kotlin) {
 
-    /** Names settings as the elements of a Maven pom: {@code <hitPolicy>}. */
-    public static final UnaryOperator<String> XML_ELEMENTS = setting -> "<" + setting + ">";
+    /** The name of the language setting, as messages name it. */
+    private static final String LANGUAGE_SETTING = "language";
+
+    /**
+     * Names settings as the elements of a Maven pom: {@code <hitPolicy>}, and a nested one with its block:
+     * {@code java.nullMarked} as {@code <java><nullMarked>}.
+     */
+    public static final UnaryOperator<String> XML_ELEMENTS = setting -> "<" + String.join("><", setting.split("\\.")) + ">";
 
     /** Names settings as quoted words: {@code 'hitPolicy'}. */
     public static final UnaryOperator<String> QUOTED = setting -> "'" + setting + "'";
@@ -56,12 +65,13 @@ public record CompilerOptions(String packageName, @Nullable Severity failOn, @Nu
         Objects.requireNonNull(generator, "generator");
         Objects.requireNonNull(settingNames, "settingNames");
         Objects.requireNonNull(log, "log");
+        Objects.requireNonNull(language, LANGUAGE_SETTING);
     }
 
-    /** Options whose generated classes carry no nullness annotations ({@link #withNullMarked} adds them). */
+    /** Options generating Java sources with the default {@link JavaOptions} ({@link #withLanguage} picks another language). */
     public CompilerOptions(String packageName, @Nullable Severity failOn, @Nullable String fileHeader, String generator,
             UnaryOperator<String> settingNames, Consumer<String> log) {
-        this(packageName, failOn, fileHeader, generator, settingNames, log, false);
+        this(packageName, failOn, fileHeader, generator, settingNames, log, Language.JAVA, null, null);
     }
 
     /** Options that log nothing ({@link #withLog} sets where the compiler's lines go). */
@@ -77,32 +87,70 @@ public record CompilerOptions(String packageName, @Nullable Severity failOn, @Nu
      * @param generator   the tool named in the generated sources, such as {@code praecepta-gradle-plugin}
      */
     public static CompilerOptions of(String packageName, String generator) {
-        return new CompilerOptions(packageName, Severity.ERROR, null, generator, QUOTED, NO_LOG, false);
+        return new CompilerOptions(packageName, Severity.ERROR, null, generator, QUOTED, NO_LOG);
     }
 
     /** These options with another {@link #failOn()} severity; null never fails on validation. */
     public CompilerOptions withFailOn(@Nullable Severity severity) {
-        return new CompilerOptions(packageName, severity, fileHeader, generator, settingNames, log, nullMarked);
+        return new CompilerOptions(packageName, severity, fileHeader, generator, settingNames, log, language, java, kotlin);
     }
 
     /** These options with another {@link #fileHeader()}; null for none. */
     public CompilerOptions withFileHeader(@Nullable String header) {
-        return new CompilerOptions(packageName, failOn, header, generator, settingNames, log, nullMarked);
+        return new CompilerOptions(packageName, failOn, header, generator, settingNames, log, language, java, kotlin);
     }
 
     /** These options with another way of naming settings in messages. */
     public CompilerOptions withSettingNames(UnaryOperator<String> naming) {
-        return new CompilerOptions(packageName, failOn, fileHeader, generator, naming, log, nullMarked);
+        return new CompilerOptions(packageName, failOn, fileHeader, generator, naming, log, language, java, kotlin);
     }
 
     /** These options sending the compiler's informational lines to {@code lines} ({@link #log()}). */
     public CompilerOptions withLog(Consumer<String> lines) {
-        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, lines, nullMarked);
+        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, lines, language, java, kotlin);
     }
 
-    /** These options with or without JSpecify's nullness annotations on the generated classes ({@link #nullMarked()}). */
-    public CompilerOptions withNullMarked(boolean annotate) {
-        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, log, annotate);
+    /** These options generating sources in another {@link #language()}. */
+    public CompilerOptions withLanguage(Language target) {
+        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, log, target, java, kotlin);
+    }
+
+    /** These options with the given options of Java sources ({@link #java()}); null for none set. */
+    public CompilerOptions withJava(@Nullable JavaOptions options) {
+        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, log, language, options, kotlin);
+    }
+
+    /** These options with the given options of Kotlin sources ({@link #kotlin()}); null for none set. */
+    public CompilerOptions withKotlin(@Nullable KotlinOptions options) {
+        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, log, language, java, options);
+    }
+
+    /** The options of Java sources: those set, or the defaults. */
+    JavaOptions javaOptions() {
+        var options = java;
+        return options != null ? options : JavaOptions.DEFAULTS;
+    }
+
+    /** The options of Kotlin sources: those set, or the defaults. */
+    KotlinOptions kotlinOptions() {
+        var options = kotlin;
+        return options != null ? options : KotlinOptions.DEFAULTS;
+    }
+
+    /**
+     * Checks that no option of a language other than {@link #language()} is set: one would be ignored.
+     *
+     * @throws IllegalArgumentException naming the block set, as {@link #settingNames()} does
+     */
+    void checkLanguageOptions() {
+        if (java != null && language != Language.JAVA) {
+            throw new IllegalArgumentException("%s applies only when %s is JAVA, not %s".formatted(setting("java"), setting(LANGUAGE_SETTING),
+                    language));
+        }
+        if (kotlin != null && language != Language.KOTLIN) {
+            throw new IllegalArgumentException("%s applies only when %s is KOTLIN, not %s".formatted(setting("kotlin"), setting(LANGUAGE_SETTING),
+                    language));
+        }
     }
 
     /** The tool's name for a setting, for messages. */

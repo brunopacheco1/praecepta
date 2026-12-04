@@ -149,7 +149,9 @@ praecepta {
             <tr><td><code>packageName</code></td><td>Package of the generated classes and DMN resources (required; empty for the default package).</td></tr>
             <tr><td><code>failOn</code></td><td>Fail the build when validation finds issues at least this severe: <code>ERROR</code> (default), <code>WARNING</code> or <code>NONE</code>. A table that cannot be read fails the build whatever this says. Every finding is logged.</td></tr>
             <tr><td><code>fileHeader</code></td><td>Text put first in every generated source as <code>//</code> comments, such as your project's SPDX lines. None by default: generated code belongs to your project.</td></tr>
-            <tr><td><code>nullMarked</code></td><td>Put <a href="https://jspecify.dev">JSpecify</a>'s <code>@NullMarked</code> on the generated classes, and <code>@Nullable</code> on what may be missing (inputs, outputs, a decision's value), so that Kotlin sees <code>BigDecimal?</code> rather than <code>BigDecimal!</code>. False by default; when true, add <code>compileOnly("org.jspecify:jspecify:1.0.1")</code>, which the engine does not bring.</td></tr>
+            <tr><td><code>language</code></td><td>The language of the generated sources: <code>"JAVA"</code> (default) or <code>"KOTLIN"</code>, in any case. Kotlin sources go to <code>build/generated/sources/praecepta/kotlin/main</code> (see <a href="#kotlin">Kotlin</a>).</td></tr>
+            <tr><td><code>java { nullMarked }</code></td><td>Java only. Put <a href="https://jspecify.dev">JSpecify</a>'s <code>@NullMarked</code> on the generated classes, and <code>@Nullable</code> on what may be missing (inputs, outputs, a decision's value), so that Kotlin sees <code>BigDecimal?</code> rather than <code>BigDecimal!</code>. False by default; when true, add <code>compileOnly("org.jspecify:jspecify:1.0.1")</code>, which the engine does not bring.</td></tr>
+            <tr><td><code>kotlin { }</code></td><td>Kotlin only. No options yet: Kotlin's types say what may be null without annotations.</td></tr>
             <tr><td><code>skip</code></td><td>Write nothing. Defaults to the Gradle property <code>praecepta.skip</code> (<code>-Ppraecepta.skip=true</code>).</td></tr>
             <tr><td><code>tables</code></td><td>The tables to compile, each registered under a name of its own (used in Gradle's messages).</td></tr>
           </tbody>
@@ -216,12 +218,46 @@ PraeceptaEngine&lt;DiscountInput, DiscountOutput&gt; engine = Discount.engine();
       </ul>
     </section>
 
+    <section id="kotlin" class="wrap section prose" aria-labelledby="kotlin-title">
+      <h2 id="kotlin-title">Kotlin</h2>
+      <p>With <code>language = "KOTLIN"</code> the task generates Kotlin. Apply the Kotlin plugin and nothing else
+        is needed: the plugin adds its source directory to the <code>main</code> source set's Kotlin sources, so
+        <code>compileKotlin</code> runs the task first.</p>
+      <figure class="code">
+<pre><code>plugins {
+    kotlin("jvm") version "2.5.0"
+    id("io.github.brunopacheco1.praecepta") version "0.14.0"
+}
+
+praecepta {
+    packageName = "com.acme.pricing"
+    language = "KOTLIN"
+    tables { register("discount") { source = file("src/main/rules/discount.dmn") } }
+}</code></pre>
+      </figure>
+      <figure class="code">
+<pre><code>val discount: DiscountOutput? = Discount.evaluate(DiscountInput(DiscountInput.Country.PT, BigDecimal(30), null))</code></pre>
+      </figure>
+      <ul class="plain">
+        <li>Inputs and outputs are <code>data class</code>es whose properties are nullable, as any value may be
+          missing; value lists are <code>enum class</code>es; each decision is an <code>object</code> with
+          <code>evaluate</code>, <code>engine()</code>, <code>validationReport()</code> and <code>decision()</code>.</li>
+        <li>Single-hit tables and aggregations return the output or null, where Java returns an
+          <code>Optional</code>; multi-hit tables return a <code>List</code>. The value types are the Java ones.</li>
+        <li>A name that is one of Kotlin's hard keywords gets a trailing underscore, as a Java keyword does in
+          Java: a column <code>in</code> is the property <code>in_</code>.</li>
+        <li>The generated code needs <code>praecepta-engine</code> and Kotlin's standard library, nothing else.</li>
+      </ul>
+    </section>
+
     <section id="task" class="wrap section prose" aria-labelledby="task-title">
       <h2 id="task-title">The <code>generatePraecepta</code> task</h2>
       <ul class="plain">
-        <li>Writes the classes to <code>build/generated/sources/praecepta/java/main</code> and the DMN resources
-          to <code>build/generated/resources/praecepta/main</code>. Both belong to the <code>main</code> source
-          set, so <code>compileJava</code> and <code>processResources</code> run the task first.</li>
+        <li>Writes the classes to <code>build/generated/sources/praecepta/java/main</code> (<code>kotlin/main</code>
+          for Kotlin) and the DMN resources to <code>build/generated/resources/praecepta/main</code>. Both belong to
+          the <code>main</code> source set, so <code>compileJava</code> and <code>processResources</code> run the task
+          first; with the Kotlin plugin applied, the sources are the source set's Kotlin sources too, and
+          <code>compileKotlin</code> runs it first as well.</li>
         <li>Cacheable: its inputs are the table files (by name and content) and the settings, so an unchanged
           build takes it from the build cache. It works with the configuration cache.</li>
         <li>Empties both directories on each run, so a table you remove leaves no class behind.</li>

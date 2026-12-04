@@ -38,8 +38,7 @@ public final class TypedDecisionsServices {
         if (Files.isRegularFile(file)) {
             for (var line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
                 var provider = line.strip();
-                var source = sourceRoot.resolve(provider.replace('.', '/') + ".java");
-                if (!provider.isEmpty() && !provider.startsWith("#") && Files.isRegularFile(source)) {
+                if (!provider.isEmpty() && !provider.startsWith("#") && hasSource(sourceRoot, provider)) {
                     providers.add(provider);
                 }
             }
@@ -48,5 +47,16 @@ public final class TypedDecisionsServices {
         Files.createDirectories(file.getParent());
         Files.writeString(file, String.join("\n", providers) + "\n", StandardCharsets.UTF_8);
         return file;
+    }
+
+    /** Whether the generated source of a provider, in any {@link Language}, is under {@code sourceRoot}. */
+    private static boolean hasSource(Path sourceRoot, String provider) {
+        var path = provider.replace('.', '/') + ".";
+        for (var language : Language.values()) {
+            if (Files.isRegularFile(sourceRoot.resolve(path + language.extension()))) {
+                return true;
+            }
+        }
+        return false;
     }
 }

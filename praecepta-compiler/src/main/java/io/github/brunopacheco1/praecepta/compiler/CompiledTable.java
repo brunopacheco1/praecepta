@@ -32,7 +32,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
  * @param report      the engine's static analysis of the table, to report as the tool's warnings; of a decision model,
  *                    its graph's validation report (cycles, missing requirements, type mismatches)
  * @param dmn         the table, or the decision model, as DMN, to ship as {@link #resourcePath()} next to the classes
- * @param sources     generated Java sources by simple class name
+ * @param sources     generated sources by simple class name, in {@link #language()}
  * @param model       the decision model compiled as a graph; null for a table
  * @param reports     every report to give as the tool's warnings, by the generated class it concerns: the table's by
  *                    {@code className}; of a decision model, its graph's by the model class and each decision table's
@@ -40,14 +40,23 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
  * @param imports     the models a decision model imports (DMN 1.5, 6.3.3), as DMN, by their resource's file name, to ship
  *                    in the package's directory beside {@link #resourcePath()}, where the model class reads them; empty
  *                    for a model that imports none, and for a table
+ * @param language    the language of {@link #sources()}, which names their files' extension
  */
 public record CompiledTable(@Nullable DecisionTable table, String packageName, String className, ValidationReport report, String dmn,
-        Map<String, String> sources, @Nullable DecisionModel model, Map<String, ValidationReport> reports, Map<String, String> imports) {
+        Map<String, String> sources, @Nullable DecisionModel model, Map<String, ValidationReport> reports, Map<String, String> imports,
+        Language language) {
 
     public CompiledTable {
         sources = Collections.unmodifiableMap(new LinkedHashMap<>(sources));
         reports = Collections.unmodifiableMap(new LinkedHashMap<>(reports));
         imports = Collections.unmodifiableMap(new LinkedHashMap<>(imports));
+        Objects.requireNonNull(language, "language");
+    }
+
+    /** A compiled table or decision model whose sources are Java. */
+    public CompiledTable(@Nullable DecisionTable table, String packageName, String className, ValidationReport report, String dmn,
+            Map<String, String> sources, @Nullable DecisionModel model, Map<String, ValidationReport> reports, Map<String, String> imports) {
+        this(table, packageName, className, report, dmn, sources, model, reports, imports, Language.JAVA);
     }
 
     /** A compiled decision model that imports no other. */
@@ -99,8 +108,8 @@ public record CompiledTable(@Nullable DecisionTable table, String packageName, S
     }
 
     /**
-     * Writes the DMN resource under {@code resourceRoot} and the Java sources under {@code sourceRoot}, each
-     * in the package's directory.
+     * Writes the DMN resource under {@code resourceRoot} and the sources under {@code sourceRoot} ({@code .java} or
+     * {@code .kt} files, as {@link #language()} says), each in the package's directory.
      *
      * @return the files written: the DMN resource, those of the models it imports, then the sources
      */
@@ -111,7 +120,7 @@ public record CompiledTable(@Nullable DecisionTable table, String packageName, S
             written.add(write(resourceRoot.resolve(packagePath() + imported.getKey()), imported.getValue()));
         }
         for (var source : sources.entrySet()) {
-            written.add(write(sourceRoot.resolve(packagePath() + source.getKey() + ".java"), source.getValue()));
+            written.add(write(sourceRoot.resolve(packagePath() + source.getKey() + "." + language.extension()), source.getValue()));
         }
         return written;
     }

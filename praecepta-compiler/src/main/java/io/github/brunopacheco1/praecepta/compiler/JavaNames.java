@@ -13,7 +13,11 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
-/** Java identifiers for table, column and value names. */
+/**
+ * Java identifiers for table, column and value names, and the Kotlin identifiers of the same names: Kotlin output uses the
+ * Java name, with the same trailing underscore if it is one of Kotlin's hard keywords ({@code in} becomes {@code in_}),
+ * so that no generated name needs backticks.
+ */
 final class JavaNames {
 
     private static final Set<String> RESERVED = Set.of(

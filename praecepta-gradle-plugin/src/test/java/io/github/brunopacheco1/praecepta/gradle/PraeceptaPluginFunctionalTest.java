@@ -41,6 +41,9 @@ class PraeceptaPluginFunctionalTest {
 
     private static final Path GOLDEN = Path.of(property("praecepta.golden"));
 
+    /** The Kotlin Gradle plugin's version, the Kotlin compiler's of the build. */
+    private static final String KOTLIN_VERSION = property("praecepta.kotlin.version");
+
     private static final String FEES = """
             praecepta {
                 packageName = 'com.acme.rules'
@@ -361,6 +364,55 @@ class PraeceptaPluginFunctionalTest {
 
         Assertions.assertThat(result.getOutput()).contains("Skipping Praecepta table generation");
         Assertions.assertThat(project.resolve("build/generated/sources/praecepta/java/main/com/acme/rules/Fees.java")).doesNotExist();
+    }
+
+    /**
+     * With the Kotlin plugin applied, Kotlin sources join the main source set's Kotlin sources, which compileKotlin
+     * compiles after the task, and a Kotlin application runs them (#105). The sources are the compiler's golden files.
+     */
+    @Test
+    void a_kotlin_project_compiles_and_runs_the_generated_kotlin() throws IOException {
+        var project = project("kotlin-app", """
+                plugins {
+                    id 'org.jetbrains.kotlin.jvm' version '%s'
+                    id 'application'
+                    id 'io.github.brunopacheco1.praecepta' version '%s'
+                }
+                dependencies {
+                    implementation 'io.github.brunopacheco1:praecepta-engine:%s'
+                }
+                application {
+                    mainClass = 'app.MainKt'
+                }
+                praecepta {
+                    language = 'KOTLIN'
+                    kotlin { }
+                }
+                """.formatted(KOTLIN_VERSION, VERSION, VERSION) + FEES);
+        write(project.resolve("src/main/kotlin/app/Main.kt"), """
+                package app
+
+                import com.acme.rules.Fees
+                import com.acme.rules.FeesInput
+
+                fun main() {
+                    println("fee: " + Fees.evaluate(FeesInput(FeesInput.Zone.ISLANDS))?.fee)
+                }
+                """);
+
+        var result = gradle(project, "run").build();
+
+        Assertions.assertThat(result.task(":generatePraecepta").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
+        Assertions.assertThat(result.task(":compileKotlin").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
+        Assertions.assertThat(result.getOutput()).contains("fee: 17.5");
+        var generated = new TreeMap<String, String>();
+        var sources = project.resolve("build/generated/sources/praecepta/kotlin/main/com/acme/rules");
+        for (var name : List.of("Fees", "FeesInput", "FeesOutput", "FeesDecisions")) {
+            generated.put(name + ".kt.txt", Files.readString(sources.resolve(name + ".kt"))
+                    .replace("praecepta-gradle-plugin", "praecepta-maven-plugin"));
+        }
+        generated.put("Fees.dmn.txt", Files.readString(project.resolve("build/generated/resources/praecepta/main/com/acme/rules/Fees.dmn")));
+        Assertions.assertThat(generated).isEqualTo(read(GOLDEN.resolve("kotlin-fees")));
     }
 
     // ---- helpers -------------------------------------------------------------------------------

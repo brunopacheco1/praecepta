@@ -5,10 +5,7 @@
  */
 package io.github.brunopacheco1.praecepta.compiler;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -16,15 +13,12 @@ import java.util.StringJoiner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
-import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable.InputColumn;
-import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
 
 /**
- * Generates, for a table {@code Discount}:
+ * Generates the Java sources of a table ({@link TableModel}), for a table {@code Discount}:
  * <ul>
  * <li>{@code DiscountInput}: a record with one component per input column ({@code String},
  * {@code BigDecimal}, {@code LocalDate}, {@code Boolean}, {@code LocalTime} or {@code OffsetTime},
@@ -247,52 +241,30 @@ final class SourceGenerator {
     private final String packageName;
     /** The tool named in the generated files, such as praecepta-maven-plugin. */
     private final String generator;
+    private final TableModel model;
     private final String className;
     private final DecisionTable table;
     private final String sourceFile;
     private final String inputType;
     private final String outputType;
-    private final List<InputField> inputs;
-    private final List<String> outputMembers;
-    /** The time and date-time columns whose values have a time zone. */
-    private final TimeZones.Zoned zoned;
 
     /** Lines put first in every generated file as {@code //} comments, e.g. an SPDX header; empty for none. */
     private final List<String> fileHeader;
-    /** Whether the generated files carry JSpecify's nullness annotations ({@link CompilerOptions#nullMarked}). */
+    /** Whether the generated files carry JSpecify's nullness annotations ({@link JavaOptions#nullMarked}). */
     private final boolean nullMarked;
 
-    /**
-     * @param options the package, the tool named in the files, and the file header: text put first in every
-     *                generated file as {@code //} comments (each line stripped, surrounding blank lines
-     *                dropped), or null for none
-     */
-    SourceGenerator(CompilerOptions options, String className, DecisionTable table, String sourceFile) {
-        this.fileHeader = headerLines(options.fileHeader(), options.setting("fileHeader"));
-        this.nullMarked = options.nullMarked();
+    /** @param options the package, the tool named in the files, the file header and the {@link JavaOptions} */
+    SourceGenerator(CompilerOptions options, TableModel model) {
+        this.fileHeader = Generator.headerLines(options.fileHeader(), options.setting("fileHeader"));
+        this.nullMarked = options.javaOptions().nullMarked();
         this.packageName = options.packageName();
         this.generator = options.generator();
-        this.className = className;
-        this.table = table;
-        this.sourceFile = sourceFile;
-        this.inputType = className + "Input";
-        this.outputType = className + "Output";
-        var where = "Table '" + table.name() + "'";
-        // the table's columns, then the inputs its cells compare with (DMN only, as in > limit) and its FEEL reads; a
-        // column whose input expression is an expression (Age * 12) is computed from those, so it is no component
-        var inputColumns = new ArrayList<>(table.inputs().stream().filter(column -> CellParser.isName(column.name())).toList());
-        table.namedInputs().forEach((name, type) -> inputColumns.add(new InputColumn(name, type)));
-        var inputMembers = JavaNames.distinct(inputColumns.stream().map(InputColumn::name).toList(),
-                JavaNames::member, where + " inputs");
-        this.outputMembers = JavaNames.distinct(table.outputs().stream().map(DecisionTable.OutputColumn::name).toList(),
-                JavaNames::member, where + " outputs");
-        this.zoned = TimeZones.of(table);
-        this.inputs = new ArrayList<>();
-        for (int c = 0; c < inputColumns.size(); c++) {
-            var column = inputColumns.get(c);
-            inputs.add(InputField.of(column, inputMembers.get(c), zoned.input(column.name()),
-                    table.listInputs().contains(column.name())));
-        }
+        this.model = model;
+        this.className = model.className();
+        this.table = model.table();
+        this.sourceFile = model.sourceFile();
+        this.inputType = model.inputType();
+        this.outputType = model.outputType();
     }
 
     Map<String, String> generate() {
@@ -300,7 +272,7 @@ final class SourceGenerator {
         sources.put(inputType, header() + TypedSources.nullMarked(inputRecord(), nullMarked));
         sources.put(outputType, header() + TypedSources.nullMarked(outputRecord(), nullMarked));
         sources.put(className, header() + TypedSources.nullMarked(decisionClass(), nullMarked));
-        var provider = className + TypedSources.PROVIDER_SUFFIX;
+        var provider = model.providerClass();
         sources.put(provider, header() + TypedSources.provider(sourceFile, provider, List.of(className), nullMarked));
         return sources;
     }
@@ -310,7 +282,7 @@ final class SourceGenerator {
     private String inputRecord() {
         var components = new StringJoiner(", ");
         var enums = new StringBuilder();
-        for (var input : inputs) {
+        for (var input : model.inputs()) {
             // any input may be missing
             components.add(TypedSources.nullableType(input.javaType(), nullMarked) + " " + input.member());
             if (input.isEnum()) {
@@ -320,9 +292,9 @@ final class SourceGenerator {
         return fill(INPUT_RECORD, Map.of("components", components.toString(), "enums", enums.toString()));
     }
 
-    private String valueEnum(InputField input) {
+    private String valueEnum(TableModel.InputField input) {
         var values = input.enumValues();
-        var names = JavaNames.distinct(values, JavaNames::constant, "Values of column '" + input.column().name() + "'");
+        var names = input.enumConstants();
         var constants = new StringJoiner(",\n", "", ";");
         for (int v = 0; v < values.size(); v++) {
             constants.add("        " + names.get(v) + "(" + stringLiteral(values.get(v)) + ")");
@@ -338,13 +310,12 @@ final class SourceGenerator {
     private String outputRecord() {
         var components = new StringJoiner(", ");
         var arguments = new StringJoiner(",\n                ");
-        for (int c = 0; c < table.outputs().size(); c++) {
-            var column = table.outputs().get(c);
-            var converter = outputConverter(column);
+        for (var output : model.outputs()) {
+            var converter = output.converter();
             // an output is missing where a rule leaves it empty or it reads a missing input
-            components.add(TypedSources.nullableType(converter.javaType(), nullMarked) + " " + outputMembers.get(c));
-            var value = "values.get(" + stringLiteral(column.name()) + ")";
-            arguments.add(converter.parser() == null ? value : converter.helper() + "(" + value + ")");
+            components.add(TypedSources.nullableType(converter.javaType(), nullMarked) + " " + output.member());
+            var value = "values.get(" + stringLiteral(output.column().name()) + ")";
+            arguments.add(converter.parserType() == null ? value : converter.helper() + "(" + value + ")");
         }
         return fill(OUTPUT_RECORD, Map.of(
                 "components", components.toString(),
@@ -355,29 +326,26 @@ final class SourceGenerator {
     /** One parsing helper per output type that needs it, sorted by name so the source is stable. */
     private String outputParsers() {
         var parsers = new StringBuilder();
-        table.outputs().stream()
-                .map(this::outputConverter)
-                .filter(converter -> converter.parser() != null)
-                .distinct()
-                .sorted(Comparator.comparing(Converter::helper))
-                .forEach(converter -> parsers.append(fill(OUTPUT_PARSER, Map.of(
-                        "Type", TypedSources.nullableType(converter.javaType(), nullMarked),
-                        "method", converter.helper(),
-                        "parser", Objects.requireNonNull(converter.parser(), "parser")))));
+        model.parsedConverters().forEach(converter -> parsers.append(fill(OUTPUT_PARSER, Map.of(
+                "Type", TypedSources.nullableType(converter.javaType(), nullMarked),
+                "method", converter.helper(),
+                "parser", parser(converter)))));
         return parsers.toString();
     }
 
-    private Converter outputConverter(DecisionTable.OutputColumn column) {
-        return Converter.of(column.type(), zoned.output(column.name()));
+    /** The Java expression that parses a non-null output value, called with it: {@code new java.math.BigDecimal}. */
+    private static String parser(TableModel.Converter converter) {
+        var method = converter.parserMethod();
+        return method == null ? "new " + converter.parser() : converter.parser() + "." + method;
     }
 
     // ---- decision class -------------------------------------------------------------------------
 
     private String decisionClass() {
-        var singleResult = table.hitPolicy().isSingleHit() || table.aggregation() != null;
-        var hitPolicy = table.aggregation() == null ? String.valueOf(table.hitPolicy()) : table.hitPolicy() + ", " + table.aggregation();
+        var singleResult = model.singleResult();
+        var hitPolicy = model.hitPolicy();
         var bindings = new StringBuilder();
-        for (var input : inputs) {
+        for (var input : model.inputs()) {
             bindings.append(inputBinding(input));
         }
         var container = singleResult ? "java.util.Optional" : "java.util.List";
@@ -392,26 +360,10 @@ final class SourceGenerator {
                 Map.entry("generator", javadoc(generator)),
                 Map.entry("resource", stringLiteral(className + ".dmn")),
                 Map.entry("evaluate", singleResult
-                        ? fill(EVALUATE_ONE, Map.of("result", result(), "noMatch", noMatch(true)))
+                        ? fill(EVALUATE_ONE, Map.of("result", model.result(), "noMatch", noMatch(true)))
                         : fill(EVALUATE_ALL, Map.of("noMatch", noMatch(false)))),
                 Map.entry("bindings", bindings.toString()),
                 Map.entry("outputStrategy", outputStrategy())));
-    }
-
-    /**
-     * What {@code evaluate} of a single result gives when a rule matches: the selected output or, for an
-     * aggregation, what it aggregates; it applies only then, since no rule matching gives what {@link #noMatch} says.
-     */
-    private String result() {
-        if (table.aggregation() == null) {
-            return "the selected output";
-        }
-        return switch (table.aggregation()) {
-            case SUM -> "the sum of the matching rules' outputs (null if one of them is null)";
-            case MIN -> "the smallest of the matching rules' outputs (null if one of them is null)";
-            case MAX -> "the largest of the matching rules' outputs (null if one of them is null)";
-            case COUNT -> "the number of matching rules";
-        };
     }
 
     /**
@@ -420,7 +372,7 @@ final class SourceGenerator {
      * 10.3.2.10, step 2).
      */
     private String noMatch(boolean singleResult) {
-        if (table.defaultOutput().isEmpty()) {
+        if (!model.hasDefaultOutput()) {
             return "empty";
         }
         return singleResult ? "the table's default output" : "the table's default output alone";
@@ -431,7 +383,7 @@ final class SourceGenerator {
      * and the call's indentation, so the bindings follow {@code .table(...)} directly in the template and a
      * table without inputs adds nothing there.
      */
-    private String inputBinding(InputField input) {
+    private String inputBinding(TableModel.InputField input) {
         var column = stringLiteral(input.column().name());
         var getter = inputType + "::" + input.member();
         if (input.list()) {
@@ -452,24 +404,10 @@ final class SourceGenerator {
         if (table.aggregation() == null) {
             return outputType + "::of";
         }
-        return fill(AGGREGATING_OUTPUT, Map.of("field", outputMembers.getFirst()));
+        return fill(AGGREGATING_OUTPUT, Map.of("field", model.outputs().getFirst().member()));
     }
 
     // ---- helpers --------------------------------------------------------------------------------
-
-    static List<String> headerLines(@Nullable String text, String setting) {
-        if (text == null || text.isBlank()) {
-            return List.of();
-        }
-        var lines = text.strip().lines().map(String::strip).toList();
-        for (var line : lines) {
-            // javac decodes unicode escapes (backslash, 'u', hex digits) even inside comments
-            if (line.contains("\\")) {
-                throw new IllegalArgumentException(setting + " must not contain backslashes: " + line);
-            }
-        }
-        return lines;
-    }
 
     private String header() {
         var java = new StringBuilder();
@@ -522,109 +460,5 @@ final class SourceGenerator {
         // backslashes too: javac decodes unicode escapes (backslash, 'u', hex digits) even inside comments
         return text.replace("\\", "&#92;").replace("*/", "*&#47;").replace("@", "&#64;").replace("{", "&#123;").replace("}", "&#125;")
                 .replaceAll("[\\r\\n]", " ");
-    }
-
-    // ---- nested types ---------------------------------------------------------------------------
-
-    /**
-     * An input column as the generated code sees it.
-     *
-     * @param member     its component in the input record
-     * @param enumName   for a string column with a value list, its nested enum; else null
-     * @param enumValues the values of that enum's constants, in order; else empty
-     * @param zoned      for a time or date-time, whether its values (a list's elements) have a time zone
-     * @param list       whether it holds lists, a {@code java.util.List} component (of strings, even with a value list)
-     */
-    private record InputField(InputColumn column, String member, @Nullable String enumName, List<String> enumValues, TimeZones.Kind zoned,
-            boolean list) {
-
-        static InputField of(InputColumn column, String member, TimeZones.Kind zoned, boolean list) {
-            var values = list ? List.<String>of() : valueListOf(column);
-            return new InputField(column, member, values.isEmpty() ? null : JavaNames.type(column.name()), values, zoned, list);
-        }
-
-        Converter converter() {
-            return Converter.of(column.type(), zoned);
-        }
-
-        boolean isEnum() {
-            return !enumValues.isEmpty();
-        }
-
-        /** The nested enum of a column that {@link #isEnum() is one}. */
-        String enumType() {
-            return Objects.requireNonNull(enumName, "enumName");
-        }
-
-        /**
-         * The values of a string column's value list, or an empty list if it has none (it then stays a
-         * String). A value list always holds at least one value.
-         */
-        private static List<String> valueListOf(InputColumn column) {
-            if (column.type() != ColumnType.STRING || column.allowedValues() == null) {
-                return List.of();
-            }
-            // the engine has already checked that a string column's value list is a list of values
-            var values = new LinkedHashSet<String>();
-            for (var value : CellParser.parse(column.allowedValues(), ColumnType.STRING).values().orElseThrow()) {
-                values.add((String) value);
-            }
-            return List.copyOf(values);
-        }
-
-        String javaType() {
-            if (list) {
-                return "java.util.List<" + converter().javaType() + ">";
-            }
-            return enumName != null ? enumName : converter().javaType();
-        }
-    }
-
-    /**
-     * How generated code handles a column type.
-     *
-     * @param javaType the Java type of its record components
-     * @param binding  the engine builder method that binds an input column of the type
-     * @param method   the name of the generated helper that parses an output value, or null for strings
-     * @param parser   the expression that parses a non-null output value, or null for strings
-     */
-    private record Converter(String javaType, String binding, @Nullable String method, @Nullable String parser) {
-
-        /** The name of the generated helper of a type whose outputs are parsed ({@link #parser} not null). */
-        String helper() {
-            return Objects.requireNonNull(method, "method");
-        }
-
-        /** @param zoned for a time or date-time, whether its values have a time zone, or for a time a zone id */
-        static Converter of(ColumnType type, TimeZones.Kind zoned) {
-            if (zoned == TimeZones.Kind.ZONE_ID && type == ColumnType.TIME) {
-                // the engine writes a time in a zone with one fixed offset, or at an offset, with that offset
-                return new Converter("io.github.brunopacheco1.praecepta.engine.feel.ZonedTime", "zonedTimeInput", "zonedTime",
-                        "io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals.parseZonedTime");
-            }
-            if (zoned == TimeZones.Kind.ZONED && type == ColumnType.TIME) {
-                // an output written as a time in a zone with one fixed offset (00:01:00@Etc/UTC) is the time at that offset
-                return new Converter("java.time.OffsetTime", "offsetTimeInput", "offsetTime",
-                        "io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals.parseOffsetTime");
-            }
-            if (zoned == TimeZones.Kind.ZONED && type == ColumnType.DATE_TIME) {
-                // FEEL writes a zone id as @Europe/Paris, which ZonedDateTime.parse does not read
-                return new Converter("java.time.ZonedDateTime", "zonedDateTimeInput", "zonedDateTime",
-                        "io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals.parseZonedDateTime");
-            }
-            return switch (type) {
-                case STRING -> new Converter("String", "input", null, null);
-                case NUMBER -> new Converter("java.math.BigDecimal", "numberInput", "number", "new java.math.BigDecimal");
-                // a year of more than four digits is written without Java's '+' (99999-12-31), which LocalDate.parse wants
-                case DATE -> new Converter("java.time.LocalDate", "dateInput", "date",
-                        "io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals.parseDate");
-                case BOOLEAN -> new Converter("Boolean", "booleanInput", "bool", "Boolean.valueOf");
-                case TIME -> new Converter("java.time.LocalTime", "timeInput", "time", "java.time.LocalTime.parse");
-                case DATE_TIME -> new Converter("java.time.LocalDateTime", "dateTimeInput", "dateTime",
-                        "io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals.parseLocalDateTime");
-                case DAY_TIME_DURATION -> new Converter("java.time.Duration", "durationInput", "duration", "java.time.Duration.parse");
-                case YEAR_MONTH_DURATION -> new Converter("java.time.Period", "periodInput", "period", "java.time.Period.parse");
-            };
-        }
     }
 }

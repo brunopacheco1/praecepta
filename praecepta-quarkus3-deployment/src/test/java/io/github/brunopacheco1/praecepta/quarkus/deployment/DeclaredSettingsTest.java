@@ -36,6 +36,9 @@ class DeclaredSettingsTest {
             .overrideConfigKey("quarkus.praecepta.tables.fees.inputs[0].name", "zone")
             .overrideConfigKey("quarkus.praecepta.tables.fees.outputs[0].name", "fee")
             .overrideConfigKey("quarkus.praecepta.tables.fees.outputs[0].type", "NUMBER")
+            // the build plugins' language and java options (#105): checked, and the engine is the same
+            .overrideConfigKey("quarkus.praecepta.tables.fees.language", "kotlin")
+            .overrideConfigKey("quarkus.praecepta.tables.tiers.java.null-marked", "true")
             .overrideConfigKey("quarkus.praecepta.tables.tiers.source", TABLES + "tiers.csv")
             .overrideConfigKey("quarkus.praecepta.tables.tiers.hit-policy", "PRIORITY")
             .overrideConfigKey("quarkus.praecepta.tables.tiers.inputs[0].name", "country")

@@ -98,7 +98,7 @@ An arrow means "depends on".
 |---|---|---|
 | `praecepta-engine` | the JDK (`java.xml`); JSpecify's annotations, optional | Decision tables, the bitset index, validation, FEEL, decision graphs, DMN reading and writing. |
 | `praecepta-loader` | engine, Apache POI | Reads rules from Excel and CSV files. |
-| `praecepta-compiler` | engine, loader | The core of the build tools: loads a table, validates it, writes it as DMN and generates typed Java classes. Knows no build tool. |
+| `praecepta-compiler` | engine, loader | The core of the build tools: loads a table, validates it, writes it as DMN and generates typed Java or Kotlin classes. Knows no build tool. |
 | `praecepta-integration` | engine | The core of the framework integrations: finds DMN files and builds one map-based engine per decision. Knows no framework. |
 | `praecepta-maven-plugin` | compiler, Maven API | Runs the compiler on the configured tables. |
 | `praecepta-gradle-plugin` | compiler, Gradle API | The same, as a cacheable Gradle task. Built by Maven. |
@@ -192,27 +192,35 @@ flowchart LR
     subgraph compiler["praecepta-compiler"]
         tc["<b>TableCompiler</b><br/>Loads, validates and<br/>compiles one table"]
         gc["<b>GraphCompiler</b><br/>Compiles a model whose<br/>decisions form a graph"]
-        sg["<b>SourceGenerator,<br/>GraphSourceGenerator</b><br/>Write the Java sources"]
-        tz["<b>TimeZones, JavaNames</b><br/>Choose Java types and names"]
+        md["<b>TableModel, GraphModel</b><br/>What the classes hold,<br/>in any language"]
+        sg["<b>Generator</b><br/>Java: SourceGenerator, GraphSourceGenerator<br/>Kotlin: KotlinSourceGenerator,<br/>KotlinGraphSourceGenerator"]
+        tz["<b>TimeZones, JavaNames</b><br/>Choose JVM types and names"]
         ct["<b>CompiledTable</b><br/>The result: DMN, sources, reports"]
     end
     tool -- "TableDefinition,<br/>CompilerOptions" --> tc
     tc --> gc
-    tc --> sg
-    gc --> sg
-    sg --> tz
+    tc --> md
+    gc --> md
+    md --> tz
+    md --> sg
     tc --> ct
     gc --> ct
     ct -- "write(sources, resources)" --> tool
     classDef component fill:#1168bd,stroke:#0b4884,color:#fff
     classDef ext fill:#6b7280,stroke:#4b5563,color:#fff
-    class tc,gc,sg,tz,ct component
+    class tc,gc,md,sg,tz,ct component
     class tool ext
 ```
 
 A build tool translates its own configuration into a `TableDefinition`, calls `TableCompiler.compile`,
 and writes the result with `CompiledTable.write`. So every tool generates the same files. The generated
-classes need only `praecepta-engine` at run time.
+classes need only `praecepta-engine` at run time (and Kotlin's standard library, for Kotlin).
+
+The compilers build a language-independent model of the classes (`TableModel`, `GraphModel`: names, JVM types,
+columns, results), and the language's `Generator` (`CompilerOptions.language`) writes it out. The Java and Kotlin
+generators share only that model; where the model needs a language's answer, such as a member's name clear of
+the language's keywords, it asks the generator. Each language's options (`JavaOptions`, `KotlinOptions`) reach
+its generator alone.
 
 ### praecepta-integration and the frameworks
 
@@ -378,7 +386,7 @@ sequenceDiagram
     participant TC as TableCompiler
     participant L as Loader or DmnReader
     participant E as PraeceptaEngine
-    participant SG as SourceGenerator
+    participant SG as Generator (Java or Kotlin)
     M->>TC: compile(TableDefinition, CompilerOptions)
     TC->>L: load the table
     TC->>E: build, bound as the generated code will bind it

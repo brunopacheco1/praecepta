@@ -21,12 +21,27 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   missing null check and a needless one; NullAway and IntelliJ check Java code the same way. JSpecify is an optional
   dependency, needed to compile Praecepta, not to run it: the engine still has no runtime dependencies, and an
   application does not get the jar, nor needs it, as Kotlin and javac read the annotations from the class files.
-  The build plugins' new `nullMarked` setting (false by default) annotates the generated classes too: input and
-  output record components and a decision's value are `@Nullable`. It needs `org.jspecify:jspecify` on the
-  project's compile class path ([Null safety in generated code](docs/INTEGRATIONS.md#null-safety-in-generated-code)).
+  The build plugins' new Java option `nullMarked` (`java { nullMarked = true }` in Gradle,
+  `<java><nullMarked>true</nullMarked></java>` in Maven; false by default) annotates the generated classes too:
+  input and output record components and a decision's value are `@Nullable`. It needs `org.jspecify:jspecify` on
+  the project's compile class path ([Null safety in generated code](docs/INTEGRATIONS.md#null-safety-in-generated-code)).
   A test compiles Kotlin code against the engine and the generated classes, with and without the JSpecify jar, and
   fails if a type becomes a platform type again. **Upgrade note for Kotlin:** code that used a nullable value as
   non-null, such as `val value: Any = graph.evaluate(...)`, no longer compiles; Java code is unaffected.
+- **Kotlin from the Maven and Gradle plugins** ([#105](https://github.com/brunopacheco1/praecepta/issues/105)).
+  The new `language` setting (`JAVA` by default, or `KOTLIN`) generates Kotlin from the same tables and models:
+  `data class`es for inputs, outputs and contexts, with a nullable property per value, `enum class`es for value
+  lists, and an `object` per decision with `evaluate`, `engine()`, `validationReport()` and `decision()`. A
+  single-hit table returns `DiscountOutput?` where Java returns an `Optional`, and a multi-hit table a `List`. A
+  name that is one of Kotlin's hard keywords gets a trailing underscore (`in_`), as Java keywords do. The provider
+  of the typed decisions is a class `ServiceLoader` creates, so the Spring Boot, Micronaut and Quarkus integrations
+  find Kotlin decisions too. The code needs `praecepta-engine` and Kotlin's standard library alone. With the Kotlin
+  plugin applied, the Gradle plugin adds its sources to the `main` source set's Kotlin sources; in Maven,
+  `kotlin-maven-plugin` compiles them from the compile source root the plugin adds
+  ([Kotlin in generated code](docs/INTEGRATIONS.md#kotlin-in-generated-code)). Each language's options go in a
+  block of their own (`java { }`, `kotlin { }`), and a block of a language not in use fails the build. The
+  Quarkus extensions' declared tables take `language` and `java.null-marked` too. Golden files pin the Kotlin
+  output, and a test compiles each with the Kotlin compiler and evaluates it.
 
 ### Fixed
 - **A model written as DMN reads back as it was written**, when a FEEL text of the model holds a name that `DmnWriter`
