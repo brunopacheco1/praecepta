@@ -98,15 +98,18 @@
             do, resolving it (through its marker), the compiler and the engine from a repository the invoker fills
             with this build's artifacts, and anything else (the BOMs third-party POMs import) from Maven Central.
             TestKit downloads the Gradle distribution (-Dpraecepta.gradle.version, default
-            ${gradle-functional.version}). They need a Java that Gradle version runs on. gradle-versions.yml runs
-            them:
+            ${gradle-functional.version}). They need a Java that Gradle version runs on. The Kotlin project applies the
+            Kotlin Gradle plugin of -Dpraecepta.kotlin.version (default ${kotlin.version}); an older Gradle needs an
+            older one (Kotlin 2.5 does not apply on Gradle 8.5). gradle-versions.yml runs them:
 
-              mvn -pl praecepta-gradle-plugin -am verify -P gradle-functional -Dpraecepta.gradle.version=8.5
+              mvn -pl praecepta-gradle-plugin -am verify -P gradle-functional -Dpraecepta.gradle.version=8.5 \
+                  -Dpraecepta.kotlin.version=2.1.21
         -->
         <profile>
             <id>gradle-functional</id>
             <properties>
                 <praecepta.gradle.version>${gradle-functional.version}</praecepta.gradle.version>
+                <praecepta.kotlin.version>${kotlin.version}</praecepta.kotlin.version>
             </properties>
             <build>
                 <plugins>
@@ -140,7 +143,7 @@
                                 <praecepta.repository>${project.build.directory}/it-repo</praecepta.repository>
                                 <praecepta.marker>${project.basedir}/../praecepta-gradle-plugin-marker/pom.xml</praecepta.marker>
                                 <praecepta.golden>${project.basedir}/../praecepta-compiler/src/test/resources/golden</praecepta.golden>
-                                <praecepta.kotlin.version>${kotlin.version}</praecepta.kotlin.version>
+                                <praecepta.kotlin.version>${praecepta.kotlin.version}</praecepta.kotlin.version>
                             </systemPropertyVariables>
                         </configuration>
                         <executions>

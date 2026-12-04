@@ -52,6 +52,9 @@ jobs:
           # the oldest Gradle the plugin supports: the first that runs on Java 21, which the plugin needs
           - gradle: '8.5'
             java: '21'
+            # the Kotlin Gradle plugin the Kotlin project applies: 2.5 needs a newer Gradle than 8.5; 2.1 is the
+            # latest line that applies on it
+            kotlin: '2.1.21'
           # the last Gradle 8
           - gradle: '8.14.7'
             java: '21'
@@ -72,6 +75,7 @@ jobs:
           python3 .github/scripts/retry_downloads.py
           mvn -B -pl praecepta-gradle-plugin -am verify -P gradle-functional
           -Dpraecepta.gradle.version=${{ matrix.gradle }}
+          ${{ matrix.kotlin && format('-Dpraecepta.kotlin.version={0}', matrix.kotlin) || '' }}
           -Dtest=PraeceptaPluginTest -Dsurefire.failIfNoSpecifiedTests=false
 
   plugin-portal:
