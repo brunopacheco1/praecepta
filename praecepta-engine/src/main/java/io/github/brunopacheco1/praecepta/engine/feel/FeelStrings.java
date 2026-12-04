@@ -71,8 +71,7 @@ public final class FeelStrings {
             case 'u', 'U' -> {
                 int digits = kind == 'u' ? 4 : 6;
                 int end = at + 1 + digits;
-                boolean hexadecimal = end <= text.length() && text.substring(at + 1, end).chars().allMatch(c -> Character.digit(c, 16) >= 0);
-                int codePoint = hexadecimal ? Integer.parseInt(text, at + 1, end, 16) : -1;
+                int codePoint = end <= text.length() ? hexadecimal(text, at + 1, end) : -1;
                 if (!Character.isValidCodePoint(codePoint)) {
                     throw error.apply("\\" + kind + " is not followed by the " + digits + " hexadecimal digits of a character");
                 }
@@ -82,6 +81,19 @@ public final class FeelStrings {
             default -> throw error.apply("\\" + kind + " is not an escape sequence; write \\\\ for a backslash");
         }
         return at + 1;
+    }
+
+    /** The value of the hexadecimal digits {@code text[from, to)}, at most six; -1 if one is not a digit. */
+    private static int hexadecimal(String text, int from, int to) {
+        int value = 0;
+        for (int i = from; i < to; i++) {
+            int digit = Character.digit(text.charAt(i), 16);
+            if (digit < 0) {
+                return -1;
+            }
+            value = value * 16 + digit;
+        }
+        return value;
     }
 
     /** What a string literal holding vertical space is told, which it may not hold (grammar rules 33 and 62). */

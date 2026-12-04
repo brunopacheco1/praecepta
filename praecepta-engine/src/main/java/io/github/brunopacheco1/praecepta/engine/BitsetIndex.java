@@ -97,7 +97,7 @@ final class BitsetIndex {
     private <T> long[] matchSparse(T input, ColumnReader<T> reader, int column, long[] matches, long[] mask) {
         var pairs = new long[mask.length];
         int count = 0;
-        for (int i = 0; i < mask.length; i += 2) {
+        for (int i = 0; i + 1 < mask.length; i += 2) {
             long bits = matches[(int) mask[i]] & mask[i + 1];
             if (bits != 0) {
                 pairs[2 * count] = mask[i];

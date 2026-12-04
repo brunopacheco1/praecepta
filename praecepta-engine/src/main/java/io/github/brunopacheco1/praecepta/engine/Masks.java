@@ -101,7 +101,7 @@ final class Masks {
             return mask;
         }
         var dense = new long[words];
-        for (int i = 0; i < mask.length; i += 2) {
+        for (int i = 0; i + 1 < mask.length; i += 2) {
             dense[(int) mask[i]] = mask[i + 1];
         }
         return dense;
@@ -141,7 +141,7 @@ final class Masks {
             return;
         }
         int next = 0; // the first word not yet visited
-        for (int i = 0; i < mask.length; i += 2) {
+        for (int i = 0; i + 1 < mask.length; i += 2) {
             int w = (int) mask[i];
             Arrays.fill(target, next, w, 0L);
             target[w] &= mask[i + 1];
@@ -156,7 +156,7 @@ final class Masks {
             BitsetIndex.orDense(target, mask);
             return;
         }
-        for (int i = 0; i < mask.length; i += 2) {
+        for (int i = 0; i + 1 < mask.length; i += 2) {
             target[(int) mask[i]] |= mask[i + 1];
         }
     }
@@ -177,7 +177,7 @@ final class Masks {
             while (i < of.length && of[i] < w) {
                 i += 2;
             }
-            long allowed = i < of.length && of[i] == w ? of[i + 1] : 0L;
+            long allowed = i + 1 < of.length && of[i] == w ? of[i + 1] : 0L;
             if ((mask[w] & ~allowed) != 0) {
                 return false;
             }
@@ -217,7 +217,7 @@ final class Masks {
             while (j < mask.length && mask[j] < w) {
                 j += 2;
             }
-            if (j < mask.length && mask[j] == w) {
+            if (j + 1 < mask.length && mask[j] == w) {
                 long bits = pairs[i + 1] & mask[j + 1];
                 if (bits != 0) {
                     pairs[kept++] = w;

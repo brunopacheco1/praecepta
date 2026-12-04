@@ -52,7 +52,7 @@ final class DecisionsAotProcessor implements BeanRegistrationAotProcessor {
         return null;
     }
 
-    /** @param supplier the code that creates the bean */
+    /** Spring's registration code for a bean, with {@code supplier} as the code that creates the bean. */
     private static final class Fragments extends BeanRegistrationCodeFragmentsDecorator {
 
         private final CodeBlock supplier;

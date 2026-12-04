@@ -429,7 +429,7 @@ class TableAnalysisBehaviourTest {
     /** A rule with one output and input cells given as column, cell pairs. */
     private static Praeceptum rule(int id, String output, String value, String... columnsAndCells) {
         var cells = new HashMap<String, String>();
-        for (int i = 0; i < columnsAndCells.length; i += 2) {
+        for (int i = 0; i + 1 < columnsAndCells.length; i += 2) {
             cells.put(columnsAndCells[i], columnsAndCells[i + 1]);
         }
         return new Praeceptum(id, new PraeceptaInput(cells), new PraeceptaOutput(Map.of(output, value)));

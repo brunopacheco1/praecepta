@@ -27,9 +27,9 @@ public final class PraeceptaTablesBuildItem extends SimpleBuildItem {
      */
     public record Table(String location, byte[] dmn) {
 
-        public Table {
-            Objects.requireNonNull(location, "location");
-            dmn = dmn.clone();
+        public Table(String location, byte[] dmn) {
+            this.location = Objects.requireNonNull(location, "location");
+            this.dmn = dmn.clone();
         }
 
         @Override
