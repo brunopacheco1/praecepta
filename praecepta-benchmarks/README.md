@@ -165,8 +165,9 @@ What each mode is good for, as the published run
 - **Steady state: the generated classes.** A decision takes 110–476 ns, 1.1–2.1× as fast as runtime loading; the
   most on `real`, whose value lists become enums (`InputPathBenchmark`: 237 ns as a map, 156 as a record of strings,
   115 with enums). The native image takes 1.2–1.5× the time of the generated classes per decision.
-- **Throughput: every mode scales with threads.** One decider shared by 8 threads makes 7.2–9.5× the decisions per
-  ms of one thread, in every mode; the native image makes 69–82% of the generated classes' decisions per ms, with 1
+- **Throughput: every mode scales with threads.** One decider shared by 4 threads makes 3.8–4.0× the decisions per
+  ms of one thread, in every mode, and by 8 threads 7.2–9.5× (above 8×, runtime loading on `credit`, is the noise of
+  the 8-thread runs: JMH has it at 7.1×); the native image makes 69–82% of the generated classes' decisions per ms, with 1
   thread as with 8 (`real`: 6,459 and 47,611 against 9,177 and 67,225).
 - **Runtime loading** starts no slower than the generated classes (their first decision is within 15% of each
   other, both reading the DMN document when they start, runtime loading the faster on `real`): it is for DMN

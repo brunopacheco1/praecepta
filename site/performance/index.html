@@ -200,7 +200,7 @@ script, not this file.
       <p>
         Praecepta runs in three ways. Each was timed on the same models, in fresh processes, by a plain
         <code>main</code> harness, since JMH does not run in a native image; every mode's answers were checked
-        against runtime loading's before timing. The native image was built by GraalVM Runtime Environment GraalVM CE 25.6.5.1+2.1 (build 25.0.5.1+2-jvmci-25.6-b29).
+        against runtime loading's before timing. This is a later run than the rest of the page, of Praecepta 0.15.0-SNAPSHOT (commit <code>afc0b27</code>), with Java 25.0.5.1 for the JVM modes. The native image was built by GraalVM Runtime Environment GraalVM CE 25.6.5.1+2.1 (build 25.0.5.1+2-jvmci-25.6-b29).
       </p>
       <ul class="plain"><li><strong>Runtime loading</strong>: the DMN document read at startup (<code>DmnReader</code>, <code>DecisionGraph.read</code>), inputs as maps.</li><li><strong>Generated classes</strong>: the classes praecepta-maven-plugin generates, inputs as their typed records.</li><li><strong>Native image</strong>: the same generated classes compiled by GraalVM&#x27;s <code>native-image</code>.</li></ul>
       <ul class="plain"><li><code>real</code>: the bundled 119-rule FIRST table, generated with enums for its value lists.</li><li><code>mixed-1000</code>: 1,000 COLLECT rules over string, number and date columns.</li><li><code>credit</code>: <code>MonthlyLimit</code>, a decision of a decision requirement graph (<code>graphs/credit.dmn</code>).</li></ul>
@@ -227,11 +227,14 @@ script, not this file.
       <h2 id="reproduce-title">Reproduce it</h2>
       <p>
         The benchmarks live in <a href="https://github.com/brunopacheco1/praecepta/tree/main/praecepta-benchmarks"><code>praecepta-benchmarks</code></a>.
-        The full matrix takes about three hours; use a quiet machine on mains power.
+        The full matrix takes about three and a half hours; use a quiet machine on mains power. The native mode of the
+        modes suite needs GraalVM (<code>GRAALVM_HOME</code>, or <code>native-image</code> on the path); without it the
+        suite skips that mode.
       </p>
       <figure class="code"><figcaption>Shell</figcaption><pre><code>./mvnw -B -pl praecepta-benchmarks -am package -DskipTests
 praecepta-benchmarks/run-benchmarks.sh full
-SUITES=features praecepta-benchmarks/run-benchmarks.sh full &lt;directory&gt;   # only some suites</code></pre></figure>
+SUITES=features praecepta-benchmarks/run-benchmarks.sh full &lt;directory&gt;   # only some suites
+SUITES=modes praecepta-benchmarks/run-benchmarks.sh full &lt;directory&gt;/modes   # the three modes</code></pre></figure>
       <p>The run on this page, with every log, the SHA-256 of the jar and each command line:</p>
       <ul class="plain">
         <li><a href="https://github.com/brunopacheco1/praecepta/tree/main/praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full"><code>results/2026-12-01-apple-m2-pro-full</code></a></li>

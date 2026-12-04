@@ -624,6 +624,12 @@ def modes_section():
                      for model, text in summarise.MODELS if any(m == model for m, _ in modes))
     compiled = (f"The native image was built by {esc(graalvm)}." if native
                 else "This run has no native image: GraalVM was not found.")
+    praecepta, java = modes_env.get("praecepta", ""), modes_env.get("java", "").split("+")[0]
+    if praecepta and MODES_RUN != RUN:
+        commit = modes_env.get("commit", "").split(" ")[0]
+        compiled = (f"This is a later run than the rest of the page, of Praecepta {esc(praecepta)}"
+                    f"{f' (commit <code>{esc(commit)}</code>)' if commit else ''}, with Java {esc(java)} for the JVM "
+                    f"modes. {compiled}")
     return f"""
 
     <section id="modes" class="wrap section prose" aria-labelledby="modes-title">
@@ -886,11 +892,14 @@ script, not this file.
       <h2 id="reproduce-title">Reproduce it</h2>
       <p>
         The benchmarks live in <a href="{REPOSITORY}/tree/main/praecepta-benchmarks"><code>praecepta-benchmarks</code></a>.
-        The full matrix takes about three hours; use a quiet machine on mains power.
+        The full matrix takes about three and a half hours; use a quiet machine on mains power. The native mode of the
+        modes suite needs GraalVM (<code>GRAALVM_HOME</code>, or <code>native-image</code> on the path); without it the
+        suite skips that mode.
       </p>
       {block("Shell", ["./mvnw -B -pl praecepta-benchmarks -am package -DskipTests",
                         "praecepta-benchmarks/run-benchmarks.sh full",
-                        "SUITES=features praecepta-benchmarks/run-benchmarks.sh full <directory>   # only some suites"])}
+                        "SUITES=features praecepta-benchmarks/run-benchmarks.sh full <directory>   # only some suites",
+                        "SUITES=modes praecepta-benchmarks/run-benchmarks.sh full <directory>/modes   # the three modes"])}
       <p>The run on this page, with every log, the SHA-256 of the jar and each command line:</p>
       <ul class="plain">
         <li><a href="{run_url}"><code>results/{RUN.name}</code></a></li>

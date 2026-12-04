@@ -92,7 +92,16 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   works. The on-demand Benchmarks workflow sets up GraalVM, so its runs include the native mode, and takes the
   `smoke` profile and a list of suites: `smoke` with `modes` checks the suite, native image included, in minutes.
   The `modes` suite adds about half an hour to a full run, now about 3.5 hours.
-  The performance report shows the modes when a run has them. No published run has them yet.
+  The performance report shows the modes when a run has them. The suite measures throughput too: `ModesHarness
+  --threads T` shares one decider among T threads (in the native image as well), and `ModesThroughputBenchmark` does
+  the same under JMH for the JVM modes, with 1, 4 and 8 threads. The [published
+  run](praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full/modes/summary.md) (Apple M2 Pro, Java 25, GraalVM CE
+  25.6) has the modes next to the full run: the native image answers its first decision in 7.2–94 ms from process
+  start, against 155–349 ms on the JVM, and peaks at 62–66 MB of resident memory, against 220–426 MB; the generated
+  classes take 110–476 ns per decision, 1.1–2.1× as fast as runtime loading, and the native image 1.2–1.5× as long as
+  they; with 4 threads each mode makes 3.8–4.0× the decisions of 1. The README, the integrations guide, the website's
+  home page and its performance report quote them. With 8 threads the harness and JMH differ by up to 1.5×, so the
+  report marks those figures rough.
 
 ### Changed
 - **A decision's logic that declares another type than the decision is reported**
