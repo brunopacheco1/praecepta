@@ -1,0 +1,370 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: Bruno Pacheco
+
+SPDX-License-Identifier: Apache-2.0
+
+The documentation page of the Quarkus 3 and 4 extensions.
+@VERSION@ is replaced with the latest release by .github/workflows/pages.yml.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Praecepta for Quarkus: DMN decision tables validated at build time</title>
+  <meta name="description" content="The Praecepta Quarkus 3 and 4 extensions find, compile and validate DMN, Excel and CSV decision tables while Quarkus builds the application, and give each decision as a bean.">
+  <meta property="og:title" content="Praecepta for Quarkus">
+  <meta property="og:description" content="DMN, Excel and CSV decision tables validated while Quarkus builds the application, each decision a bean.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://bruno.pacheco.lu/praecepta/brand/social.png">
+  <meta property="og:image:alt" content="Praecepta: DMN decision tables for Java">
+  <meta name="theme-color" content="#f4eee3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16120f" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="../" aria-label="Praecepta home">
+        <img src="../brand/mark.svg" alt="" width="56" height="32">
+        <span aria-hidden="true">Præcepta</span>
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="#add">Add</a></li>
+          <li><a href="#configure">Configure</a></li>
+          <li><a href="#use">Use the beans</a></li>
+          <li><a href="#kotlin">Kotlin</a></li>
+          <li><a href="../api/quarkus3/">API</a></li>
+          <li><a href="https://github.com/brunopacheco1/praecepta">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap">
+        <p class="eyebrow">Quarkus extensions · <code>praecepta-quarkus3</code>: Quarkus 3.40+ · <code>praecepta-quarkus4</code>: Quarkus 4.0+ · Java 21+</p>
+        <h1>DMN, Excel and CSV decision tables, validated while Quarkus builds the application.</h1>
+        <p class="lede">
+          Put DMN files under <code>rules/</code> and add the extension of your Quarkus major: <em>Praecepta</em>
+          finds every decision, compiles the spreadsheets you declare, <em>validates</em> them all (gaps,
+          overlapping and unreachable rules, values outside the declared lists) and fails the build with every
+          problem listed when a table is invalid, in dev mode and tests too. Each decision table is then an
+          <em>engine bean</em> you inject by its name.
+        </p>
+      </div>
+    </section>
+
+    <section id="add" class="wrap section prose" aria-labelledby="add-title">
+      <h2 id="add-title">Add the extension</h2>
+      <p>The two extensions do the same, with the same configuration and beans: use the one of your Quarkus major.
+        Quarkus adds the matching deployment module (<code>praecepta-quarkus3-deployment</code> or
+        <code>praecepta-quarkus4-deployment</code>) to its build by itself.</p>
+      <figure class="code">
+        <figcaption>pom.xml</figcaption>
+<pre><code>&lt;dependency&gt;
+  &lt;groupId&gt;io.github.brunopacheco1&lt;/groupId&gt;
+  &lt;artifactId&gt;praecepta-quarkus3&lt;/artifactId&gt; &lt;!-- or praecepta-quarkus4, for Quarkus 4 --&gt;
+  &lt;version&gt;@VERSION@&lt;/version&gt;
+&lt;/dependency&gt;</code></pre>
+      </figure>
+      <figure class="code">
+        <figcaption>build.gradle.kts</figcaption>
+<pre><code>dependencies {
+    implementation("io.github.brunopacheco1:praecepta-quarkus3:@VERSION@")   // or praecepta-quarkus4
+}</code></pre>
+      </figure>
+      <p>Put a DMN file at <code>src/main/resources/rules/discount.dmn</code>. Its decision table, named
+        <code>Discount</code>, is then a bean:</p>
+      <figure class="code">
+        <figcaption>Pricing.java</figcaption>
+<pre><code>@ApplicationScoped
+class Pricing {
+
+    @Inject
+    @Identifier("Discount") // or @Named("Discount")
+    PraeceptaEngine&lt;Map&lt;String, String&gt;, Map&lt;String, String&gt;&gt; discount;
+
+    @Inject
+    Decisions decisions;
+
+    List&lt;Map&lt;String, String&gt;&gt; discounts(String country, int age) {
+        return discount.evaluate(Map.of("country", country, "age", Integer.toString(age)));
+    }
+}</code></pre>
+      </figure>
+      <p>The extension works while Quarkus builds the application (<code>quarkus:build</code>, dev mode and
+        tests):</p>
+      <ol class="plain">
+        <li>it finds the DMN files under <code>rules/</code> in the application and its dependencies;</li>
+        <li>it compiles the Excel and CSV tables you declare in <code>application.properties</code>;</li>
+        <li>it validates everything, and fails the build at <code>quarkus.praecepta.fail-on</code>, listing every
+          problem;</li>
+        <li>it registers the <code>Decisions</code> bean and one <code>@Singleton</code> engine per decision.</li>
+      </ol>
+      <p>The application then builds its engines from the DMN the build validated, so it cannot fail differently
+        at run time.</p>
+    </section>
+
+    <section id="configure" class="wrap section prose" aria-labelledby="configure-title">
+      <h2 id="configure-title">Configure</h2>
+      <p>Every setting is fixed when Quarkus builds the application.</p>
+      <div class="settings-wrap">
+        <table class="settings">
+          <caption>The <code>quarkus.praecepta.*</code> settings</caption>
+          <thead><tr><th scope="col">Key</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>quarkus.praecepta.locations</code></td><td><code>classpath*:rules/**/*.dmn</code></td><td>The DMN files to load, as a comma-separated list of patterns. <code>classpath:</code> and <code>classpath*:</code> search every class path root of the application, its dependencies too; <code>file:</code> searches the file system. <code>*</code> matches within a directory, <code>**</code> across directories. A location you set that finds nothing fails the build.</td></tr>
+            <tr><td><code>quarkus.praecepta.fail-on</code></td><td><code>ERROR</code></td><td>The validation severity that fails the build: <code>ERROR</code>, <code>WARNING</code> or <code>NONE</code>, in any case. A table that cannot be read fails it whatever this says. Lesser issues are logged as warnings.</td></tr>
+            <tr><td><code>quarkus.praecepta.tables.&lt;key&gt;.*</code></td><td>none</td><td>Excel and CSV tables to compile, by a key of your choice (below).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="spreadsheets">Excel and CSV tables</h3>
+      <p>Unlike the other frameworks, the extension compiles spreadsheets itself. Declare each with the Maven
+        plugin's settings in kebab-case:</p>
+      <figure class="code">
+        <figcaption>application.properties</figcaption>
+<pre><code>quarkus.praecepta.tables.discount.source=src/main/rules/discount.xlsx
+quarkus.praecepta.tables.discount.hit-policy=FIRST
+quarkus.praecepta.tables.discount.inputs[0].name=country
+quarkus.praecepta.tables.discount.inputs[0].allowed-values="PT","ES","FR"
+quarkus.praecepta.tables.discount.inputs[1].name=age
+quarkus.praecepta.tables.discount.inputs[1].type=NUMBER
+quarkus.praecepta.tables.discount.outputs[0].name=discount
+quarkus.praecepta.tables.discount.outputs[0].type=NUMBER</code></pre>
+      </figure>
+      <div class="settings-wrap">
+        <table class="settings">
+          <caption>Each table, under <code>quarkus.praecepta.tables.&lt;key&gt;</code></caption>
+          <thead><tr><th scope="col">Setting</th><th scope="col">Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>source</code></td><td>The <code>.xlsx</code>, <code>.csv</code> or <code>.dmn</code> file: absolute, or relative to the project's directory.</td></tr>
+            <tr><td><code>decision</code></td><td>DMN only: which decision table to read, when the file has several.</td></tr>
+            <tr><td><code>hit-policy</code></td><td>Excel and CSV only (required there): <code>UNIQUE</code>, <code>ANY</code>, <code>PRIORITY</code>, <code>FIRST</code>, <code>OUTPUT_ORDER</code>, <code>RULE_ORDER</code> or <code>COLLECT</code>.</td></tr>
+            <tr><td><code>aggregation</code></td><td>Excel and CSV only: <code>SUM</code>, <code>MIN</code>, <code>MAX</code> or <code>COUNT</code>, for a <code>COLLECT</code> table with one <code>NUMBER</code> output.</td></tr>
+            <tr><td><code>inputs[n]</code>, <code>outputs[n]</code></td><td>The columns, in order: <code>name</code>, <code>type</code> (<code>STRING</code> by default), <code>allowed-values</code> and <code>list</code> for inputs, <code>priority</code> for outputs.</td></tr>
+            <tr><td><code>language</code>, <code>java.null-marked</code></td><td>The build plugins' settings, accepted so that one table's settings serve both. The extension generates no classes, so they change no engine, but <code>java.null-marked</code> with <code>language=KOTLIN</code> fails the build, as in the plugins.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="plain">
+        <li>The decision is named after the file, without its extension: <code>discount</code>.</li>
+        <li>Keep spreadsheets out of <code>src/main/resources</code>, so Quarkus does not package them. Apache POI
+          stays in the build and never reaches the application.</li>
+      </ul>
+    </section>
+
+    <section id="use" class="wrap section prose" aria-labelledby="use-title">
+      <h2 id="use-title">Use the beans</h2>
+      <h3 id="engines">An engine per decision table</h3>
+      <ul class="plain">
+        <li>Each decision table is a <code>@Singleton</code>
+          <code>PraeceptaEngine&lt;Map&lt;String, String&gt;, Map&lt;String, String&gt;&gt;</code>, named after its decision (its
+          DMN <code>name</code>, or its <code>id</code> when it has none). Inject it with
+          <code>@Identifier("Discount")</code> or <code>@Named("Discount")</code>. It is <code>@Singleton</code>, not
+          <code>@ApplicationScoped</code>, because <code>PraeceptaEngine</code> is a final class that no client proxy
+          can wrap.</li>
+        <li><strong>Inputs</strong> map column names to values as text: <code>"42"</code>, <code>"2025-01-31"</code>,
+          <code>"08:30Z"</code>, <code>["PT", "BR"]</code> for a list column. A missing or blank value is a missing
+          input.</li>
+        <li><strong>Outputs</strong> are one map per matching rule, in the hit policy's order. Under a
+          <code>COLLECT</code> aggregation, the one map holds the aggregate.</li>
+      </ul>
+
+      <h3 id="decisions">The <code>Decisions</code> bean</h3>
+      <p>One bean evaluates every decision by name, a decision graph's too:</p>
+      <figure class="code">
+<pre><code>decisions.evaluate("Discount", Map.of("country", "PT", "age", "30"));
+decisions.evaluate("Monthly Limit", Map.of("Applicant Age", "30", "Income", "1200"));    // [{Monthly Limit=200}]
+decisions.evaluate("Payment", Map.of("Loan.principal", "600000", "Loan.rate", "0.0375", "Loan.months", "360"));
+
+Set&lt;String&gt; names = decisions.names();
+ValidationReport report = decisions.get("Discount").report();
+Map&lt;String, Object&gt; described = decisions.describe();   // columns, hit policy and issues of every decision</code></pre>
+      </figure>
+      <ul class="plain">
+        <li>A file whose decisions require one another, or are not decision tables, loads as a decision
+          requirement graph. Give a structured input data by its components' paths (<code>Loan.principal</code>).
+          The result is one map for a table's outputs or a context's components, the value under the decision's
+          name for other logic, one map per element of a list, and no map for null.</li>
+        <li>A decision table of a graph is still an engine bean, which evaluates that table alone. Other logic has
+          no engine bean.</li>
+        <li>Load a model and the models it imports together: the extension finds them by namespace among the files
+          it loads.</li>
+        <li>There is no report endpoint: <code>decisions.describe()</code> gives the same data at run time.</li>
+      </ul>
+
+      <h3 id="typed">Typed decisions from the build plugins</h3>
+      <p>For typed inputs and outputs, compile the tables with the <a href="../maven-plugin/">Maven</a> or
+        <a href="../gradle-plugin/">Gradle</a> plugin. Every decision it compiled is then a bean too, beside the map
+        engines, registered when Quarkus builds the application from the services file the plugin writes:</p>
+      <figure class="code">
+<pre><code>@Inject TypedDecision&lt;MonthlyLimitInput, BigDecimal&gt; monthlyLimit;                         // by its type alone
+@Inject @Identifier("Discount") PraeceptaEngine&lt;DiscountInput, DiscountOutput&gt; discount;   // or @Named
+
+BigDecimal limit = monthlyLimit.evaluate(new MonthlyLimitInput(new BigDecimal(30), new BigDecimal(1200)));   // 200</code></pre>
+      </figure>
+      <ul class="plain">
+        <li>Each compiled decision is a <code>TypedDecision&lt;I, O&gt;</code>: <code>I</code> its input record,
+          <code>O</code> what the generated class's <code>evaluate</code> returns (<code>Optional&lt;DiscountOutput&gt;</code>
+          or <code>List&lt;DiscountOutput&gt;</code> for a table, the value for a decision of a graph). A decision table
+          also gives its engine, <code>PraeceptaEngine&lt;I, R&gt;</code> with <code>R</code> its output record.</li>
+        <li>Both are qualified by the decision's name, as the map engines are; their types differ, so a typed decision
+          and a map engine may share a name. Two compiled decisions with one name are an error.</li>
+      </ul>
+
+      <h3 id="dev-mode">Dev mode</h3>
+      <ul class="plain">
+        <li>A change to a DMN file or a declared spreadsheet restarts the application with it.</li>
+        <li>A table that fails validation shows on the error page, with every problem.</li>
+        <li>A file added under a <code>file:</code> location needs a manual restart.</li>
+      </ul>
+
+      <h3 id="native">Native images</h3>
+      <p>Build a native executable with Quarkus' native build (<code>mvn package -Dnative</code>). The engines are
+        built while the image is built and live in its heap, so nothing is read or validated when the executable
+        starts.</p>
+
+      <h3 id="quarkus3-or-4">Quarkus 3 or 4</h3>
+      <p><code>praecepta-quarkus3</code> hands the tables to the application through Quarkus 3's bytecode recorders;
+        <code>praecepta-quarkus4</code> through Quarkus 4's services (<code>ServiceRegistrar</code>), which replace
+        them. That is the only difference: settings, beans and behaviour are the same.</p>
+    </section>
+
+    <section id="kotlin" class="wrap section prose" aria-labelledby="kotlin-title">
+      <h2 id="kotlin-title">Kotlin and null safety</h2>
+      <p>Praecepta's API is annotated with <a href="https://jspecify.dev">JSpecify</a>: every package is
+        <code>@NullMarked</code>, and a value that may be missing is <code>@Nullable</code>. Kotlin sees
+        <code>String?</code> or <code>String</code> rather than the platform type <code>String!</code>, and requires a
+        null check where a value can be missing: an input you leave out, an output a rule does not set, a decision
+        whose value is null. IntelliJ, NullAway, Error Prone and Sonar read the same annotations in Java code.</p>
+      <figure class="code">
+        <figcaption>Pricing.kt</figcaption>
+<pre><code>@Singleton
+class Pricing(
+    @Identifier("Discount") private val discount: PraeceptaEngine&lt;Map&lt;String, String?&gt;, Map&lt;String, String?&gt;&gt;,
+    private val decisions: Decisions,
+) {
+    fun discount(country: String, age: Int): String? =
+        discount.evaluate(mapOf("country" to country, "age" to age.toString())).firstOrNull()?.get("discount")
+
+    fun monthlyLimit(age: Int, income: Int): List&lt;Map&lt;String, String?&gt;&gt; =
+        decisions.evaluate("Monthly Limit", mapOf("Applicant Age" to "$age", "Income" to "$income"))
+}</code></pre>
+      </figure>
+      <ul class="plain">
+        <li>Your Kotlin code is set up as in any Kotlin Quarkus application (the <code>quarkus-kotlin</code>
+          extension).</li>
+        <li>JSpecify is an optional dependency of the engine: nothing more ships with it, and Kotlin reads the
+          annotations without the jar.</li>
+        <li>It is a compile-time contract: Kotlin enforces it and Java tools warn. At run time, Praecepta's public
+          methods still reject a null they do not accept.</li>
+        <li><strong>Generated classes.</strong> The build plugins' <code>language</code> setting generates Kotlin
+          (<code>data class</code>es, and an <code>object</code> per decision whose <code>evaluate</code> returns
+          <code>DiscountOutput?</code>), which the extension finds as it finds Java; inject
+          <code>TypedDecision&lt;DiscountInput, DiscountOutput?&gt;</code>. Generated Java gets the annotations with the
+          plugins' <code>java</code> option <code>nullMarked</code> (off by default); the project then declares
+          <code>org.jspecify:jspecify</code> itself, <code>provided</code> in Maven or <code>compileOnly</code> in Gradle
+          (<a href="../maven-plugin/#kotlin">Maven</a>, <a href="../gradle-plugin/#kotlin">Gradle</a>).
+          The extension's own declared tables take <code>language</code> and <code>java.null-marked</code> too, but
+          generate no classes.</li>
+        <li><strong>Tables in code.</strong> <code>praecepta-kotlin</code> builds an engine with a Kotlin DSL, which
+          you produce as a bean of your own, <code>@Singleton</code> as <code>PraeceptaEngine</code> is final:</li>
+      </ul>
+      <figure class="code">
+<pre><code>@Singleton
+class Rules {
+    @Produces
+    @Singleton
+    fun tiers(): PraeceptaEngine&lt;Customer, String&gt; = praeceptaEngine {
+        hitPolicy = HitPolicy.FIRST
+        input("country") { it.country }
+        rule { "country" oneOf listOf("PT", "ES"); output("tier", "gold") }
+        output { it["tier"]!! }
+    }
+}</code></pre>
+      </figure>
+      <p>The <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#kotlin-dsl">Kotlin DSL
+        guide</a> and its <a href="../api/kotlin/">API</a> have the details.</p>
+    </section>
+
+    <section id="supported" class="wrap section prose" aria-labelledby="supported-title">
+      <h2 id="supported-title">What is supported</h2>
+      <aside class="box" aria-labelledby="versions-title">
+        <h3 id="versions-title">Supported versions</h3>
+        <dl>
+          <dt>Quarkus 3</dt>
+          <dd><code>praecepta-quarkus3</code>: 3.40.0 to the latest 3.x. 3.40 is a long-term support release; the
+            3.33 one is not supported, as the extension's build steps use API that 3.40 added.</dd>
+          <dt>Quarkus 4</dt>
+          <dd><code>praecepta-quarkus4</code>: 4.0.0 to the latest 4.x.</dd>
+          <dt>Java</dt>
+          <dd>21 or later.</dd>
+          <dt>Tested</dt>
+          <dd>CI tests each extension as released on its oldest version, 3.40.0 and 4.0.0, and on the latest of its
+            line on Maven Central, every week and on every change to it. The sample applications are built and run
+            natively with GraalVM for JDK 25 (Quarkus 3) and Mandrel for JDK 25 (Quarkus 4).</dd>
+        </dl>
+        <p>Each extension is named after the Quarkus major it supports; a new major gets an extension of its own, in
+          the same release as the others, and the oldest version supported may rise in a minor release, past versions
+          the vendor no longer supports, with an upgrade note
+          (<a href="https://github.com/brunopacheco1/praecepta/blob/main/GOVERNANCE.md#what-is-supported">support policy</a>).
+          Without an extension, <code>praecepta-integration</code> works with any version of any framework.</p>
+      </aside>
+      <ul class="plain">
+        <li>DMN 1.1 to 1.5 files, decision tables and decision requirement graphs; Excel and CSV tables compiled by
+          the extension or a build plugin.</li>
+        <li><strong>Native images:</strong> the extension needs no configuration. Excel tables are not supported in a
+          native image, as Apache POI does not run there: compile them at build time, as the extension does with the
+          tables you declare
+          (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#native-images">native images</a>).</li>
+        <li>What it does not do: it evaluates no decision over HTTP, adds no health check or report endpoint and
+          changes nothing in how your application serves requests. The decisions are beans your code calls.</li>
+      </ul>
+    </section>
+
+    <section class="wrap section prose" aria-labelledby="more-title">
+      <h2 id="more-title">More</h2>
+      <ul class="plain">
+        <li>API documentation of the extensions, <a href="../api/quarkus3/">praecepta-quarkus3</a> and
+          <a href="../api/quarkus4/">praecepta-quarkus4</a>, and of
+          <a href="../api/integration/">praecepta-integration</a> (<code>Decisions</code>) and the
+          <a href="../api/engine/">engine</a>.</li>
+        <li>The <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#quarkus">integrations guide</a>,
+          the reference, and its sections on <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#frameworks">what
+          the frameworks share</a> and <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#typed-decisions-in-a-framework-application">typed decisions</a>.</li>
+        <li>Sample applications, built as native executables and run in CI: one for
+          <a href="https://github.com/brunopacheco1/praecepta/tree/main/praecepta-native-tests/src/it/quarkus3-app">Quarkus 3</a>
+          and one for <a href="https://github.com/brunopacheco1/praecepta/tree/main/praecepta-native-tests/src/it/quarkus4-app">Quarkus 4</a>,
+          with a CSV table compiled by the extension and a decision graph.</li>
+        <li>The other guides: the <a href="../maven-plugin/">Maven</a> and <a href="../gradle-plugin/">Gradle</a>
+          plugins, <a href="../spring-boot/">Spring Boot</a> and <a href="../micronaut/">Micronaut</a>.</li>
+        <li><a href="https://github.com/brunopacheco1/praecepta/issues">Issues and questions</a> ·
+          <a href="https://github.com/brunopacheco1/praecepta/blob/main/CHANGELOG.md">Changelog</a> ·
+          Apache-2.0.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <p>© Bruno Pacheco · Apache-2.0</p>
+      <ul>
+        <li><a href="../">Praecepta</a></li>
+        <li><a href="https://github.com/brunopacheco1/praecepta/blob/main/CHANGELOG.md">Changelog</a></li>
+        <li><a href="../api/quarkus3/">API</a></li>
+        <li><a href="https://github.com/brunopacheco1/praecepta">GitHub</a></li>
+      </ul>
+    </div>
+  </footer>
+  <script src="../copy.js" defer></script>
+</body>
+</html>
