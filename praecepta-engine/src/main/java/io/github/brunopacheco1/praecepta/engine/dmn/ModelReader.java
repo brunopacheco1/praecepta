@@ -8,7 +8,6 @@ package io.github.brunopacheco1.praecepta.engine.dmn;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.DECISION;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.DECISION_TABLE;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.INPUT_DATA;
-import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.TYPE_REF;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.child;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.children;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.nameOr;
@@ -267,42 +266,9 @@ final class ModelReader {
         }
         var logic = logicElement(decision);
         return new DecisionModel.Decision(name, requiredDecisions, requiredInputs, requiredKnowledge,
-                logic(decision, logic, types, model, where), typeRefConflict(decision, logic, types, where));
-    }
-
-    /**
-     * The {@code typeRef} a decision's logic declares where it names another type than the decision's variable (DMN 1.5,
-     * 7.3.1: "If an instance of Expression that defines the output of a Decision element includes a typeRef, the
-     * referenced type SHALL be the same as the type of the containing Decision element"); null where either declares
-     * none, or both name the same type. That holds for every kind of expression that is a decision's logic: a literal
-     * expression, a decision table or another boxed expression (7.3: "DMN defines three concrete kinds of Expression:
-     * LiteralExpression, DecisionTable (see 8) and Invocation"; 10.5: a context, a function definition, a list, a
-     * relation, a conditional, a filter and an iterator each "inherits all the attributes and model associations from
-     * Expression", its typeRef among them). Two {@code typeRef}s name the same type when they are the
-     * same text, or when {@link ItemDefinitions#feelType} resolves them to the same type, as the reader types the
-     * decision: an item definition {@code tNumber} of base type {@code number} is a {@code number}, its allowed values
-     * aside. One that names no type the model has is not the same type as another.
-     */
-    private static DecisionModel.@Nullable TypeRefConflict typeRefConflict(Element decision, @Nullable Element logic, ItemDefinitions types,
-            String where) {
-        if (logic == null) {
-            return null;
-        }
-        var declared = variableTypeRef(decision).strip();
-        var own = logic.getAttribute(TYPE_REF).strip();
-        if (declared.isEmpty() || own.isEmpty() || declared.equals(own) || sameType(declared, own, types, where)) {
-            return null;
-        }
-        return new DecisionModel.TypeRefConflict(logic.getLocalName(), declared, own);
-    }
-
-    /** Whether two {@code typeRef}s resolve to the same type; not if either names no type the model has. */
-    private static boolean sameType(String one, String other, ItemDefinitions types, String where) {
-        try {
-            return types.feelType(one, where).equals(types.feelType(other, where));
-        } catch (InvalidDecisionTableException e) {
-            return false;
-        }
+                logic(decision, logic, types, model, where),
+                // a decision table's is on the table, whose own report has it
+                logic == null || logic.getLocalName().equals(DECISION_TABLE) ? null : types.typeRefConflict(decision, logic, where));
     }
 
     /** The element of a decision's logic: its decision table, literal expression or boxed expression; null for none. */

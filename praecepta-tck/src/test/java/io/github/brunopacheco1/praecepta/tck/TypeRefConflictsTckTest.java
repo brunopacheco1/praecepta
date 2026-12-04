@@ -8,7 +8,6 @@ package io.github.brunopacheco1.praecepta.tck;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
-import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +25,7 @@ class TypeRefConflictsTckTest {
         var graphs = new GraphEvaluator();
         var models = TckSuite.load().values().stream().flatMap(List::stream).map(TckSuite.Check::model).distinct().toList();
 
-        var conflicts = models.stream().map(graphs::validationReport).filter(Objects::nonNull)
+        var conflicts = models.stream().flatMap(model -> graphs.validationReports(model).stream())
                 .flatMap(report -> report.issues(Kind.CONFLICTING_TYPE_REF).stream()).map(ValidationReport.Issue::toString).toList();
 
         assertThat(models).hasSizeGreaterThan(100);

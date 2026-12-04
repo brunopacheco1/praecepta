@@ -173,6 +173,6 @@ final class ImportedModels {
 
     private static DecisionTable renamed(DecisionTable table, String name) {
         return new DecisionTable(name, table.hitPolicy(), table.aggregation(), table.inputs(), table.outputs(), table.rules(),
-                table.feelCells(), table.listInputs());
+                table.feelCells(), table.listInputs(), table.typeRefConflict());
     }
 }

@@ -665,14 +665,16 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   are the same type when they name the same type once the reader resolves their item definitions, as it types the
   decision: an item definition `tNumber` of base type `number` is a `number`, and its allowed values do not count. A
   `typeRef` that names no type of the model is not the same type as another. The decision is evaluated all the same,
-  its value bound to its variable's type, as before; a graph built with `failOn(Severity.ERROR)`, and every build
-  plugin and framework integration at `failOn = ERROR`, rejects the model. Where the variable declares no type, the
-  logic's own `typeRef` is the decision's type. A decision table's own `typeRef` also types its single output where
-  the output declares none, as before. Only a graph reports it: a decision table read alone (`DmnReader.read`, and
-  the tables of a file whose decisions are all tables that require no other decision, which the build plugins and
-  framework integrations evaluate one by one, without a graph) is not checked. A value bound to a context type conforms as 10.3.2.9.2 has it: `{a: 1}` bound
-  to `context<a: number, b: string>` is null, with an `ALWAYS_NULL` WARNING, and a context with components beyond the
-  type's keeps them.
+  its value bound to its variable's type; a graph built with `failOn(Severity.ERROR)`, and every build plugin and
+  framework integration at `failOn = ERROR`, rejects the model. A decision table's conflict is in the table's own
+  report, as its other issues are: the engine's `validationReport()` for a table read alone (`DmnReader.read` and
+  `readAll`, and the tables of a file the build plugins and framework integrations evaluate one by one, without a
+  graph), the graph's `validationReport(decision)` in a graph. Where the variable declares no type, the logic's own
+  `typeRef` is the decision's type. A decision table's single output, where it declares no type, is of the
+  decision's type too, not of the table's `typeRef`, which won there until #213. A value bound to a context type
+  conforms as 10.3.2.9.2 has it: `{a: 1}` bound to `context<a: number, b: string>` is null, with an `ALWAYS_NULL`
+  WARNING, and a context with components beyond the type's keeps them. `TypeRefConflictsTest` pins all of this,
+  and `DecisionsTest` the integrations' loading.
 
 ## Known deviations
 Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports or documents each where it shows.

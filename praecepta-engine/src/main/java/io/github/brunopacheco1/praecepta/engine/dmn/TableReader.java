@@ -95,15 +95,21 @@ final class TableReader {
     }
 
     /**
-     * The decision table of a decision, named after it.
+     * The decision table of a decision, named after it, with the {@code typeRef} its {@code decisionTable} element declares
+     * where it names another type than the decision's variable (DMN 1.5, 7.3.1, {@link ItemDefinitions#typeRefConflict}),
+     * which the table's validation report has, whether it is read alone or as part of a model.
      *
      * @param model the types of the model's input data and decisions, which type the columns and outputs that declare
      *              none, when the table is read as part of a model; null when it is read alone
      */
     static DecisionTable decisionTable(Element decision, ItemDefinitions types, @Nullable ModelTypes model) {
         var name = nameOr(decision, "id");
-        var table = Objects.requireNonNull(child(decision, DECISION_TABLE), "a decision read as a table has one");
-        return decisionTable(decision, table, name, decisionWhere(name), types, model, Set.of());
+        var where = decisionWhere(name);
+        var element = Objects.requireNonNull(child(decision, DECISION_TABLE), "a decision read as a table has one");
+        var table = decisionTable(decision, element, name, where, types, model, Set.of());
+        var conflict = types.typeRefConflict(decision, element, where);
+        return conflict == null ? table : new DecisionTable(table.name(), table.hitPolicy(), table.aggregation(), table.inputs(),
+                table.outputs(), table.rules(), table.feelCells(), table.listInputs(), conflict);
     }
 
     /**
@@ -321,7 +327,8 @@ final class TableReader {
     /**
      * The type of a single output whose {@code OutputClause} names none, which DMN 1.5 requires of a single output
      * (Table 34: "The OutputClause of a single output decision table SHALL NOT specify a typeRef"): the type of the
-     * decision's result, named by the decision table's {@code typeRef}, else by the decision's {@code variable}.
+     * decision's result, named by the decision's {@code variable}, to whose type its value is bound (10.3.2.9.4), else
+     * by the decision table's own {@code typeRef}, which 7.3.1 requires to be the same.
      * That is the output's type, except that a multi-hit table without aggregation results in a list of outputs,
      * whose item type is then the output's, and that COUNT results in the number of outputs, which says nothing of
      * them. Where nothing names a type the output can take (none is given, it is not one Praecepta can hold, or it
@@ -332,9 +339,9 @@ final class TableReader {
         if (aggregation == AggregationOperator.COUNT) {
             return ColumnType.STRING;
         }
-        var typeRef = table.getAttribute(TYPE_REF);
+        var typeRef = variableTypeRef(decision);
         if (typeRef.isBlank()) {
-            typeRef = variableTypeRef(decision);
+            typeRef = table.getAttribute(TYPE_REF);
         }
         if (typeRef.isBlank()) {
             return ColumnType.STRING;

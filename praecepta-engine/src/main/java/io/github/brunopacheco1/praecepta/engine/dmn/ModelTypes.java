@@ -225,10 +225,15 @@ final class ModelTypes {
         if (!output.getAttribute(TYPE_REF).isBlank() || single && COUNT.equalsIgnoreCase(table.getAttribute(AGGREGATION).strip())) {
             return Optional.empty();
         }
-        var typeRef = table.getAttribute(TYPE_REF);
+        // the decision's variable types the table's value (DMN 1.5, 10.3.2.9.4); the table's own typeRef only where the
+        // variable declares none, as 7.3.1 requires them to be the same
+        var typeRef = variableTypeRef(decision);
+        if (typeRef.isBlank()) {
+            typeRef = table.getAttribute(TYPE_REF);
+        }
         FeelType declared;
         try {
-            declared = typeRef.isBlank() ? items.declaredTableType(decision, where) : items.feelType(typeRef, where);
+            declared = items.feelType(typeRef, where);
         } catch (InvalidDecisionTableException e) {
             return Optional.empty();
         }

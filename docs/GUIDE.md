@@ -190,9 +190,11 @@ exact: it searches the same value classes the index uses, so it reports nothing 
 | `UNREACHABLE_RULE` | WARNING | A rule of a FIRST or PRIORITY table can never be selected. |
 | `GAP` | WARNING | No rule matches some declared inputs. The issue gives an example. |
 | `ALWAYS_NULL` | WARNING | An output entry or a decision is null whatever its inputs, such as `"a" + 1`. |
+| `CONFLICTING_TYPE_REF` | ERROR | A DMN table declares a `typeRef` of another type than its decision's (DMN 1.5, 7.3.1). |
 
 A [decision graph](#decision-requirement-graphs) adds `DECISION_CYCLE`, `MISSING_REQUIREMENT`,
-`TYPE_MISMATCH`, `UNSUPPORTED_FEATURE`, `INVALID_EXPRESSION` and `CONFLICTING_TYPE_REF`, all errors.
+`TYPE_MISMATCH`, `UNSUPPORTED_FEATURE` and `INVALID_EXPRESSION`, all errors, and reports a
+`CONFLICTING_TYPE_REF` of any logic, not only of a table.
 
 Limits of the analysis:
 - It looks for gaps only when every string column declares its input values, or uses only comparisons

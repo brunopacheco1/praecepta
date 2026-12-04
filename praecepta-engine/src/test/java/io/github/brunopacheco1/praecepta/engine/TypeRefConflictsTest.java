@@ -24,7 +24,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
+import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
+import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaInput;
+import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 
@@ -55,8 +60,10 @@ class TypeRefConflictsTest {
         return DecisionGraph.builder().model(model(elements)).logValidationReport(false).build();
     }
 
+    /** The conflicts the graph reports: its own, then those of its decisions' tables, which a table's report has. */
     private static List<String> conflicts(DecisionGraph graph) {
-        return graph.validationReport().issues(Kind.CONFLICTING_TYPE_REF).stream().map(Issue::detail).toList();
+        var reports = Stream.concat(Stream.of(graph.validationReport()), graph.decisions().stream().map(graph::validationReport));
+        return reports.flatMap(report -> report.issues(Kind.CONFLICTING_TYPE_REF).stream()).map(Issue::detail).toList();
     }
 
     /** A literal expression of type number under a variable of type string: reported, an ERROR, and evaluated as a string. */
@@ -137,12 +144,14 @@ class TypeRefConflictsTest {
         assertThat(graph.evaluate("D", Map.of())).isEqualTo(BigDecimal.ONE);
     }
 
+    private static final String TABLE = "<decisionTable typeRef=\"%s\"><input><inputExpression typeRef=\"number\"><text>1</text>"
+            + "</inputExpression></input><output/><rule><inputEntry><text>-</text></inputEntry><outputEntry><text>1</text>"
+            + "</outputEntry></rule></decisionTable>";
+
     /** Each kind of expression that may be a decision's logic beside a literal expression, its typeRef left as {@code %s}. */
     static Stream<Arguments> boxedExpressions() {
         return Stream.of(
-                Arguments.of("decision table", "<decisionTable typeRef=\"%s\"><input><inputExpression typeRef=\"number\"><text>1</text>"
-                        + "</inputExpression></input><output/><rule><inputEntry><text>-</text></inputEntry><outputEntry><text>1</text>"
-                        + "</outputEntry></rule></decisionTable>"),
+                Arguments.of("decision table", TABLE),
                 Arguments.of("context", "<context typeRef=\"%s\"><contextEntry>" + literal("1") + "</contextEntry></context>"),
                 Arguments.of("invocation", "<invocation typeRef=\"%s\">" + literal("abs") + "<binding><parameter name=\"n\"/>"
                         + literal("-1") + "</binding></invocation>"),
@@ -182,6 +191,63 @@ class TypeRefConflictsTest {
                 + "the type of the expression that defines a decision's output SHALL be the same as the decision's (DMN 1.5, "
                 + "7.3.1), so its value is bound to 'tName' (10.3.2.9.4)").formatted(expression));
         assertThat(conflicts(agreeing)).isEmpty();
+    }
+
+    /**
+     * A decision table's conflict is in the table's own report, the graph's {@code validationReport(decision)}, as a
+     * table read alone has it in its engine's: once, not in the graph's report too.
+     */
+    @Test
+    void a_decision_tables_conflict_is_in_the_tables_report() {
+        var graph = graph("""
+                <decision id="d" name="D"><variable name="D" typeRef="string"/>%s</decision>""".formatted(TABLE.formatted("number")));
+
+        assertThat(graph.validationReport().issues(Kind.CONFLICTING_TYPE_REF)).isEmpty();
+        assertThat(graph.validationReport("D").issues(Kind.CONFLICTING_TYPE_REF)).singleElement()
+                .hasToString("ERROR decision 'D' declares the type 'string', but its decision table declares 'number'; the type of the "
+                        + "expression that defines a decision's output SHALL be the same as the decision's (DMN 1.5, 7.3.1), so its "
+                        + "value is bound to 'string' (10.3.2.9.4)");
+        var builder = DecisionGraph.builder().model(graph.model()).failOn(Severity.ERROR).logValidationReport(false);
+        assertThatThrownBy(builder::build).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessageContaining("its decision table declares 'number'");
+    }
+
+    /** A table read alone, as {@code DmnReader.read} and {@code readAll} read it, carries the conflict to its engine's report. */
+    @Test
+    void a_table_read_alone_reports_its_conflict_in_its_engines_report() {
+        var dmn = MODEL.formatted("""
+                <decision id="d" name="D"><variable name="D" typeRef="string"/>%s</decision>
+                <decision id="e" name="E"><variable name="E" typeRef="tNumber"/>%s</decision>""".formatted(TABLE.formatted("number"),
+                TABLE.formatted("number")));
+        var table = DmnReader.read(stream(dmn), "D");
+
+        assertThat(table.typeRefConflict()).isEqualTo(new DecisionModel.TypeRefConflict("decisionTable", "string", "number"));
+        assertThat(DmnReader.readAll(stream(dmn))).extracting(DecisionTable::typeRefConflict)
+                .containsExactly(table.typeRefConflict(), null);
+        var engine = PraeceptaEngine.<Map<String, String>, Map<String, String>>builder().table(table)
+                .inputs(PraeceptaInput::new).output(PraeceptaOutput::values).logValidationReport(false).build();
+        assertThat(engine.validationReport().issues(Kind.CONFLICTING_TYPE_REF)).singleElement().asString()
+                .startsWith("ERROR decision 'D' declares the type 'string', but its decision table declares 'number';");
+        var failing = PraeceptaEngine.<Map<String, String>, Map<String, String>>builder().table(table)
+                .inputs(PraeceptaInput::new).output(PraeceptaOutput::values).failOn(Severity.ERROR).logValidationReport(false);
+        assertThatThrownBy(failing::build).isInstanceOf(InvalidDecisionTableException.class);
+    }
+
+    /**
+     * The value of a decision table is bound to its decision's type (10.3.2.9.4), as a literal expression's is: where the
+     * table declares another, its single output is typed by the decision's variable, not by the table's typeRef.
+     */
+    @Test
+    void a_decision_tables_value_is_of_its_decisions_type_not_of_the_tables_type_ref() {
+        var graph = graph("""
+                <decision id="d" name="D"><variable name="D" typeRef="string"/>
+                  <decisionTable typeRef="number"><input><inputExpression typeRef="number"><text>1</text></inputExpression></input>
+                    <output/><rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"ten"</text></outputEntry></rule>
+                  </decisionTable></decision>""");
+
+        assertThat(graph.evaluate("D", Map.of())).isEqualTo("ten");
+        var table = ((DecisionLogic.Table) graph.model().decision("D").orElseThrow().logic()).table();
+        assertThat(table.outputs().getFirst().type()).isEqualTo(ColumnType.STRING);
     }
 
     /** Only a decision's logic: the parts of a boxed expression and a business knowledge model's logic are not compared. */

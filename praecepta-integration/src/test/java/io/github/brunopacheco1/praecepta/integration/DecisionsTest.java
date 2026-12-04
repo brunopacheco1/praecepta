@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import io.github.brunopacheco1.praecepta.engine.ValidationReport;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.beans.AggregationOperator;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
@@ -234,6 +235,39 @@ class DecisionsTest {
         var lenient = Decisions.load(List.of(overlapping, unreachable), null);
         Assertions.assertThat(lenient.get("Tier").report().hasIssuesAtLeast(Severity.ERROR)).isTrue();
         Assertions.assertThat(Decisions.load(List.of(unreachable), Severity.ERROR).get("Grade").report().issues()).hasSize(1);
+    }
+
+    /**
+     * A file of tables alone, read table by table without a graph, reports a table whose own typeRef is not its
+     * decision's (DMN 1.5, 7.3.1, #213), and fails loading at ERROR; a literal expression's, through the graph, too.
+     */
+    @Test
+    void a_conflicting_type_ref_fails_loading_at_error_with_or_without_a_graph() {
+        var tables = TableSource.of("tables.dmn", """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="d" name="d" namespace="n">
+                  <decision id="tier" name="Tier"><variable name="Tier" typeRef="string"/><decisionTable typeRef="number">
+                    <input><inputExpression typeRef="string"><text>country</text></inputExpression></input><output/>
+                    <rule><inputEntry><text>"PT"</text></inputEntry><outputEntry><text>"gold"</text></outputEntry></rule>
+                  </decisionTable></decision>
+                </definitions>""".getBytes(StandardCharsets.UTF_8));
+        var literal = TableSource.of("literal.dmn", """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="m" name="m" namespace="m">
+                  <decision id="greeting" name="Greeting"><variable name="Greeting" typeRef="string"/>
+                    <literalExpression typeRef="number"><text>"hello"</text></literalExpression></decision>
+                </definitions>""".getBytes(StandardCharsets.UTF_8));
+
+        Assertions.assertThatThrownBy(() -> Decisions.load(List.of(tables), Severity.ERROR))
+                .isInstanceOf(DecisionsException.class)
+                .hasMessageContaining("tables.dmn: decision 'Tier' has validation issues at ERROR")
+                .hasMessageContaining("ERROR decision 'Tier' declares the type 'string', but its decision table declares 'number'");
+        Assertions.assertThatThrownBy(() -> Decisions.load(List.of(literal), Severity.ERROR))
+                .isInstanceOf(DecisionsException.class)
+                .hasMessageContaining("ERROR decision 'Greeting' declares the type 'string', but its literal expression declares 'number'");
+        var lenient = Decisions.load(List.of(tables, literal), null);
+        Assertions.assertThat(lenient.get("Tier").report().issues()).extracting(ValidationReport.Issue::kind)
+                .containsExactly(ValidationReport.Kind.CONFLICTING_TYPE_REF);
+        Assertions.assertThat(lenient.evaluate("Tier", Map.of("country", "PT"))).containsExactly(Map.of("Tier", "gold"));
+        Assertions.assertThat(lenient.evaluate("Greeting", Map.of())).containsExactly(Map.of("Greeting", "hello"));
     }
 
     @Test

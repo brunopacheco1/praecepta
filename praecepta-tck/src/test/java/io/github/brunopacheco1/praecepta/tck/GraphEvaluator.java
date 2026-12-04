@@ -189,12 +189,18 @@ final class GraphEvaluator {
 
     /** The model of a file, read once with the models it imports, and its graph. */
     /**
-     * The validation report of a model's graph, the model read with the models it imports as a result node's is; null
-     * where the reader rejects the model.
+     * The validation reports of a model's graph, the model read with the models it imports as a result node's is: the
+     * graph's, then each decision's table's; none where the reader rejects the model.
      */
-    ValidationReport validationReport(Path model) {
+    List<ValidationReport> validationReports(Path model) {
         var graph = read(model).graph();
-        return graph == null ? null : graph.validationReport();
+        if (graph == null) {
+            return List.of();
+        }
+        var reports = new ArrayList<ValidationReport>();
+        reports.add(graph.validationReport());
+        graph.decisions().forEach(decision -> reports.add(graph.validationReport(decision)));
+        return reports;
     }
 
     private Read read(Path file) {

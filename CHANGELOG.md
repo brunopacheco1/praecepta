@@ -77,16 +77,20 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   the expression and both types: `decision 'Greeting' declares the type 'string', but its literal expression declares
   'number'; ...`. Types are compared as the reader resolves them, through the item definitions: `number` and an item
   definition `tNumber` of base type `number` are the same type, whatever its allowed values. The decision is still
-  evaluated, its value bound to its variable's type, as before. `DmnReader` notes the conflict on the decision
-  (`DecisionModel.Decision.typeRefConflict()`, a new record component, with a new record
-  `DecisionModel.TypeRefConflict`); the existing constructors of `Decision` are kept. This was the one known
-  deviation from DMN 1.5 besides external functions ([DMN conformance](docs/DMN-CONFORMANCE.md), case 40). No model
-  of the DMN TCK has such a conflict, and a test of `praecepta-tck` checks it. **Upgrade note:** a model whose logic
-  declares another type than its decision loaded before, and now fails at `failOn = ERROR`, the default of the build
-  plugins and framework integrations, and of `DecisionGraph.builder().failOn(Severity.ERROR)`. Make the two `typeRef`s
-  name the same type, or remove the expression's. Only a decision graph reports it: the tables of a file whose
-  decisions are all tables that require no other decision, which the plugins and integrations evaluate one by one, are
-  not checked. A `switch` over `ValidationReport.Kind` without a `default` branch
+  evaluated, its value bound to its variable's type. `DmnReader` notes the conflict on the decision
+  (`DecisionModel.Decision.typeRefConflict()`, with a new record `DecisionModel.TypeRefConflict`) or, for a decision
+  table, on the table (`DecisionTable.typeRefConflict()`), whose own report has it: so a table read alone
+  (`DmnReader.read`, `readAll`), and the tables of a file the plugins and integrations evaluate one by one, without a
+  graph, report it too. Both are new record components; the existing constructors are kept. A decision table's single
+  output that declares no type is now of its decision's type where the decision and the `decisionTable` element
+  declare different ones, not of the table's `typeRef`, as the table's value is bound to the decision's type
+  (10.3.2.9.4). This was the one known deviation from DMN 1.5 besides external functions
+  ([DMN conformance](docs/DMN-CONFORMANCE.md), case 40). No model of the DMN TCK has such a conflict, and a test of
+  `praecepta-tck` checks it. **Upgrade note:** a model whose logic declares another type than its decision loaded
+  before, and now fails at `failOn = ERROR`, the default of the build plugins and framework integrations, and of
+  `DecisionGraph.builder().failOn(Severity.ERROR)`. Make the two `typeRef`s name the same type, or remove the
+  expression's. Such a table's single output, read before as of the table's type (a number, say), is now of the
+  decision's (a string). A `switch` over `ValidationReport.Kind` without a `default` branch
   must handle the new kind.
 
 ### Fixed

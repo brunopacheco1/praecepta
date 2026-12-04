@@ -30,6 +30,7 @@ import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Element;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
@@ -178,6 +179,37 @@ final class ItemDefinitions {
      */
     FeelType feelType(String typeRef, String where) {
         return typeRef.isBlank() ? FeelType.ANY : typeOf(typeRef, where, 0, new HashSet<>());
+    }
+
+    /**
+     * The {@code typeRef} a decision's logic declares where it names another type than the decision's variable (DMN 1.5,
+     * 7.3.1: "If an instance of Expression that defines the output of a Decision element includes a typeRef, the
+     * referenced type SHALL be the same as the type of the containing Decision element"); null where either declares
+     * none, or both name the same type. That holds for every kind of expression that is a decision's logic: a literal
+     * expression, a decision table or another boxed expression (7.3: "DMN defines three concrete kinds of Expression:
+     * LiteralExpression, DecisionTable (see 8) and Invocation"; 10.5: a context, a function definition, a list, a
+     * relation, a conditional, a filter and an iterator each "inherits all the attributes and model associations from
+     * Expression", its typeRef among them). Two {@code typeRef}s name the same type when they are the
+     * same text, or when {@link #feelType} resolves them to the same type, as the reader types the
+     * decision: an item definition {@code tNumber} of base type {@code number} is a {@code number}, its allowed values
+     * aside. One that names no type the model has is not the same type as another.
+     */
+    DecisionModel.@Nullable TypeRefConflict typeRefConflict(Element decision, Element logic, String where) {
+        var declared = variableTypeRef(decision).strip();
+        var own = logic.getAttribute(TYPE_REF).strip();
+        if (declared.isEmpty() || own.isEmpty() || declared.equals(own) || sameType(declared, own, where)) {
+            return null;
+        }
+        return new DecisionModel.TypeRefConflict(logic.getLocalName(), declared, own);
+    }
+
+    /** Whether two {@code typeRef}s resolve to the same type; not if either names no type the model has. */
+    private boolean sameType(String one, String other, String where) {
+        try {
+            return feelType(one, where).equals(feelType(other, where));
+        } catch (InvalidDecisionTableException e) {
+            return false;
+        }
     }
 
     /**

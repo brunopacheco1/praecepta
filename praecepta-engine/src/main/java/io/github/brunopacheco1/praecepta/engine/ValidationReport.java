@@ -14,6 +14,8 @@ import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
+
 /**
  * Static analysis of a decision table, computed when the engine is built. It is exact: every issue
  * corresponds to inputs that actually occur, and every input region is examined (gaps, and pairs of
@@ -133,8 +135,10 @@ public record ValidationReport(List<Issue> issues) {
          * Two {@code typeRef}s are the same type when they name the same type once their item definitions are resolved
          * ({@code number}, and an item definition {@code tNumber} of base type {@code number}, are); allowed values do not
          * count, as they are no part of the type an element is read as. {@code DmnReader} finds it
-         * ({@code DecisionModel.Decision#typeRefConflict}). The model is not valid, but the decision is evaluated, its value
-         * bound to its variable's type (10.3.2.9.4), as before; the detail names the decision, the expression and both types.
+         * ({@code DecisionModel.Decision#typeRefConflict}, {@code DecisionTable#typeRefConflict}). A decision table's is in
+         * the table's own report: its engine's, or the graph's {@code validationReport(decision)}. The model is not valid,
+         * but the decision is evaluated, its value bound to its variable's type (10.3.2.9.4); the detail names the
+         * decision, the expression and both types.
          */
         CONFLICTING_TYPE_REF(Severity.ERROR),
         /**
@@ -206,6 +210,18 @@ public record ValidationReport(List<Issue> issues) {
                 case ALWAYS_NULL -> "WARNING " + detail;
             };
         }
+    }
+
+    /**
+     * The issue of a decision whose logic declares another type than the decision ({@link Kind#CONFLICTING_TYPE_REF}), as a
+     * decision graph and a decision table's engine report it alike.
+     */
+    static Issue conflictingTypeRef(String decision, DecisionModel.TypeRefConflict conflict) {
+        var element = conflict.expression().replaceAll("([A-Z])", " $1").toLowerCase(Locale.ROOT);
+        var detail = ("decision '%s' declares the type '%s', but its %s declares '%s'; the type of the expression that defines a "
+                + "decision's output SHALL be the same as the decision's (DMN 1.5, 7.3.1), so its value is bound to '%s' (10.3.2.9.4)")
+                .formatted(decision, conflict.variableTypeRef(), element, conflict.expressionTypeRef(), conflict.variableTypeRef());
+        return new Issue(Kind.CONFLICTING_TYPE_REF, List.of(), detail, Map.of());
     }
 
     public boolean isEmpty() {

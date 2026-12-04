@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -103,26 +102,19 @@ final class GraphTypes {
     // ---- the decisions' own types ------------------------------------------------------------------
 
     /**
-     * Reports each decision whose logic declares a {@code typeRef} of another type than its variable's, as the reader found
-     * it ({@link Kind#CONFLICTING_TYPE_REF}): DMN 1.5, 7.3.1, "If an instance of Expression that defines the output of a
-     * Decision element includes a typeRef, the referenced type SHALL be the same as the type of the containing Decision
-     * element". The decision is still evaluated, its value bound to its variable's type (10.3.2.9.4).
+     * Reports each decision whose logic, but a decision table, which its own report has, declares a {@code typeRef} of
+     * another type than its variable's, as the reader found it ({@link Kind#CONFLICTING_TYPE_REF}): DMN 1.5, 7.3.1, "If an
+     * instance of Expression that defines the output of a Decision element includes a typeRef, the referenced type SHALL
+     * be the same as the type of the containing Decision element". The decision is still evaluated, its value bound to
+     * its variable's type (10.3.2.9.4).
      */
     private void reportTypeRefConflicts() {
         for (var decision : model.decisions()) {
             var conflict = decision.typeRefConflict();
             if (conflict != null) {
-                graph.issue(Kind.CONFLICTING_TYPE_REF, ("decision '%s' declares the type '%s', but its %s declares '%s'; the type of "
-                        + "the expression that defines a decision's output SHALL be the same as the decision's (DMN 1.5, 7.3.1), so "
-                        + "its value is bound to '%s' (10.3.2.9.4)").formatted(decision.name(), conflict.variableTypeRef(),
-                        words(conflict.expression()), conflict.expressionTypeRef(), conflict.variableTypeRef()));
+                graph.issue(ValidationReport.conflictingTypeRef(decision.name(), conflict));
             }
         }
-    }
-
-    /** The name of a DMN element in words: {@code literalExpression} is {@code literal expression}. */
-    private static String words(String element) {
-        return element.replaceAll("([A-Z])", " $1").toLowerCase(Locale.ROOT);
     }
 
     // ---- business knowledge models -----------------------------------------------------------------

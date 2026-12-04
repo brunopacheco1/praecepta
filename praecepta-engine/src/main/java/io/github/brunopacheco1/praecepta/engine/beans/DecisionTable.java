@@ -54,6 +54,10 @@ import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
  *                    and {@code list contains(?, null)} asks for a missing element.
  *                    A cell that names a list input, as {@code Flu Symptoms} in a string column, holds
  *                    when the column's value is in that list, as in DMN.
+ * @param typeRefConflict the {@code typeRef} the {@code decisionTable} element declares where it names another type
+ *                    than its decision's variable, which DMN 1.5, 7.3.1, does not allow, as {@code DmnReader} read it;
+ *                    the table's validation report has it ({@code CONFLICTING_TYPE_REF}). Null for none, as for every
+ *                    table built in code
  */
 public record DecisionTable(
         String name,
@@ -63,7 +67,8 @@ public record DecisionTable(
         List<OutputColumn> outputs,
         List<Praeceptum> rules,
         boolean feelCells,
-        Set<String> listInputs) {
+        Set<String> listInputs,
+        DecisionModel.@Nullable TypeRefConflict typeRefConflict) {
 
     public DecisionTable {
         Objects.requireNonNull(name, "name");
@@ -72,6 +77,12 @@ public record DecisionTable(
         outputs = List.copyOf(outputs);
         rules = List.copyOf(rules);
         listInputs = Set.copyOf(listInputs);
+    }
+
+    /** A table whose {@code decisionTable} element declares no type of its own beside its decision's. */
+    public DecisionTable(String name, HitPolicy hitPolicy, @Nullable AggregationOperator aggregation, List<InputColumn> inputs,
+                         List<OutputColumn> outputs, List<Praeceptum> rules, boolean feelCells, Set<String> listInputs) {
+        this(name, hitPolicy, aggregation, inputs, outputs, rules, feelCells, listInputs, null);
     }
 
     /** A table whose inputs each hold one value. */
