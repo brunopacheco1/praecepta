@@ -244,6 +244,11 @@ final class GraphAnalysis {
         issues.add(new Issue(kind, List.of(), detail, Map.of()));
     }
 
+    /** Adds an issue to the validation report. */
+    void issue(Issue issue) {
+        issues.add(issue);
+    }
+
     /** Reports an issue of a decision, which then cannot be evaluated. */
     void report(int d, Kind kind, String detail) {
         issue(kind, detail);

@@ -12,59 +12,118 @@ Two sources alone judge Praecepta's semantics: the
 [`22f109c`](https://github.com/dmn-tck/tck/tree/22f109c37cb55d5ac9bc84feaa1bb51b156f76ba) that
 `praecepta-tck` runs. No other engine is a reference.
 
-Of the kit's 3,541 result nodes, 3,514 pass. Nine fail: loan payments that the kit states as a double
-computes them ([case 33](#33-real-numbers-the-tck-states-to-some-digits)). Eighteen are not supported: all are in the
-kit's model of external functions (`0076-feel-external-java`), which Praecepta rejects by design.
-[praecepta-tck/RESULTS.md](../praecepta-tck/RESULTS.md) lists every model.
+This document states Praecepta's [conformance claim](#conformance-claim), then records the
+[open cases](#open-cases) and the [known deviations](#known-deviations).
 
-This document records the cases where the two sources leave the behaviour open: DMN 1.5 contradicts
+## Conformance claim
+**Praecepta conforms to DMN 1.5 at Conformance Level 3, with one stated exception: it does not evaluate externally
+defined functions (Java and PMML), for security. Without exception, it conforms to Conformance Level 2, and so to
+Conformance Level 1.**
+
+The claim is made for Praecepta 1.0 and applies from that release on. 1.0 is not released: it waits for a test with
+a real use case ([#162](https://github.com/brunopacheco1/praecepta/issues/162)). Until then, the claim describes the
+code on `main` that leads to 1.0, and the evidence below is that code's. Each release checks the counts below against
+its own run ([releasing](RELEASING.md#releasing-a-version)).
+
+- **The level.** DMN 1.5, clause 2.1: "An implementation claiming conformance to Conformance Level 3 SHALL comply
+  with all of the specifications set forth in clauses 6 (Decision Requirements), 7 (Decision Logic), 8 (Decision
+  Table) and 10 (Expression language) of this document", and "can also claim conformance to Conformance Level 2 (and
+  to Conformance Level 1)". Praecepta reads and evaluates decision requirements graphs, imported models and decision
+  services (clause 6), item definitions, literal expressions, invocations and business knowledge models (clause 7),
+  decision tables with every hit policy (clause 8), and the whole of FEEL with its built-in functions and every boxed
+  expression (clause 10), S-FEEL (clause 9) included. Of clause 2.2, which every level requires: Praecepta draws no
+  diagrams, so 2.2.1 (visual appearance) does not apply to it; it gives each element DMN's meaning (2.2.2), as the
+  evidence below checks; and a model's attributes are created and read in its DMN file, which Praecepta reads and
+  writes (`DmnReader`, `DmnWriter`), or in code (2.2.3).
+- **The exception.** Clause 2.1 also says: "Software may claim compliance or conformance with DMN if and only if the
+  software fully matches the applicable compliance points as stated in the specification." Externally defined
+  functions are compliance points of clause 10 alone (10.2.1.7, a boxed function of kind Java or PMML; 10.3.2.13.3,
+  externally defined functions), which Praecepta leaves out on purpose, so its Level 3 claim names them as its
+  exception, and its Level 2 claim, which does not include clause 10, has none. Praecepta runs no code from outside
+  the model it evaluates: it rejects a model that defines an external function when it reads it
+  ([known deviations](#known-deviations)). This exception is permanent.
+- **The evidence.** `praecepta-tck` runs the [DMN TCK](https://github.com/dmn-tck/tck) in every build: every model of
+  compliance levels 2 and 3 at the commit
+  [`22f109c`](https://github.com/dmn-tck/tck/tree/22f109c37cb55d5ac9bc84feaa1bb51b156f76ba).
+  **3,514 of 3,541 result nodes pass (99.2 %).** Failed: 9. Not supported: 18.
+  [praecepta-tck/RESULTS.md](../praecepta-tck/RESULTS.md) lists every model, and the build fails when it no longer
+  matches the run. The [DMN TCK results site](https://dmn-tck.github.io/tck/) counts test cases instead of result
+  nodes: the results of Praecepta 0.14.0, 3,410 of 3,437 test cases successful, 9 in error and 18 ignored, are
+  submitted to it in [dmn-tck/tck#764](https://github.com/dmn-tck/tck/pull/764)
+  ([#149](https://github.com/brunopacheco1/praecepta/issues/149)).
+- **The 9 failures are not deviations.** They are loan payments, which the kit states as a binary double computes
+  them. FEEL's numbers have 34 significant digits (10.3.2.3.1), and Praecepta's payments have them: a 50-digit
+  computation, Camunda and Drools all give Praecepta's value
+  ([case 33](#33-real-numbers-the-tck-states-to-some-digits)). They are reported to the kit as
+  [dmn-tck/tck#763](https://github.com/dmn-tck/tck/issues/763)
+  ([#211](https://github.com/brunopacheco1/praecepta/issues/211)); if it corrects them, Praecepta passes them
+  unchanged. The 18 nodes not supported are the kit's model of external functions, `0076-feel-external-java`: the
+  exception above.
+- **No other deviation stands.** The last one, a decision's logic that declares another type than the decision, is
+  reported since [#213](https://github.com/brunopacheco1/praecepta/issues/213)
+  ([case 40](#40-logic-that-declares-another-type-than-its-decision)).
+- **The open cases.** Where DMN 1.5 contradicts itself or says nothing, and the TCK has no test, neither source
+  decides, so Praecepta's behaviour is no deviation. The [open cases](#open-cases) record it case by case, with what
+  Camunda and Drools do and the test that pins it ([#214](https://github.com/brunopacheco1/praecepta/issues/214)).
+
+## Open cases
+These are the cases where the two sources leave the behaviour open: DMN 1.5 contradicts
 itself or says nothing, and the TCK has no test. In those cases Praecepta does not change what it does on
 its own reading. It records here what it does, so the case can be settled when a later DMN version or the
 TCK decides. Do not describe any of these choices as "FEEL's behaviour". A settled case stays here, marked
 as such. Where DMN 1.5 or the TCK decides and Praecepta does otherwise, the case is a
 [known deviation](#known-deviations), listed apart.
 
+**Checked again for [#214](https://github.com/brunopacheco1/praecepta/issues/214) (December 2026).** The TCK's
+`master` (`ce9dbb4`) has no new test since the commit `praecepta-tck` runs. The DMN RTF's issue list needs an OMG
+login, and was not read. Each case still open records what Camunda (Camunda 8's
+engine: dmn-scala 1.12.7 with FEEL 1.22.1) and Drools (KIE 10.2.0) give on the same models, run as
+`praecepta-benchmarks` runs them, and the test that pins Praecepta's choice (in `praecepta-engine` unless it says
+otherwise). Where all three engines agree, that is the behaviour in practice. Cases 4, 5, 9, 10, 13, 16 and 23 have a
+TCK test or DMN RTF issue drafted for the maintainer to post; case 33's is posted.
+
 | # | Case | Status |
 |---|---|---|
-| 1 | [`-` and a missing input](#1---and-a-missing-input) | open |
-| 2 | [Values outside the declared input values](#2-values-outside-the-declared-input-values) | open |
-| 3 | [An interval whose ends are inputs that are missing or out of order](#3-an-interval-whose-ends-are-inputs-that-are-missing-or-out-of-order) | open |
-| 4 | [`=` between a time or date-time with a zone and one without](#4--between-a-time-or-date-time-with-a-zone-and-one-without) | open |
-| 5 | [Two times with different offsets](#5-two-times-with-different-offsets) | open |
+| 1 | [`-` and a missing input](#1---and-a-missing-input) | open in DMN; the three engines agree |
+| 2 | [Values outside the declared input values](#2-values-outside-the-declared-input-values) | open; Praecepta differs from Camunda and Drools |
+| 3 | [An interval whose ends are inputs that are missing or out of order](#3-an-interval-whose-ends-are-inputs-that-are-missing-or-out-of-order) | open; Praecepta and Camunda agree, Drools differs |
+| 4 | [`=` between a time or date-time with a zone and one without](#4--between-a-time-or-date-time-with-a-zone-and-one-without) | open; Praecepta and Drools agree, Camunda differs |
+| 5 | [Two times with different offsets](#5-two-times-with-different-offsets) | open; the three engines differ |
 | 6 | [COUNT when no rule matches](#6-count-when-no-rule-matches) | settled |
-| 7 | [A `null` default output value beside output values](#7-a-null-default-output-value-beside-output-values) | open |
-| 8 | [A complete table, and missing inputs](#8-a-complete-table-and-missing-inputs) | open |
-| 9 | [A time with a zone id against a time in another zone, at an offset or without a zone](#9-a-time-with-a-zone-id-against-a-time-in-another-zone-at-an-offset-or-without-a-zone) | open; settled for a zone with one fixed offset |
-| 10 | [The difference of two times in different zones, or one with a zone and one without](#10-the-difference-of-two-times-in-different-zones-or-one-with-a-zone-and-one-without) | open |
-| 11 | [A date and time moved by months onto a local time its zone skips](#11-a-date-and-time-moved-by-months-onto-a-local-time-its-zone-skips) | open |
-| 12 | [Blank text as a missing value](#12-blank-text-as-a-missing-value) | open |
-| 13 | [A value of another type than the decision table input it feeds](#13-a-value-of-another-type-than-the-decision-table-input-it-feeds) | open |
+| 7 | [A `null` default output value beside output values](#7-a-null-default-output-value-beside-output-values) | open in DMN; the three engines agree on `null` |
+| 8 | [A complete table, and missing inputs](#8-a-complete-table-and-missing-inputs) | open in DMN; the three engines agree |
+| 9 | [A time with a zone id against a time in another zone, at an offset or without a zone](#9-a-time-with-a-zone-id-against-a-time-in-another-zone-at-an-offset-or-without-a-zone) | open; settled for a zone with one fixed offset (#211); the three engines differ |
+| 10 | [The difference of two times in different zones, or one with a zone and one without](#10-the-difference-of-two-times-in-different-zones-or-one-with-a-zone-and-one-without) | open; the three engines differ |
+| 11 | [A date and time moved by months onto a local time its zone skips](#11-a-date-and-time-moved-by-months-onto-a-local-time-its-zone-skips) | open in DMN; the three engines agree |
+| 12 | [Blank text as a missing value](#12-blank-text-as-a-missing-value) | open; Praecepta differs from Camunda and Drools on blank text |
+| 13 | [A value of another type than the decision table input it feeds](#13-a-value-of-another-type-than-the-decision-table-input-it-feeds) | open; Praecepta differs from Camunda and Drools |
 | 14 | [The default output of a table with several results](#14-the-default-output-of-a-table-with-several-results) | decided by DMN 1.5; followed |
-| 15 | [A name that both a requirement and a path into another could mean](#15-a-name-that-both-a-requirement-and-a-path-into-another-could-mean) | open |
-| 16 | [Input data whose values are not of its type or allowed values](#16-input-data-whose-values-are-not-of-its-type-or-allowed-values) | open |
-| 17 | [An input data without a type](#17-an-input-data-without-a-type) | open |
+| 15 | [A name that both a requirement and a path into another could mean](#15-a-name-that-both-a-requirement-and-a-path-into-another-could-mean) | open; Praecepta and Drools agree, Camunda differs |
+| 16 | [Input data whose values are not of its type or allowed values](#16-input-data-whose-values-are-not-of-its-type-or-allowed-values) | open; the three engines agree on allowed values, Praecepta differs on a value of another type |
+| 17 | [An input data without a type](#17-an-input-data-without-a-type) | open; Praecepta differs from Camunda and Drools on text |
 | 18 | [Times and date-times that differ below the millisecond](#18-times-and-date-times-that-differ-below-the-millisecond) | decided by the TCK |
 | 19 | [Hour 24 in a time and a date and time](#19-hour-24-in-a-time-and-a-date-and-time) | decided by DMN 1.5 for a time, by the TCK for a date and time |
 | 20 | [Which nulls are errors](#20-which-nulls-are-errors) | decided by the TCK, open beyond it |
-| 21 | [A filter whose condition is a number for some elements only](#21-a-filter-whose-condition-is-a-number-for-some-elements-only) | open; a value that is not a list decided by DMN 1.5 |
-| 22 | [A name in no scope](#22-a-name-in-no-scope) | open |
-| 23 | [Limits of one evaluation](#23-limits-of-one-evaluation) | open |
+| 21 | [A filter whose condition is a number for some elements only](#21-a-filter-whose-condition-is-a-number-for-some-elements-only) | open; a value that is not a list decided by DMN 1.5; the three engines differ |
+| 22 | [A name in no scope](#22-a-name-in-no-scope) | open in DMN; the three engines agree |
+| 23 | [Limits of one evaluation](#23-limits-of-one-evaluation) | open; Praecepta's alone: Camunda and Drools set no such limits |
 | 24 | [A unary test that does not name `?` and gives a boolean](#24-a-unary-test-that-does-not-name--and-gives-a-boolean) | decided by DMN 1.5 (7.3.2); followed |
-| 25 | [Names a table read alone does not have](#25-names-a-table-read-alone-does-not-have) | open |
+| 25 | [Names a table read alone does not have](#25-names-a-table-read-alone-does-not-have) | open; Praecepta's alone: Camunda and Drools read no table outside its model |
 | 26 | [A literal entry of another type than its column or output](#26-a-literal-entry-of-another-type-than-its-column-or-output) | decided by DMN 1.5 for output entries (8.3.3); open for input entries |
-| 27 | [A default output that reads an input](#27-a-default-output-that-reads-an-input) | open |
+| 27 | [A default output that reads an input](#27-a-default-output-that-reads-an-input) | open; Praecepta differs from Camunda and Drools |
 | 28 | [A value of another type than its output](#28-a-value-of-another-type-than-its-output) | decided by DMN 1.5 for an entry whose type shows it (8.3.3); open for a value known only when evaluated |
 | 29 | [A position, length or scale that is not a whole number](#29-a-position-length-or-scale-that-is-not-a-whole-number) | decided by the TCK |
 | 30 | [The regular expressions of `matches`, `replace` and `split`](#30-the-regular-expressions-of-matches-replace-and-split) | decided by DMN 1.5 and the TCK where they say; open beyond |
-| 31 | [`string()` of a list, a context, a range or a function](#31-string-of-a-list-a-context-a-range-or-a-function) | open |
-| 32 | [The zone of `now()` and the day of `today()`](#32-the-zone-of-now-and-the-day-of-today) | open |
-| 33 | [Real numbers the TCK states to some digits](#33-real-numbers-the-tck-states-to-some-digits) | open |
+| 31 | [`string()` of a list, a context, a range or a function](#31-string-of-a-list-a-context-a-range-or-a-function) | open; Praecepta and Camunda agree, Drools differs |
+| 32 | [The zone of `now()` and the day of `today()`](#32-the-zone-of-now-and-the-day-of-today) | open in DMN; the three engines agree on the zone |
+| 33 | [Real numbers the TCK states to some digits](#33-real-numbers-the-tck-states-to-some-digits) | open; Praecepta and Drools agree, Camunda differs |
 | 34 | [A boxed condition that is not a boolean](#34-a-boxed-condition-that-is-not-a-boolean) | decided by the TCK for a value that is not a boolean; open for null |
-| 35 | [A business knowledge model that invokes itself](#35-a-business-knowledge-model-that-invokes-itself) | open |
+| 35 | [A business knowledge model that invokes itself](#35-a-business-knowledge-model-that-invokes-itself) | open; Praecepta and Drools agree, Camunda differs |
 | 36 | [A decision service nothing invokes, and a decision without logic nothing requires](#36-a-decision-service-nothing-invokes-and-a-decision-without-logic-nothing-requires) | settled: Praecepta reads both |
 | 37 | [What a decision service evaluates, and in what order it takes its arguments](#37-what-a-decision-service-evaluates-and-in-what-order-it-takes-its-arguments) | decided by the TCK for the order; open for decisions it does not list |
 | 38 | [Invoking a function nothing names](#38-invoking-a-function-nothing-names) | decided by the TCK; followed |
 | 39 | [A built-in function as a value, of a function type](#39-a-built-in-function-as-a-value-of-a-function-type) | decided by the TCK for binding; open for `instance of` |
+| 40 | [Logic that declares another type than its decision](#40-logic-that-declares-another-type-than-its-decision) | decided by DMN 1.5 (7.3.1); followed |
 
 How Praecepta returns DMN's null result is a choice of representation, not of semantics:
 see [the end](#how-a-null-result-is-returned).
@@ -77,6 +136,9 @@ see [the end](#how-a-null-result-is-returned).
 - **TCK.** No decision-table test case gives a table a missing input.
 - **Praecepta.** `-` (and a blank cell) matches every value, a missing one included, with or without
   declared input values.
+- **Other engines.** All three agree: `-` matches a missing input, with or without input values. That is the
+  behaviour in practice, against 10.3.2.10 read literally.
+- **Pinned by** `ConformanceCasesTest.case_01_a_dash_matches_a_missing_input`.
 
 ## 2. Values outside the declared input values
 - **DMN 1.5.** 8.2.4: the input values are "a list of unary tests that must be satisfied by the
@@ -85,6 +147,10 @@ see [the end](#how-a-null-result-is-returned).
 - **TCK.** No test.
 - **Praecepta.** Such a value throws `InvalidInputException` before any rule is matched. A missing value
   is always allowed.
+- **Other engines.** Camunda and Drools ignore input values: `"c"` in a column of `"a","b"` matches `-`. Praecepta
+  keeps its check: the input values are "a list of unary tests that must be satisfied by the corresponding input"
+  (8.2.4), and a value that does not satisfy them is an error of the input, not a value to decide on.
+- **Pinned by** `ConformanceCasesTest.case_02_a_value_outside_the_input_values_throws`.
 
 ## 3. An interval whose ends are inputs that are missing or out of order
 - **DMN 1.5.** 10.3.2.7: the endpoints "must be ordered such that range start <= range end", without saying
@@ -96,6 +162,10 @@ see [the end](#how-a-null-result-is-returned).
   a missing end makes the test unknown, so neither the cell nor its `not(...)` matches. (Table 55 read
   literally would let `not([low..high])` match a value above `high` when `low` is missing.) Ends out of
   order make the test false, so its `not(...)` matches.
+- **Other engines.** With `low` missing, Camunda agrees: neither `[low..high]` nor `not([low..high])` matches. Drools
+  matches `not([low..high])`, as Table 55 read literally has it. With the ends out of order, all three match
+  `not([low..high])`.
+- **Pinned by** `ConformanceCasesTest.case_03_an_interval_with_a_missing_end_is_unknown`, and the tests of #51.
 
 ## 4. `=` between a time or date-time with a zone and one without
 - **DMN 1.5.** Table 54 defines `<`: "If one input has a null timezone offset, that input uses the timezone
@@ -106,6 +176,13 @@ see [the end](#how-a-null-result-is-returned).
 - **Praecepta.** `=` follows the rule of Table 54, because 10.3.2.15 defines `e1 <= e2` as
   `e1 < e2 or e1 = e2`: the two are equal when their local times are. A zone's offset is the one it has at
   the value's own date and time.
+- **Other engines.** Drools agrees: `time("10:00:00") = time("10:00:00+01:00")` and `time("09:00:00") <
+  time("10:00:00+01:00")` are true, and so are the same with date-times, at an offset or in a zone. Camunda gives null
+  for each: it compares no value without a zone with one that has one. The test the TCK comments out,
+  `datetime_007` (`date and time("2018-12-08T00:00:00") = date and time("2018-12-08T00:00:00@Asia/Dhaka")`), expects
+  false, which Praecepta and Drools do not give; the RTF has not decided it.
+- **Pinned by** `ConformanceCasesTest.case_04_a_value_without_a_zone_takes_the_others_offset`.
+- **Upstream.** A TCK test proposal is drafted for the maintainer to post.
 
 ## 5. Two times with different offsets
 - **DMN 1.5.** 10.3.2.3.4: a time is a value of the XML Schema time datatype, and one with an offset is
@@ -115,6 +192,13 @@ see [the end](#how-a-null-result-is-returned).
   time("10:30:00+01:00")` is commented out.
 - **Praecepta.** By instant, as XML Schema compares them: `time("09:00:00+01:00")` equals
   `time("08:00:00Z")`.
+- **Other engines.** Each differs. Camunda's `=` holds only for the same local time at the same offset (both
+  `time("09:00:00+01:00") = time("08:00:00Z")` and `time("10:30:00+02:00") = time("10:30:00+01:00")` are false), and
+  its `<` compares instants. Drools compares local times and ignores offsets: the second is true, the first false, and
+  `time("10:30:00+02:00") < time("10:00:00+01:00")` false. Praecepta keeps XML Schema's reading, which 10.3.2.3.4
+  points to: true, false, true.
+- **Pinned by** `ConformanceCasesTest.case_05_times_at_different_offsets_compare_by_instant`.
+- **Upstream.** A TCK test proposal is drafted for the maintainer to post.
 
 ## 6. COUNT when no rule matches
 **Settled.** DMN 1.5, 10.3.2.10, step 2, deals with "no rules match" before any aggregation: the
@@ -132,6 +216,9 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   default whatever the output values, and treats it as a default: with several outputs, defaults that are
   all `null` give an output of nulls rather than none. It rejects any other default outside the output
   values when it reads the table.
+- **Other engines.** All three agree on a `null` default beside output values: when no rule matches, the output is
+  null. Camunda and Drools also take a default outside the output values (`"Maybe"`), which Praecepta rejects.
+- **Pinned by** `ConformanceCasesTest.case_07_a_null_default_beside_output_values_is_accepted`, and the tests of #92.
 
 ## 8. A complete table, and missing inputs
 - **DMN 1.5.** 10.3.2.10: "A complete decision table SHALL NOT specify a default output value." 8.2.4: a
@@ -147,6 +234,10 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   input gives that table's default. For the same reason the search counts every list a list column takes (a
   missing list, the empty list and lists holding missing elements), and a time with a zone id wherever a
   time column takes one (case 9).
+- **Other engines.** All three agree: a table whose rules cover every number but not a missing one gives its default
+  for a missing input, and none rejects it.
+- **Pinned by** `ConformanceCasesTest.case_08_a_missing_input_reaches_the_default_of_a_table_complete_without_it`, and
+  the tests of #91.
 
 ## 9. A time with a zone id against a time in another zone, at an offset or without a zone
 - **DMN 1.5.** 10.3.4.1 lets a time name a zone id (`time("10:30:00@Europe/Paris")`), which has no offset
@@ -192,6 +283,12 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   ([#114](https://github.com/brunopacheco1/praecepta/issues/114)), as the completeness search does (case 8). So
   Praecepta does not report as unreachable a rule that only such a time reaches, and a table whose rules all
   compare in that column has a gap there.
+- **Other engines.** For `time("10:00:00@Europe/Paris")` against `time("09:00:00Z")`, `time("10:00:00")` and
+  `time("09:00:00@Europe/Lisbon")`, Camunda gives false, null and false, Drools false, true and false, Praecepta null,
+  with an error, for all three. All three agree within one zone. `time("00:01:00@Etc/UTC") = time("00:01:00Z")`,
+  Table 72's example, is true for Praecepta and Drools, false for Camunda.
+- **Pinned by** `ConformanceCasesTest.case_09_a_time_in_a_zone_compares_only_within_it`, and the tests of #82 and #211.
+- **Upstream.** A TCK test proposal is drafted for the maintainer to post.
 
 ## 10. The difference of two times in different zones, or one with a zone and one without
 - **DMN 1.5.** Table 57 defines `e1 - e2` of two times as the difference of their values (10.3.2.3.4), which
@@ -211,6 +308,14 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   ([0..86400]), within which Table 57's `valuet(e1) - valuet(e2)` would stay. Taking each time's seconds since
   midnight UTC instead would keep that range, but break the TCK's subtractions at one offset:
   `@"10:10:10+11:00" - @"11:10:10+11:00"` is `-PT1H`, where it would give `PT23H`. So neither reading is settled.
+- **Other engines.** All three give `PT0S` for `time("10:00:00+02:00") - time("09:00:00+01:00")`. For a time without
+  a zone minus one at an offset (`time("10:00:00") - time("09:00:00+01:00")`), Praecepta gives `PT1H`, Camunda null and
+  Drools an evaluation error. For a zone id minus an offset (`time("10:00:00@Europe/Paris") - time("09:00:00Z")`),
+  Camunda and Drools give `PT0S`, taking the zone's offset of some date, Praecepta null with an error. For
+  `@"00:00:00+14:00" - @"23:59:59-12:00"` and the TCK's `@"10:10:10+11:00" - @"11:10:10+11:00"`, Praecepta and Drools
+  give `-PT49H59M59S` and `-PT1H`, Camunda `PT49H59M59S` and `PT1H`.
+- **Pinned by** `ConformanceCasesTest.case_10_times_subtract_as_they_compare`.
+- **Upstream.** A TCK test proposal is drafted for the maintainer to post.
 
 ## 11. A date and time moved by months onto a local time its zone skips
 - **DMN 1.5.** Table 57 moves a date and time by a years and months duration as
@@ -222,6 +327,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   forward by the length of the gap, as `java.time` does:
   `date and time("2025-01-30T02:30:00@Europe/Paris") + @"P2M"` is `2025-03-30T03:30:00+02:00`. A days and time
   duration moves a date and time by instant (10.3.2.3.5), so it never meets this case.
+- **Other engines.** All three agree: `2025-03-30T03:30:00@Europe/Paris`. That is the behaviour in practice.
+- **Pinned by** `ConformanceCasesTest.case_11_a_skipped_local_time_moves_forward_by_the_gap`.
 
 ## 12. Blank text as a missing value
 - **DMN 1.5.** `""` is a string (10.3.2.3.2), distinct from null.
@@ -231,6 +338,14 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   for an element of a list from a `Collection` ([#84](https://github.com/brunopacheco1/praecepta/issues/84)). So
   `[""]` is a list holding a missing element, which `list contains(?, null)` matches. A quoted `""` in a cell is
   the empty string.
+- **One exception.** Where a cell of the column names the empty string (`""`), an input `""` matches that cell, as
+  the value the cell names, and no `null` cell; text of spaces is still missing.
+- **Other engines.** Camunda and Drools take every text as a string: `""` matches `""`, and `"  "` only `-`, never
+  `null`. They agree with Praecepta on `""` where a cell names it, and differ on blank text, which they do not take as
+  missing. Praecepta keeps its choice, for the inputs it reads from text (Excel, CSV, maps of text), which have no
+  other way to leave a value out.
+- **Pinned by** `ConformanceCasesTest.case_12_blank_text_is_missing_but_where_a_cell_names_the_empty_string`, and the
+  tests of #84.
 
 ## 13. A value of another type than the decision table input it feeds
 - **DMN 1.5.** A decision's logic reads the variables of its information requirements (7.3.4), and a decision
@@ -271,6 +386,12 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
     data it reads declares a type. An input
     expression that computes its value (`Age * 12`) is typed as FEEL types it from the file's input data, read
     alone or not.
+- **Other engines.** Camunda and Drools evaluate the table: the text `"10"` compares with no number, so only `-`
+  matches, and neither reports anything. Praecepta keeps its report: 7.3.4 requires the types to be compatible, and
+  a table that silently matches nothing hides the model's error.
+- **Pinned by** `ConformanceCasesTest.case_13_a_value_of_another_type_than_a_column_is_a_type_mismatch`, and
+  `GraphAnalysisTest`.
+- **Upstream.** An issue for the DMN RTF is drafted for the maintainer to post.
 
 ## 14. The default output of a table with several results
 - **DMN 1.5.** 10.3.2.10, step 2: when no rule matches, "if a default output value d is specified, DTI=FEEL(d)", a
@@ -298,6 +419,10 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   the requirement of that whole name if there is one, else the path `discount` into `Pricing`. A path into a list
   of lists keeps the outer list and gives null for each inner one, as 10.3.2.5 defines the selection only on "a
   list of contexts".
+- **Other engines.** With input data `Pricing` (whose `discount` is 0.1) and `Pricing.discount` (0.5) both required,
+  Drools agrees: `Pricing.discount` is 0.5, the whole name. Camunda gives 0.1, the path. With `Pricing` alone, all
+  three give 0.1.
+- **Pinned by** `ConformanceCasesTest.case_15_the_whole_name_wins_over_a_path`.
 
 ## 16. Input data whose values are not of its type or allowed values
 - **DMN 1.5.** An input data's value comes from "a data source attached at runtime" (7.3.4), whose type the
@@ -310,6 +435,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   is a missing value for every simple type but `string`. For a `string`, the engine's `DecisionGraph` and the
   framework integrations' maps of text both pass `""` on as a string, as FEEL has it; a decision table that reads
   it takes it as missing (case 12).
+- **Other engines.** None checks an item definition's allowed values for input data: all three take `200` for an
+  age of `[0..120]`. Given the text `"abc"` for a number, Camunda and Drools give null, without failing; Praecepta
+  throws. Given `""`, all three give null.
+- **Pinned by** `ConformanceCasesTest.case_16_input_data_of_another_type_throws_and_allowed_values_are_not_checked`.
+- **Upstream.** An issue for the DMN RTF is drafted for the maintainer to post.
 
 ## 17. An input data without a type
 - **DMN 1.5.** An input data's variable "may include a typeRef" (6.3.11); without one, its values are of any type.
@@ -321,6 +451,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   evaluated: FEEL's arithmetic applies to the values given, and gives null for those it does not combine. The
   framework integrations take such an input data as text under its name, which is a string, or as text under the
   paths a decision reads into it (`Applicant.age`), a context of those components.
+- **Other engines.** Given a number, all three agree. Given the text `"10"` for an input data without a type that a
+  number column reads, Camunda and Drools take it as a string, which compares with no number, and match `-` only;
+  Praecepta reads it as the number 10. Praecepta keeps its choice: an input data without a type takes the type of
+  the columns that read it, and the inputs it reads from text are text.
+- **Pinned by** `ConformanceCasesTest.case_17_an_untyped_input_data_takes_the_type_of_the_column_that_reads_it`.
 
 ## 18. Times and date-times that differ below the millisecond
 - **DMN 1.5.** 10.3.2.3.4 makes a time a value of XML Schema's `time` datatype, and 10.3.2.3.6 a date and time one of
@@ -391,6 +526,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   element. An empty list filtered by a number is null (case 20: no error); filtered by anything else, it is the
   empty list. To tell the two apart, Praecepta evaluates the condition with `item` null, and reports no error from
   it. A value that is not a list is filtered as a list of one.
+- **Other engines.** For `[1, 2, 3][if item = 1 then 1 else item > 1]`, Camunda agrees (`1`, an index), Drools gives
+  `[2, 3]`. For `[1, 2, 3][if item = 1 then true else 1]`, Camunda and Drools give `1`, Praecepta `[1]`, the first
+  element deciding a test. All three give null for `[][1]` and `[]` for `[][item > 1]`. For `3[item > 2]`, which DMN
+  1.5 decides (`[3]`), Drools agrees and Camunda gives null.
+- **Pinned by** `ConformanceCasesTest.case_21_the_first_element_decides_index_or_test`.
 
 ## 22. A name in no scope
 - **DMN 1.5.** 10.3.1.2 lets names hold spaces, keywords and `. / - ' + *`, and resolves them by scope (10.3.2.11);
@@ -406,6 +546,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   only where it is invoked: `[{count: 1}][count > 0]` reads the entry `count`, and `[1, 2][count(item) = 0]` invokes
   the function. Outside a filter, in a graph, a built-in function's name that no requirement provides is the function
   as a value ([case 39](#39-a-built-in-function-as-a-value-of-a-function-type)).
+- **Other engines.** All three agree. None evaluates a decision that reads a name in no scope: Camunda and Drools
+  reject the model (`Unknown Name + 1` does not parse), Praecepta reports a `MISSING_REQUIREMENT`. In a filter, all
+  three read a name as an entry of the element tested, null where it has none (Praecepta with an error, the others
+  without), and `count` as the entry where it is not invoked.
+- **Pinned by** `ConformanceCasesTest.case_22_a_name_in_no_scope`.
 
 ## 23. Limits of one evaluation
 - **DMN 1.5.** FEEL defines no limit; a function may invoke itself (10.3.2.13), and `for` iterates any list.
@@ -433,6 +578,13 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   - Each evaluation has limits of its own: a literal expression's, each of a decision table's cells and output
     entries for each rule it is applied to, and each invocation from Java of a function value
     (`FeelFunction.invoke`). A function value invoked inside an evaluation counts against that evaluation.
+- **Other engines.** Camunda and Drools set no limit on steps: `count(for i in 1..2000000 return i)` is 2,000,000 for
+  both, null with an error for Praecepta. A recursion 5,000 deep is null in all three (Drools fails the decision,
+  Camunda gives null; Praecepta stops at 800 levels, with an error). A string of 2,000,000 characters is within every
+  engine's reach. Praecepta keeps its limits, so that a model of a few characters cannot hold a thread or its memory
+  ([security assurance](SECURITY-ASSURANCE.md)).
+- **Pinned by** `ConformanceCasesTest.case_23_an_evaluation_beyond_its_limits_is_null`, and `FeelLimitsTest`.
+- **Upstream.** An issue for the DMN RTF is drafted for the maintainer to post.
 
 ## 24. A unary test that does not name `?` and gives a boolean
 - **DMN 1.5.** Grammar rule 13 makes a positive unary test any expression, and 7.3.2 says when unary tests are
@@ -460,6 +612,10 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   `columnType(...)` declares, else that of the column or output whose entry reads it first
   (`DecisionTable.namedInputs`). In a decision graph it is the value of the requirement it names, of that
   requirement's type, as DMN 1.5 has it.
+- **Other engines.** Camunda and Drools evaluate a decision table within its model only, so the case does not arise
+  for them.
+- **Pinned by** `ConformanceCasesTest.case_25_a_table_read_alone_reads_a_name_it_does_not_have_as_an_input`, and
+  `VariableCellsTest`.
 
 ## 26. A literal entry of another type than its column or output
 - **DMN 1.5.** For outputs, 8.3.3 decides: "The ith outputEntry SHALL be consistent with the typeRef of the ith
@@ -483,6 +639,10 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **Praecepta.** A default output is a literal, or a FEEL expression that reads no input (`-1`, `"N/" + "A"`). Its
   value is the same whatever the inputs, so Praecepta takes it when it reads the table. It rejects a default
   output that reads an input, which no output value list could hold.
+- **Other engines.** Camunda and Drools evaluate a default output that reads an input (`x * 2` is 4 for `x` = 2), as
+  10.3.2.10's `DTI=FEEL(d)` reads. Praecepta keeps its rejection, as Table 46 makes the default "one of the output
+  values", which no input changes; a default output that reads no input (`2 * 2`) is taken.
+- **Pinned by** `ConformanceCasesTest.case_27_a_default_output_that_reads_an_input_is_rejected`.
 
 ## 28. A value of another type than its output
 - **DMN 1.5.** An output clause of a table with several outputs may declare a `typeRef`; that of a table with one
@@ -540,6 +700,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   - a built-in function by its name.
 
   `string(null)` is null.
+- **Other engines.** Camunda agrees on a list (`[1, "a", null]`), a range (`[1..10)`) and a function defined in FEEL
+  (`function(x)`), and writes a context without spaces (`{a:1, b:"x"}`); it gives null for a built-in function.
+  Drools writes `[ 1, a, null ]`, `{ a : 1, b : x }` and `[ 1 .. 10 )`, without quotes, and a built-in function by its
+  Java class.
+- **Pinned by** `ConformanceCasesTest.case_31_string_of_a_list_a_context_a_range_and_a_function`.
 
 ## 32. The zone of `now()` and the day of `today()`
 - **DMN 1.5.** `now()` is "the current date and time" and `today()` "the current date" (10.3.4.11), whose zone is not
@@ -547,6 +712,9 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **TCK.** `1148-feel-now-function` and `1149-feel-today-function` check their types alone.
 - **Praecepta.** `now()` is the date and time in the JVM's default zone, with its zone id, to the millisecond;
   `today()` is the date there. Each invocation reads the clock, so two in one expression may differ.
+- **Other engines.** All three agree on the zone: the JVM's default zone, with its zone id. Camunda and Drools give
+  `now()` to the nanosecond, Praecepta to the millisecond.
+- **Pinned by** `ConformanceCasesTest.case_32_now_and_today_are_in_the_default_zone`.
 
 ## 33. Real numbers the TCK states to some digits
 - **DMN 1.5.** A number is a decimal128 (10.3.2.3.1): 34 significant digits. `exp`, `log`, `sqrt` and `stddev` give
@@ -564,6 +732,12 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   formula that a business knowledge model computes, which the kit states as a double computes them
   (`0009-invocation-arithmetic`, `0003-iteration`, `0004-lending`, `0005-literal-invocation`,
   `0014-loan-comparison`).
+- **Other engines.** Drools agrees: `exp(4)`, `stddev([2, 4, 7, 5])`, `5 ** 2.55` and `sqrt(2)` have 34 digits.
+  Camunda gives a double's 17 (`54.598150033144236`). All three give the loan payment to 34 digits,
+  `562.7073593732659271562143285576524`, which differs from the TCK's `562.707359373292` in its last digits.
+- **Pinned by** `ConformanceCasesTest.case_33_real_numbers_have_34_digits`, and the TCK run.
+- **Upstream.** A correction of the TCK's expected values is proposed in
+  [dmn-tck/tck#763](https://github.com/dmn-tck/tck/issues/763).
 
 ## 34. A boxed condition that is not a boolean
 - **DMN 1.5.** A boxed conditional, filter and iterator (10.2.7 to 10.2.9) are FEEL's `if`, filter, `some` and `every`
@@ -587,6 +761,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   defines a function in (10.3.2.6), so it may invoke itself. Praecepta does not report business knowledge models
   that require one another in a cycle. Each is a function made once, so a cycle only recurses when invoked. An
   invocation that never ends is null, with an error, beyond the evaluation's limits (case 23).
+- **Other engines.** Drools agrees: a business knowledge model `fact` whose logic invokes `fact` gives `fact(5)` = 120,
+  with or without requiring itself. Camunda gives null, as the model's own name is not in its scope, and rejects a
+  model whose business knowledge model requires itself. One that recurses without end is null in all three
+  (Drools and Praecepta with an error).
+- **Pinned by** `ConformanceCasesTest.case_35_a_business_knowledge_model_may_invoke_itself`.
 
 ## 36. A decision service nothing invokes, and a decision without logic nothing requires
 - **DMN 1.5.** A decision service (6.3.9) is an invocable that encapsulates decisions; a decision's logic is optional
@@ -644,12 +823,43 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   `number` as a value of a declared type is (10.3.2.9.4): a duration, which is not one, is null with an error. So
   binding follows the TCK, and `instance of` answers by the type the function has.
 
+## 40. Logic that declares another type than its decision
+- **DMN 1.5.** 7.3.1: an expression "references an optional typeRef", and "If an instance of Expression that defines
+  the output of a Decision element includes a typeRef, the referenced type SHALL be the same as the type of the
+  containing Decision element". That holds for any expression that is a decision's logic: a literal expression, a
+  decision table or an invocation (7.3: "DMN defines three concrete kinds of Expression"), and a context, a function
+  definition, a list, a relation, a conditional, a filter or an iterator (`for`, `some`, `every`), each of which
+  "inherits all the attributes and model associations from Expression" (10.5). It does not say so of the parts of a
+  boxed expression, or of a business knowledge model's logic. The decision's value is bound to the type its variable
+  declares (10.3.2.9.4).
+- **TCK.** None of its models has a decision whose logic declares another type than the decision; a test of
+  `praecepta-tck` checks it.
+- **Praecepta.** Where both the decision's variable and its logic declare a `typeRef` and they are not the same type,
+  the graph reports it as an ERROR (`CONFLICTING_TYPE_REF`), as it does the other "SHALL" of the decision
+  requirements graph it checks (a cycle, `DECISION_CYCLE`, 6.3.7; a missing requirement, `MISSING_REQUIREMENT`, 7.3.4;
+  a value of another type than a column, `TYPE_MISMATCH`, 7.3.4; a default output a complete table never gives,
+  `UNREACHABLE_DEFAULT_OUTPUT`, 10.3.2.10). The detail names the decision, the expression and both types:
+  `decision 'Greeting' declares the type 'string', but its literal expression declares 'number'; ...`. Two `typeRef`s
+  are the same type when they name the same type once the reader resolves their item definitions, as it types the
+  decision: an item definition `tNumber` of base type `number` is a `number`, and its allowed values do not count. A
+  `typeRef` that names no type of the model is not the same type as another. The decision is evaluated all the same,
+  its value bound to its variable's type; a graph built with `failOn(Severity.ERROR)`, and every build plugin and
+  framework integration at `failOn = ERROR`, rejects the model. A decision table's conflict is in the table's own
+  report, as its other issues are: the engine's `validationReport()` for a table read alone (`DmnReader.read` and
+  `readAll`, and the tables of a file the build plugins and framework integrations evaluate one by one, without a
+  graph), the graph's `validationReport(decision)` in a graph. Where the variable declares no type, the logic's own
+  `typeRef` is the decision's type. A decision table's single output, where it declares no type, is of the
+  decision's type too, not of the table's `typeRef`, which won there until #213. A value bound to a context type
+  conforms as 10.3.2.9.2 has it: `{a: 1}` bound to `context<a: number, b: string>` is null, with an `ALWAYS_NULL`
+  WARNING, and a context with components beyond the type's keeps them. `TypeRefConflictsTest` pins all of this,
+  and `DecisionsTest` the integrations' loading.
+
 ## Known deviations
 Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports or documents each where it shows.
-One is deliberate and permanent: external functions are not evaluated, for security. The others are not choices of
-principle: each follows from how Praecepta works today, and could be lifted. The claim of DMN 1.5 conformance
-planned for 1.0 will name the deliberate one as its exception, and any other still standing then as a known
-deviation.
+One is left, and it is deliberate and permanent: external functions are not evaluated, for security. The
+[conformance claim](#conformance-claim) names it as its one exception. A literal expression's own `typeRef` that differs
+from its decision's was a known deviation until [#213](https://github.com/brunopacheco1/praecepta/issues/213); it is
+reported now ([case 40](#40-logic-that-declares-another-type-than-its-decision)).
 
 - **External functions are not evaluated, by design.** DMN 1.5 lets a model define a function in Java or PMML. The
   model does so in FEEL
@@ -661,14 +871,8 @@ deviation.
   classes deemed safe would be a judgement each application would have to trust. So Praecepta rejects a model that
   defines an external function when it reads it (an `UnsupportedFeatureException`), or, for a literal expression of
   a graph built in code, reports it (`UNSUPPORTED_FEATURE`). The TCK's 18 nodes are not supported. This choice is
-  permanent: Praecepta's claim of DMN 1.5 conformance, planned for 1.0, will name it as its one deliberate
-  exception, for security.
-- **A literal expression's own `typeRef`.** A literal expression's value is bound to the type its decision's variable
-  declares (10.3.2.9.4). Praecepta reads the literal expression's own `typeRef` only where the variable has none,
-  and does not report one that differs from the variable's, though 7.3.1 says that "the referenced type SHALL be the
-  same as the type of the containing Decision element". (A value bound to a context type conforms as 10.3.2.9.2 has
-  it: `{a: 1}` bound to `context<a: number, b: string>` is null, with an `ALWAYS_NULL` WARNING, and a context with
-  components beyond the type's keeps them.)
+  permanent: Praecepta's [conformance claim](#conformance-claim) names it as its one deliberate exception, for
+  security.
 
 ## How a null result is returned
 DMN 1.5 gives a decision table one result, which may be null. Praecepta's engine returns a list of

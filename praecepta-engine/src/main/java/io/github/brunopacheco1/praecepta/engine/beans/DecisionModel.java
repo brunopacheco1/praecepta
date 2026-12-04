@@ -223,9 +223,12 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
      * @param requiredKnowledge the names of the business knowledge models it requires (its knowledge requirements, DMN
      *                          1.5, 6.3.14), which its logic invokes by name
      * @param logic             its logic
+     * @param typeRefConflict   the {@code typeRef} its logic's own element declares where it names another type than its
+     *                          variable's, which DMN 1.5, 7.3.1, does not allow, as {@code DmnReader} read it, and which
+     *                          {@code DecisionGraph} reports; null for none, as for every decision built in code
      */
     public record Decision(String name, List<String> requiredDecisions, List<String> requiredInputs, List<String> requiredKnowledge,
-            DecisionLogic logic) {
+            DecisionLogic logic, @Nullable TypeRefConflict typeRefConflict) {
 
         /**
          * A decision that requires no business knowledge.
@@ -234,6 +237,16 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
          */
         public Decision(String name, List<String> requiredDecisions, List<String> requiredInputs, DecisionLogic logic) {
             this(name, requiredDecisions, requiredInputs, List.of(), logic);
+        }
+
+        /**
+         * A decision whose logic declares no type of its own beside its variable's.
+         *
+         * @throws IllegalArgumentException if its logic is a decision table named otherwise
+         */
+        public Decision(String name, List<String> requiredDecisions, List<String> requiredInputs, List<String> requiredKnowledge,
+                DecisionLogic logic) {
+            this(name, requiredDecisions, requiredInputs, requiredKnowledge, logic, null);
         }
 
         /**
@@ -267,6 +280,26 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
             requirements.addAll(requiredInputs);
             requirements.addAll(requiredKnowledge);
             return List.copyOf(requirements);
+        }
+    }
+
+    /**
+     * A decision whose logic's own element declares a {@code typeRef} (DMN 1.5, 7.3.1: an expression "references an
+     * optional typeRef") that names another type than the decision's variable, though 7.3.1 requires that "If an
+     * instance of Expression that defines the output of a Decision element includes a typeRef, the referenced type SHALL
+     * be the same as the type of the containing Decision element". The decision's value is bound to its variable's type
+     * (10.3.2.9.4), not to the expression's.
+     *
+     * @param expression        the name of the element of the decision's logic ({@link DecisionLogic#element()}), such
+     *                          as {@code literalExpression}
+     * @param variableTypeRef   the {@code typeRef} of the decision's variable, as written
+     * @param expressionTypeRef the {@code typeRef} of the decision's logic, as written
+     */
+    public record TypeRefConflict(String expression, String variableTypeRef, String expressionTypeRef) {
+        public TypeRefConflict {
+            Objects.requireNonNull(expression, "expression");
+            Objects.requireNonNull(variableTypeRef, "variableTypeRef");
+            Objects.requireNonNull(expressionTypeRef, "expressionTypeRef");
         }
     }
 

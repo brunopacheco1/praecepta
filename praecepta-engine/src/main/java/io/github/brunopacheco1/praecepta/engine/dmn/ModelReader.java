@@ -52,6 +52,7 @@ final class ModelReader {
     private static final String NAMESPACE = "namespace";
     private static final String KNOWLEDGE_MODEL = "businessKnowledgeModel";
     private static final String DECISION_SERVICE = "decisionService";
+    private static final String LITERAL_EXPRESSION = "literalExpression";
 
     private ModelReader() {
     }
@@ -263,7 +264,24 @@ final class ModelReader {
                 requiredInputs.add(required(requiredInput, elements, where));
             }
         }
-        return new DecisionModel.Decision(name, requiredDecisions, requiredInputs, requiredKnowledge, logic(decision, types, model, where));
+        var logic = logicElement(decision);
+        return new DecisionModel.Decision(name, requiredDecisions, requiredInputs, requiredKnowledge,
+                logic(decision, logic, types, model, where),
+                // a decision table's is on the table, whose own report has it
+                logic == null || logic.getLocalName().equals(DECISION_TABLE) ? null : types.typeRefConflict(decision, logic, where));
+    }
+
+    /** The element of a decision's logic: its decision table, literal expression or boxed expression; null for none. */
+    private static @Nullable Element logicElement(Element decision) {
+        for (var node = decision.getFirstChild(); node != null; node = node.getNextSibling()) {
+            if (node.getNodeType() == Node.ELEMENT_NODE) {
+                var kind = node.getLocalName();
+                if (kind.equals(DECISION_TABLE) || kind.equals(LITERAL_EXPRESSION) || ExpressionReader.isBoxed(kind)) {
+                    return (Element) node;
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -357,30 +375,25 @@ final class ModelReader {
         return name;
     }
 
-    /** A decision's logic: its decision table, its literal expression, or its boxed expression. */
-    private static DecisionLogic logic(Element decision, ItemDefinitions types, ModelTypes model, String where) {
-        for (var node = decision.getFirstChild(); node != null; node = node.getNextSibling()) {
-            if (node.getNodeType() != Node.ELEMENT_NODE) {
-                continue;
-            }
-            var element = (Element) node;
-            var kind = element.getLocalName();
-            if (kind.equals(DECISION_TABLE)) {
-                return new DecisionLogic.Table(TableReader.decisionTable(decision, types, model), types.declaredTableType(decision, where));
-            }
-            if (kind.equals("literalExpression")) {
-                return ExpressionReader.literalExpression(decision, element, types, where);
-            }
-            if (ExpressionReader.isBoxed(kind)) {
-                // the value is bound to the decision's variable (DMN 1.5, 10.3.2.9.4), whose typeRef 7.3.1 requires the
-                // expression's to equal; the expression's own is read only where the variable has none
-                var site = new Site(types, model, Map.of(), nameOr(decision, "id"));
-                var type = ExpressionReader.typeOf(variableTypeRef(decision), element, types, where);
-                return ExpressionReader.boxed(element, site, type, where);
-            }
+    /** A decision's logic: its decision table, its literal expression, or its boxed expression ({@link #logicElement}). */
+    private static DecisionLogic logic(Element decision, @Nullable Element element, ItemDefinitions types, ModelTypes model, String where) {
+        if (element == null) {
+            // a decision a person makes, whose value is given (DMN 1.5, 6.3.7; the DMN TCK's 0087 and 0088)
+            return new DecisionLogic.NoLogic(types.declaredTableType(decision, where));
         }
-        // a decision a person makes, whose value is given (DMN 1.5, 6.3.7; the DMN TCK's 0087 and 0088)
-        return new DecisionLogic.NoLogic(types.declaredTableType(decision, where));
+        var kind = element.getLocalName();
+        if (kind.equals(DECISION_TABLE)) {
+            return new DecisionLogic.Table(TableReader.decisionTable(decision, types, model), types.declaredTableType(decision, where));
+        }
+        if (kind.equals(LITERAL_EXPRESSION)) {
+            return ExpressionReader.literalExpression(decision, element, types, where);
+        }
+        // the value is bound to the decision's variable (DMN 1.5, 10.3.2.9.4), whose typeRef 7.3.1 requires the
+        // expression's to equal (typeRefConflict reports one that does not); the expression's own is read only where the
+        // variable has none
+        var site = new Site(types, model, Map.of(), nameOr(decision, "id"));
+        var type = ExpressionReader.typeOf(variableTypeRef(decision), element, types, where);
+        return ExpressionReader.boxed(element, site, type, where);
     }
 
     /** The logic of the decisions, then of the business knowledge models, each checked ({@link #checkExpressions}). */

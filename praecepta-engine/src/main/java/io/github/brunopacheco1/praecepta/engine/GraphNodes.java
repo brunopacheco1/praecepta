@@ -119,7 +119,7 @@ final class GraphNodes {
             var lists = new HashSet<>(table.listInputs());
             lists.addAll(listed);
             var read = lists.equals(table.listInputs()) ? table : new DecisionTable(table.name(), table.hitPolicy(), table.aggregation(),
-                    table.inputs(), table.outputs(), table.rules(), table.feelCells(), lists);
+                    table.inputs(), table.outputs(), table.rules(), table.feelCells(), lists, table.typeRefConflict());
             try {
                 if (table.aggregation() != null) {
                     table.aggregation().check(table.outputs());

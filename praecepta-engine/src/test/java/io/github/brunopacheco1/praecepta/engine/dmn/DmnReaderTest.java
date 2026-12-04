@@ -486,7 +486,8 @@ class DmnReaderTest {
     @CsvSource(delimiter = '|', value = {
             "FIRST     |       | number   |          | NUMBER",
             "FIRST     |       |          | date     | DATE",
-            "FIRST     |       | string   | number   | STRING",
+            // the decision's type, to which the table's value is bound (DMN 1.5, 10.3.2.9.4), not the table's (#213)
+            "FIRST     |       | string   | number   | NUMBER",
             "FIRST     |       |          | tAmount  | NUMBER",
             "COLLECT   | SUM   | number   |          | NUMBER",
             "COLLECT   | MAX   |          | tAmount  | NUMBER",

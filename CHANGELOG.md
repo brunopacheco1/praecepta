@@ -65,6 +65,54 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   "Kotlin and null safety" section (JSpecify, `nullMarked`, `language`, the Kotlin DSL), which the Gradle page has
   now too. The website fills in the latest release's version on every guide page, not only the Gradle one.
   [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) stays the reference.
+- **The claim of DMN 1.5 conformance, for 1.0** ([#215](https://github.com/brunopacheco1/praecepta/issues/215)).
+  [DMN conformance](docs/DMN-CONFORMANCE.md#conformance-claim) states it as DMN 1.5's clause 2 asks: Conformance
+  Level 3, with one exception, externally defined functions (Java and PMML), which Praecepta rejects for security,
+  permanently; and Conformance Level 2 without exception, as clause 10 alone defines external functions. The
+  evidence is the DMN TCK at the pinned kit commit: 3,514 of 3,541 result nodes pass, 18 are the external functions,
+  and the 9 that fail are loan payments the kit states as a double computes them, reported upstream
+  ([#211](https://github.com/brunopacheco1/praecepta/issues/211)). No other deviation stands since #213, and the cases
+  DMN 1.5 and the TCK leave open are recorded with what Praecepta does (#214). The claim applies from 1.0, which
+  still waits for a test with a real use case ([#162](https://github.com/brunopacheco1/praecepta/issues/162)). The
+  README, the website and the roadmap link it where they said a claim was planned and linked #120. A script run by
+  the build and the release workflow (`.github/scripts/conformance_claim.py`) fails when the claim's TCK counts or
+  kit commit differ from `praecepta-tck/RESULTS.md`, and [releasing](docs/RELEASING.md#releasing-a-version) says to
+  check them before tagging.
+
+### Changed
+- **A decision's logic that declares another type than the decision is reported**
+  ([#213](https://github.com/brunopacheco1/praecepta/issues/213)), as DMN 1.5, 7.3.1, requires: "If an instance of
+  Expression that defines the output of a Decision element includes a typeRef, the referenced type SHALL be the same
+  as the type of the containing Decision element". Where a decision's variable and its literal expression, decision
+  table or other boxed expression (context, invocation, function definition, relation, list, conditional, `for`,
+  `some`, `every`, filter) both declare a `typeRef`, and they are not the same type, the graph's validation report has
+  a new kind, `CONFLICTING_TYPE_REF`, an ERROR, as the other "SHALL" violations of a model are. It names the decision,
+  the expression and both types: `decision 'Greeting' declares the type 'string', but its literal expression declares
+  'number'; ...`. Types are compared as the reader resolves them, through the item definitions: `number` and an item
+  definition `tNumber` of base type `number` are the same type, whatever its allowed values. The decision is still
+  evaluated, its value bound to its variable's type. `DmnReader` notes the conflict on the decision
+  (`DecisionModel.Decision.typeRefConflict()`, with a new record `DecisionModel.TypeRefConflict`) or, for a decision
+  table, on the table (`DecisionTable.typeRefConflict()`), whose own report has it: so a table read alone
+  (`DmnReader.read`, `readAll`), and the tables of a file the plugins and integrations evaluate one by one, without a
+  graph, report it too. Both are new record components; the existing constructors are kept. A decision table's single
+  output that declares no type is now of its decision's type where the decision and the `decisionTable` element
+  declare different ones, not of the table's `typeRef`, as the table's value is bound to the decision's type
+  (10.3.2.9.4). This was the one known deviation from DMN 1.5 besides external functions
+  ([DMN conformance](docs/DMN-CONFORMANCE.md), case 40). No model of the DMN TCK has such a conflict, and a test of
+  `praecepta-tck` checks it. **Upgrade note:** a model whose logic declares another type than its decision loaded
+  before, and now fails at `failOn = ERROR`, the default of the build plugins and framework integrations, and of
+  `DecisionGraph.builder().failOn(Severity.ERROR)`. Make the two `typeRef`s name the same type, or remove the
+  expression's. Such a table's single output, read before as of the table's type (a number, say), is now of the
+  decision's (a string). A `switch` over `ValidationReport.Kind` without a `default` branch
+  must handle the new kind.
+
+- **The cases DMN 1.5 leaves open, checked again and compared with Camunda and Drools**
+  ([#214](https://github.com/brunopacheco1/praecepta/issues/214)). [DMN conformance](docs/DMN-CONFORMANCE.md) records,
+  for each of the 24 open cases, that the TCK's `master` has no new test for any of them, and what Camunda 8
+  (dmn-scala 1.12.7) and Drools 10.2.0 give on the same models. All three engines agree on six (cases 1, 7, 8, 11, 22
+  and 32), which is the behaviour in practice; where they differ, the case keeps Praecepta's choice and says why.
+  `ConformanceCasesTest` pins Praecepta's choice in each case, so it cannot change unnoticed. Case 12 now says that an empty string matches a cell that names it. No
+  behaviour changes.
 
 ### Fixed
 - **A model written as DMN reads back as it was written**, when a FEEL text of the model holds a name that `DmnWriter`

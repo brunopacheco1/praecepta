@@ -266,6 +266,12 @@ public final class PraeceptaEngine<I, O> {
         // a rule that tests a computed column tests the columns it is computed from, which the index sees as unrelated
         var unanalysed = DeferredCells.computedColumnRules(builder.feelCells ? columns.cells().keySet() : columns.computed().keySet(),
                 columns.cells(), bitToRule, variableRules);
+        // a DMN table whose decisionTable element declares another type than its decision (DMN 1.5, 7.3.1)
+        var table = builder.table;
+        var conflict = table == null ? null : table.typeRefConflict();
+        if (table != null && conflict != null) {
+            outputIssues.add(ValidationReport.conflictingTypeRef(table.name(), conflict));
+        }
         var analysed = analyse(index, rules, hitPolicy, unanalysed, numericOutputs, builder.defaultOutput != null, outputIssues);
         report = enforce(analysed, builder.failOn, builder.logValidationReport);
     }

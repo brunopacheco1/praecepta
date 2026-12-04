@@ -27,6 +27,7 @@ import java.util.SequencedSet;
 import java.util.TreeSet;
 
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
@@ -184,6 +185,21 @@ final class GraphEvaluator {
             return new Evaluation.Error(String.join("; ", errors));
         }
         return new Evaluation.Value(value(outcome.value()), ordered);
+    }
+
+    /**
+     * The validation reports of a model's graph, the model read with the models it imports as a result node's is: the
+     * graph's, then each decision's table's; none where the reader rejects the model.
+     */
+    List<ValidationReport> validationReports(Path model) {
+        var graph = read(model).graph();
+        if (graph == null) {
+            return List.of();
+        }
+        var reports = new ArrayList<ValidationReport>();
+        reports.add(graph.validationReport());
+        graph.decisions().forEach(decision -> reports.add(graph.validationReport(decision)));
+        return reports;
     }
 
     /** The model of a file, read once with the models it imports, and its graph. */
