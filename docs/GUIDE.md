@@ -49,8 +49,14 @@ var engine = PraeceptaEngine.<Order, Discount>builder()
 
 engine.evaluate(new Order("PT", "SMB"));   // [Discount[grade=A]]
 engine.evaluate(new Order("FR", "SMB"));   // [] - no rule matches
+engine.evaluateOne(new Order("PT", "SMB")); // Discount[grade=A], without the list; null if no rule matches
 engine.validationReport();                 // static findings, such as unreachable rules
 ```
+
+`evaluate` returns a list whatever the hit policy. A single-hit table (`UNIQUE`, `ANY`, `FIRST`, `PRIORITY`) or
+an aggregation selects one output at most: `evaluateOne` returns it without the list, the default output if no rule
+matches and the table has one, else null. It throws `IllegalStateException` for `RULE_ORDER`, `OUTPUT_ORDER` and
+`COLLECT` without an aggregation, whatever the input, as they select several outputs.
 
 An engine is immutable. Build it once and share it between threads.
 

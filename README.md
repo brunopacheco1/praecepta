@@ -119,6 +119,7 @@ var engine = PraeceptaEngine.<Order, Discount>builder()
 
 engine.evaluate(new Order("PT", "SMB"));   // [Discount[grade=A]]
 engine.evaluate(new Order("FR", "SMB"));   // [] - no rule matches
+engine.evaluateOne(new Order("PT", "SMB")); // Discount[grade=A], without the list; null if no rule matches
 engine.validationReport();                 // static findings, such as unreachable rules
 ```
 

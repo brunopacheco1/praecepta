@@ -46,6 +46,7 @@ spot large regressions, not to publish numbers.
 | `FirstDecisionBenchmark` | Reading the DMN, building the engine and evaluating one input in a fresh JVM. Needs fixtures; see `run-benchmarks.sh`. |
 | `InputPathBenchmark` | The real table fed as a map, as generated records or as enums. Praecepta only; `run-benchmarks.sh` runs it in the `modes` suite. |
 | `GraphBenchmark` | One decision of a decision requirement graph: two decision tables and a literal expression. |
+| `GraphVirtualThreadBenchmark` | `GraphBenchmark`'s decision, each on a new virtual thread, as a server that starts one per request evaluates it; `startOnly` is the thread alone. Praecepta only, and not in a suite of `run-benchmarks.sh`. Add `-prof gc` for the memory allocated per decision, which counts what a thread's first evaluation allocates. |
 | `FeatureBenchmark` | One decision of a model of decision logic beyond a decision table, `-p model=...` (see [Feature models](#feature-models)). Add `-prof gc` for the memory allocated per decision. |
 | `FootprintReport` | Retained heap and build time. A `main`, not JMH. |
 | `ModesHarness` | Praecepta in one of its three modes: the first decision in a fresh process, steady-state latency, peak memory. A `main`, not JMH, so that it runs in a native image too. See [Modes](#modes). |
