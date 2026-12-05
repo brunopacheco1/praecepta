@@ -689,6 +689,10 @@ A native image trades a little speed per decision for start-up and memory. On th
 classes compiled to a native executable answer their first decision 7.2–94 ms after the process starts, against
 155–349 ms on the JVM, and peak at 62–66 MB of resident memory, against 220–426 MB for a JVM with its default heap
 settings. Each decision takes 1.2–1.5 times as long as on the JVM, as the native image has no JIT compiler.
+Profile-guided optimisation closes most of that gap, but needs Oracle GraalVM (free to use under the GraalVM Free
+Terms and Conditions, not open source): on the same machine, an image built with a profile of the workload took
+1.10–1.13 times as long per decision as the JVM, against 1.21–1.46 for GraalVM CE's, and made 1.11–1.37 times as
+many decisions per ms as GraalVM CE's image ([Tuning the native image](https://bruno.pacheco.lu/praecepta/performance/#native-tuning)).
 
 CI builds and runs a native application of each kind: one without a framework (GraalVM for JDK 21 and
 25), and a Spring Boot, a Micronaut and a Quarkus application (`praecepta-native-tests`).

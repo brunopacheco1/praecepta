@@ -256,7 +256,10 @@ code of Praecepta 0.15.0-SNAPSHOT (commit `afc0b27`), with Java 25 and GraalVM C
 a plain `main` harness, as JMH does not run in a native image. The native image starts in milliseconds and needs a
 fraction of the memory; the generated classes are the fastest per decision, 1.1 to 2.1 times as fast as runtime
 loading; runtime loading reads DMN that changes without a build. The JVM ran with its default heap settings, so its
-memory is how far the heap grew, not what Praecepta needs.
+memory is how far the heap grew, not what Praecepta needs. Built by Oracle GraalVM with profile-guided optimisation,
+the native image takes 0.76–0.93 times as long per decision as GraalVM CE's, 1.10–1.13 times the generated classes'
+time ([another run](praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/summary.md), with the
+profile trained on the measured workload; Oracle GraalVM is not open source, so the table stays on GraalVM CE).
 
 The website's [performance report](https://bruno.pacheco.lu/praecepta/performance/) shows the whole run as
 charts. [praecepta-benchmarks/README.md](praecepta-benchmarks/README.md) explains the tables, the benchmarks and
