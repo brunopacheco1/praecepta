@@ -25,9 +25,9 @@ What Praecepta does comes before 1.0; work on the project's own tooling (CI, ben
 for real use cases to show what matters ([After 1.0](#after-10)). The project's baselines do not change before 1.0:
 Java 21, and the oldest framework and build-tool versions supported today.
 
-### 0.17: what a model may reach
+### 0.16: what a model may reach
 External functions ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and XML Schema imports
-([#246](https://github.com/brunopacheco1/praecepta/issues/246)) all let a model reach something its caller did not hand over. 0.17 starts with a threat review of
+([#246](https://github.com/brunopacheco1/praecepta/issues/246)) all let a model reach something its caller did not hand over. 0.16 starts with a threat review of
 the three, then decides for each whether Praecepta supports it, and how, or keeps rejecting it. Imported values and
 XML Schema imports are what a claim of Conformance Level 2 needs.
 
