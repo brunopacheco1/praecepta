@@ -130,8 +130,36 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   which no table reached before. Two open cases join `docs/DMN-CONFORMANCE.md`: 41, a name that starts with a keyword
   or a built-in function's name, and 42, a string as a context type's key and a parameter of no known type; case 3
   now says what a range literal out of order or with a null end is in an expression. No bug was found.
+- **`PraeceptaEngine.evaluateOne`, a single-hit table's output without the list**
+  ([#208](https://github.com/brunopacheco1/praecepta/issues/208)). For a table whose hit policy selects one output
+  at most (`UNIQUE`, `ANY`, `FIRST`, `PRIORITY`, or `COLLECT` with an aggregation), `engine.evaluateOne(input)`
+  returns that output; if no rule matches, the default output if the table has one, else null, whatever the
+  aggregation (`COUNT` included, as `evaluate` gives no count either). It throws `HitPolicyViolationException` and
+  `InvalidInputException` as `evaluate` does, and `IllegalStateException` for `RULE_ORDER`, `OUTPUT_ORDER` and
+  `COLLECT` without an aggregation, whatever the input. `evaluate` is unchanged. The classes the Maven and Gradle
+  plugins generate for such a table call it (`Optional.ofNullable(ENGINE.evaluateOne(input))` in Java, the nullable
+  result itself in Kotlin), and a decision graph uses it for such tables, so neither builds a list of one any more.
+  The Kotlin DSL builds a `PraeceptaEngine`, so `evaluateOne` is there as it is, typed `O?`.
 
 ### Changed
+- **A decision graph allocates 44 % less per evaluation, and is 7 % faster**
+  ([#208](https://github.com/brunopacheco1/praecepta/issues/208)), with no change to the API. On the Apple M2 Pro
+  with Temurin 25, `GraphBenchmark` went from 664 to 373 bytes and from 379 to 352 ns per evaluation (median of three
+  runs of three forks each, before and after taking turns). On a platform thread, an evaluation reuses the thread's
+  scratch space instead of allocating it: the graph's slots, its decision tables' matching rules, and the root of
+  each FEEL evaluation (its environment, scope and shared state). Engines and graphs stay immutable and safe to share: the scratch space
+  belongs to the thread. An evaluation takes it and gives it back in a `finally`, so one that fails halfway leaves
+  nothing behind; one started on the same thread while it is taken (a decision service, a business knowledge model
+  whose table invokes it again) allocates its own; and slots or a FEEL root whose scope a function value keeps (a
+  decision whose value is `function(x) x + Step`) are not reused. A virtual thread reuses nothing, as its scratch
+  space would be made again for each thread: measured with the new `GraphVirtualThreadBenchmark`, which evaluates
+  each decision on a new virtual thread, reusing it there cost 1,336 bytes per evaluation against 1,315 before,
+  and skipping it 1,254 to 1,295. A decision table evaluated alone allocates its 32 bytes of matching rules as
+  before, as looking up a thread's scratch space took longer than allocating them. The decision graph also uses
+  the single result of single-hit tables (`evaluateOne`, above), and finds a decision's plan without allocating.
+  The real table alone is unchanged: 32 bytes, and 195 against 187 ns, within the runs' error. On GraalVM's JIT
+  (GraalVM CE 21), which removes more short-lived objects by itself, the graph went from 577 to 425 bytes and from
+  361 to 346 ns; on a busy x64 desktop with OpenJDK 21, from 683 to 392 bytes, and a few percent slower.
 - **A decision's logic that declares another type than the decision is reported**
   ([#213](https://github.com/brunopacheco1/praecepta/issues/213)), as DMN 1.5, 7.3.1, requires: "If an instance of
   Expression that defines the output of a Decision element includes a typeRef, the referenced type SHALL be the same

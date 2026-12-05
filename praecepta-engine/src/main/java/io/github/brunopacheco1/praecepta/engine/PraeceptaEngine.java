@@ -65,6 +65,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.ZonedTime;
  *         .build();
  *
  * List<Discount> discounts = engine.evaluate(order); // empty if no rule matches and there is no default output
+ * Discount discount = engine.evaluateOne(order);     // the same, without the list: null for none
  * }</pre>
  *
  * <p>Cells are DMN FEEL unary tests, parsed per column type: {@code "PT","ES"} (or unquoted
@@ -195,6 +196,10 @@ public final class PraeceptaEngine<I, O> {
     private final @Nullable IntFunction<O> count;
     /** The result when no rule matches: the default output if there is one, else empty, whatever the aggregation. */
     private final List<O> noMatch;
+    /** The result of {@link #evaluateOne} when no rule matches: the default output if there is one, else null. */
+    private final @Nullable O noMatchOne;
+    /** Whether the hit policy selects one output at most, which {@link #evaluateOne} gives. */
+    private final boolean singleResult;
     private final ValidationReport report;
 
     /**
@@ -255,6 +260,8 @@ public final class PraeceptaEngine<I, O> {
         }
         // DMN 1.5, 10.3.2.10, step 2: no match gives the default output, else null, before any aggregation
         noMatch = builder.defaultOutput == null ? List.of() : List.of(outputStrategy.transform(builder.defaultOutput));
+        noMatchOne = noMatch.isEmpty() ? null : noMatch.getFirst();
+        singleResult = hitPolicy.isSingleHit() || builder.aggregation != null;
 
         // 6. the cells the index leaves to evaluation
         variableCellsByBit = DeferredCells.variableCellsByBit(columns.variableCells(), bitToRule, evaluationOrder);
@@ -315,7 +322,8 @@ public final class PraeceptaEngine<I, O> {
      *         there is one ({@link Builder#defaultOutput}), else empty, whatever the hit policy and
      *         aggregation (COUNT included: DMN 1.5, 10.3.2.10, gives null, not zero). A SUM, MIN or MAX
      *         of a table with one output is missing when that output is missing in a matching rule: the
-     *         result is then that rule's output (see {@link OutputStrategy#transform})
+     *         result is then that rule's output (see {@link OutputStrategy#transform}). {@link #evaluateOne}
+     *         gives the one output of a single-hit policy or an aggregation without the list
      * @throws HitPolicyViolationException if the input matches several rules under UNIQUE, or rules
      *                                     with different outputs under ANY
      * @throws InvalidInputException       if a value is outside its column's declared input values, or
@@ -323,25 +331,78 @@ public final class PraeceptaEngine<I, O> {
      *                                     element is of another type)
      */
     public List<O> evaluate(I input) {
-        return evaluate(input, null);
+        return evaluate(input, null, null);
     }
 
     /**
      * Evaluates the decision table, as {@link #evaluate(Object)} does, telling {@code errors} of each error FEEL reports
      * while computing its outputs (DMN 1.5, 10.3.2.15); for {@link DecisionGraph}.
      *
-     * @param errors receives each error's message; null to ignore them
+     * @param errors  receives each error's message; null to ignore them
+     * @param scratch the thread's scratch space, which the graph took; null to allocate what the evaluation needs
      */
-    List<O> evaluate(I input, @Nullable Consumer<String> errors) {
+    @SuppressWarnings("unchecked") // a list, as evaluating for a list gives
+    List<O> evaluate(I input, @Nullable Consumer<String> errors, @Nullable Scratch scratch) {
+        return (List<O>) Objects.requireNonNull(evaluate(input, errors, false, scratch), "a list is never null");
+    }
+
+    /**
+     * Evaluates a decision table whose hit policy selects one output at most: the output selected, as
+     * {@link #evaluate(Object)} gives it alone, without a list. For a hit policy with a single hit (UNIQUE, ANY, FIRST,
+     * PRIORITY), and for an aggregation (C+, C&lt;, C&gt;, C#), which combines the matching rules' outputs into one.
+     *
+     * <pre>{@code
+     * Discount discount = engine.evaluateOne(order); // null if no rule matches and there is no default output
+     * }</pre>
+     *
+     * @return the output the hit policy selects; if no rule matches, the default output if there is one
+     *         ({@link Builder#defaultOutput}), else null, whatever the aggregation (COUNT included, as
+     *         {@link #evaluate(Object)} gives no count either)
+     * @throws IllegalStateException       if the hit policy selects several outputs: RULE ORDER, OUTPUT ORDER, or
+     *                                     COLLECT without an aggregation, whatever the input; use
+     *                                     {@link #evaluate(Object)}
+     * @throws HitPolicyViolationException if the input matches several rules under UNIQUE, or rules
+     *                                     with different outputs under ANY
+     * @throws InvalidInputException       if a value is outside its column's declared input values, or
+     *                                     not a valid value of the column's type (for a list, if an
+     *                                     element is of another type)
+     */
+    public @Nullable O evaluateOne(I input) {
+        return evaluateOne(input, null, null);
+    }
+
+    /**
+     * Evaluates the decision table, as {@link #evaluateOne(Object)} does, telling {@code errors} of each error FEEL
+     * reports while computing its output; for {@link DecisionGraph}.
+     *
+     * @param errors  receives each error's message; null to ignore them
+     * @param scratch the thread's scratch space, which the graph took; null to allocate what the evaluation needs
+     */
+    @SuppressWarnings("unchecked") // an output, as evaluating for one gives
+    @Nullable O evaluateOne(I input, @Nullable Consumer<String> errors, @Nullable Scratch scratch) {
+        if (!singleResult) {
+            throw new IllegalStateException("A %s decision table selects several outputs, which evaluateOne cannot give; use evaluate"
+                    .formatted(hitPolicy));
+        }
+        return (O) evaluate(input, errors, true, scratch);
+    }
+
+    /**
+     * Evaluates the decision table: its outputs as a list, or, for {@link #evaluateOne}, its one output alone.
+     *
+     * @param one     whether to give the one output, or null, instead of a list
+     * @param scratch where to find the matching rules; null to allocate them
+     */
+    private @Nullable Object evaluate(I input, @Nullable Consumer<String> errors, boolean one, @Nullable Scratch scratch) {
         if (inputStrategy == null) {
             return computingExtractorReader == null
-                    ? evaluate(input, Objects.requireNonNull(extractorReader, "inputs bound per column have a reader"), errors)
-                    : evaluate(new Computing<>(input, computedColumns.length), computingExtractorReader, errors);
+                    ? evaluate(input, Objects.requireNonNull(extractorReader, "inputs bound per column have a reader"), errors, one, scratch)
+                    : evaluate(new Computing<>(input, computedColumns.length), computingExtractorReader, errors, one, scratch);
         }
         var values = inputStrategy.transform(input).values();
         return computingMapReader == null
-                ? evaluate(values, Objects.requireNonNull(mapReader, "inputs bound with a strategy have a reader"), errors)
-                : evaluate(new Computing<>(values, computedColumns.length), computingMapReader, errors);
+                ? evaluate(values, Objects.requireNonNull(mapReader, "inputs bound with a strategy have a reader"), errors, one, scratch)
+                : evaluate(new Computing<>(values, computedColumns.length), computingMapReader, errors, one, scratch);
     }
 
     /** Whether a result of {@link #evaluate} is the default output: no rule matched (DMN 1.5, 10.3.2.10, step 2). */
@@ -376,22 +437,42 @@ public final class PraeceptaEngine<I, O> {
 
     // ---- evaluation ---------------------------------------------------------------------------------
 
-    /** Evaluates an input read column by column with {@code reader}, which also fills in outputs that name inputs. */
-    @SuppressWarnings("unchecked")
-    private <T> List<O> evaluate(T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors) {
-        long[] matches = index.match(input, reader);
-        if (matches.length == 0 || hasVariableCells && !keepVariableMatches(matches, input, reader)) {
-            return noMatch;
+    /**
+     * Evaluates an input read column by column with {@code reader}, which also fills in outputs that name inputs. The
+     * matching rules are found in a new array, or in {@code scratch}, given back when the evaluation ends, even if it
+     * fails.
+     *
+     * @param one whether to give the one output, or null, instead of a list
+     */
+    private <T> @Nullable Object evaluate(T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors, boolean one,
+            @Nullable Scratch scratch) {
+        var into = scratch == null ? new long[index.words()] : scratch.match(index.words());
+        try {
+            long[] matches = index.match(input, reader, into);
+            if (matches.length == 0 || hasVariableCells && !keepVariableMatches(matches, input, reader)) {
+                return one ? noMatchOne : noMatch;
+            }
+            return select(matches, input, reader, errors, one);
+        } finally {
+            if (scratch != null) {
+                scratch.giveBack(into);
+            }
         }
+    }
+
+    /** The outputs the hit policy selects among the matching rules, which hold one rule at least. */
+    @SuppressWarnings("unchecked")
+    private <T> @Nullable Object select(long[] matches, T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors,
+            boolean one) {
         // the lowest set bit is the first matching rule in rule order, or the highest-priority one
         return switch (hitPolicy) {
-            case FIRST, PRIORITY -> single(BitsetIndex.first(matches), input, reader, errors);
+            case FIRST, PRIORITY -> single(BitsetIndex.first(matches), input, reader, errors, one);
             case UNIQUE -> {
                 int bit = BitsetIndex.first(matches);
                 if (BitsetIndex.next(matches, bit + 1) >= 0) {
                     throw violation(matches);
                 }
-                yield single(bit, input, reader, errors);
+                yield single(bit, input, reader, errors, one);
             }
             case ANY -> {
                 int bit = BitsetIndex.first(matches);
@@ -399,30 +480,38 @@ public final class PraeceptaEngine<I, O> {
                         : !Masks.isSubset(matches, Objects.requireNonNull(sameOutputsByBit, "ANY without computed outputs has them")[bit])) {
                     throw violation(matches);
                 }
-                yield single(bit, input, reader, errors);
+                yield single(bit, input, reader, errors, one);
             }
             case RULE_ORDER, OUTPUT_ORDER, COLLECT -> {
+                O combined;
                 if (count != null) {
-                    yield List.of(count.apply(BitsetIndex.count(matches)));
+                    combined = count.apply(BitsetIndex.count(matches));
+                } else if (reduce != null) {
+                    combined = aggregate(matches, input, reader, errors, reduce);
+                } else {
+                    var selected = new Object[BitsetIndex.count(matches)];
+                    int i = 0;
+                    for (int bit = BitsetIndex.first(matches); bit >= 0; bit = BitsetIndex.next(matches, bit + 1)) {
+                        selected[i++] = computedByBit[bit] == null ? outputByBit[bit] : transform(output(bit, input, reader, errors));
+                    }
+                    yield List.of(selected);
                 }
-                var reducer = reduce;
-                if (reducer != null) {
-                    yield aggregate(matches, input, reader, errors, reducer);
-                }
-                var selected = new Object[BitsetIndex.count(matches)];
-                int i = 0;
-                for (int bit = BitsetIndex.first(matches); bit >= 0; bit = BitsetIndex.next(matches, bit + 1)) {
-                    selected[i++] = computedByBit[bit] == null ? outputByBit[bit] : transform(output(bit, input, reader, errors));
-                }
-                yield (List<O>) List.of(selected);
+                yield one ? combined : List.of(combined);
             }
         };
     }
 
-    /** The single-hit result of the rule at {@code bit}: ready-made, unless it reads inputs. */
-    private <T> List<O> single(int bit, T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors) {
-        var ready = singleByBit[bit];
-        return ready != null ? ready : List.of(transform(output(bit, input, reader, errors)));
+    /**
+     * The single-hit result of the rule at {@code bit}: ready-made, unless it reads inputs.
+     *
+     * @param one whether to give the output alone, instead of a list of it
+     */
+    private <T> Object single(int bit, T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors, boolean one) {
+        if (computedByBit[bit] == null) {
+            return one ? outputByBit[bit] : singleByBit[bit];
+        }
+        var output = transform(output(bit, input, reader, errors));
+        return one ? output : List.of(output);
     }
 
     /**
@@ -432,26 +521,26 @@ public final class PraeceptaEngine<I, O> {
      * converted, and the strategy combines nothing.
      */
     @SuppressWarnings("unchecked")
-    private <T> List<O> aggregate(long[] matches, T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors,
+    private <T> O aggregate(long[] matches, T input, BitsetIndex.ColumnReader<T> reader, @Nullable Consumer<String> errors,
             BinaryOperator<O> reducer) {
         @Nullable O total = null;
         for (int bit = BitsetIndex.first(matches); bit >= 0; bit = BitsetIndex.next(matches, bit + 1)) {
             O output;
             if (computedByBit[bit] == null) {
-                if (missingAggregateByBit[bit]) {
-                    return singleByBit[bit];
-                }
                 output = (O) outputByBit[bit];
+                if (missingAggregateByBit[bit]) {
+                    return output;
+                }
             } else {
                 var computed = output(bit, input, reader, errors);
                 output = transform(computed);
                 if (aggregatedOutput != null && computed.isNull(aggregatedOutput)) {
-                    return List.of(output);
+                    return output;
                 }
             }
             total = total == null ? output : reducer.apply(total, output);
         }
-        return List.of(Objects.requireNonNull(total, "an aggregate is of one match at least"));
+        return Objects.requireNonNull(total, "an aggregate is of one match at least");
     }
 
     /**

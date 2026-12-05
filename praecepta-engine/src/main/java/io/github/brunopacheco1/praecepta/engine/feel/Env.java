@@ -57,7 +57,8 @@ final class Env implements FeelValues.Budget {
     static final class Scope {
         private final Map<String, ?> frame;
         private final @Nullable Scope parent;
-        private final Function<String, @Nullable Object> names;
+        /** The values given; replaced only in a thread's {@link Pool} root, which no function value keeps. */
+        private Function<String, @Nullable Object> names;
 
         private Scope(Map<String, ?> frame, @Nullable Scope parent, Function<String, @Nullable Object> names) {
             this.frame = frame;
@@ -90,6 +91,13 @@ final class Env implements FeelValues.Budget {
         private int steps;
         private int nesting;
         private long characters;
+
+        /** Counts nothing, as a new budget does. */
+        void clear() {
+            steps = 0;
+            nesting = 0;
+            characters = 0;
+        }
     }
 
     /**
@@ -97,18 +105,83 @@ final class Env implements FeelValues.Budget {
      * is a budget too, unless an embedded expression started it (#157: one object fewer per evaluation).
      */
     private static final class Shared extends Budget {
-        private final @Nullable Consumer<String> errors;
-        private final Budget budget;
+        private @Nullable Consumer<String> errors;
+        private Budget budget;
         /** The nesting this evaluation started with, given back when it finishes. */
         private int depth;
-        private int reported;
-        private int dropped;
+        /** The errors reported so far, those beyond {@link #MAX_ERRORS} included, which are only counted. */
+        private int errorCount;
+        /**
+         * The pool of a thread's reusable root whose evaluation this is, to give it back to when it finishes; null for
+         * another, or once a function value keeps its scope (#208). The object is no larger for it (#157).
+         */
+        private @Nullable Pool pool;
 
         Shared(@Nullable Consumer<String> errors, @Nullable Budget budget) {
             this.errors = errors;
             this.budget = budget == null ? this : budget;
         }
     }
+
+    /**
+     * A platform thread's reusable root of an evaluation: its environment, scope and shared state, so that an
+     * evaluation allocates none of them (#208). An evaluation takes it, and gives it back when it finishes, unless a
+     * function value keeps its scope ({@link #scope()}), which reads the values it was given: the pool then makes a new
+     * one. While it is taken, an evaluation started on the same thread (an embedded decision table, a decision service)
+     * makes a root of its own. A virtual thread has none, as it would be made again for each thread. Taking and giving
+     * back only set a flag, so as to write no reference into an object that has lived long, which costs the garbage
+     * collector more than allocating anew.
+     */
+    private static final class Pool {
+        private Env root = fresh();
+        private boolean taken;
+
+        private Env fresh() {
+            var shared = new Shared(null, null);
+            shared.pool = this;
+            return new Env(new Scope(Map.of(), null, NO_VALUES), shared, false);
+        }
+
+        /** Takes the root for an evaluation, which starts as {@link #start} starts one; null if it is taken. */
+        @Nullable Env take(Function<String, @Nullable Object> names, @Nullable Consumer<String> errors, int depth) {
+            if (taken) {
+                return null;
+            }
+            taken = true;
+            var env = root;
+            env.scope.names = names;
+            var shared = env.shared;
+            shared.errors = errors;
+            var embedding = EMBEDDING.get();
+            shared.budget = embedding == null ? shared : embedding;
+            shared.clear();
+            shared.errorCount = 0;
+            shared.depth = depth;
+            shared.budget.nesting += depth;
+            return env;
+        }
+
+        /** Gives the root back, holding no value of the evaluation. */
+        void giveBack(Env env) {
+            env.scope.names = NO_VALUES;
+            env.shared.errors = null;
+            env.shared.budget = env.shared;
+            taken = false;
+        }
+
+        /** Lets the evaluation that has taken the root keep it, as a function value keeps its scope, and makes another. */
+        void renew() {
+            root = fresh();
+            taken = false;
+        }
+    }
+
+    // kept for the thread's life on purpose: reusing it is the point, and it holds no value of an evaluation once given back
+    @SuppressWarnings("java:S5164")
+    private static final ThreadLocal<Pool> POOL = ThreadLocal.withInitial(Pool::new);
+
+    /** The values of a root given back to its {@link Pool}: none, so that the thread keeps no value of the evaluation. */
+    private static final Function<String, @Nullable Object> NO_VALUES = name -> null;
 
     /**
      * The budget of the evaluation that is evaluating an embedded expression on each thread ({@link #embedding}), which
@@ -137,6 +210,12 @@ final class Env implements FeelValues.Budget {
      * @param depth  the depth of the expression's tree, the nesting its evaluation starts with
      */
     static Env root(Function<String, @Nullable Object> names, @Nullable Consumer<String> errors, int depth) {
+        if (!Thread.currentThread().isVirtual()) {
+            var pooled = POOL.get().take(names, errors, depth);
+            if (pooled != null) {
+                return pooled;
+            }
+        }
         return new Env(new Scope(Map.of(), null, names), start(errors, depth), false);
     }
 
@@ -188,8 +267,13 @@ final class Env implements FeelValues.Budget {
         return EMPTY;
     }
 
-    /** The names in scope, as a function value keeps them. */
+    /** The names in scope, as a function value keeps them: the evaluation's root is then not reused ({@link Pool}). */
     Scope scope() {
+        var pool = shared.pool;
+        if (pool != null) {
+            pool.renew();
+            shared.pool = null;
+        }
         return scope;
     }
 
@@ -216,13 +300,8 @@ final class Env implements FeelValues.Budget {
     /** Reports an error (DMN 1.5, 10.3.2.16), and gives null, FEEL's value for it. */
     @Nullable Object error(String message) {
         var sink = shared.errors;
-        if (sink != null && !quiet) {
-            if (shared.reported < MAX_ERRORS) {
-                shared.reported++;
-                sink.accept(message);
-            } else {
-                shared.dropped++;
-            }
+        if (sink != null && !quiet && ++shared.errorCount <= MAX_ERRORS) {
+            sink.accept(message);
         }
         return null;
     }
@@ -233,13 +312,8 @@ final class Env implements FeelValues.Budget {
      */
     @Nullable Object error(Supplier<String> message) {
         var sink = shared.errors;
-        if (sink != null && !quiet) {
-            if (shared.reported < MAX_ERRORS) {
-                shared.reported++;
-                sink.accept(message.get());
-            } else {
-                shared.dropped++;
-            }
+        if (sink != null && !quiet && ++shared.errorCount <= MAX_ERRORS) {
+            sink.accept(message.get());
         }
         return null;
     }
@@ -250,12 +324,16 @@ final class Env implements FeelValues.Budget {
      */
     void finish() {
         var sink = shared.errors;
-        if (shared.dropped > 0 && sink != null) {
-            sink.accept("and %d more errors".formatted(shared.dropped));
-            shared.dropped = 0;
+        if (shared.errorCount > MAX_ERRORS && sink != null) {
+            sink.accept("and %d more errors".formatted(shared.errorCount - MAX_ERRORS));
+            shared.errorCount = MAX_ERRORS;
         }
         shared.budget.nesting -= shared.depth;
         shared.depth = 0;
+        var pool = shared.pool;
+        if (pool != null && pool.root == this) {
+            pool.giveBack(this);
+        }
     }
 
     /** Counts a step; false once there have been more than {@link #MAX_STEPS} in this evaluation, with an error reported. */

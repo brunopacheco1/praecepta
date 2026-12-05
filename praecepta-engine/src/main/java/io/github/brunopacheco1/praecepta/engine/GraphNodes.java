@@ -50,7 +50,17 @@ final class GraphNodes {
          *
          * @param errors receives the errors FEEL reports on the way (DMN 1.5, 10.3.2.15); null to ignore them
          */
-        @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors);
+        default @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors) {
+            return evaluate(values, errors, null);
+        }
+
+        /**
+         * The decision's value, as {@link #evaluate(Object[], Consumer)} gives it.
+         *
+         * @param scratch the thread's scratch space, which the graph took, for a decision table's matching rules; null to
+         *                allocate them
+         */
+        @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors, @Nullable Scratch scratch);
 
         /** The validation report of its decision table; empty for other logic. */
         ValidationReport report();
@@ -231,12 +241,17 @@ final class GraphNodes {
         }
 
         @Override
-        public @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors) {
-            var results = engine.evaluate(values, errors);
+        public @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors, @Nullable Scratch scratch) {
+            if (!listResult) {
+                // one output at most, without the list around it (#208)
+                var result = engine.evaluateOne(values, errors, scratch);
+                return result == null ? null : GraphValues.bind(value(result), binding, declared);
+            }
+            var results = engine.evaluate(values, errors, scratch);
             if (results.isEmpty()) {
                 return null; // DMN 1.5, 10.3.2.10, step 2: no rule matches and no default output
             }
-            if (listResult && engine.isDefault(results)) {
+            if (engine.isDefault(results)) {
                 // DMN 1.5, 10.3.2.10, step 2: the default output is a single value, whatever the hit policy, which binds
                 // as 10.3.2.9.4 has it: to a decision typed by a list as a list of one (the DMN TCK's
                 // 0109-ruleOrder-hitpolicy), and to one of no declared type as it is (docs/DMN-CONFORMANCE.md, case 14)
@@ -246,12 +261,9 @@ final class GraphNodes {
                 }
                 return declared instanceof FeelType.Any ? single : GraphValues.conform(single, declared, 0);
             }
-            if (listResult) {
-                var list = new ArrayList<>(results.size());
-                results.forEach(result -> list.add(value(result)));
-                return GraphValues.bind(Collections.unmodifiableList(list), binding, declared);
-            }
-            return GraphValues.bind(value(results.getFirst()), binding, declared);
+            var list = new ArrayList<>(results.size());
+            results.forEach(result -> list.add(value(result)));
+            return GraphValues.bind(Collections.unmodifiableList(list), binding, declared);
         }
 
         private static @Nullable Object value(Object result) {
@@ -451,7 +463,7 @@ final class GraphNodes {
         }
 
         @Override
-        public @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors) {
+        public @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors, @Nullable Scratch scratch) {
             if (binding == GraphValues.Binding.NULL && errors == null) {
                 return null; // DMN 1.5 defines its value as null whatever its inputs
             }
@@ -485,7 +497,7 @@ final class GraphNodes {
     record Unevaluable(String decision, @Nullable String reason) implements Node {
 
         @Override
-        public @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors) {
+        public @Nullable Object evaluate(@Nullable Object[] values, @Nullable Consumer<String> errors, @Nullable Scratch scratch) {
             throw new IllegalStateException("decision '%s' cannot be evaluated: %s".formatted(decision, reason));
         }
 
