@@ -11,6 +11,19 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-05
+
+Praecepta for Kotlin, and a precise statement of what it implements of DMN 1.5: a null-safe API (JSpecify), Kotlin code
+from the Maven and Gradle plugins, and a Kotlin DSL module, `praecepta-kotlin`; website guides for the Maven plugin,
+Spring Boot, Micronaut and Quarkus; `PraeceptaEngine.evaluateOne`, and a decision graph that allocates 44 % less and is
+7 % faster; a decision's logic of another type than the decision, and names that start with a FEEL keyword, reported;
+the cases DMN 1.5 leaves open compared with Camunda and Drools; and benchmarks of Praecepta's three modes and of
+Oracle GraalVM's native images. Praecepta is now stated as based on DMN 1.5, which is what clause 2.1 allows while it
+rejects external functions, imported values and imports of anything but DMN models. **Upgrade notes:** two new
+validation issues are errors, so a model that loaded before may now fail at `failOn = ERROR`: `CONFLICTING_TYPE_REF`
+and `INVALID_NAME` (see *Changed*); a `switch` over `ValidationReport.Kind` must handle both; and Kotlin callers see
+the API's nullness (see the first entry under *Added*).
+
 ### Added
 - **A null-safe API for Kotlin and other tools** ([#104](https://github.com/brunopacheco1/praecepta/issues/104)).
   Every package of `praecepta-engine`, `praecepta-loader`, `praecepta-compiler` and `praecepta-integration` is
@@ -2215,7 +2228,8 @@ Code written against the prototype needs the changes listed under *Changed*.
 - **`MissingOutputException`** (no match now yields an empty result), **`InvalidPraeceptaException`**
   and the trie visitor API.
 
-[Unreleased]: https://github.com/brunopacheco1/praecepta/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/brunopacheco1/praecepta/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/brunopacheco1/praecepta/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/brunopacheco1/praecepta/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/brunopacheco1/praecepta/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/brunopacheco1/praecepta/compare/v0.11.0...v0.12.0
