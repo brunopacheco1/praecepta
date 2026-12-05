@@ -253,7 +253,7 @@ class ScratchReuseTest {
      * collected (best effort: the garbage collector is asked a bounded number of times).
      */
     @Test
-    void the_thread_keeps_no_value_of_an_evaluation() throws InterruptedException {
+    void the_thread_keeps_no_value_of_an_evaluation() {
         var graph = DecisionGraph.builder()
                 .logValidationReport(false)
                 .inputData("Text", ColumnType.STRING)
