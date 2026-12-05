@@ -50,6 +50,12 @@
   --c-praecepta: #b5601a;
   --c-camunda: #0f8a74;
   --c-drools: #5b4fc0;
+  /* Praecepta's modes, checked the same way; Oracle GraalVM's native images are darker steps of the native colour */
+  --c-runtime: #2f6db5;
+  --c-generated: #a3367a;
+  --c-native: #3f8a2e;
+  --c-oracle: #2b6d20;
+  --c-oracle-pgo: #1b5113;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -71,6 +77,11 @@
     --c-praecepta: #d98447;
     --c-camunda: #2fae95;
     --c-drools: #9184ec;
+    --c-runtime: #5b9ae0;
+    --c-generated: #d36aa8;
+    --c-native: #5aa848;
+    --c-oracle: #86c874;
+    --c-oracle-pgo: #b6e6a4;
   }
 }
 
@@ -415,6 +426,11 @@ h3 { font-size: 1.02rem; letter-spacing: .03em; margin: 0 0 .45rem; }
 .s-praecepta, .key-praecepta { --c: var(--c-praecepta); }
 .s-camunda, .key-camunda { --c: var(--c-camunda); }
 .s-drools, .key-drools { --c: var(--c-drools); }
+.s-runtime, .key-runtime { --c: var(--c-runtime); }
+.s-generated, .key-generated { --c: var(--c-generated); }
+.s-native, .key-native { --c: var(--c-native); }
+.s-oracle, .key-oracle { --c: var(--c-oracle); }
+.s-oracle-pgo, .key-oracle-pgo { --c: var(--c-oracle-pgo); }
 .chart { margin: 8px 0 28px; }
 .chart figcaption { color: var(--muted); font-size: 1rem; margin-top: 10px; max-width: 52em; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 22px; list-style: none; margin: 0 0 12px; padding: 0; font-size: 1rem; }
@@ -423,7 +439,8 @@ h3 { font-size: 1.02rem; letter-spacing: .03em; margin: 0 0 .45rem; }
 .key::after { content: ""; position: absolute; left: 5px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .key-shape { width: 10px; height: 10px; background: none; }
 .key-shape::after { left: 0; top: 0; width: 10px; height: 10px; }
-.key-drools.key-shape::after { border-radius: 1px; transform: rotate(45deg) scale(.85); }
+.key-drools.key-shape::after, .key-diamond::after { border-radius: 1px; transform: rotate(45deg) scale(.85); }
+.key-bar::after { border-radius: 2px; }
 .panels { display: grid; gap: 18px 28px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .panels { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 14px 6px; min-width: 0; }

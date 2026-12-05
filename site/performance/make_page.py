@@ -18,6 +18,8 @@ import html
 import math
 import re
 import sys
+import textwrap
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,6 +28,8 @@ import summarise  # noqa: E402  (praecepta-benchmarks/summarise.py)
 
 RUN = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "praecepta-benchmarks/results/2026-12-01-apple-m2-pro-full"
 OUT = Path(__file__).resolve().parent / "index.html"
+# standalone copies of some charts, for the benchmarks README, in the page's colours, light and dark
+CHARTS = ROOT / "praecepta-benchmarks/charts"
 REPOSITORY = "https://github.com/brunopacheco1/praecepta"
 
 ENGINES = summarise.ENGINES
@@ -140,9 +144,126 @@ def speedup(row, engine):
 
 
 # ---------------------------------------------------------------------------------------------------- charts
-# Marks take their colour from the series class (.s-praecepta, ...), text from the page's text colours.
-# Every mark carries a <title>, the browser's tooltip, on a hit target larger than the mark; each chart has
-# its numbers in a table below it.
+# Marks take their colour from the series class (.s-praecepta, .s-generated, ...), text from the page's text
+# colours. Every mark carries a <title>, the browser's tooltip, on a hit target larger than the mark; each chart
+# has its numbers in a collapsed table below it. A chart with export= is also written to CHARTS as a standalone
+# SVG, with its title and legend drawn in it and the colours of style.css for light and dark.
+
+@dataclass
+class Panel:
+    """One chart panel: an SVG body of width x height, with an optional title above it."""
+    title: str | None
+    width: int
+    height: int
+    body: str
+    label: str
+    wide: bool = False
+
+    def html(self):
+        title = f'<p class="panel-title">{esc(self.title)}</p>' if self.title else ""
+        return (f'<div class="panel{" wide" if self.wide else ""}">{title}<div class="chart-scroll">'
+                f'<svg viewBox="0 0 {self.width} {self.height}" role="img" aria-label="{esc(self.label)}">'
+                f"{self.body}</svg></div></div>")
+
+
+# the legend of a figure: (series, name, shape), shape one of line, dot, diamond, bar
+ENGINE_KEYS = [(engine, name, "line") for engine, name in (("praecepta", "Praecepta"), ("camunda", "Camunda"),
+                                                           ("drools", "Drools"))]
+
+
+def keys_html(keys):
+    shapes = {"line": "", "dot": " key-shape", "diamond": " key-shape key-diamond", "bar": " key-shape key-bar"}
+    return '<ul class="legend">' + "".join(
+        f'<li><span class="key key-{cls}{shapes[shape]}" aria-hidden="true"></span>{esc(name)}</li>'
+        for cls, name, shape in keys) + "</ul>"
+
+
+STANDALONE_CSS = """
+svg.chart { --bg: #f4eee3; --card: #fbf8f2; --text: #2b2420; --muted: #66574b; --line: #dccfbb; --second: #3e7c6e;
+  --c-praecepta: #b5601a; --c-camunda: #0f8a74; --c-drools: #5b4fc0;
+  --c-runtime: #2f6db5; --c-generated: #a3367a; --c-native: #3f8a2e; --c-oracle: #2b6d20; --c-oracle-pgo: #1b5113; }
+@media (prefers-color-scheme: dark) {
+  svg.chart { --bg: #16120f; --card: #1b1612; --text: #ece3d3; --muted: #b5a691; --line: #3a2f26; --second: #79bba9;
+    --c-praecepta: #d98447; --c-camunda: #2fae95; --c-drools: #9184ec;
+    --c-runtime: #5b9ae0; --c-generated: #d36aa8; --c-native: #5aa848; --c-oracle: #86c874; --c-oracle-pgo: #b6e6a4; }
+}
+.s-praecepta { --c: var(--c-praecepta); } .s-camunda { --c: var(--c-camunda); } .s-drools { --c: var(--c-drools); }
+.s-runtime { --c: var(--c-runtime); } .s-generated { --c: var(--c-generated); } .s-native { --c: var(--c-native); }
+.s-oracle { --c: var(--c-oracle); } .s-oracle-pgo { --c: var(--c-oracle-pgo); }
+.chart .bg { fill: var(--bg); } .chart .card { fill: var(--card); stroke: var(--line); }
+.chart text { font-family: "EB Garamond", Garamond, Georgia, serif; fill: var(--muted); }
+.chart .title { font-size: 19px; fill: var(--text); }
+.chart .panel-title { font: 500 12px Georgia, serif; letter-spacing: .06em; fill: var(--second); }
+.chart .key-text { font-size: 14px; fill: var(--text); }
+.chart .caption { font-size: 13px; }
+.chart .tick { font-size: 13px; }
+.chart .axis-title, .chart .note-text { font-size: 13px; font-style: italic; }
+.chart .direct, .chart .row-label, .chart .value { font-size: 14px; fill: var(--text); }
+.chart .row-label { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+.chart .group { font: 500 12px Georgia, serif; letter-spacing: .08em; fill: var(--second); }
+.chart .grid, .chart .row-guide { stroke: var(--line); stroke-width: 1; }
+.chart .row-guide { opacity: .55; }
+.chart .axis { stroke: var(--muted); stroke-width: 1; }
+.chart .line { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; }
+.chart .dot, .chart .key-mark { fill: var(--c); stroke: var(--card); stroke-width: 2; }
+.chart .key-line { stroke: var(--c); stroke-width: 3; stroke-linecap: round; }
+.chart .bar { fill: var(--c); }
+.chart .hit { fill: transparent; }
+"""
+
+
+def export_svg(name, title, caption, panels, keys):
+    """Writes the figure to CHARTS/<name>.svg: its title, legend, panels (two a row unless wide) and caption."""
+    pad, gap, inset = 20, 18, 12
+    columns = 1 if len(panels) == 1 or any(p.wide for p in panels) else 2
+    panel_w = max(p.width for p in panels) + 2 * inset
+    width = pad * 2 + columns * panel_w + (columns - 1) * gap
+    parts = [f'<text class="title" x="{pad}" y="{pad + 16}">{esc(title)}</text>']
+    y = pad + 36
+    x = pad
+    for cls, key_name, shape in keys:
+        if shape == "line":
+            mark = (f'<line class="key-line" x1="{x}" x2="{x + 18}" y1="{y - 5}" y2="{y - 5}"/>'
+                    f'<circle class="key-mark" cx="{x + 9}" cy="{y - 5}" r="4"/>')
+            step = 26
+        elif shape == "diamond":
+            mark = f'<rect class="key-mark" x="{x}" y="{y - 10}" width="9" height="9" transform="rotate(45 {x + 4.5} {y - 5.5})"/>'
+            step = 16
+        elif shape == "bar":
+            mark = f'<rect class="key-mark" x="{x}" y="{y - 11}" width="12" height="12" rx="2"/>'
+            step = 18
+        else:
+            mark = f'<circle class="key-mark" cx="{x + 5}" cy="{y - 5}" r="5"/>'
+            step = 16
+        parts.append(f'<g class="s-{cls}">{mark}</g><text class="key-text" x="{x + step}" y="{y}">{esc(key_name)}</text>')
+        x += step + 9 * len(key_name) + 22
+    y += 16
+    for start in range(0, len(panels), columns):
+        row = panels[start:start + columns]
+        row_h = max(p.height + (30 if p.title else 16) for p in row)
+        for i, panel in enumerate(row):
+            px = pad + i * (panel_w + gap)
+            parts.append(f'<rect class="card" x="{px}" y="{y}" width="{panel_w}" height="{row_h}" rx="4"/>')
+            top = y + 8
+            if panel.title:
+                parts.append(f'<text class="panel-title" x="{px + 12}" y="{y + 20}">{esc(panel.title.upper())}</text>')
+                top = y + 22
+            parts.append(f'<svg x="{px + (panel_w - panel.width) / 2:.1f}" y="{top + 4}" width="{panel.width}" '
+                         f'height="{panel.height}" viewBox="0 0 {panel.width} {panel.height}">{panel.body}</svg>')
+        y += row_h + gap
+    for line in textwrap.wrap(caption, int((width - 2 * pad) / 6.4)):
+        parts.append(f'<text class="caption" x="{pad}" y="{y + 10}">{esc(line)}</text>')
+        y += 18
+    height = y + pad - 4
+    # REUSE-IgnoreStart (the licence header of the SVG this writes)
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" class="chart" viewBox="0 0 {width} {height}" width="{width}" '
+           f'height="{height}" role="img" aria-label="{esc(title)}">\n<!--\nSPDX-FileCopyrightText: Bruno Pacheco\n\n'
+           f'SPDX-License-Identifier: Apache-2.0\n\nGenerated by site/performance/make_page.py from the published '
+           f'benchmark runs: edit the script, not this file.\n-->\n<style>{STANDALONE_CSS}</style>'
+           f'<rect class="bg" width="{width}" height="{height}" rx="6"/>' + "".join(parts) + "</svg>\n")
+    # REUSE-IgnoreEnd
+    CHARTS.mkdir(exist_ok=True)
+    (CHARTS / f"{name}.svg").write_text(svg)
 
 def log_position(value, low, high, start, length):
     return start + length * (math.log10(value) - math.log10(low)) / (math.log10(high) - math.log10(low))
@@ -176,8 +297,10 @@ def spread(positions, gap, low, high):
 
 
 def line_panel(title, series, *, xs, x_labels, x_title, x_log, y_low, y_high, y_ticks, y_log, y_unit,
-               y_title, tooltip):
-    """One panel of a line chart: `series` maps an engine to one value per x (None for a gap)."""
+               y_title, tooltip, names=None):
+    """One panel of a line chart: `series` maps a series (an engine, by default) to one value per x (None for a gap),
+    each named by `names` at its end."""
+    names = names or NAMES
     width, height, left, right, top, bottom = 520, 300, 62, 92, 34, 50
     plot_w, plot_h = width - left - right, height - top - bottom
 
@@ -217,11 +340,9 @@ def line_panel(title, series, *, xs, x_labels, x_title, x_log, y_low, y_high, y_
         ends.append((engine, points[-1][0], points[-1][1]))
     label_ys = spread([y for _, _, y in ends], 15, top, base)
     for (engine, x, _), y in zip(ends, label_ys):
-        parts.append(f'<text class="direct" x="{x + 12:.1f}" y="{y + 4:.1f}">{esc(NAMES[engine])}</text>')
+        parts.append(f'<text class="direct" x="{x + 12:.1f}" y="{y + 4:.1f}">{esc(names[engine])}</text>')
 
-    return (f'<div class="panel"><p class="panel-title">{esc(title)}</p>'
-            f'<div class="chart-scroll"><svg viewBox="0 0 {width} {height}" role="img" aria-label="{esc(title)}">'
-            + "".join(parts) + "</svg></div></div>")
+    return Panel(title, width, height, "".join(parts), title)
 
 
 def legend(engines=ENGINES, shapes=False):
@@ -232,9 +353,12 @@ def legend(engines=ENGINES, shapes=False):
     return '<ul class="legend">' + "".join(items) + "</ul>"
 
 
-def figure(caption, body, legend_html=None):
-    return (f'<figure class="chart">{legend_html or legend()}<div class="panels">{body}</div>'
-            f'<figcaption>{caption}</figcaption></figure>')
+def figure(caption, panels, legend_html=None, keys=None, export=None):
+    """A chart: its legend, panels and caption; with export=(name, title), also a standalone SVG of it."""
+    if export:
+        export_svg(export[0], export[1], re.sub(r"<[^>]+>", "", html.unescape(caption)), panels, keys or ENGINE_KEYS)
+    return (f'<figure class="chart">{legend_html or (keys_html(keys) if keys else legend())}<div class="panels">'
+            f'{"".join(p.html() for p in panels)}</div><figcaption>{caption}</figcaption></figure>')
 
 
 def size_series(source, family, value):
@@ -253,7 +377,8 @@ def latency_chart():
                          tooltip=lambda e, t, x, v: f"{NAMES[e]}, {x} rules: {number(v)} µs")
               for family, title in FAMILIES]
     return figure("Mean latency of one decision on one thread, as the table grows from 10 to 10,000 rules. "
-                  "The scale is logarithmic: each grid line is ten times the one below it.", "".join(panels))
+                  "The scale is logarithmic: each grid line is ten times the one below it.", panels,
+                  export=("latency", "Time per decision as the table grows: Praecepta, Camunda 8 and Drools"))
 
 
 def allocation_chart():
@@ -263,7 +388,7 @@ def allocation_chart():
                          tooltip=lambda e, t, x, v: f"{NAMES[e]}, {x} rules: {v:,.0f} bytes")
               for family, title in FAMILIES]
     return figure("Memory allocated on the heap by one decision, as measured by JMH's GC profiler. Every byte "
-                  "allocated is work for the garbage collector.", "".join(panels))
+                  "allocated is work for the garbage collector.", panels)
 
 
 def heap_chart():
@@ -275,7 +400,7 @@ def heap_chart():
                          tooltip=lambda e, t, x, v: f"{NAMES[e]}, {x} rules: {v:.1f} MB")
               for family, title in FAMILIES]
     return figure("Heap retained by one built engine, measured in a fresh JVM after a full garbage collection. "
-                  "This scale is linear.", "".join(panels))
+                  "This scale is linear.", panels)
 
 
 def throughput_chart():
@@ -288,7 +413,7 @@ def throughput_chart():
                                  y_unit="", y_title="decisions per millisecond (log scale)",
                                  tooltip=lambda e, t, x, v: f"{NAMES[e]}, {x} threads: {number(v)} decisions per ms"))
     return figure("Decisions per millisecond of all threads together, with one engine instance shared by every "
-                  "thread. Higher is better.", "".join(panels))
+                  "thread. Higher is better.", panels)
 
 
 def speedup_chart():
@@ -343,11 +468,13 @@ def speedup_chart():
             parts.append(f'<g class="pt s-{engine}"><title>{esc(tip)}</title>'
                          f'<circle class="hit" cx="{x:.1f}" cy="{cy:.1f}" r="11"/>{mark}</g>')
         y += row_h
-    svg = (f'<div class="panel wide"><div class="chart-scroll"><svg viewBox="0 0 {width} {height}" role="img" '
-           f'aria-label="How many times longer Camunda and Drools take than Praecepta">' + "".join(parts) + "</svg></div></div>")
+    panel = Panel(None, width, height, "".join(parts), "How many times longer Camunda and Drools take than Praecepta",
+                  wide=True)
     return figure("Each mark is one benchmark: how many times longer Camunda (circles) or Drools (diamonds) take for "
                   "one decision than Praecepta. 1× would be as fast; the scale is logarithmic.",
-                  svg, legend(("camunda", "drools"), shapes=True))
+                  [panel], legend(("camunda", "drools"), shapes=True),
+                  keys=[("camunda", "Camunda", "dot"), ("drools", "Drools", "diamond")],
+                  export=("speedup", "How many times longer Camunda 8 and Drools take than Praecepta"))
 
 
 def first_decision_chart():
@@ -384,10 +511,79 @@ def first_decision_chart():
             y += bar_h + gap
         y += group_gap - gap
     parts.append(f'<line class="axis" x1="{left}" x2="{left}" y1="{top - 4}" y2="{base}"/>')
-    svg = (f'<div class="panel wide"><div class="chart-scroll"><svg viewBox="0 0 {width} {height}" role="img" '
-           f'aria-label="Milliseconds from a fresh JVM to the first decision">' + "".join(parts) + "</svg></div></div>")
+    panel = Panel(None, width, height, "".join(parts), "Milliseconds from a fresh JVM to the first decision", wide=True)
     return figure("From a new JVM with nothing loaded: read the DMN document, build the engine and evaluate one "
-                  "input. Mean over ten JVMs. Shorter is better.", svg)
+                  "input. Mean over ten JVMs. Shorter is better.", [panel])
+
+
+def nice_ceiling(value):
+    """The axis end above value: 1, 2, 2.5 or 5 times a power of ten, and its tick step."""
+    power = 10 ** math.floor(math.log10(value))
+    for factor, step in ((1, .25), (2, .5), (2.5, .5), (4, 1), (5, 1), (8, 2), (10, 2.5)):
+        if value <= factor * power:
+            return factor * power, step * power
+    return 10 * power, 2.5 * power
+
+
+def bar_panel(title, groups, *, axis_title, fmt, width=520):
+    """Horizontal bars from zero, grouped: groups = [(label, [(series, name, value)])]. Every bar is labelled with its
+    name and value, so a reader needs no colour to tell them apart."""
+    longest = max(len(name) + 1 + len(fmt(value)) for _, b in groups for _, name, value in b)
+    left, right, top, bar_h, gap, group_gap = 92, max(70, 16 + round(7.6 * longest)), 6, 15, 2, 14
+    bars = sum(len(b) for _, b in groups)
+    base = top + bars * (bar_h + gap) + len(groups) * group_gap
+    height = base + 44
+    high, step = nice_ceiling(max(v for _, b in groups for *_, v in b) * 1.02)
+    plot_w = width - left - right
+
+    def x_at(v):
+        return left + plot_w * v / high
+
+    parts = []
+    tick = 0.0
+    while tick <= high + 1e-9:
+        x = x_at(tick)
+        parts.append(f'<line class="grid" x1="{x:.1f}" x2="{x:.1f}" y1="{top}" y2="{base}"/>')
+        parts.append(f'<text class="tick" x="{x:.1f}" y="{base + 18}" text-anchor="middle">{tick:,.10g}</text>')
+        tick += step
+    parts.append(f'<text class="axis-title" x="{left + plot_w / 2:.1f}" y="{height - 6}" text-anchor="middle">'
+                 f'{esc(axis_title)}</text>')
+    y = top + group_gap / 2
+    for label, series in groups:
+        group_h = len(series) * (bar_h + gap) - gap
+        parts.append(f'<text class="row-label" x="{left - 10}" y="{y + group_h / 2 + 4:.1f}" text-anchor="end">'
+                     f'{esc(label)}</text>')
+        for cls, name, value in series:
+            x0, x1, r = left, max(x_at(value), left + 4), 3
+            path = (f"M{x0},{y:.1f} H{x1 - r:.1f} Q{x1:.1f},{y:.1f} {x1:.1f},{y + r:.1f} V{y + bar_h - r:.1f} "
+                    f"Q{x1:.1f},{y + bar_h:.1f} {x1 - r:.1f},{y + bar_h:.1f} H{x0} Z")
+            tip = f"{label}, {name}: {fmt(value)}"
+            parts.append(f'<g class="pt s-{cls}"><title>{esc(tip)}</title>'
+                         f'<rect class="hit" x="{x0}" y="{y - 1:.1f}" width="{max(x1 - x0, 24):.1f}" height="{bar_h + 2}"/>'
+                         f'<path class="bar" d="{path}"/></g>')
+            parts.append(f'<text class="value" x="{x1 + 6:.1f}" y="{y + bar_h - 3:.1f}">{esc(name)} '
+                         f'<tspan class="tick">{esc(fmt(value))}</tspan></text>')
+            y += bar_h + gap
+        y += group_gap - gap
+    parts.append(f'<line class="axis" x1="{left}" x2="{left}" y1="{top}" y2="{base}"/>')
+    return Panel(title, width, height, "".join(parts), title)
+
+
+def percentile_chart():
+    """Latency percentiles of one decision, per table, on a log scale."""
+    points = [("50.0", "p50"), ("90.0", "p90"), ("99.0", "p99"), ("99.9", "p99.9")]
+    values = [tails[t][e]["primaryMetric"]["scorePercentiles"][p] for t in tails for e in ENGINES for p, _ in points]
+    low, high = 10 ** math.floor(math.log10(min(values))), 10 ** math.ceil(math.log10(max(values)))
+    y_ticks = [10 ** k for k in range(round(math.log10(low)), round(math.log10(high)) + 1)]
+    panels = []
+    for table in tails:
+        series = {e: [tails[table][e]["primaryMetric"]["scorePercentiles"][p] for p, _ in points] for e in ENGINES}
+        panels.append(line_panel(f"{table}", series, xs=[1, 2, 3, 4], x_labels=[label for _, label in points],
+                                 x_title="percentile", x_log=False, y_low=low, y_high=high, y_ticks=y_ticks, y_log=True,
+                                 y_unit="", y_title="µs per decision (log scale)",
+                                 tooltip=lambda e, t, x, v: f"{NAMES[e]}, {t}, {x}: {number(v)} µs"))
+    return figure("Each decision timed on its own, on one thread: the share of decisions faster than each value. "
+                  "The scale is logarithmic. The maximum, a pause of the JVM, is in the table.", panels)
 
 
 # ---------------------------------------------------------------------------------------------------- tables
@@ -561,19 +757,63 @@ def modes_inputs_table():
                  ["Input", "As", "ns", "Bytes"], rows, numeric_from=2)
 
 
+MODE_KEYS = [("runtime", "Runtime loading", "bar"), ("generated", "Generated classes", "bar"),
+             ("native", "Native image", "bar")]
+NATIVE_KEYS = [("generated", "Generated classes, JIT", "bar"), ("native", "Native, GraalVM CE", "bar"),
+               ("oracle", "Native, Oracle GraalVM", "bar"), ("oracle-pgo", "Native, Oracle GraalVM with PGO", "bar")]
+SHORT = {"runtime": "Runtime", "generated": "Generated", "native": "GraalVM CE", "oracle": "Oracle",
+         "oracle-pgo": "Oracle PGO"}
+# the native images a chart can show; the G1 variants (#243) need colours of their own first
+CHART_NATIVE = ["native", "oracle", "oracle-pgo"]
+
+
+def span(values, unit="", digits=None):
+    """A range of values, as text: "7.2–94 ms", or one value when both ends round alike."""
+    show = (lambda v: f"{v:.{digits}f}") if digits is not None else rounded
+    low, high = show(min(values)), show(max(values))
+    return f"{low}{unit}" if low == high else f"{low}–{high}{unit}"
+
+
+def modes_models():
+    return [model for model, _ in summarise.MODELS if all((model, m) in modes for m, _, _ in summarise.BASE_MODES)]
+
+
+def modes_threads():
+    """The thread count the charts show: 4, where the harness and JMH agree, or the most the run has below 8."""
+    return 4 if 4 in MODES_THREADS else (MODES_THREADS[-1] if MODES_THREADS else None)
+
+
+def modes_chart():
+    models = modes_models()
+    base = [mode for mode, _, _ in summarise.BASE_MODES]
+
+    def groups(value):
+        return [(model, [(mode, SHORT[mode] if mode != "native" else "Native", value(modes[(model, mode)]))
+                         for mode in base]) for model in models]
+    panels = [bar_panel("First decision", groups(lambda e: e["first_ms"]), axis_title="ms from process start (median)",
+                        fmt=lambda v: f"{number(v)} ms"),
+              bar_panel("Time per decision", groups(lambda e: e["mean_ns"]), axis_title="ns per decision after warm-up",
+                        fmt=lambda v: f"{v:,.0f} ns"),
+              bar_panel("Peak memory", groups(lambda e: e["rss_kb"] / 1024), axis_title="MB resident in steady state",
+                        fmt=lambda v: f"{v:,.0f} MB")]
+    t = modes_threads()
+    if t and all(t in modes[(model, mode)]["throughput"] for model in models for mode in base):
+        panels.append(bar_panel(f"Throughput, {t} threads", groups(lambda e: e["throughput"][t]),
+                                axis_title="decisions per ms, one decider shared", fmt=lambda v: f"{v:,.0f}/ms"))
+    return figure("Each mode on each model, in fresh processes: shorter bars are better, except throughput. The JVM ran "
+                  "with its default heap settings, so its memory is how far the heap grew, not what Praecepta needs.",
+                  panels, keys=MODE_KEYS,
+                  export=("modes", "Praecepta's three modes: start-up, time per decision, memory and throughput"))
+
+
 def modes_findings():
     """What each mode is good for, as this run's numbers show it: only when it has all three modes on every model."""
-    models = [model for model, _ in summarise.MODELS if all((model, m) in modes for m, _, _ in summarise.BASE_MODES)]
+    models = modes_models()
     if not models:
         return ""
 
     def values(mode, key):
         return [modes[(model, mode)][key] for model in models]
-
-    def span(numbers, unit=""):
-        low, high = min(numbers), max(numbers)
-        return f"{rounded(low)}{unit}" if rounded(low) == rounded(high) else f"{rounded(low)}–{rounded(high)}{unit}"
-
     native_first = values("native", "first_ms")
     jvm_first = values("runtime", "first_ms") + values("generated", "first_ms")
     native_rss = [kb / 1024 for kb in values("native", "rss_kb")]
@@ -581,52 +821,24 @@ def modes_findings():
     generated_gain = [r / g for r, g in zip(values("runtime", "mean_ns"), values("generated", "mean_ns"))]
     native_cost = [n / g for n, g in zip(values("native", "mean_ns"), values("generated", "mean_ns"))]
     first_gap = max(abs(g / r - 1) for r, g in zip(values("runtime", "first_ms"), values("generated", "first_ms")))
-    size_mb = modes[(models[0], "native")]["size_bytes"] / 1048576
-    threads = [t for t in MODES_THREADS if all(t in modes[(model, m)]["throughput"] for model in models
-                                                for m, _, _ in summarise.BASE_MODES)]
+    t = modes_threads()
     scaling = ""
-    if len(threads) > 1:
-        low, high = threads[0], threads[-1]
-
-        def gain(mode):
-            return [modes[(model, mode)]["throughput"][high] / modes[(model, mode)]["throughput"][low] for model in models]
-
-        def share(mode):
-            return [modes[(model, mode)]["throughput"][high] / modes[(model, "generated")]["throughput"][high]
-                    for model in models]
-        scaling = (f" With {high} threads sharing one decider, throughput is {span(gain('generated'), '×')} that of "
-                   f"{low} thread{'' if low == 1 else 's'} for the generated classes, {span(gain('runtime'), '×')} for "
-                   f"runtime loading and {span(gain('native'), '×')} for the native image, which then makes "
-                   f"{span([100 * v for v in share('native')], '%')} of the generated classes' decisions per ms.")
-        spread = {}
-        for t in threads:
-            ratios = [modes[(model, mode)]["throughput"][t] / score(reference, {"ops/ms": 1})
-                      for model in models for mode in ("runtime", "generated")
-                      if (reference := modes_throughput_jmh.get((model, mode, t)))]
-            if ratios:
-                spread[t] = max(max(r, 1 / r) for r in ratios) - 1
-        if spread:
-            parts = [f"{spread[t]:.0%} with {t} thread{'' if t == 1 else 's'}" for t in spread]
-            scaling += (f" On the JVM modes, the harness's throughput is within {', '.join(parts[:-1])} and "
-                        f"{parts[-1]} of JMH's" if len(parts) > 1 else f" On the JVM modes, the harness's throughput is "
-                        f"within {parts[0]} of JMH's")
-            worst = max(spread, key=spread.get)
-            scaling += (f": the figures for {worst} threads are rough." if spread[worst] > 0.25 else ".")
-    jar_mb = modes[(models[0], "generated")]["size_bytes"] / 1048576
+    if t and t > 1 and all(1 in modes[(m, mode)]["throughput"] and t in modes[(m, mode)]["throughput"]
+                           for m in models for mode, _, _ in summarise.BASE_MODES):
+        gains = [modes[(m, mode)]["throughput"][t] / modes[(m, mode)]["throughput"][1]
+                 for m in models for mode, _, _ in summarise.BASE_MODES]
+        scaling = (f"<li><strong>Every mode shares a decider across threads:</strong> {t} threads make "
+                   f"{span(gains, '×')} the decisions of one.</li>")
     return f"""
-      <p>
-        What each mode is good for, as this run shows it. <strong>Start-up and memory: the native image.</strong> It
-        answers its first decision in {span(native_first, " ms")} from process start, against {span(jvm_first, " ms")}
-        on the JVM, and its peak resident memory over the steady-state run is {span(native_rss, " MB")}, against
-        {span(jvm_rss, " MB")} (the JVM ran with its default heap settings, so that figure is how far its heap grew, not
-        what the engine needs). Its executable is {size_mb:,.0f} MB and needs nothing else; the jar is
-        {jar_mb:,.1f} MB and needs a JVM. <strong>Steady state: the generated classes.</strong> They are
-        {span(generated_gain, "×")} as fast as runtime loading, the most on <code>real</code>, whose value lists
-        become enums (see the input paths below); the native image, with no JIT compiler, takes
-        {span(native_cost, "×")} the time of the generated classes per decision. The generated classes do not start
-        faster: they read the same DMN document when they load, and their first decision is within
-        {first_gap:.0%} of runtime loading's.{scaling}
-      </p>"""
+      <ul class="plain">
+        <li><strong>Start-up and memory: the native image.</strong> Its first answer comes {span(native_first, " ms")}
+          after the process starts, against {span(jvm_first, " ms")} on the JVM, and it peaks at
+          {span(native_rss, " MB")} against {span(jvm_rss, " MB")}.</li>
+        <li><strong>Time per decision: the generated classes.</strong> {span(generated_gain, "×")} as fast as runtime
+          loading; the native image takes {span(native_cost, "×")} their time{" (but see " if NATIVE_RUN else ""}{'<a href="#native-tuning">tuning the native image</a>)' if NATIVE_RUN else ""}.</li>
+        <li><strong>DMN that changes without a build: runtime loading.</strong> It starts as fast as the generated
+          classes (within {first_gap:.0%}): both read the DMN document when they load.</li>{scaling}
+      </ul>"""
 
 
 def modes_section():
@@ -636,7 +848,7 @@ def modes_section():
     graalvm = modes_env.get("graalvm", "")
     native = any(mode == "native" for _, mode in modes)
     items = "".join(f"<li><strong>{esc(name)}</strong>: {code(text)}.</li>"
-                    for mode, name, text in summarise.MODES if any(m == mode for _, m in modes))
+                    for mode, name, text in summarise.BASE_MODES if any(m == mode for _, m in modes))
     models = "".join(f"<li><code>{esc(model)}</code>: {code(text)}.</li>"
                      for model, text in summarise.MODELS if any(m == model for m, _ in modes))
     compiled = (f"The native image was built by {esc(graalvm)}." if native
@@ -644,24 +856,23 @@ def modes_section():
     praecepta, java = modes_env.get("praecepta", ""), modes_env.get("java", "").split("+")[0]
     if praecepta and MODES_RUN != RUN:
         commit = modes_env.get("commit", "").split(" ")[0]
-        compiled = (f"This is a later run than the rest of the page, of Praecepta {esc(praecepta)}"
-                    f"{f' (commit <code>{esc(commit)}</code>)' if commit else ''}, with Java {esc(java)} for the JVM "
+        compiled = (f"A later run than the rest of the page: Praecepta {esc(praecepta)}"
+                    f"{f' (commit <code>{esc(commit)}</code>)' if commit else ''}, Java {esc(java)} for the JVM "
                     f"modes. {compiled}")
+    how = (f"<p>Each mode was timed on the same models, in fresh processes, by a plain <code>main</code> harness, as "
+           f"JMH does not run in a native image; every mode's answers were checked against runtime loading's first. "
+           f"{compiled}</p><ul class=\"plain\">{items}</ul><ul class=\"plain\">{models}</ul>")
+    chart = modes_chart() if modes_models() else ""
     return f"""
 
     <section id="modes" class="wrap section prose" aria-labelledby="modes-title">
-      <h2 id="modes-title">Runtime loading, generated classes and native image</h2>
+      <h2 id="modes-title">Runtime loading, generated classes or native image</h2>
       <p>
-        Praecepta runs in three ways. Each was timed on the same models, in fresh processes, by a plain
-        <code>main</code> harness, since JMH does not run in a native image; every mode's answers were checked
-        against runtime loading's before timing. {compiled}
-      </p>
-      <ul class="plain">{items}</ul>
-      <ul class="plain">{models}</ul>{modes_findings()}
-      {modes_startup_table()}
-      {modes_latency_table()}
-      {modes_throughput_table()}
-      {numbers(modes_agreement_table(), modes_inputs_table(), label="Against JMH, and the input paths")}
+        An application runs Praecepta in one of three ways. Which to choose, as the numbers show:
+      </p>{modes_findings()}
+      {chart}
+      {numbers(how, modes_startup_table(), modes_latency_table(), modes_throughput_table(), modes_agreement_table(),
+               modes_inputs_table(), label="How it was measured, and the numbers")}
     </section>"""
 
 
@@ -671,48 +882,56 @@ def native_variants_section():
         return ""
     variants = [(mode, name) for mode, name, _ in summarise.NATIVE_VARIANTS if any(m == mode for _, m in native_runs)]
     models = [model for model, _ in summarise.MODELS if (model, "native") in native_runs]
-    threads = sorted({t for (_, mode), e in native_runs.items() if mode in summarise.NATIVE_MODES for t in e["throughput"]})
+    threads_all = sorted({t for (_, mode), e in native_runs.items() if mode in summarise.NATIVE_MODES for t in e["throughput"]})
+    names = {mode: name for mode, name, _ in summarise.MODES}
     ratios = {(model, mode): summarise.native_ratios(native_runs, model, mode) for model in models for mode, _ in variants}
 
-    def span(mode, key, thread=None):
+    def against_native(mode, key, thread=None):
         values = [r["throughput"].get(thread) if thread else r[key] for (_, m), r in ratios.items() if m == mode and r]
-        values = [v for v in values if v]
-        if not values:
-            return "–"
-        low, high = min(values), max(values)
-        return f"{low:.2f}×" if f"{low:.2f}" == f"{high:.2f}" else f"{low:.2f}–{high:.2f}×"
-
-    names = {mode: name for mode, name, _ in summarise.MODES}
-    top = threads[-1] if threads else None
+        return span([v for v in values if v], "×", 2)
 
     def against_generated(mode, key, thread=None):
-        """A native image against the generated classes on the JVM, in the same run: a span over the models."""
         values = []
         for model in models:
             e, g = native_runs.get((model, mode)), native_runs.get((model, "generated"))
-            if not e or not g:
-                continue
-            a, b = (e["throughput"].get(thread), g["throughput"].get(thread)) if thread else (e[key], g[key])
-            if a and b:
-                values.append(a / b)
-        if not values:
-            return None
-        low, high = min(values), max(values)
-        return f"{low:.2f}×" if f"{low:.2f}" == f"{high:.2f}" else f"{low:.2f}–{high:.2f}×"
+            if e and g:
+                a, b = (e["throughput"].get(thread), g["throughput"].get(thread)) if thread else (e[key], g[key])
+                if a and b:
+                    values.append(a / b)
+        return span(values, "×", 2) if values else "–"
 
-    generated = "".join(
-        f"<li><strong>{esc(names[mode])}</strong>: {against_generated(mode, 'mean_ns')} the generated classes' mean time "
-        f"per decision" + (f", {against_generated(mode, None, top)} their throughput with {top} threads"
-                           if top and against_generated(mode, None, top) else "") + ".</li>"
-        for mode in summarise.NATIVE_MODES if against_generated(mode, "mean_ns"))
-    g1 = any(mode.endswith("g1") for mode, _ in variants)
-    no_g1 = "" if g1 else (" This run has no G1 variants: native images have G1 on Linux only, and this machine runs "
-                           f"{esc(native_env.get('os', 'another system'))}.")
-    findings = "".join(
-        f"<li><strong>{esc(name)}</strong>: mean time per decision {span(mode, 'mean_ns')} that of GraalVM Community's "
-        f"image, p99 {span(mode, 'p99_ns')}, first decision {span(mode, 'first_ms')}, peak memory {span(mode, 'rss_kb')}"
-        + (f", throughput with {top} thread{'' if top == 1 else 's'} {span(mode, None, top)}" if top else "")
-        + f", executable {span(mode, 'size_bytes')}.</li>" for mode, name in variants)
+    t = 4 if 4 in threads_all else (threads_all[-1] if threads_all else None)
+    findings = []
+    if "oracle-pgo" in dict(variants):
+        findings.append(
+            f"<li><strong>Profile-guided optimisation closes most of the gap to the JIT.</strong> The PGO image takes "
+            f"{against_native('oracle-pgo', 'mean_ns')} the time per decision of GraalVM CE's"
+            + (f" and makes {against_native('oracle-pgo', None, t)} its decisions per ms with {t} threads" if t else "")
+            + f". Against the generated classes on the JIT, the native image goes from "
+            f"{against_generated('native', 'mean_ns')} their time to {against_generated('oracle-pgo', 'mean_ns')}. Its "
+            f"executable is the smallest ({against_native('oracle-pgo', 'size_bytes')}).</li>")
+    if "oracle" in dict(variants):
+        findings.append(
+            f"<li><strong>Oracle GraalVM's defaults gain less:</strong> {against_native('oracle', 'mean_ns')} the time "
+            f"per decision, for an executable {against_native('oracle', 'size_bytes')} as large.</li>")
+    findings.append(f"<li><strong>Memory does not change:</strong> peak resident memory "
+                    f"{span([v for (_, m), r in ratios.items() if r and r['rss_kb'] for v in [r['rss_kb']]], '×', 2)} "
+                    f"that of GraalVM CE's image.</li>")
+    shown = [m for m in ["generated"] + CHART_NATIVE if all((model, m) in native_runs for model in models)]
+    keys = [k for k in NATIVE_KEYS if k[0] in shown]
+
+    def groups(value):
+        return [(model, [(mode, SHORT[mode] if mode != "generated" else "JIT", value(native_runs[(model, mode)]))
+                         for mode in shown]) for model in models]
+    panels = [bar_panel("Time per decision", groups(lambda e: e["mean_ns"]), axis_title="ns per decision after warm-up",
+                        fmt=lambda v: f"{v:,.0f} ns")]
+    if t and all(t in native_runs[(model, mode)]["throughput"] for model in models for mode in shown):
+        panels.append(bar_panel(f"Throughput, {t} threads", groups(lambda e: e["throughput"][t]),
+                                axis_title="decisions per ms, one decider shared", fmt=lambda v: f"{v:,.0f}/ms"))
+    chart = figure("The generated classes on the JIT compiler, and the same classes compiled to a native image by "
+                   "GraalVM CE, by Oracle GraalVM, and by Oracle GraalVM with a profile of the workload (PGO). Shorter "
+                   "is better for time, longer for throughput.", panels, keys=keys,
+                   export=("native-tuning", "Tuning the native image: GraalVM CE, Oracle GraalVM and PGO"))
     rows = []
     for model in models:
         for mode in summarise.NATIVE_MODES:
@@ -721,33 +940,33 @@ def native_variants_section():
                 continue
             rows.append([f"<code>{esc(model)}</code>", esc(names[mode]), optional(e["first_ms"]), optional(e["mean_ns"]),
                          optional(e["p99_ns"]), megabytes(e["rss_kb"])]
-                        + [optional(e["throughput"].get(t)) for t in threads]
+                        + [optional(e["throughput"].get(tt)) for tt in threads_all]
                         + ["–" if e["size_bytes"] is None else f"{e['size_bytes'] / 1048576:,.1f} MB"])
     absolute = table("Each native image: first decision (median ms), ns per decision (mean, p99), peak RSS in steady "
                      "state, decisions per ms, and the executable's size",
                      ["Model", "Image", "First decision", "Mean", "p99", "Peak RSS"]
-                     + [f"{t} thread{'' if t == 1 else 's'}" for t in threads] + ["Size"], rows, numeric_from=2)
+                     + [f"{tt} thread{'' if tt == 1 else 's'}" for tt in threads_all] + ["Size"], rows, numeric_from=2)
     oracle_graalvm = next((value for key, value in native_env.items() if key.startswith("oracle") and key.endswith(" graalvm")), "")
+    g1 = any(mode.endswith("g1") for mode, _ in variants)
     run_name = NATIVE_RUN.relative_to(ROOT / "praecepta-benchmarks/results")
+    about = (f"<p>One machine, {esc(native_env.get('cpu', ''))} ({esc(native_env.get('os', ''))}), apart from the rest "
+             f"of the page: GraalVM CE's image ({esc(native_env.get('graalvm', ''))}) against Oracle GraalVM's "
+             f"({esc(oracle_graalvm)}), the JVM modes on Java {esc(native_env.get('java', '').split('+')[0])}."
+             + ("" if g1 else " No G1 variants: native images have G1 on Linux only.")
+             + f" Raw results: <a href=\"{REPOSITORY}/tree/main/praecepta-benchmarks/results/{esc(run_name)}\">"
+               f"<code>results/{esc(run_name)}</code></a>.</p>")
     return f"""
 
     <section id="native-tuning" class="wrap section prose" aria-labelledby="native-tuning-title">
-      <h2 id="native-tuning-title">Tuning the native image: Oracle GraalVM</h2>
+      <h2 id="native-tuning-title">Tuning the native image</h2>
       <p>
-        The native image above is GraalVM Community's, with its defaults: Serial GC and no profile-guided
-        optimisation. Oracle GraalVM adds profile-guided optimisation (PGO), profiles inferred by a machine-learning
-        model when there is none, and the G1 collector (on Linux only). This comparison ran on one machine,
-        {esc(native_env.get("cpu", ""))} ({esc(native_env.get("os", ""))}), apart from the rest of the page: GraalVM
-        Community's image, built by {esc(native_env.get("graalvm", ""))}, against Oracle GraalVM's
-        ({esc(oracle_graalvm)}), each figure below as a ratio to GraalVM Community's.
-        Oracle GraalVM is free to use under the GraalVM Free Terms and Conditions, but not open source, so the
-        figures elsewhere on this page stay on GraalVM Community. The PGO profile comes from a training run on the
-        measured workload itself, which suits it better than a profile of production traffic would.{no_g1}
+        The native image above is GraalVM CE's, with its defaults. Oracle GraalVM can also optimise it with a profile
+        of the workload. It is free to use but not open source, so the rest of the page stays on GraalVM CE; and the
+        profile here was trained on the measured workload, which suits it better than production traffic would.
       </p>
-      <ul class="plain">{findings}</ul>{f"""
-      <p>Against the generated classes on the JIT compiler, in the same run, the gap this section is about:</p>
-      <ul class="plain">{generated}</ul>""" if generated else ""}
-      {numbers(absolute, label=f"The numbers (<code>results/{esc(run_name)}</code>)")}
+      <ul class="plain">{"".join(findings)}</ul>
+      {chart}
+      {numbers(about, absolute)}
     </section>"""
 
 
@@ -780,6 +999,40 @@ java = env["java"].split(".")[0]
 run_url = f"{REPOSITORY}/tree/main/praecepta-benchmarks/results/{RUN.name}"
 camunda_version = env["camunda dmn-scala"]
 drools_version = env["drools (kie-dmn-core)"]
+
+
+def method_details():
+    return numbers(f"""<ul class="plain">
+        <li><a href="https://github.com/openjdk/jmh">JMH</a> {esc(env["jmh"])}, {esc(env["profile"].split(" ", 1)[1].strip("()"))}:
+          three JVMs per benchmark, five warm-up iterations of two seconds and five measured iterations of three
+          seconds. Means carry a 99.9% confidence interval; allocation comes from JMH's GC profiler.</li>
+        <li>Praecepta {minor} (commit <code>{esc(env["commit"])}</code>), Camunda 8's DMN engine dmn-scala
+          {esc(camunda_version)} as Zeebe embeds it, and Drools DMN (kie-dmn-core) {esc(drools_version)}:
+          {esc(env["java"])} on an {esc(env["cpu"])} with {esc(env["cores"])} cores and {esc(env["memory"])},
+          {esc(env["os"])}, with nothing else running.</li>
+        <li>The models beyond decision tables are checked against answers computed in plain Java, judged by the
+          DMN 1.5 specification.</li>
+        <li>Inputs are maps generated before timing and taken in turn from a workload of many, so consecutive
+          decisions get different inputs. Each engine is called through its public API, as an application
+          would.</li>
+      </ul>""", label="The details")
+
+
+def beyond_details():
+    return numbers(f"""<p>
+        One decision of a graph (<code>graphs/credit.dmn</code>): a literal expression that requires a decision
+        table, which requires another. And one decision of seven models that exercise DMN 1.5 beyond decision
+        tables, measured on Praecepta's commit <code>{esc(feature_env["commit"])}</code>:
+      </p>
+      {feature_rows()}
+      <p>
+        The <code>dates</code> workload adds a month only to days 1–28: DMN 1.5 (Table 57) keeps the day of the
+        month, so 31 January plus one month has no answer, where Camunda and Drools move to the end of the month.
+      </p>""",
+      table("Decision requirement graph: µs per decision", ["Decision"] + [NAMES[e] for e in ENGINES] + ["Camunda / Praecepta", "Drools / Praecepta"],
+             [["<code>MonthlyLimit</code>"] + [with_error(graph[e][2], summarise.TO_MICROSECONDS) for e in ENGINES]
+              + [times(speedup(graph, e)) for e in ("camunda", "drools")]]),
+      latency_tables(features, "Models beyond decision tables", "Model"), label="The models and the numbers")
 
 
 def stat(value, text):
@@ -867,23 +1120,15 @@ script, not this file.
     <section id="method" class="wrap section prose" aria-labelledby="method-title">
       <h2 id="method-title">How it was measured</h2>
       <ul class="plain">
-        <li><a href="https://github.com/openjdk/jmh">JMH</a> {esc(env["jmh"])}, {esc(env["profile"].split(" ", 1)[1].strip("()"))}:
-          three JVMs per benchmark, five warm-up iterations of two seconds and five measured iterations of three
-          seconds. Means carry a 99.9% confidence interval; allocation comes from JMH's GC profiler.</li>
-        <li>Praecepta {minor} (commit <code>{esc(env["commit"])}</code>), Camunda 8's DMN engine dmn-scala
-          {esc(camunda_version)} as Zeebe embeds it, and Drools DMN (kie-dmn-core) {esc(drools_version)}, in the same
-          JVM: {esc(env["java"])} on an {esc(env["cpu"])} with {esc(env["cores"])} cores and {esc(env["memory"])},
-          {esc(env["os"])}, on mains power with nothing else running.</li>
-        <li>Each engine reads the same DMN file. Before timing, every engine is run on the whole workload and
-          compared with Praecepta built straight from the rules; the harness refuses to time an engine that
-          disagrees. The models beyond decision tables are checked against answers computed in plain Java, judged by
-          the DMN 1.5 specification.</li>
-        <li>Inputs are maps generated before timing and taken in turn from a workload of many, so consecutive
-          decisions get different inputs. Each engine is called through its public API, as an application
-          would.</li>
-        <li>One machine and one run: quote a number together with this machine and version. The raw JMH results,
-          logs and command lines of the run are <a href="{run_url}">published</a>.</li>
+        <li><strong>Same DMN, same answers.</strong> Every engine reads the same DMN file and is checked against
+          Praecepta built straight from the rules before it is timed; the harness refuses to time an engine that
+          disagrees.</li>
+        <li><strong>JMH, one machine.</strong> Praecepta {minor}, Camunda 8's dmn-scala {esc(camunda_version)} and
+          Drools {esc(drools_version)} in one JVM, {esc(env["java"])}, on an {esc(env["cpu"])} on mains power.</li>
+        <li><strong>Everything published.</strong> The raw results, logs and command lines are
+          <a href="{run_url}">in the repository</a>; quote a number with its machine and version.</li>
       </ul>
+      {method_details()}
     </section>
 
     <section id="size" class="wrap section prose" aria-labelledby="size-title">
@@ -932,19 +1177,11 @@ script, not this file.
     <section id="beyond" class="wrap section prose" aria-labelledby="beyond-title">
       <h2 id="beyond-title">Beyond decision tables</h2>
       <p>
-        One decision of a graph (<code>graphs/credit.dmn</code>): a literal expression that requires a decision
-        table, which requires another. And one decision of seven models that exercise DMN 1.5 beyond decision
-        tables, measured on Praecepta's commit <code>{esc(feature_env["commit"])}</code>:
+        A decision requirement graph and seven models of FEEL, business knowledge models and boxed expressions: the
+        lead is smaller here, {rounded(min(graph_ratios + feature_ratios))}–{rounded(max(graph_ratios + feature_ratios))}×
+        (the lower rows of the chart above).
       </p>
-      {feature_rows()}
-      <p>
-        The <code>dates</code> workload adds a month only to days 1–28: DMN 1.5 (Table 57) keeps the day of the
-        month, so 31 January plus one month has no answer, where Camunda and Drools move to the end of the month.
-      </p>
-      {table("Decision requirement graph: µs per decision", ["Decision"] + [NAMES[e] for e in ENGINES] + ["Camunda / Praecepta", "Drools / Praecepta"],
-             [["<code>MonthlyLimit</code>"] + [with_error(graph[e][2], summarise.TO_MICROSECONDS) for e in ENGINES]
-              + [times(speedup(graph, e)) for e in ("camunda", "drools")]])}
-      {latency_tables(features, "Models beyond decision tables", "Model")}
+      {beyond_details()}
     </section>
 
     <section id="shapes" class="wrap section prose" aria-labelledby="shapes-title">
@@ -966,7 +1203,8 @@ script, not this file.
         {number(tails_real["99.9"])} µs. The maximum of each run is a pause of the JVM, garbage collection or
         compilation, and is not repeatable.
       </p>
-      {tails_table()}
+      {percentile_chart()}
+      {numbers(tails_table())}
     </section>
 
     <section id="threads" class="wrap section prose" aria-labelledby="threads-title">
