@@ -132,6 +132,22 @@ class TypeRefConflictsTest {
                 .startsWith("decision 'C' declares the type 'tName', but its literal expression declares 'tNumber';");
     }
 
+    /**
+     * One type spelt with and without a namespace prefix ({@code tFn}, {@code dmn:tFn}) is one type, even one Praecepta
+     * cannot read, as a function item that takes a function of its own type: the local names are compared before the types
+     * are resolved.
+     */
+    @Test
+    void one_type_with_and_without_a_namespace_prefix_is_not_reported() {
+        var dmn = MODEL.formatted("""
+                <itemDefinition name="tFn"><functionItem outputTypeRef="number"><parameters name="f" typeRef="tFn"/></functionItem>
+                </itemDefinition>
+                <decision id="d" name="D" xmlns:dmn="https://example.com/m"><variable name="D" typeRef="tFn"/>%s</decision>"""
+                .formatted(TABLE.formatted("dmn:tFn")));
+
+        assertThat(DmnReader.read(stream(dmn), "D").typeRefConflict()).isNull();
+    }
+
     /** A {@code typeRef} that names no type of the model is not the type of the decision: reported, not rejected. */
     @Test
     void a_type_ref_the_model_does_not_define_is_reported() {
