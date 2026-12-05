@@ -200,6 +200,44 @@ class EvaluateOneTest {
                 .rules(RULES);
     }
 
+    /**
+     * An output strategy that gives null fails, naming itself and the rule: when the engine is built for an output that
+     * reads no input, rather than evaluateOne reading as no rule matching and evaluate failing in List.of.
+     */
+    @Test
+    void an_output_strategy_that_gives_null_for_a_constant_output_fails_the_build() {
+        var rules = List.of(new Praeceptum(7, new PraeceptaInput(Map.of()), new PraeceptaOutput(Map.of("other", "1"))));
+        var builder = PraeceptaEngine.<String, String>builder().hitPolicy(HitPolicy.FIRST).input("s", s -> s).logValidationReport(false)
+                .output(NullGrade.INSTANCE).rules(rules);
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+                .hasMessage("The output strategy %s converted the output of rule 7 to null; OutputStrategy.transform must give an output",
+                        NullGrade.class.getName());
+    }
+
+    /** ... and on each evaluation that selects it for an output that reads inputs, from evaluateOne and evaluate alike. */
+    @Test
+    void an_output_strategy_that_gives_null_for_a_computed_output_fails_the_evaluation() {
+        var computed = new PraeceptaOutput(Map.of(), Map.of(), Map.of("grade", "if s = \"x\" then null else s"));
+        var rules = List.of(new Praeceptum(3, new PraeceptaInput(Map.of()), computed));
+        var engine = PraeceptaEngine.<String, String>builder().hitPolicy(HitPolicy.FIRST).input("s", s -> s).logValidationReport(false)
+                .output(NullGrade.INSTANCE).rules(rules).build();
+        assertThat(engine.evaluateOne("y")).isEqualTo("y");
+        var message = "The output strategy %s converted the output of rule 3 to null; OutputStrategy.transform must give an output"
+                .formatted(NullGrade.class.getName());
+        assertThatThrownBy(() -> engine.evaluateOne("x")).isInstanceOf(IllegalStateException.class).hasMessage(message);
+        assertThatThrownBy(() -> engine.evaluate("x")).isInstanceOf(IllegalStateException.class).hasMessage(message);
+    }
+
+    /** Gives a rule's grade output, which may be null, as an output strategy must not. */
+    private enum NullGrade implements OutputStrategy<String> {
+        INSTANCE;
+
+        @Override
+        public String transform(PraeceptaOutput output) {
+            return output.values().get("grade");
+        }
+    }
+
     private static Praeceptum rule(int id, String country, String segment, String grade, String percent) {
         var cells = new HashMap<String, String>();
         cells.put("country", country);

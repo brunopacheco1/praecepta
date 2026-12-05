@@ -20,7 +20,9 @@ public interface OutputStrategy<O> {
      * whose output reads inputs (names an input or is an expression): its output is converted on every
      * evaluation that selects it, with the inputs' values. Such an output is null in
      * {@link PraeceptaOutput#values()} when the input it names is missing, or the expression gives null
-     * (a missing operand, a division by zero). The result may not be null.
+     * (a missing operand, a division by zero). The result may not be null: a null result fails with an
+     * {@link IllegalStateException} that names the strategy and the rule, when the engine is built for an output that
+     * reads no input, else when an evaluation selects the rule.
      *
      * <p>Under SUM, MIN and MAX, a table with one output (the one DMN aggregates) has a missing aggregate
      * when that output is missing in some matching rule, as FEEL's {@code sum}, {@code min} and {@code max}
