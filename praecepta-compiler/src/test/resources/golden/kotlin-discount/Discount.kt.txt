@@ -10,7 +10,7 @@
 object Discount {
 
     /** The DMN resource, relative to this class. */
-    const val RESOURCE: String = "Discount.dmn"
+    const val RESOURCE: kotlin.String = "Discount.dmn"
 
     private val ENGINE: io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<DiscountInput, DiscountOutput> = build()
 
@@ -50,7 +50,7 @@ object Discount {
 
     private fun build(): io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<DiscountInput, DiscountOutput> {
         val dmn = Discount::class.java.getResourceAsStream(RESOURCE)
-            ?: throw IllegalStateException("Missing resource $RESOURCE next to " + Discount::class.java.name)
+            ?: throw kotlin.IllegalStateException("Missing resource $RESOURCE next to " + Discount::class.java.name)
         try {
             return dmn.use {
                 io.github.brunopacheco1.praecepta.engine.PraeceptaEngine.builder<DiscountInput, DiscountOutput>()
@@ -74,5 +74,5 @@ object Discount {
         )
     }
 
-    private fun number(value: String?): java.math.BigDecimal? = value?.let { java.math.BigDecimal(it) }
+    private fun number(value: kotlin.String?): java.math.BigDecimal? = value?.let { java.math.BigDecimal(it) }
 }

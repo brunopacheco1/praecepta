@@ -10,7 +10,7 @@ package com.acme.orders
 object Label {
 
     /** The decision's name in the model. */
-    const val DECISION: String = "Label"
+    const val DECISION: kotlin.String = "Label"
 
     /**
      * Evaluates the decision: its value, a `string`; null for FEEL's null, as when no rule matches and the table has no default output.
@@ -18,11 +18,11 @@ object Label {
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException if a decision table's hit policy is violated
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException if a value is outside its column's value list
      */
-    fun evaluate(input: LabelInput): String? {
-        val inputData = java.util.HashMap<String, Any?>()
+    fun evaluate(input: LabelInput): kotlin.String? {
+        val inputData = java.util.HashMap<kotlin.String, kotlin.Any?>()
         inputData["Order"] = input.order?.toMap()
         inputData["when"] = input.when_
-        return OrdersModel.graph().evaluate(DECISION, inputData) as String?
+        return OrdersModel.graph().evaluate(DECISION, inputData) as kotlin.String?
     }
 
     /** Findings of the static analysis of the decision's table (overlaps, unreachable rules, gaps); empty for other logic. */
@@ -32,13 +32,13 @@ object Label {
      * The decision with its types, as the Spring Boot, Micronaut and Quarkus integrations inject it by its
      * name (`OrdersModelDecisions`).
      */
-    fun decision(): io.github.brunopacheco1.praecepta.engine.TypedDecision<LabelInput, String?> = TYPED
+    fun decision(): io.github.brunopacheco1.praecepta.engine.TypedDecision<LabelInput, kotlin.String?> = TYPED
 
-    private val TYPED: io.github.brunopacheco1.praecepta.engine.TypedDecision<LabelInput, String?> =
-        object : io.github.brunopacheco1.praecepta.engine.TypedDecision<LabelInput, String?>(DECISION, LabelInput::class.java) {
-            override fun outputType(): java.lang.reflect.Type = String::class.java
+    private val TYPED: io.github.brunopacheco1.praecepta.engine.TypedDecision<LabelInput, kotlin.String?> =
+        object : io.github.brunopacheco1.praecepta.engine.TypedDecision<LabelInput, kotlin.String?>(DECISION, LabelInput::class.java) {
+            override fun outputType(): java.lang.reflect.Type = kotlin.String::class.java
 
-            override fun evaluate(input: LabelInput): String? = Label.evaluate(input)
+            override fun evaluate(input: LabelInput): kotlin.String? = Label.evaluate(input)
 
             override fun validationReport(): io.github.brunopacheco1.praecepta.engine.ValidationReport = Label.validationReport()
         }

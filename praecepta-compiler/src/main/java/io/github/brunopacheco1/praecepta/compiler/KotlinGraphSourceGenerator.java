@@ -50,7 +50,7 @@ final class KotlinGraphSourceGenerator {
             object ${Model} {
 
                 /** The DMN resource, relative to this class. */
-                const val RESOURCE: String = ${resource}
+                const val RESOURCE: kotlin.String = ${resource}
 
                 private val GRAPH: ${Graph} = build()
 
@@ -61,13 +61,13 @@ final class KotlinGraphSourceGenerator {
                 fun validationReport(): ${Report} = GRAPH.validationReport()
 
                 /** A list the graph gives, each element converted; null for null. */
-                internal fun <T> list(value: Any?, element: (Any?) -> T): ${List}<T>? = (value as? ${List}<*>)?.map(element)
+                internal fun <T> list(value: kotlin.Any?, element: (kotlin.Any?) -> T): ${List}<T>? = (value as? ${List}<*>)?.map(element)
 
                 /** A list for the graph, each element converted; null for null. */
-                internal fun <T> values(list: ${List}<T>?, element: (T) -> Any?): ${List}<Any?>? = list?.map(element)
+                internal fun <T> values(list: ${List}<T>?, element: (T) -> kotlin.Any?): ${List}<kotlin.Any?>? = list?.map(element)
 
                 /** A years and months duration the graph gives, as a `Period`; null for null. */
-                internal fun period(value: Any?): java.time.Period? =
+                internal fun period(value: kotlin.Any?): java.time.Period? =
                     if (value is io.github.brunopacheco1.praecepta.engine.feel.YearsAndMonths) value.toPeriod() else value as java.time.Period?
 
             ${build}${records}}
@@ -77,7 +77,7 @@ final class KotlinGraphSourceGenerator {
     private static final String BUILD = """
                 private fun build(): ${Graph} {
                     val dmn = ${Model}::class.java.getResourceAsStream(RESOURCE)
-                        ?: throw IllegalStateException("Missing resource $RESOURCE next to " + ${Model}::class.java.name)
+                        ?: throw kotlin.IllegalStateException("Missing resource $RESOURCE next to " + ${Model}::class.java.name)
                     try {
                         return dmn.use { ${Graph}.read(it) }
                     } catch (e: java.io.IOException) {
@@ -103,9 +103,9 @@ final class KotlinGraphSourceGenerator {
                     }
                 }
 
-                private fun open(resource: String): java.io.InputStream =
+                private fun open(resource: kotlin.String): java.io.InputStream =
                     ${Model}::class.java.getResourceAsStream(resource)
-                        ?: throw IllegalStateException("Missing resource $resource next to " + ${Model}::class.java.name)
+                        ?: throw kotlin.IllegalStateException("Missing resource $resource next to " + ${Model}::class.java.name)
             """;
 
     private static final String INPUT_CLASS = """
@@ -125,7 +125,7 @@ final class KotlinGraphSourceGenerator {
             object ${Decision} {
 
                 /** The decision's name in the model. */
-                const val DECISION: String = ${name}
+                const val DECISION: kotlin.String = ${name}
 
                 /**
                  * Evaluates the decision: its value, a ${type}; null for FEEL's null${noMatch}.
@@ -134,7 +134,7 @@ final class KotlinGraphSourceGenerator {
                  * @throws ${Exceptions}InvalidInputException if a value is outside its column's value list
                  */
                 fun evaluate(input: ${Input}): ${Value} {
-                    val inputData = java.util.HashMap<String, Any?>()${puts}
+                    val inputData = java.util.HashMap<kotlin.String, kotlin.Any?>()${puts}
                     return ${result}
                 }
 
@@ -166,13 +166,13 @@ final class KotlinGraphSourceGenerator {
             ${properties}
             ${indent}) {
 
-            ${indent}    internal fun toMap(): ${Map}<String, Any?> {
-            ${indent}        val context = java.util.LinkedHashMap<String, Any?>()${puts}
+            ${indent}    internal fun toMap(): ${Map}<kotlin.String, kotlin.Any?> {
+            ${indent}        val context = java.util.LinkedHashMap<kotlin.String, kotlin.Any?>()${puts}
             ${indent}        return context
             ${indent}    }
             ${records}
             ${indent}    companion object {
-            ${indent}        internal fun of(value: Any?): ${Record}? {
+            ${indent}        internal fun of(value: kotlin.Any?): ${Record}? {
             ${indent}            if (value !is ${Map}<*, *>) {
             ${indent}                return null
             ${indent}            }
@@ -188,10 +188,10 @@ final class KotlinGraphSourceGenerator {
             ${indent}/** ${description} */
             ${indent}class ${Record} {
 
-            ${indent}    internal fun toMap(): ${Map}<String, Any?> = java.util.LinkedHashMap()
+            ${indent}    internal fun toMap(): ${Map}<kotlin.String, kotlin.Any?> = java.util.LinkedHashMap()
 
             ${indent}    companion object {
-            ${indent}        internal fun of(value: Any?): ${Record}? = if (value is ${Map}<*, *>) ${Record}() else null
+            ${indent}        internal fun of(value: kotlin.Any?): ${Record}? = if (value is ${Map}<*, *>) ${Record}() else null
             ${indent}    }
             ${indent}}
             """;

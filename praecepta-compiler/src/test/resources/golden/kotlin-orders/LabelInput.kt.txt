@@ -6,5 +6,5 @@ package com.acme.orders
  */
 data class LabelInput(
     val order: OrdersModel.Order?,
-    val when_: String?,
+    val when_: kotlin.String?,
 )

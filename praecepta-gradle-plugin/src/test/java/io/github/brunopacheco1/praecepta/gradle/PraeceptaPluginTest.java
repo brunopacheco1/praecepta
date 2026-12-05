@@ -92,7 +92,7 @@ class PraeceptaPluginTest {
         extension.java(java -> java.getNullMarked().set(true));
         task().generate();
         Assertions.assertThat(fees).content().contains("@org.jspecify.annotations.NullMarked\npublic record FeesInput(")
-                .contains("@org.jspecify.annotations.Nullable String zone");
+                .contains("java.lang.@org.jspecify.annotations.Nullable String zone");
     }
 
     /** With {@code language = "kotlin"}, Kotlin files go to a directory of their own, which the main source set lists (#105). */
@@ -194,7 +194,7 @@ class PraeceptaPluginTest {
 
         var sources = projectDir.resolve("build/generated/sources/praecepta/java/main/com/acme/rules");
         Assertions.assertThat(sources.resolve("OfferInput.java")).content()
-                .contains("public record OfferInput(java.util.List<String> nationalities, java.util.List<java.math.BigDecimal> ages)");
+                .contains("public record OfferInput(java.util.List<java.lang.String> nationalities, java.util.List<java.math.BigDecimal> ages)");
         Assertions.assertThat(projectDir.resolve("build/generated/resources/praecepta/main/com/acme/rules/Offer.dmn")).content()
                 .contains("hitPolicy=\"FIRST\"", "isCollection=\"true\"",
                         "<outputValues id=\"output_values_0\"><text>\"iberian\", \"senior\", \"standard\"</text></outputValues>");

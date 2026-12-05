@@ -7,15 +7,15 @@ data class BigItemsOutput(
     val quantity: java.math.BigDecimal?,
 ) {
 
-    internal fun toMap(): kotlin.collections.Map<String, Any?> {
-        val context = java.util.LinkedHashMap<String, Any?>()
+    internal fun toMap(): kotlin.collections.Map<kotlin.String, kotlin.Any?> {
+        val context = java.util.LinkedHashMap<kotlin.String, kotlin.Any?>()
         context["Price"] = price
         context["Quantity"] = quantity
         return context
     }
 
     companion object {
-        internal fun of(value: Any?): BigItemsOutput? {
+        internal fun of(value: kotlin.Any?): BigItemsOutput? {
             if (value !is kotlin.collections.Map<*, *>) {
                 return null
             }

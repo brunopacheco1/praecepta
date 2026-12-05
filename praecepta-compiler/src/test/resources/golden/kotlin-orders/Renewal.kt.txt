@@ -10,7 +10,7 @@ package com.acme.orders
 object Renewal {
 
     /** The decision's name in the model. */
-    const val DECISION: String = "Renewal"
+    const val DECISION: kotlin.String = "Renewal"
 
     /**
      * Evaluates the decision: its value, a `years and months duration`; null for FEEL's null.
@@ -19,7 +19,7 @@ object Renewal {
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException if a value is outside its column's value list
      */
     fun evaluate(input: RenewalInput): java.time.Period? {
-        val inputData = java.util.HashMap<String, Any?>()
+        val inputData = java.util.HashMap<kotlin.String, kotlin.Any?>()
         inputData["Term"] = input.term
         return OrdersModel.period(OrdersModel.graph().evaluate(DECISION, inputData))
     }

@@ -9,7 +9,7 @@ package com.acme.rules;
  */
 public final class FeesDecisions implements io.github.brunopacheco1.praecepta.engine.TypedDecisions {
 
-    @Override
+    @java.lang.Override
     public java.util.List<io.github.brunopacheco1.praecepta.engine.TypedDecision<?, ?>> decisions() {
         return java.util.List.of(Fees.decision());
     }

@@ -7,15 +7,15 @@ data class SummaryOutput(
     val total: java.math.BigDecimal?,
 ) {
 
-    internal fun toMap(): kotlin.collections.Map<String, Any?> {
-        val context = java.util.LinkedHashMap<String, Any?>()
+    internal fun toMap(): kotlin.collections.Map<kotlin.String, kotlin.Any?> {
+        val context = java.util.LinkedHashMap<kotlin.String, kotlin.Any?>()
         context["Count"] = count
         context["Total"] = total
         return context
     }
 
     companion object {
-        internal fun of(value: Any?): SummaryOutput? {
+        internal fun of(value: kotlin.Any?): SummaryOutput? {
             if (value !is kotlin.collections.Map<*, *>) {
                 return null
             }

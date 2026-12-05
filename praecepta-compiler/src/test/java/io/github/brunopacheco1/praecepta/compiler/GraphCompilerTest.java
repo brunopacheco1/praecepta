@@ -139,7 +139,7 @@ class GraphCompilerTest {
         }
 
         var lists = compile(TableDefinition.dmn(table("multiple-results.dmn")), Severity.ERROR);
-        Assertions.assertThat(lists.sources().get("Flags")).contains("public static java.util.List<String> evaluate(FlagsInput input)");
+        Assertions.assertThat(lists.sources().get("Flags")).contains("public static java.util.List<java.lang.String> evaluate(FlagsInput input)");
         Assertions.assertThat(lists.sources().get("Checks")).contains("public static java.util.List<ChecksOutput> evaluate(ChecksInput input)");
         var graph = graph("multiple-results.dmn");
         var decisions = decisions("multiple-results.dmn");
@@ -264,7 +264,7 @@ class GraphCompilerTest {
         var result = compile(TableDefinition.dmn(table("feel.dmn")), Severity.ERROR);
         Assertions.assertThat(result.sources().get("BandInput"))
                 .contains("public record BandInput(java.math.BigDecimal age, java.math.BigDecimal limit)");
-        Assertions.assertThat(result.sources().get("Band")).contains("public static Object evaluate(BandInput input)");
+        Assertions.assertThat(result.sources().get("Band")).contains("public static java.lang.Object evaluate(BandInput input)");
         var graph = graph("feel.dmn");
         try (var loader = compileAndLoad(result)) {
             var band = decision(loader, "Band");
@@ -391,7 +391,7 @@ class GraphCompilerTest {
                 .contains("public static io.github.brunopacheco1.praecepta.engine.feel.FeelRange evaluate(WindowInput input)");
         Assertions.assertThat(result.sources().get("Doubler"))
                 .contains("public static io.github.brunopacheco1.praecepta.engine.feel.FeelFunction evaluate(DoublerInput input)");
-        Assertions.assertThat(result.sources().get("Nothing")).contains("public static Object evaluate(NothingInput input)");
+        Assertions.assertThat(result.sources().get("Nothing")).contains("public static java.lang.Object evaluate(NothingInput input)");
         try (var loader = compileAndLoad(result)) {
             var window = decision(loader, "Window").evaluate(new BigDecimal(2));
             // the generated classes load the engine of their own class loader

@@ -4,5 +4,5 @@
  * Input data of the {@link Pricing} decision: those it needs, directly or through the decisions it requires.
  */
 @org.jspecify.annotations.NullMarked
-public record PricingInput(@org.jspecify.annotations.Nullable String customerType) {
+public record PricingInput(java.lang.@org.jspecify.annotations.Nullable String customerType) {
 }

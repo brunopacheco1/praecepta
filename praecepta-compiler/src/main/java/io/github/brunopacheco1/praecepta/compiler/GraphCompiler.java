@@ -147,7 +147,7 @@ final class GraphCompiler {
      */
     static CompiledTable compile(TableDefinition definition, Path source, DecisionModel model, CompilerOptions options) {
         var graph = graph(model, options);
-        var naming = naming(definition, model, graph);
+        var naming = naming(definition, model, graph, options.language());
         checkClassNames(model, naming.modelClass(), naming.decisionClasses());
         var imports = Imports.of(naming.modelClass(), model);
         var generator = Generator.of(options.language());
@@ -187,7 +187,7 @@ final class GraphCompiler {
      * Names the classes: of the one decision the definition names, or of every decision of the model's own that can be
      * evaluated (those of the models it imports are theirs, compiled from their own files).
      */
-    private static Naming naming(TableDefinition definition, DecisionModel model, DecisionGraph graph) {
+    private static Naming naming(TableDefinition definition, DecisionModel model, DecisionGraph graph, Language language) {
         var decisionClasses = new LinkedHashMap<String, String>();
         var decision = definition.decision();
         var name = definition.name();
@@ -202,7 +202,7 @@ final class GraphCompiler {
             throw new IllegalArgumentException("Decision model '%s': none of its decisions can be evaluated:%n%s"
                     .formatted(model.name(), graph.validationReport()));
         }
-        var names = JavaNames.distinct(evaluable, JavaNames::type, "Decision model '" + model.name() + "' decisions");
+        var names = JavaNames.distinct(evaluable, JavaNames::type, "Decision model '" + model.name() + "' decisions", language);
         for (int i = 0; i < evaluable.size(); i++) {
             decisionClasses.put(evaluable.get(i), names.get(i));
         }

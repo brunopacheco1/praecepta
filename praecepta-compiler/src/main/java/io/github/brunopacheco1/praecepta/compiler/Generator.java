@@ -26,6 +26,9 @@ interface Generator {
         };
     }
 
+    /** The language of the sources. */
+    Language language();
+
     /** The name of the property or record component that holds a column, input data or context component. */
     String member(String text);
 

@@ -60,14 +60,14 @@ final class SourceGenerator {
                 public enum ${Enum} {
             ${constants}
 
-                    private final String value;
+                    private final java.lang.String value;
 
-                    ${Enum}(String value) {
+                    ${Enum}(java.lang.String value) {
                         this.value = value;
                     }
 
                     /** The value as written in the table. */
-                    public String value() {
+                    public java.lang.String value() {
                         return value;
                     }
                 }
@@ -89,7 +89,7 @@ final class SourceGenerator {
     /** Parses the output values of one column type in the output record. */
     private static final String OUTPUT_PARSER = """
 
-                private static ${Type} ${method}(${N}String value) {
+                private static ${Type} ${method}(java.lang.${N}String value) {
                     return value == null ? null : ${parser}(value);
                 }
             """;
@@ -105,7 +105,7 @@ final class SourceGenerator {
             public final class ${Decision} {
 
                 /** The DMN resource, relative to this class. */
-                public static final String RESOURCE = ${resource};
+                public static final java.lang.String RESOURCE = ${resource};
 
                 private static final io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<${Input}, ${Output}> ENGINE = build();
 
@@ -133,27 +133,27 @@ final class SourceGenerator {
 
                 private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<${Input}, ${Result}> DECISION =
                         new io.github.brunopacheco1.praecepta.engine.TypedDecision<>(${name}, ${Input}.class) {
-                            @Override
+                            @java.lang.Override
                             public java.lang.reflect.Type outputType() {
                                 return parameterized(${Container}.class, ${Output}.class);
                             }
 
-                            @Override
+                            @java.lang.Override
                             public ${Result} evaluate(${Input} input) {
                                 return ${Decision}.evaluate(input);
                             }
 
-                            @Override
+                            @java.lang.Override
                             public io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
                                 return ENGINE.validationReport();
                             }
 
-                            @Override
+                            @java.lang.Override
                             public java.util.Optional<io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<${Input}, ?>> engine() {
                                 return java.util.Optional.of(ENGINE);
                             }
 
-                            @Override
+                            @java.lang.Override
                             public java.util.Optional<java.lang.reflect.Type> engineType() {
                                 return java.util.Optional.of(parameterized(io.github.brunopacheco1.praecepta.engine.PraeceptaEngine.class,
                                         ${Input}.class, ${Output}.class));
@@ -163,7 +163,7 @@ final class SourceGenerator {
                 private static io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<${Input}, ${Output}> build() {
                     try (var dmn = ${Decision}.class.getResourceAsStream(RESOURCE)) {
                         if (dmn == null) {
-                            throw new IllegalStateException("Missing resource " + RESOURCE + " next to " + ${Decision}.class.getName());
+                            throw new java.lang.IllegalStateException("Missing resource " + RESOURCE + " next to " + ${Decision}.class.getName());
                         }
                         return io.github.brunopacheco1.praecepta.engine.PraeceptaEngine.<${Input}, ${Output}>builder()
                                 .table(io.github.brunopacheco1.praecepta.engine.dmn.DmnReader.read(dmn))${bindings}
@@ -209,27 +209,27 @@ final class SourceGenerator {
      */
     private static final String AGGREGATING_OUTPUT = """
             new io.github.brunopacheco1.praecepta.engine.OutputStrategy<${Output}>() {
-                                    @Override
+                                    @java.lang.Override
                                     public ${Output} transform(io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput output) {
                                         return ${Output}.of(output);
                                     }
 
-                                    @Override
+                                    @java.lang.Override
                                     public ${Output} sum(${Output} a, ${Output} b) {
                                         return new ${Output}(a.${field}().add(b.${field}(), java.math.MathContext.DECIMAL128));
                                     }
 
-                                    @Override
+                                    @java.lang.Override
                                     public ${Output} min(${Output} a, ${Output} b) {
                                         return a.${field}().compareTo(b.${field}()) <= 0 ? a : b;
                                     }
 
-                                    @Override
+                                    @java.lang.Override
                                     public ${Output} max(${Output} a, ${Output} b) {
                                         return a.${field}().compareTo(b.${field}()) >= 0 ? a : b;
                                     }
 
-                                    @Override
+                                    @java.lang.Override
                                     public ${Output} count(int matches) {
                                         return new ${Output}(java.math.BigDecimal.valueOf(matches));
                                     }
@@ -293,7 +293,7 @@ final class SourceGenerator {
 
     private String valueEnum(TableModel.InputField input) {
         var values = input.enumValues();
-        var names = input.enumConstants();
+        var names = input.enumConstants(Language.JAVA);
         var constants = new StringJoiner(",\n", "", ";");
         for (int v = 0; v < values.size(); v++) {
             constants.add("        " + names.get(v) + "(" + stringLiteral(values.get(v)) + ")");

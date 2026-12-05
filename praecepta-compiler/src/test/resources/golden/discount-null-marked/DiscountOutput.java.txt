@@ -4,7 +4,7 @@
  * Output of a rule of the {@link Discount} decision.
  */
 @org.jspecify.annotations.NullMarked
-public record DiscountOutput(java.math.@org.jspecify.annotations.Nullable BigDecimal discount, @org.jspecify.annotations.Nullable String tier) {
+public record DiscountOutput(java.math.@org.jspecify.annotations.Nullable BigDecimal discount, java.lang.@org.jspecify.annotations.Nullable String tier) {
 
     static DiscountOutput of(io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput output) {
         var values = output.values();
@@ -12,7 +12,7 @@ public record DiscountOutput(java.math.@org.jspecify.annotations.Nullable BigDec
                 values.get("tier"));
     }
 
-    private static java.math.@org.jspecify.annotations.Nullable BigDecimal number(@org.jspecify.annotations.Nullable String value) {
+    private static java.math.@org.jspecify.annotations.Nullable BigDecimal number(java.lang.@org.jspecify.annotations.Nullable String value) {
         return value == null ? null : new java.math.BigDecimal(value);
     }
 }

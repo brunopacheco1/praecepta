@@ -5,5 +5,5 @@
  */
 data class DiscountOutput(
     val discount: java.math.BigDecimal?,
-    val tier: String?,
+    val tier: kotlin.String?,
 )

@@ -4,5 +4,5 @@
  * Input data of the {@link Shipping} decision: those it needs, directly or through the decisions it requires.
  */
 @org.jspecify.annotations.NullMarked
-public record ShippingInput(@org.jspecify.annotations.Nullable String customerType) {
+public record ShippingInput(java.lang.@org.jspecify.annotations.Nullable String customerType) {
 }

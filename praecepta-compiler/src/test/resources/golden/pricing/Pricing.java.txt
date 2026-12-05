@@ -9,7 +9,7 @@
 public final class Pricing {
 
     /** The decision's name in the model. */
-    public static final String DECISION = "Pricing";
+    public static final java.lang.String DECISION = "Pricing";
 
     private Pricing() {
     }
@@ -20,7 +20,7 @@ public final class Pricing {
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException if a value is outside its column's value list
      */
     public static PricingOutput evaluate(PricingInput input) {
-        var inputData = new java.util.HashMap<String, Object>();
+        var inputData = new java.util.HashMap<java.lang.String, java.lang.Object>();
         inputData.put("Customer Type", input.customerType());
         return PricingOutput.of(PricingModel.graph().evaluate(DECISION, inputData));
     }
@@ -40,17 +40,17 @@ public final class Pricing {
 
     private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<PricingInput, PricingOutput> TYPED =
             new io.github.brunopacheco1.praecepta.engine.TypedDecision<>(DECISION, PricingInput.class) {
-                @Override
+                @java.lang.Override
                 public java.lang.reflect.Type outputType() {
                     return PricingOutput.class;
                 }
 
-                @Override
+                @java.lang.Override
                 public PricingOutput evaluate(PricingInput input) {
                     return Pricing.evaluate(input);
                 }
 
-                @Override
+                @java.lang.Override
                 public io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
                     return Pricing.validationReport();
                 }

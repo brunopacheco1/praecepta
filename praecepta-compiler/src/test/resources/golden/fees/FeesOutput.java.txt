@@ -13,7 +13,7 @@ public record FeesOutput(java.math.BigDecimal fee) {
         return new FeesOutput(number(values.get("fee")));
     }
 
-    private static java.math.BigDecimal number(String value) {
+    private static java.math.BigDecimal number(java.lang.String value) {
         return value == null ? null : new java.math.BigDecimal(value);
     }
 }

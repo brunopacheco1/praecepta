@@ -11,7 +11,7 @@ package com.acme.credit;
 public final class CreditLimit {
 
     /** The decision's name in the model. */
-    public static final String DECISION = "Credit Limit";
+    public static final java.lang.String DECISION = "Credit Limit";
 
     private CreditLimit() {
     }
@@ -22,7 +22,7 @@ public final class CreditLimit {
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException if a value is outside its column's value list
      */
     public static java.math.BigDecimal evaluate(CreditLimitInput input) {
-        var inputData = new java.util.HashMap<String, Object>();
+        var inputData = new java.util.HashMap<java.lang.String, java.lang.Object>();
         inputData.put("Applicant Age", input.applicantAge());
         inputData.put("Income", input.income());
         return (java.math.BigDecimal) CreditModel.graph().evaluate(DECISION, inputData);
@@ -43,17 +43,17 @@ public final class CreditLimit {
 
     private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<CreditLimitInput, java.math.BigDecimal> TYPED =
             new io.github.brunopacheco1.praecepta.engine.TypedDecision<>(DECISION, CreditLimitInput.class) {
-                @Override
+                @java.lang.Override
                 public java.lang.reflect.Type outputType() {
                     return java.math.BigDecimal.class;
                 }
 
-                @Override
+                @java.lang.Override
                 public java.math.BigDecimal evaluate(CreditLimitInput input) {
                     return CreditLimit.evaluate(input);
                 }
 
-                @Override
+                @java.lang.Override
                 public io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
                     return CreditLimit.validationReport();
                 }

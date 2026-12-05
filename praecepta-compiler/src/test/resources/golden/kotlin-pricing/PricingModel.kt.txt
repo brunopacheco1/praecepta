@@ -11,7 +11,7 @@
 object PricingModel {
 
     /** The DMN resource, relative to this class. */
-    const val RESOURCE: String = "PricingModel.dmn"
+    const val RESOURCE: kotlin.String = "PricingModel.dmn"
 
     private val GRAPH: io.github.brunopacheco1.praecepta.engine.DecisionGraph = build()
 
@@ -22,18 +22,18 @@ object PricingModel {
     fun validationReport(): io.github.brunopacheco1.praecepta.engine.ValidationReport = GRAPH.validationReport()
 
     /** A list the graph gives, each element converted; null for null. */
-    internal fun <T> list(value: Any?, element: (Any?) -> T): kotlin.collections.List<T>? = (value as? kotlin.collections.List<*>)?.map(element)
+    internal fun <T> list(value: kotlin.Any?, element: (kotlin.Any?) -> T): kotlin.collections.List<T>? = (value as? kotlin.collections.List<*>)?.map(element)
 
     /** A list for the graph, each element converted; null for null. */
-    internal fun <T> values(list: kotlin.collections.List<T>?, element: (T) -> Any?): kotlin.collections.List<Any?>? = list?.map(element)
+    internal fun <T> values(list: kotlin.collections.List<T>?, element: (T) -> kotlin.Any?): kotlin.collections.List<kotlin.Any?>? = list?.map(element)
 
     /** A years and months duration the graph gives, as a `Period`; null for null. */
-    internal fun period(value: Any?): java.time.Period? =
+    internal fun period(value: kotlin.Any?): java.time.Period? =
         if (value is io.github.brunopacheco1.praecepta.engine.feel.YearsAndMonths) value.toPeriod() else value as java.time.Period?
 
     private fun build(): io.github.brunopacheco1.praecepta.engine.DecisionGraph {
         val dmn = PricingModel::class.java.getResourceAsStream(RESOURCE)
-            ?: throw IllegalStateException("Missing resource $RESOURCE next to " + PricingModel::class.java.name)
+            ?: throw kotlin.IllegalStateException("Missing resource $RESOURCE next to " + PricingModel::class.java.name)
         try {
             return dmn.use { io.github.brunopacheco1.praecepta.engine.DecisionGraph.read(it) }
         } catch (e: java.io.IOException) {

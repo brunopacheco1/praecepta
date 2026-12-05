@@ -11,7 +11,7 @@
 public final class Discount {
 
     /** The DMN resource, relative to this class. */
-    public static final String RESOURCE = "Discount.dmn";
+    public static final java.lang.String RESOURCE = "Discount.dmn";
 
     private static final io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<DiscountInput, DiscountOutput> ENGINE = build();
 
@@ -47,27 +47,27 @@ public final class Discount {
 
     private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<DiscountInput, java.util.Optional<DiscountOutput>> DECISION =
             new io.github.brunopacheco1.praecepta.engine.TypedDecision<>("discount", DiscountInput.class) {
-                @Override
+                @java.lang.Override
                 public java.lang.reflect.Type outputType() {
                     return parameterized(java.util.Optional.class, DiscountOutput.class);
                 }
 
-                @Override
+                @java.lang.Override
                 public java.util.Optional<DiscountOutput> evaluate(DiscountInput input) {
                     return Discount.evaluate(input);
                 }
 
-                @Override
+                @java.lang.Override
                 public io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
                     return ENGINE.validationReport();
                 }
 
-                @Override
+                @java.lang.Override
                 public java.util.Optional<io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<DiscountInput, ?>> engine() {
                     return java.util.Optional.of(ENGINE);
                 }
 
-                @Override
+                @java.lang.Override
                 public java.util.Optional<java.lang.reflect.Type> engineType() {
                     return java.util.Optional.of(parameterized(io.github.brunopacheco1.praecepta.engine.PraeceptaEngine.class,
                             DiscountInput.class, DiscountOutput.class));
@@ -77,7 +77,7 @@ public final class Discount {
     private static io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<DiscountInput, DiscountOutput> build() {
         try (var dmn = Discount.class.getResourceAsStream(RESOURCE)) {
             if (dmn == null) {
-                throw new IllegalStateException("Missing resource " + RESOURCE + " next to " + Discount.class.getName());
+                throw new java.lang.IllegalStateException("Missing resource " + RESOURCE + " next to " + Discount.class.getName());
             }
             return io.github.brunopacheco1.praecepta.engine.PraeceptaEngine.<DiscountInput, DiscountOutput>builder()
                     .table(io.github.brunopacheco1.praecepta.engine.dmn.DmnReader.read(dmn))

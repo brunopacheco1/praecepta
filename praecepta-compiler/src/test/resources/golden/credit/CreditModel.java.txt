@@ -13,7 +13,7 @@ package com.acme.credit;
 public final class CreditModel {
 
     /** The DMN resource, relative to this class. */
-    public static final String RESOURCE = "CreditModel.dmn";
+    public static final java.lang.String RESOURCE = "CreditModel.dmn";
 
     private static final io.github.brunopacheco1.praecepta.engine.DecisionGraph GRAPH = build();
 
@@ -31,7 +31,7 @@ public final class CreditModel {
     }
 
     /** A list the graph gives, each element converted; null for null. */
-    static <T> java.util.List<T> list(Object value, java.util.function.Function<Object, T> element) {
+    static <T> java.util.List<T> list(java.lang.Object value, java.util.function.Function<java.lang.Object, T> element) {
         if (!(value instanceof java.util.List<?> values)) {
             return null;
         }
@@ -41,17 +41,17 @@ public final class CreditModel {
     }
 
     /** A list for the graph, each element converted; null for null. */
-    static <T> java.util.List<Object> values(java.util.List<T> list, java.util.function.Function<T, Object> element) {
+    static <T> java.util.List<java.lang.Object> values(java.util.List<T> list, java.util.function.Function<T, java.lang.Object> element) {
         if (list == null) {
             return null;
         }
-        var values = new java.util.ArrayList<Object>(list.size());
+        var values = new java.util.ArrayList<java.lang.Object>(list.size());
         list.forEach(item -> values.add(element.apply(item)));
         return values;
     }
 
     /** A years and months duration the graph gives, as a {@code Period}; null for null. */
-    static java.time.Period period(Object value) {
+    static java.time.Period period(java.lang.Object value) {
         return value instanceof io.github.brunopacheco1.praecepta.engine.feel.YearsAndMonths duration
                 ? duration.toPeriod() : (java.time.Period) value;
     }
@@ -59,7 +59,7 @@ public final class CreditModel {
     private static io.github.brunopacheco1.praecepta.engine.DecisionGraph build() {
         try (var dmn = CreditModel.class.getResourceAsStream(RESOURCE)) {
             if (dmn == null) {
-                throw new IllegalStateException("Missing resource " + RESOURCE + " next to " + CreditModel.class.getName());
+                throw new java.lang.IllegalStateException("Missing resource " + RESOURCE + " next to " + CreditModel.class.getName());
             }
             return io.github.brunopacheco1.praecepta.engine.DecisionGraph.read(dmn);
         } catch (java.io.IOException e) {

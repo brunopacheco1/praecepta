@@ -12,7 +12,7 @@ package com.acme.rules;
 public final class Fees {
 
     /** The DMN resource, relative to this class. */
-    public static final String RESOURCE = "Fees.dmn";
+    public static final java.lang.String RESOURCE = "Fees.dmn";
 
     private static final io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<FeesInput, FeesOutput> ENGINE = build();
 
@@ -48,27 +48,27 @@ public final class Fees {
 
     private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<FeesInput, java.util.Optional<FeesOutput>> DECISION =
             new io.github.brunopacheco1.praecepta.engine.TypedDecision<>("fees", FeesInput.class) {
-                @Override
+                @java.lang.Override
                 public java.lang.reflect.Type outputType() {
                     return parameterized(java.util.Optional.class, FeesOutput.class);
                 }
 
-                @Override
+                @java.lang.Override
                 public java.util.Optional<FeesOutput> evaluate(FeesInput input) {
                     return Fees.evaluate(input);
                 }
 
-                @Override
+                @java.lang.Override
                 public io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
                     return ENGINE.validationReport();
                 }
 
-                @Override
+                @java.lang.Override
                 public java.util.Optional<io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<FeesInput, ?>> engine() {
                     return java.util.Optional.of(ENGINE);
                 }
 
-                @Override
+                @java.lang.Override
                 public java.util.Optional<java.lang.reflect.Type> engineType() {
                     return java.util.Optional.of(parameterized(io.github.brunopacheco1.praecepta.engine.PraeceptaEngine.class,
                             FeesInput.class, FeesOutput.class));
@@ -78,33 +78,33 @@ public final class Fees {
     private static io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<FeesInput, FeesOutput> build() {
         try (var dmn = Fees.class.getResourceAsStream(RESOURCE)) {
             if (dmn == null) {
-                throw new IllegalStateException("Missing resource " + RESOURCE + " next to " + Fees.class.getName());
+                throw new java.lang.IllegalStateException("Missing resource " + RESOURCE + " next to " + Fees.class.getName());
             }
             return io.github.brunopacheco1.praecepta.engine.PraeceptaEngine.<FeesInput, FeesOutput>builder()
                     .table(io.github.brunopacheco1.praecepta.engine.dmn.DmnReader.read(dmn))
                     .enumInput("zone", FeesInput.Zone.class, FeesInput.Zone::value, FeesInput::zone)
                     .output(new io.github.brunopacheco1.praecepta.engine.OutputStrategy<FeesOutput>() {
-                        @Override
+                        @java.lang.Override
                         public FeesOutput transform(io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput output) {
                             return FeesOutput.of(output);
                         }
 
-                        @Override
+                        @java.lang.Override
                         public FeesOutput sum(FeesOutput a, FeesOutput b) {
                             return new FeesOutput(a.fee().add(b.fee(), java.math.MathContext.DECIMAL128));
                         }
 
-                        @Override
+                        @java.lang.Override
                         public FeesOutput min(FeesOutput a, FeesOutput b) {
                             return a.fee().compareTo(b.fee()) <= 0 ? a : b;
                         }
 
-                        @Override
+                        @java.lang.Override
                         public FeesOutput max(FeesOutput a, FeesOutput b) {
                             return a.fee().compareTo(b.fee()) >= 0 ? a : b;
                         }
 
-                        @Override
+                        @java.lang.Override
                         public FeesOutput count(int matches) {
                             return new FeesOutput(java.math.BigDecimal.valueOf(matches));
                         }

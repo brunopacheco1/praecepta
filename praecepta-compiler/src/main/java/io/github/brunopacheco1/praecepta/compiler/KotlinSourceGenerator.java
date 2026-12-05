@@ -51,7 +51,7 @@ final class KotlinSourceGenerator {
                 /** Values of column ${column}. */
                 enum class ${Enum}(
                     /** The value as written in the table. */
-                    val value: String,
+                    val value: kotlin.String,
                 ) {
             ${constants}
                 }
@@ -75,7 +75,7 @@ final class KotlinSourceGenerator {
             object ${Decision} {
 
                 /** The DMN resource, relative to this class. */
-                const val RESOURCE: String = ${resource}
+                const val RESOURCE: kotlin.String = ${resource}
 
                 private val ENGINE: ${Engine}<${Input}, ${Output}> = build()
 
@@ -108,7 +108,7 @@ final class KotlinSourceGenerator {
 
                 private fun build(): ${Engine}<${Input}, ${Output}> {
                     val dmn = ${Decision}::class.java.getResourceAsStream(RESOURCE)
-                        ?: throw IllegalStateException("Missing resource $RESOURCE next to " + ${Decision}::class.java.name)
+                        ?: throw kotlin.IllegalStateException("Missing resource $RESOURCE next to " + ${Decision}::class.java.name)
                     try {
                         return dmn.use {
                             ${Engine}.builder<${Input}, ${Output}>()
@@ -154,7 +154,7 @@ final class KotlinSourceGenerator {
     /** Parses the output values of one column type. */
     private static final String OUTPUT_PARSER = """
 
-                private fun ${method}(value: String?): ${Type}? = value?.let { ${parse} }
+                private fun ${method}(value: kotlin.String?): ${Type}? = value?.let { ${parse} }
             """;
 
     /**
@@ -173,7 +173,7 @@ final class KotlinSourceGenerator {
 
                                     override fun max(a: ${Output}, b: ${Output}): ${Output} = if (a.${field}!! >= b.${field}!!) a else b
 
-                                    override fun count(matches: Int): ${Output} = ${Output}(java.math.BigDecimal.valueOf(matches.toLong()))
+                                    override fun count(matches: kotlin.Int): ${Output} = ${Output}(java.math.BigDecimal.valueOf(matches.toLong()))
                                 }""";
 
     private final String packageName;
@@ -218,7 +218,7 @@ final class KotlinSourceGenerator {
 
     private String valueEnum(TableModel.InputField input) {
         var values = input.enumValues();
-        var names = input.enumConstants();
+        var names = input.enumConstants(Language.KOTLIN);
         var constants = new StringJoiner("\n");
         for (int v = 0; v < values.size(); v++) {
             constants.add("        " + names.get(v) + "(" + KotlinSyntax.stringLiteral(values.get(v)) + "),");
@@ -333,7 +333,7 @@ final class KotlinSourceGenerator {
     private static String parse(TableModel.Converter converter) {
         var type = converter.parser();
         var method = converter.parserMethod();
-        if (type.equals("Boolean")) {
+        if (type.equals(KotlinSyntax.JAVA_BOOLEAN)) {
             return "it.toBoolean()";
         }
         return method == null ? type + "(it)" : type + "." + method + "(it)";

@@ -185,7 +185,7 @@ class TableCompilerTest {
         var result = compile(config, PACKAGE, Severity.ERROR);
         // the default's time has a zone, as the rules' have, so the component is an OffsetTime
         Assertions.assertThat(result.sources().get("ApprovalsOutput"))
-                .contains("public record ApprovalsOutput(String status, String rate, java.time.OffsetTime until)");
+                .contains("public record ApprovalsOutput(java.lang.String status, java.lang.String rate, java.time.OffsetTime until)");
         Assertions.assertThat(result.sources().get("Approvals"))
                 .contains("@return the outputs of every matching rule, in hit-policy order; the table's default output alone if no rule matches");
         Assertions.assertThat(result.dmn())
@@ -468,7 +468,7 @@ class TableCompilerTest {
         var result = compile(config, PACKAGE, Severity.ERROR);
 
         Assertions.assertThat(result.sources().get("OfferInput"))
-                .contains("public record OfferInput(java.util.List<String> nationalities, java.util.List<java.math.BigDecimal> ages)");
+                .contains("public record OfferInput(java.util.List<java.lang.String> nationalities, java.util.List<java.math.BigDecimal> ages)");
         Assertions.assertThat(result.sources().get("Offer"))
                 .contains(".listInput(\"nationalities\", OfferInput::nationalities)",
                         ".listInput(\"ages\", io.github.brunopacheco1.praecepta.engine.beans.ColumnType.NUMBER, OfferInput::ages)");
@@ -537,9 +537,10 @@ class TableCompilerTest {
         var result = compile(config, PACKAGE, Severity.ERROR);
 
         Assertions.assertThat(result.sources().get("ShiftInput"))
-                .contains("public record ShiftInput(Boolean overtime, java.time.LocalTime start, java.time.LocalDateTime at)");
+                .contains("public record ShiftInput(java.lang.Boolean overtime, java.time.LocalTime start, java.time.LocalDateTime at)");
         Assertions.assertThat(result.sources().get("ShiftOutput"))
-                .contains("public record ShiftOutput(Boolean paid, java.time.LocalTime until, java.time.LocalDateTime reviewed, String rate)");
+                .contains("public record ShiftOutput(java.lang.Boolean paid, java.time.LocalTime until, java.time.LocalDateTime reviewed, "
+                        + "java.lang.String rate)");
         Assertions.assertThat(result.dmn()).contains("typeRef=\"boolean\"", "typeRef=\"time\"", "typeRef=\"dateTime\"",
                 "&gt;= time(\"22:00:00\")", "&lt; time(\"06:00:00\")", "date and time(\"2025-01-02T09:30:00\")");
 
@@ -569,7 +570,7 @@ class TableCompilerTest {
         Assertions.assertThat(result.sources().get("DeliveryInput"))
                 .contains("public record DeliveryInput(java.time.OffsetTime cutOff, java.time.ZonedDateTime at)");
         Assertions.assertThat(result.sources().get("DeliveryOutput"))
-                .contains("public record DeliveryOutput(String slot, java.time.ZonedDateTime due)",
+                .contains("public record DeliveryOutput(java.lang.String slot, java.time.ZonedDateTime due)",
                         "io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals.parseZonedDateTime(value)");
         Assertions.assertThat(result.sources().get("Delivery"))
                 .contains(".offsetTimeInput(\"cutOff\", DeliveryInput::cutOff)", ".zonedDateTimeInput(\"at\", DeliveryInput::at)");
@@ -656,7 +657,7 @@ class TableCompilerTest {
         Assertions.assertThat(result.sources().get("CallsInput"))
                 .contains("public record CallsInput(io.github.brunopacheco1.praecepta.engine.feel.ZonedTime at)");
         Assertions.assertThat(result.sources().get("CallsOutput"))
-                .contains("public record CallsOutput(String desk, io.github.brunopacheco1.praecepta.engine.feel.ZonedTime opens)",
+                .contains("public record CallsOutput(java.lang.String desk, io.github.brunopacheco1.praecepta.engine.feel.ZonedTime opens)",
                         "io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals.parseZonedTime(value)");
         Assertions.assertThat(result.sources().get("Calls")).contains(".zonedTimeInput(\"at\", CallsInput::at)");
         Assertions.assertThat(result.dmn()).contains("[time(\"09:00:00@Europe/Paris\")..time(\"17:00:00@Europe/Paris\"))");
@@ -814,8 +815,10 @@ class TableCompilerTest {
         var config = new TableDefinition(table("flu.dmn"), "Flu", null, null, null, List.of(), List.of());
         var result = compile(config, PACKAGE, Severity.ERROR);
         Assertions.assertThat(result.sources().get("FluInput"))
-                .contains("public record FluInput(String symptom, java.math.BigDecimal days, java.util.List<String> fluSymptoms)");
-        Assertions.assertThat(result.sources().get("FluOutput")).contains("public record FluOutput(String message, java.math.BigDecimal hours)");
+                .contains("public record FluInput(java.lang.String symptom, java.math.BigDecimal days, "
+                        + "java.util.List<java.lang.String> fluSymptoms)");
+        Assertions.assertThat(result.sources().get("FluOutput"))
+                .contains("public record FluOutput(java.lang.String message, java.math.BigDecimal hours)");
         Assertions.assertThat(result.sources().get("Flu")).contains(".listInput(\"Flu Symptoms\", FluInput::fluSymptoms)");
 
         try (var loader = compileAndLoad(result)) {
@@ -839,7 +842,7 @@ class TableCompilerTest {
                 List.of(new ColumnDefinition("zone", ColumnType.STRING, null, List.of())),
                 List.of(new ColumnDefinition("fee", ColumnType.NUMBER, null, List.of())));
         var result = compile(config, PACKAGE, Severity.ERROR);
-        Assertions.assertThat(result.sources().get("FeesInput")).contains("public record FeesInput(String zone)");
+        Assertions.assertThat(result.sources().get("FeesInput")).contains("public record FeesInput(java.lang.String zone)");
 
         try (var loader = compileAndLoad(result)) {
             var input = loader.loadClass(PACKAGE + ".FeesInput");
@@ -1010,7 +1013,8 @@ class TableCompilerTest {
         Assertions.assertThat(JavaNames.constant("small business")).isEqualTo("SMALL_BUSINESS");
         Assertions.assertThat(JavaNames.constant("1st")).isEqualTo("_1ST");
         Assertions.assertThat(JavaNames.constant("")).isEqualTo("EMPTY");
-        Assertions.assertThatThrownBy(() -> JavaNames.distinct(List.of("a b", "a-b"), JavaNames::constant, "Values of column 'x'"))
+        var values = List.of("a b", "a-b");
+        Assertions.assertThatThrownBy(() -> JavaNames.distinct(values, JavaNames::constant, "Values of column 'x'", Language.JAVA))
                 .hasMessageContaining("'a b' and 'a-b' both become the Java name A_B");
     }
 
@@ -1261,7 +1265,8 @@ class TableCompilerTest {
                 </definitions>""");
         var result = compile(new TableDefinition(dmn, "Utc", null, null, null, List.of(), List.of()), PACKAGE, Severity.ERROR);
         Assertions.assertThat(result.sources().get("UtcInput")).contains("public record UtcInput(java.time.OffsetTime at)");
-        Assertions.assertThat(result.sources().get("UtcOutput")).contains("public record UtcOutput(String desk, java.time.OffsetTime opens)",
+        Assertions.assertThat(result.sources().get("UtcOutput"))
+                .contains("public record UtcOutput(java.lang.String desk, java.time.OffsetTime opens)",
                 "io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals.parseOffsetTime(value)");
         Assertions.assertThat(result.sources().get("Utc")).contains(".offsetTimeInput(\"at\", UtcInput::at)");
         var decision = Decision.of("utc", DmnReader.read(Files.newInputStream(dmn)));
@@ -1346,7 +1351,7 @@ class TableCompilerTest {
         Assertions.assertThat(result.sources().get("ZonesInput"))
                 .contains("public record ZonesInput(io.github.brunopacheco1.praecepta.engine.feel.ZonedTime at)");
         Assertions.assertThat(result.sources().get("ZonesOutput"))
-                .contains("public record ZonesOutput(String desk, io.github.brunopacheco1.praecepta.engine.feel.ZonedTime opens)",
+                .contains("public record ZonesOutput(java.lang.String desk, io.github.brunopacheco1.praecepta.engine.feel.ZonedTime opens)",
                         "io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals.parseZonedTime(value)");
         Assertions.assertThat(result.sources().get("Zones")).contains(".zonedTimeInput(\"at\", ZonesInput::at)");
         var decision = Decision.of("zones", DmnReader.read(Files.newInputStream(dmn)));
@@ -1390,7 +1395,8 @@ class TableCompilerTest {
                   </decisionTable></decision>
                 </definitions>""");
         var result = compile(new TableDefinition(dmn, "Abroad", null, null, null, List.of(), List.of()), PACKAGE, Severity.ERROR);
-        Assertions.assertThat(result.sources().get("AbroadInput")).contains("public record AbroadInput(String country, String home)");
+        Assertions.assertThat(result.sources().get("AbroadInput"))
+                .contains("public record AbroadInput(java.lang.String country, java.lang.String home)");
         var decision = Decision.of("abroad", DmnReader.read(Files.newInputStream(dmn)));
 
         try (var loader = compileAndLoad(result)) {
