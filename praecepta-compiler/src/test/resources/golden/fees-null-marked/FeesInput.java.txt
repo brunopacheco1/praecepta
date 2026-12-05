@@ -12,14 +12,14 @@ public record FeesInput(@org.jspecify.annotations.Nullable Zone zone) {
         ISLANDS("islands"),
         MAINLAND("mainland");
 
-        private final String value;
+        private final java.lang.String value;
 
-        Zone(String value) {
+        Zone(java.lang.String value) {
             this.value = value;
         }
 
         /** The value as written in the table. */
-        public String value() {
+        public java.lang.String value() {
             return value;
         }
     }

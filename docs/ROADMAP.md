@@ -39,8 +39,12 @@ today.
 models that an application depends on, run on a release candidate as a user would, with every problem it
 finds fixed first. Nothing else waits for 1.0.
 
-With 1.0 come the [claim of DMN 1.5 conformance](DMN-CONFORMANCE.md#conformance-claim), with external functions as
-its one deliberate exception, and a stable API: after 1.0, breaking changes wait for a major version.
+With 1.0 come a stable API, after which breaking changes wait for a major version, and the
+[statement of what Praecepta implements of DMN 1.5](DMN-CONFORMANCE.md#conformance-claim): that it is based on DMN
+1.5, with every clause it implements and the TCK's evidence, and what it does not implement. Unless imported values
+([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN models
+([#246](https://github.com/brunopacheco1/praecepta/issues/246)) come first, which a claim of Conformance Level 2 needs,
+1.0 claims no conformance level; Level 3 is not possible while external functions are rejected, which is permanent.
 
 ## The project itself
 - Find a second maintainer, so that someone other than its author reviews every change.

@@ -17,6 +17,11 @@ final class JavaGenerator implements Generator {
     }
 
     @Override
+    public Language language() {
+        return Language.JAVA;
+    }
+
+    @Override
     public String member(String text) {
         return JavaNames.member(text);
     }

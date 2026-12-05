@@ -41,7 +41,7 @@ final class GraphModel {
     /** How deep types nest: item definitions and components, as the reader bounds them, and the lists between them. */
     private static final int MAX_DEPTH = 2 * DmnReader.MAX_TYPE_DEPTH + 2;
     /** The JVM type of a value no closer type holds: one of any type, the null type or FEEL time, with or without a zone. */
-    private static final String OBJECT = "Object";
+    private static final String OBJECT = "java.lang.Object";
     /** The suffix of the name of a decision's input class. */
     private static final String INPUT = "Input";
 
@@ -169,7 +169,7 @@ final class GraphModel {
         var output = className + "Output";
         var value = type(graph.type(decision), new Name(output, output, null), 0);
         var needed = graph.requiredInputData(decision);
-        var members = JavaNames.distinct(needed, naming::member, "Decision '" + decision + "' input data");
+        var members = JavaNames.distinct(needed, naming::member, "Decision '" + decision + "' input data", naming.language());
         var fields = new ArrayList<Field>();
         for (int i = 0; i < needed.size(); i++) {
             fields.add(new Field(needed.get(i), members.get(i), inputType(needed.get(i))));
@@ -189,7 +189,8 @@ final class GraphModel {
     /** The type of an input data, whose classes the model class holds. */
     private Type inputType(String inputData) {
         var names = List.copyOf(graph.inputData().keySet());
-        var typeNames = JavaNames.distinct(names, JavaNames::type, "Decision model '" + graph.model().name() + "' input data");
+        var typeNames = JavaNames.distinct(names, JavaNames::type, "Decision model '" + graph.model().name() + "' input data",
+                naming.language());
         var name = nested(typeNames.get(names.indexOf(inputData)), List.of(modelClass));
         var type = Objects.requireNonNull(graph.inputData().get(inputData), "each input data has a type");
         return type(type, new Name(name, modelClass + "." + name, List.of(modelClass)), 1);
@@ -291,9 +292,9 @@ final class GraphModel {
         }
         return switch (type) {
             case FeelType.Simple(var simple) -> switch (simple) {
-                case STRING -> new Simple("String", Conversion.CAST);
+                case STRING -> new Simple("java.lang.String", Conversion.CAST);
                 case NUMBER -> new Simple("java.math.BigDecimal", Conversion.CAST);
-                case BOOLEAN -> new Simple("Boolean", Conversion.CAST);
+                case BOOLEAN -> new Simple("java.lang.Boolean", Conversion.CAST);
                 case DATE -> new Simple("java.time.LocalDate", Conversion.CAST);
                 case DATE_TIME -> new Simple("java.time.temporal.TemporalAccessor", Conversion.CAST);
                 case TIME -> new Simple(OBJECT, Conversion.AS_IS);
@@ -317,10 +318,10 @@ final class GraphModel {
         var members = JavaNames.distinct(componentNames, text -> {
             var member = naming.member(text);
             return member.equals("toMap") ? member + "_" : member;
-        }, where + " components");
+        }, where + " components", naming.language());
         var nestedIn = new ArrayList<String>(name.enclosing() == null ? List.of() : name.enclosing());
         nestedIn.add(name.simple());
-        var typeNames = JavaNames.distinct(componentNames, JavaNames::type, where + " components");
+        var typeNames = JavaNames.distinct(componentNames, JavaNames::type, where + " components", naming.language());
         var fields = new ArrayList<Component>();
         int i = 0;
         for (var component : components.entrySet()) {

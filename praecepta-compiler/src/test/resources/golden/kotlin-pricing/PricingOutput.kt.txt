@@ -3,22 +3,22 @@
 /** The context `PricingOutput`: its components, as the graph gives and takes them. */
 data class PricingOutput(
     val discount: java.math.BigDecimal?,
-    val grade: String?,
+    val grade: kotlin.String?,
 ) {
 
-    internal fun toMap(): kotlin.collections.Map<String, Any?> {
-        val context = java.util.LinkedHashMap<String, Any?>()
+    internal fun toMap(): kotlin.collections.Map<kotlin.String, kotlin.Any?> {
+        val context = java.util.LinkedHashMap<kotlin.String, kotlin.Any?>()
         context["discount"] = discount
         context["grade"] = grade
         return context
     }
 
     companion object {
-        internal fun of(value: Any?): PricingOutput? {
+        internal fun of(value: kotlin.Any?): PricingOutput? {
             if (value !is kotlin.collections.Map<*, *>) {
                 return null
             }
-            return PricingOutput(value["discount"] as java.math.BigDecimal?, value["grade"] as String?)
+            return PricingOutput(value["discount"] as java.math.BigDecimal?, value["grade"] as kotlin.String?)
         }
     }
 }

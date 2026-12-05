@@ -49,6 +49,20 @@ class FeelNestingTest {
         return result.get();
     }
 
+    /**
+     * A range's end counts against the parser's calls as a level of its own ({@code FeelParser.rangeEndpoint}): seven
+     * ranges whose ends nest, the last holding 243 parentheses, parse; one more parenthesis is a level too deep, which
+     * the ends' own calls make so. However deep the ends nest, the text is rejected with the nesting message.
+     */
+    @Test
+    void a_range_end_counts_as_a_level_of_nesting() throws Exception {
+        IntFunction<String> ends = parentheses -> "[0..".repeat(7) + "(".repeat(parentheses) + "1" + ")".repeat(parentheses) + "]".repeat(7);
+        assertThat(parses(ends.apply(243))).isEqualTo(PARSES);
+        assertThat(parses(ends.apply(244))).endsWith(TOO_DEEP);
+        assertThat(parses("[0..".repeat(50_000) + "1" + "]".repeat(50_000))).endsWith(TOO_DEEP);
+        assertThat(parsesTests("[0..".repeat(50_000) + "1" + "]".repeat(50_000))).endsWith(TOO_DEEP);
+    }
+
     /** Whether the parser accepts an expression: {@link #PARSES}, or the syntax error's message. */
     private static String parses(String expression) throws Exception {
         return onLargeStack(() -> {

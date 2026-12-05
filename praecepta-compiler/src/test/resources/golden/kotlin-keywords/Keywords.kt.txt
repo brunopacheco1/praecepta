@@ -11,7 +11,7 @@ package com.acme.`in`
 object Keywords {
 
     /** The DMN resource, relative to this class. */
-    const val RESOURCE: String = "Keywords.dmn"
+    const val RESOURCE: kotlin.String = "Keywords.dmn"
 
     private val ENGINE: io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<KeywordsInput, KeywordsOutput> = build()
 
@@ -50,7 +50,7 @@ object Keywords {
 
     private fun build(): io.github.brunopacheco1.praecepta.engine.PraeceptaEngine<KeywordsInput, KeywordsOutput> {
         val dmn = Keywords::class.java.getResourceAsStream(RESOURCE)
-            ?: throw IllegalStateException("Missing resource $RESOURCE next to " + Keywords::class.java.name)
+            ?: throw kotlin.IllegalStateException("Missing resource $RESOURCE next to " + Keywords::class.java.name)
         try {
             return dmn.use {
                 io.github.brunopacheco1.praecepta.engine.PraeceptaEngine.builder<KeywordsInput, KeywordsOutput>()
@@ -79,9 +79,9 @@ object Keywords {
         )
     }
 
-    private fun bool(value: String?): Boolean? = value?.let { it.toBoolean() }
+    private fun bool(value: kotlin.String?): kotlin.Boolean? = value?.let { it.toBoolean() }
 
-    private fun period(value: String?): java.time.Period? = value?.let { java.time.Period.parse(it) }
+    private fun period(value: kotlin.String?): java.time.Period? = value?.let { java.time.Period.parse(it) }
 
-    private fun zonedTime(value: String?): io.github.brunopacheco1.praecepta.engine.feel.ZonedTime? = value?.let { io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals.parseZonedTime(it) }
+    private fun zonedTime(value: kotlin.String?): io.github.brunopacheco1.praecepta.engine.feel.ZonedTime? = value?.let { io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals.parseZonedTime(it) }
 }

@@ -139,7 +139,7 @@ class GraphCompilerTest {
         }
 
         var lists = compile(TableDefinition.dmn(table("multiple-results.dmn")), Severity.ERROR);
-        Assertions.assertThat(lists.sources().get("Flags")).contains("public static java.util.List<String> evaluate(FlagsInput input)");
+        Assertions.assertThat(lists.sources().get("Flags")).contains("public static java.util.List<java.lang.String> evaluate(FlagsInput input)");
         Assertions.assertThat(lists.sources().get("Checks")).contains("public static java.util.List<ChecksOutput> evaluate(ChecksInput input)");
         var graph = graph("multiple-results.dmn");
         var decisions = decisions("multiple-results.dmn");
@@ -264,7 +264,7 @@ class GraphCompilerTest {
         var result = compile(TableDefinition.dmn(table("feel.dmn")), Severity.ERROR);
         Assertions.assertThat(result.sources().get("BandInput"))
                 .contains("public record BandInput(java.math.BigDecimal age, java.math.BigDecimal limit)");
-        Assertions.assertThat(result.sources().get("Band")).contains("public static Object evaluate(BandInput input)");
+        Assertions.assertThat(result.sources().get("Band")).contains("public static java.lang.Object evaluate(BandInput input)");
         var graph = graph("feel.dmn");
         try (var loader = compileAndLoad(result)) {
             var band = decision(loader, "Band");
@@ -304,6 +304,29 @@ class GraphCompilerTest {
         Assertions.assertThatThrownBy(() -> compile(blocked, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageStartingWith("Decision model 'Cycle': Decision 'C' cannot be evaluated: ");
+    }
+
+    /**
+     * A decision's type nests at most 66 levels ({@code GraphModel.MAX_DEPTH}: twice the reader's levels of item
+     * definitions and components, and two): a list of lists 66 deep compiles, one deeper is rejected, naming the decision.
+     */
+    @Test
+    void a_type_nests_as_deep_as_the_graph_model_allows_and_no_deeper() throws IOException {
+        for (int depth : new int[] {66, 67}) {
+            var file = out.resolve("deep" + depth + ".dmn");
+            Files.writeString(file, """
+                    <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="d" name="Deep" namespace="n">
+                      <decision id="lists" name="Lists"><literalExpression><text>%s</text></literalExpression></decision>
+                    </definitions>""".formatted("[".repeat(depth) + "1" + "]".repeat(depth)), StandardCharsets.UTF_8);
+            var definition = TableDefinition.dmn(file);
+            if (depth == 66) {
+                Assertions.assertThat(compile(definition, Severity.ERROR).sources().get("Lists"))
+                        .contains("java.util.List<".repeat(66) + "java.math.BigDecimal" + ">".repeat(66) + " evaluate(");
+            } else {
+                Assertions.assertThatThrownBy(() -> compile(definition, Severity.ERROR)).isInstanceOf(IllegalArgumentException.class)
+                        .hasMessage("Decision model 'Deep': the type of 'ListsOutput' nests more than 66 levels");
+            }
+        }
     }
 
     @Test
@@ -391,7 +414,7 @@ class GraphCompilerTest {
                 .contains("public static io.github.brunopacheco1.praecepta.engine.feel.FeelRange evaluate(WindowInput input)");
         Assertions.assertThat(result.sources().get("Doubler"))
                 .contains("public static io.github.brunopacheco1.praecepta.engine.feel.FeelFunction evaluate(DoublerInput input)");
-        Assertions.assertThat(result.sources().get("Nothing")).contains("public static Object evaluate(NothingInput input)");
+        Assertions.assertThat(result.sources().get("Nothing")).contains("public static java.lang.Object evaluate(NothingInput input)");
         try (var loader = compileAndLoad(result)) {
             var window = decision(loader, "Window").evaluate(new BigDecimal(2));
             // the generated classes load the engine of their own class loader

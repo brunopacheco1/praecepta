@@ -8,5 +8,5 @@ package com.acme.orders
  */
 class OrdersModelDecisions : io.github.brunopacheco1.praecepta.engine.TypedDecisions {
 
-    override fun decisions(): kotlin.collections.List<io.github.brunopacheco1.praecepta.engine.TypedDecision<*, *>> = listOf(LineTotals.decision(), Summary.decision(), BigItems.decision(), Renewal.decision(), Label.decision())
+    override fun decisions(): kotlin.collections.List<io.github.brunopacheco1.praecepta.engine.TypedDecision<*, *>> = listOf(LineTotals.decision(), Summary.decision(), BigItems.decision(), Renewal.decision(), Label.decision(), Extras.decision())
 }

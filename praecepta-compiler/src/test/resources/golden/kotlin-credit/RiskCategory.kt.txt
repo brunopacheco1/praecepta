@@ -11,7 +11,7 @@ package com.acme.credit
 object RiskCategory {
 
     /** The decision's name in the model. */
-    const val DECISION: String = "Risk Category"
+    const val DECISION: kotlin.String = "Risk Category"
 
     /**
      * Evaluates the decision: its value, a `string`; null for FEEL's null, as when no rule matches and the table has no default output.
@@ -19,10 +19,10 @@ object RiskCategory {
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException if a decision table's hit policy is violated
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException if a value is outside its column's value list
      */
-    fun evaluate(input: RiskCategoryInput): String? {
-        val inputData = java.util.HashMap<String, Any?>()
+    fun evaluate(input: RiskCategoryInput): kotlin.String? {
+        val inputData = java.util.HashMap<kotlin.String, kotlin.Any?>()
         inputData["Applicant Age"] = input.applicantAge
-        return CreditModel.graph().evaluate(DECISION, inputData) as String?
+        return CreditModel.graph().evaluate(DECISION, inputData) as kotlin.String?
     }
 
     /** Findings of the static analysis of the decision's table (overlaps, unreachable rules, gaps); empty for other logic. */
@@ -32,13 +32,13 @@ object RiskCategory {
      * The decision with its types, as the Spring Boot, Micronaut and Quarkus integrations inject it by its
      * name (`CreditModelDecisions`).
      */
-    fun decision(): io.github.brunopacheco1.praecepta.engine.TypedDecision<RiskCategoryInput, String?> = TYPED
+    fun decision(): io.github.brunopacheco1.praecepta.engine.TypedDecision<RiskCategoryInput, kotlin.String?> = TYPED
 
-    private val TYPED: io.github.brunopacheco1.praecepta.engine.TypedDecision<RiskCategoryInput, String?> =
-        object : io.github.brunopacheco1.praecepta.engine.TypedDecision<RiskCategoryInput, String?>(DECISION, RiskCategoryInput::class.java) {
-            override fun outputType(): java.lang.reflect.Type = String::class.java
+    private val TYPED: io.github.brunopacheco1.praecepta.engine.TypedDecision<RiskCategoryInput, kotlin.String?> =
+        object : io.github.brunopacheco1.praecepta.engine.TypedDecision<RiskCategoryInput, kotlin.String?>(DECISION, RiskCategoryInput::class.java) {
+            override fun outputType(): java.lang.reflect.Type = kotlin.String::class.java
 
-            override fun evaluate(input: RiskCategoryInput): String? = RiskCategory.evaluate(input)
+            override fun evaluate(input: RiskCategoryInput): kotlin.String? = RiskCategory.evaluate(input)
 
             override fun validationReport(): io.github.brunopacheco1.praecepta.engine.ValidationReport = RiskCategory.validationReport()
         }

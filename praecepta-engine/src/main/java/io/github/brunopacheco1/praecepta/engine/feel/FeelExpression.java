@@ -163,6 +163,20 @@ public final class FeelExpression {
     }
 
     /**
+     * The FEEL keyword a name starts with ({@code for} in {@code for x}), if any: DMN 1.5, 10.3.1.4, "A name start
+     * (grammar rule 26) SHALL NOT be a literal terminal symbol." The keywords are the words of FEEL's grammar ({@code if},
+     * {@code for}, {@code in}, {@code instance}, {@code of}, {@code external}, {@code true} and the others) but those that
+     * also name a built-in function ({@code not}, {@code date}, {@code time}, {@code duration}). A name part after the
+     * first may be one ({@code date of birth}).
+     *
+     * @param name a name as a model gives it, such as a decision's
+     * @return the keyword, or null if the name starts with none
+     */
+    public static @Nullable String keywordStart(String name) {
+        return FeelParser.keywordStart(Objects.requireNonNull(name, "name"));
+    }
+
+    /**
      * Parses an expression with no names in scope but those it binds itself, and FEEL's built-in functions: every other
      * name is read as words. This checks its syntax; to evaluate it, parse it with the names it reads in scope.
      *

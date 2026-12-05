@@ -283,7 +283,7 @@ class PraeceptaPluginFunctionalTest {
         Assertions.assertThat(sources.resolve("DiscountInput.java")).content()
                 .contains("public record DiscountInput(Country country, java.math.BigDecimal age, java.time.LocalDate since)");
         Assertions.assertThat(sources.resolve("OfferInput.java")).content()
-                .contains("java.util.List<String> nationalities, java.util.List<java.math.BigDecimal> ages");
+                .contains("java.util.List<java.lang.String> nationalities, java.util.List<java.math.BigDecimal> ages");
         Assertions.assertThat(project.resolve("build/generated/resources/praecepta/main/com/acme/pricing/Offer.dmn")).content()
                 .contains("hitPolicy=\"PRIORITY\"");
         Assertions.assertThat(project.resolve("build/generated/resources/praecepta/main/com/acme/pricing/Matrix.dmn")).content()

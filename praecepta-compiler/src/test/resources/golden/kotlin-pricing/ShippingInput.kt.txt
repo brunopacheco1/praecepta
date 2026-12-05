@@ -4,5 +4,5 @@
  * Input data of the [Shipping] decision: those it needs, directly or through the decisions it requires.
  */
 data class ShippingInput(
-    val customerType: String?,
+    val customerType: kotlin.String?,
 )

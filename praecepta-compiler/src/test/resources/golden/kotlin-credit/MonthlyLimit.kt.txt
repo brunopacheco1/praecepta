@@ -11,7 +11,7 @@ package com.acme.credit
 object MonthlyLimit {
 
     /** The decision's name in the model. */
-    const val DECISION: String = "Monthly Limit"
+    const val DECISION: kotlin.String = "Monthly Limit"
 
     /**
      * Evaluates the decision: its value, a `number`; null for FEEL's null.
@@ -20,7 +20,7 @@ object MonthlyLimit {
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException if a value is outside its column's value list
      */
     fun evaluate(input: MonthlyLimitInput): java.math.BigDecimal? {
-        val inputData = java.util.HashMap<String, Any?>()
+        val inputData = java.util.HashMap<kotlin.String, kotlin.Any?>()
         inputData["Applicant Age"] = input.applicantAge
         inputData["Income"] = input.income
         return CreditModel.graph().evaluate(DECISION, inputData) as java.math.BigDecimal?

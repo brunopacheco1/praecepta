@@ -100,7 +100,7 @@ public final class TableCompiler {
         var report = validate(table, options.failOn());
         var dmn = DmnWriter.write(table);
         var generator = Generator.of(options.language());
-        var sources = generator.table(new TableModel(className, table, fileName(source), generator::member), options);
+        var sources = generator.table(new TableModel(className, table, fileName(source), generator), options);
         return new CompiledTable(table, options.packageName(), className, report, dmn, sources, null, Map.of(className, report), Map.of(),
                 options.language());
     }

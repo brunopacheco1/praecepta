@@ -16,32 +16,40 @@ This document states Praecepta's [conformance claim](#conformance-claim), then r
 [open cases](#open-cases) and the [known deviations](#known-deviations).
 
 ## Conformance claim
-**Praecepta conforms to DMN 1.5 at Conformance Level 3, with one stated exception: it does not evaluate externally
-defined functions (Java and PMML), for security. Without exception, it conforms to Conformance Level 2, and so to
-Conformance Level 1.**
+**Praecepta is based on DMN 1.5.** It implements clauses 6 to 10 but for three features, which it rejects:
+externally defined functions (Java and PMML), permanently, for security; imported values (`importedValues`); and
+imports of anything but a DMN model. So it makes no claim of conformance at any of DMN 1.5's Conformance Levels.
 
-The claim is made for Praecepta 1.0 and applies from that release on. 1.0 is not released: it waits for a test with
-a real use case ([#162](https://github.com/brunopacheco1/praecepta/issues/162)). Until then, the claim describes the
+The statement is made for Praecepta 1.0 and applies from that release on. 1.0 is not released: it waits for a test with
+a real use case ([#162](https://github.com/brunopacheco1/praecepta/issues/162)). Until then, the statement describes the
 code on `main` that leads to 1.0, and the evidence below is that code's. Each release checks the counts below against
 its own run ([releasing](RELEASING.md#releasing-a-version)).
 
-- **The level.** DMN 1.5, clause 2.1: "An implementation claiming conformance to Conformance Level 3 SHALL comply
-  with all of the specifications set forth in clauses 6 (Decision Requirements), 7 (Decision Logic), 8 (Decision
-  Table) and 10 (Expression language) of this document", and "can also claim conformance to Conformance Level 2 (and
-  to Conformance Level 1)". Praecepta reads and evaluates decision requirements graphs, imported models and decision
-  services (clause 6), item definitions, literal expressions, invocations and business knowledge models (clause 7),
-  decision tables with every hit policy (clause 8), and the whole of FEEL with its built-in functions and every boxed
-  expression (clause 10), S-FEEL (clause 9) included. Of clause 2.2, which every level requires: Praecepta draws no
-  diagrams, so 2.2.1 (visual appearance) does not apply to it; it gives each element DMN's meaning (2.2.2), as the
-  evidence below checks; and a model's attributes are created and read in its DMN file, which Praecepta reads and
-  writes (`DmnReader`, `DmnWriter`), or in code (2.2.3).
-- **The exception.** Clause 2.1 also says: "Software may claim compliance or conformance with DMN if and only if the
-  software fully matches the applicable compliance points as stated in the specification." Externally defined
-  functions are compliance points of clause 10 alone (10.2.1.7, a boxed function of kind Java or PMML; 10.3.2.13.3,
-  externally defined functions), which Praecepta leaves out on purpose, so its Level 3 claim names them as its
-  exception, and its Level 2 claim, which does not include clause 10, has none. Praecepta runs no code from outside
-  the model it evaluates: it rejects a model that defines an external function when it reads it
-  ([known deviations](#known-deviations)). This exception is permanent.
+- **What clause 2.1 allows.** DMN 1.5, clause 2.1: "Software may claim compliance or conformance with DMN if and only
+  if the software fully matches the applicable compliance points as stated in the specification. Software developed
+  only partially matching the applicable compliance points may claim that the software was based on this
+  specification but may not claim compliance or conformance with this specification." Every level requires all of
+  clauses 6, 7 and 8: an implementation claiming any of them "SHALL comply with all of the specifications set forth
+  in clauses 6 (Decision Requirements), 7 (Decision Logic) and 8 (Decision Table) of this document"; Level 2 adds
+  S-FEEL (clause 9), Level 3 all of clause 10 (Expression language), and every level clause 2.2. Praecepta leaves out
+  compliance points of clauses 6, 7 and 10, below, so it is based on DMN 1.5, and claims no level.
+- **What it implements, by clause.**
+  - Clause 6 (Decision Requirements): decision requirements graphs of decisions, input data, business knowledge
+    models and decision services, and the imports of other DMN models (6.3.3), whose elements a model reads by
+    qualified names.
+  - Clause 7 (Decision Logic): item definitions (7.3.3) of the built-in types, of components, of collections and of
+    function types, literal expressions in FEEL (7.3.5), invocations, and the binding of a decision's value to its
+    variable's type.
+  - Clause 8 (Decision Table): decision tables with every hit policy and aggregation, input and output values,
+    default output values, and the tables' static analysis.
+  - Clause 9 (S-FEEL), and clause 10 (Expression language): the whole of FEEL with every built-in function (10.3.4),
+    and every boxed expression (10.2 and 10.5): contexts, function definitions in FEEL, lists, relations,
+    conditionals, filters and iterators.
+  - Clause 2.2: Praecepta draws no diagrams, so 2.2.1, which binds "An implementation that creates and displays
+    decision model diagrams", does not apply to it; it gives each element DMN's meaning (2.2.2), as the evidence
+    below checks; and 2.2.3 asks for "some mechanism by which values of that attribute or property can be created and
+    displayed": a model's attributes are created and displayed in its DMN file, which Praecepta reads and writes
+    (`DmnReader`, `DmnWriter`), or in code (`DecisionModel`).
 - **The evidence.** `praecepta-tck` runs the [DMN TCK](https://github.com/dmn-tck/tck) in every build: every model of
   compliance levels 2 and 3 at the commit
   [`22f109c`](https://github.com/dmn-tck/tck/tree/22f109c37cb55d5ac9bc84feaa1bb51b156f76ba).
@@ -50,18 +58,27 @@ its own run ([releasing](RELEASING.md#releasing-a-version)).
   matches the run. The [DMN TCK results site](https://dmn-tck.github.io/tck/) counts test cases instead of result
   nodes: the results of Praecepta 0.14.0, 3,410 of 3,437 test cases successful, 9 in error and 18 ignored, are
   submitted to it in [dmn-tck/tck#764](https://github.com/dmn-tck/tck/pull/764)
-  ([#149](https://github.com/brunopacheco1/praecepta/issues/149)).
-- **The 9 failures are not deviations.** They are loan payments, which the kit states as a binary double computes
-  them. FEEL's numbers have 34 significant digits (10.3.2.3.1), and Praecepta's payments have them: a 50-digit
-  computation, Camunda and Drools all give Praecepta's value
+  ([#149](https://github.com/brunopacheco1/praecepta/issues/149)). The 18 nodes not supported are the kit's model of
+  external functions, `0076-feel-external-java`. The kit has no model of imported values or of a non-DMN import.
+- **The 9 failures are not deviations.** They are loan payments, which the kit states to about 15 digits, several of
+  them off in their last digits. FEEL's numbers have 34 significant digits (10.3.2.3.1), and Praecepta's payments
+  have them: a 50-digit computation, Camunda and Drools all give Praecepta's value
   ([case 33](#33-real-numbers-the-tck-states-to-some-digits)). They are reported to the kit as
   [dmn-tck/tck#763](https://github.com/dmn-tck/tck/issues/763)
   ([#211](https://github.com/brunopacheco1/praecepta/issues/211)); if it corrects them, Praecepta passes them
-  unchanged. The 18 nodes not supported are the kit's model of external functions, `0076-feel-external-java`: the
-  exception above.
-- **No other deviation stands.** The last one, a decision's logic that declares another type than the decision, is
-  reported since [#213](https://github.com/brunopacheco1/praecepta/issues/213)
-  ([case 40](#40-logic-that-declares-another-type-than-its-decision)).
+  unchanged.
+- **What it does not implement** ([known deviations](#known-deviations)). Praecepta rejects each when it reads the
+  model, naming it (`UnsupportedFeatureException`):
+  - **Externally defined functions**, permanently, for security: a boxed function of kind Java or PMML (10.2.1.7,
+    10.5.3) and a FEEL function definition that is `external` (10.3.2.13.3). Praecepta runs no code from outside the
+    model it evaluates. A PMML import, which brings the PMML functions a model invokes, belongs here too.
+  - **Imported values**: a literal expression's `importedValues` (7.3.5)
+    ([#245](https://github.com/brunopacheco1/praecepta/issues/245)).
+  - **Imports of anything but a DMN model** (6.3.3, 7.3.3), such as an XML Schema that item definitions take their
+    types from ([#246](https://github.com/brunopacheco1/praecepta/issues/246)).
+- **Toward a conformance claim.** A claim of Conformance Level 2 needs imported values (#245) and non-DMN imports
+  (#246), which clauses 6 and 7 hold. Conformance Level 3 is not possible while external functions are rejected, as
+  clause 10 holds them, and that is permanent.
 - **The open cases.** Where DMN 1.5 contradicts itself or says nothing, and the TCK has no test, neither source
   decides, so Praecepta's behaviour is no deviation. The [open cases](#open-cases) record it case by case, with what
   Camunda and Drools do and the test that pins it ([#214](https://github.com/brunopacheco1/praecepta/issues/214)).
@@ -125,7 +142,7 @@ found ([#203](https://github.com/brunopacheco1/praecepta/issues/203)), were not 
 | 38 | [Invoking a function nothing names](#38-invoking-a-function-nothing-names) | decided by the TCK; followed |
 | 39 | [A built-in function as a value, of a function type](#39-a-built-in-function-as-a-value-of-a-function-type) | decided by the TCK for binding; open for `instance of` |
 | 40 | [Logic that declares another type than its decision](#40-logic-that-declares-another-type-than-its-decision) | decided by DMN 1.5 (7.3.1); followed |
-| 41 | [A name that starts with a keyword or a built-in function's name](#41-a-name-that-starts-with-a-keyword-or-a-built-in-functions-name) | open; Praecepta's choice, not compared with Camunda and Drools |
+| 41 | [A name that starts with a keyword or a built-in function's name](#41-a-name-that-starts-with-a-keyword-or-a-built-in-functions-name) | decided by DMN 1.5 (10.3.1.4) for a keyword, reported; open for a built-in function's name, Praecepta's choice, not compared with Camunda and Drools |
 | 42 | [A string as a context type's key, and a parameter of no known type](#42-a-string-as-a-context-types-key-and-a-parameter-of-no-known-type) | open; Praecepta's choice, not compared with Camunda and Drools |
 
 How Praecepta returns DMN's null result is a choice of representation, not of semantics:
@@ -359,13 +376,18 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   table's input expression may declare a `typeRef`, which "specifies the Expression's range of possible values"
   (7.3.1). 7.3.4 requires that "the datatype indicated by the typeRef that is associated with an instance of
   InformationItem SHALL be compatible with the datatype that is associated with the DMN model element from which it
-  takes its value", and defines conversions only where a decision's value is bound to its variable (10.3.2.9.4). What
-  a table does with an input expression whose value is of another type than its `typeRef` (a string into a number
-  input, a list into an input of single values) is not said; FEEL itself would compare the value with the entries of
-  the other type and get null for each comparison.
+  takes its value". 10.3.2.9.4 names three kinds of contexts in which a value is converted: a filter context (the
+  expression filtered becomes a singleton list), an invocation context (Table 63: an actual parameter bound to a
+  formal one) and binding contexts ("the result of a DRG Element's logic is bound to the output variable"). A
+  decision table's input expression is none of them, nor an InformationItem: what a table does with an input
+  expression whose value is of another type than its `typeRef` (a string into a number input, a list into an input
+  of single values) is not said; FEEL itself would compare the value with the entries of the other type and get null
+  for each comparison.
 - **TCK.** No test gives a table an input of another type than its input expression declares.
 - **Praecepta.** `DecisionGraph` reports it as an ERROR (`TYPE_MISMATCH`) when it builds the graph, and evaluates
-  neither that decision nor any that requires it. The same holds for a decision table's column that reads a path
+  neither that decision nor any that requires it. The report is Praecepta's choice where DMN 1.5 leaves the case open,
+  after 7.3.4's requirement of compatible types, not a "SHALL" it enforces, unlike `CONFLICTING_TYPE_REF`
+  ([case 40](#40-logic-that-declares-another-type-than-its-decision)). The same holds for a decision table's column that reads a path
   into a value whose type has no such component. A column of lists takes a single value as a list of one, the
   conversion 10.3.2.9.4 calls "to singleton list". A column of a model whose input expression declares no `typeRef`
   has the type of the input data or decision it reads (7.3.4), so it never mismatches it.
@@ -432,7 +454,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **Pinned by** `ConformanceCasesTest.case_15_the_whole_name_wins_over_a_path`.
 
 ## 16. Input data whose values are not of its type or allowed values
-- **DMN 1.5.** An input data's value comes from "a data source attached at runtime" (7.3.4), whose type the
+- **DMN 1.5.** An input data's variable "is assigned a value by an external data source that is attached at runtime"
+  (7.3.4), whose type the
   variable's `typeRef` gives; an item definition's `allowedValues` constrain it (7.3.3). What an engine does with a
   value outside them is not said.
 - **TCK.** `0003-input-data-string-allowed-values` gives only allowed values.
@@ -450,6 +473,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 
 ## 17. An input data without a type
 - **DMN 1.5.** An input data's variable "may include a typeRef" (6.3.11); without one, its values are of any type.
+  Table 28 lists an InformationItem's `typeRef` as `typeRef: String [1]`, which reads as required, against 6.3.11's
+  "may"; the TCK and Praecepta follow 6.3.11.
 - **TCK.** Every TCK input data has a `typeRef`.
 - **Praecepta.** Its type is that of the decision table columns that read it whole, when they agree; where they do
   not, Praecepta reports a `TYPE_MISMATCH`. Read by path, or by a table that types it otherwise, its value is taken,
@@ -547,7 +572,7 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **Praecepta.** A name in scope is read as the longest name in scope the text holds, with whitespace where the
   name has a space and none where it has none. So `Date-Time` is a name where it is in scope, and `Date - Time`
   otherwise. A name in no scope is read as words separated by whitespace, up to a keyword (`and`, `or`, `in`,
-  `between`, `instance`, `then`, `else`, `return`, `satisfies`) or anything that is not a word. Outside a filter,
+  `between`, `instance`, `of`, `then`, `else`, `return`, `satisfies`) or anything that is not a word. Outside a filter,
   it is a name the decision reads, which no requirement provides (`MISSING_REQUIREMENT`). Inside one, it is an
   entry of the element tested, null where the element has none. There a built-in function's name is the function
   only where it is invoked: `[{count: 1}][count > 0]` reads the entry `count`, and `[1, 2][count(item) = 0]` invokes
@@ -736,7 +761,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   significant digits as the real number it states: a result of more decimals passes when it is less than one unit
   of the kit's last digit away from it. `praecepta-tck` compares a number of fewer digits, such as `0.33`, exactly.
   The two payments of `0008-LX-arithmetic` that the kit states wrongly fail. So do the seven payments of the same
-  formula that a business knowledge model computes, which the kit states as a double computes them
+  formula that a business knowledge model computes, which the kit states to about 15 digits, several of them off in
+  their last digits
   (`0009-invocation-arithmetic`, `0003-iteration`, `0004-lending`, `0005-literal-invocation`,
   `0014-loan-comparison`).
 - **Other engines.** Drools agrees: `exp(4)`, `stddev([2, 4, 7, 5])`, `5 ** 2.55` and `sqrt(2)` have 34 digits.
@@ -838,14 +864,16 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   definition, a list, a relation, a conditional, a filter or an iterator (`for`, `some`, `every`), each of which
   "inherits all the attributes and model associations from Expression" (10.5). It does not say so of the parts of a
   boxed expression, or of a business knowledge model's logic. The decision's value is bound to the type its variable
-  declares (10.3.2.9.4).
+  declares (10.3.2.9.4). A decision table's single output is typed by its decision, not by its own clause: 8.3.2,
+  Table 34, "The OutputClause of a single output decision table SHALL NOT specify a typeRef".
 - **TCK.** None of its models has a decision whose logic declares another type than the decision; a test of
   `praecepta-tck` checks it.
 - **Praecepta.** Where both the decision's variable and its logic declare a `typeRef` and they are not the same type,
   the graph reports it as an ERROR (`CONFLICTING_TYPE_REF`), as it does the other "SHALL" of the decision
   requirements graph it checks (a cycle, `DECISION_CYCLE`, 6.3.7; a missing requirement, `MISSING_REQUIREMENT`, 7.3.4;
-  a value of another type than a column, `TYPE_MISMATCH`, 7.3.4; a default output a complete table never gives,
-  `UNREACHABLE_DEFAULT_OUTPUT`, 10.3.2.10). The detail names the decision, the expression and both types:
+  a default output a complete table never gives, `UNREACHABLE_DEFAULT_OUTPUT`, 10.3.2.10), and as it reports, by
+  its own choice where DMN 1.5 leaves the case open, a value of another type than a column (`TYPE_MISMATCH`,
+  [case 13](#13-a-value-of-another-type-than-the-decision-table-input-it-feeds)). The detail names the decision, the expression and both types:
   `decision 'Greeting' declares the type 'string', but its literal expression declares 'number'; ...`. Two `typeRef`s
   are the same type when they name the same type once the reader resolves their item definitions, as it types the
   decision: an item definition `tNumber` of base type `number` is a `number`, and its allowed values do not count. A
@@ -858,29 +886,41 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   `typeRef` is the decision's type. A decision table's single output, where it declares no type, is of the
   decision's type too, not of the table's `typeRef`, which won there until #213. A value bound to a context type
   conforms as 10.3.2.9.2 has it: `{a: 1}` bound to `context<a: number, b: string>` is null, with an `ALWAYS_NULL`
-  WARNING, and a context with components beyond the type's keeps them. `TypeRefConflictsTest` pins all of this,
-  and `DecisionsTest` the integrations' loading.
+  WARNING, and a context with components beyond the type's keeps them. A single output's clause that specifies a
+  `typeRef` anyway, against Table 34, is not reported: Praecepta reads it as that output's type, as it reads an output
+  clause's `typeRef` in a table of several outputs; where the clause specifies none, the output takes the decision's
+  type, else the `decisionTable` element's. The table's value is then bound to the decision's type, as any
+  decision's is. `TypeRefConflictsTest` pins all of this, and `DecisionsTest` the integrations' loading.
 
 ## 41. A name that starts with a keyword or a built-in function's name
-- **DMN 1.5.** 10.3.1.2 lets a name hold spaces and keywords (`Another Date and Time`), and grammar rules 27 to 30 say
-  what it may be made of. They do not say how the text reads where a name in scope starts with a keyword (`for x`,
-  `if only`), and so does an expression (`for x in [1] return x`), or where a name in scope and a built-in function's
-  name both start at the same word (`date` and `date and time(...)`).
+- **DMN 1.5.** The keyword half is decided. 10.3.1.4: "A name start (grammar rule 26) SHALL NOT be a literal terminal
+  symbol", and "A name part (grammar rule 27) MAY be a literal terminal symbol" (grammar rules 25 and 26 define a
+  name and its start): `for x` and `if only` are not valid names, `date of birth` is. 10.3.1.4 also says that "list",
+  "context" and "range" "are not considered literal terminal symbols". The built-in function half is open: nothing
+  says how the text reads where a name in scope and a built-in function's name both start at the same word (`date`
+  and `date and time(...)`), and `not`, `date`, `time` and `duration` are both literal terminal symbols (grammar
+  rules 17 and 60) and built-in functions' names (10.3.4).
 - **TCK.** No model has a name that starts with a keyword. The only name a model gives that is also a built-in
   function's is a context entry `max` in `0076-feel-external-java`, whose functions are external and not evaluated.
-- **Praecepta.** The longest name the text holds wins, as for names in scope ([case 22](#22-a-name-in-no-scope)): a name
-  in scope of two words or more that starts with a keyword is read as the name, so where `for x` is in scope,
+- **Praecepta.** A decision graph reports a name of its model that starts with a keyword as an ERROR
+  (`INVALID_NAME`), quoting 10.3.1.4, as it reports the other "SHALL"s of a model: of an input data, a decision, a
+  business knowledge model, an item definition component or a context entry. The keywords are the words of FEEL's
+  grammar (`if`, `then`, `else`, `for`, `in`, `return`, `some`, `every`, `satisfies`, `and`, `or`, `between`,
+  `instance`, `of`, `function`, `external`, `true`, `false`, `null`), but `not`, `date`, `time` and `duration`,
+  which are built-in functions' names too, so a name in scope may be one. The model is still evaluated: the longest
+  name the text holds wins, as for names in scope ([case 22](#22-a-name-in-no-scope)), so where `for x` is in scope,
   `for x + 1` reads it, and `for x in [1] return x` is a syntax error. A keyword alone (`true`, `null`) is always the
   keyword, even where a name `true` is in scope. A built-in function's name, where it is invoked, wins over a shorter
   name in scope at the same word: with `date` in scope, `date and time("2020-01-01T10:00:00")` is the function's value.
   A name in scope as long as the function's wins over it: with `date and time` in scope, the same text invokes that
   name's value.
 - **Other engines.** Not compared.
-- **Pinned by** `ConformanceCasesTest.case_41_a_name_that_starts_with_a_keyword_or_a_built_in_function`.
+- **Pinned by** `ConformanceCasesTest.case_41_a_name_that_starts_with_a_keyword_or_a_built_in_function`, and
+  `KeywordNamesTest` for the report.
 
 ## 42. A string as a context type's key, and a parameter of no known type
-- **DMN 1.5.** Grammar rule 54 writes a context type's keys as names (`context<a: number>`), where a context's own
-  keys may be names or strings (rule 61). Table 61 makes `e instance of T` null where `T` is no type FEEL or the model
+- **DMN 1.5.** Grammar rule 52 writes a context type's keys as names (`context<a: number>`), where a context's own
+  keys may be names or strings (rule 59). Table 61 makes `e instance of T` null where `T` is no type FEEL or the model
   has; it does not say what a function definition whose parameter declares such a type is.
 - **TCK.** Its context types have names as keys, and its parameters' types are FEEL's or the model's.
 - **Praecepta.** A context type's key may be a string, as a context's may (`{"a b": 1} instance of context<"a b": number>`
@@ -891,23 +931,33 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 
 ## Known deviations
 Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports or documents each where it shows.
-One is left, and it is deliberate and permanent: external functions are not evaluated, for security. The
-[conformance claim](#conformance-claim) names it as its one exception. A literal expression's own `typeRef` that differs
-from its decision's was a known deviation until [#213](https://github.com/brunopacheco1/praecepta/issues/213); it is
-reported now ([case 40](#40-logic-that-declares-another-type-than-its-decision)).
+Three are left, and the [conformance claim](#conformance-claim) lists them as what Praecepta does not implement: external
+functions, which are deliberate and permanent, for security; imported values; and imports of anything but a DMN model.
+A literal expression's own `typeRef` that differs from its decision's was a known deviation until
+[#213](https://github.com/brunopacheco1/praecepta/issues/213); it is reported now
+([case 40](#40-logic-that-declares-another-type-than-its-decision)).
 
 - **External functions are not evaluated, by design.** DMN 1.5 lets a model define a function in Java or PMML. The
   model does so in FEEL
   (`function(d1, d2) external {java: {class: "java.lang.Math", method signature: "max(double,double)"}}`, 10.3.2.13.3)
-  or as a boxed function definition of kind `Java` or `PMML` (10.2.3). The TCK's `0076-feel-external-java` invokes
-  static methods of `java.lang` classes that way (18 result nodes, all Java, none PMML). Praecepta runs no code from
-  outside the model it evaluates: evaluating a DMN file must not reach the class path, the file system or anything
-  else of the application around it, whatever the file says ([security assurance](SECURITY-ASSURANCE.md)). A list of
-  classes deemed safe would be a judgement each application would have to trust. So Praecepta rejects a model that
-  defines an external function when it reads it (an `UnsupportedFeatureException`), or, for a literal expression of
-  a graph built in code, reports it (`UNSUPPORTED_FEATURE`). The TCK's 18 nodes are not supported. This choice is
-  permanent: Praecepta's [conformance claim](#conformance-claim) names it as its one deliberate exception, for
-  security.
+  or as a boxed function definition of kind `Java` or `PMML` (10.2.1.7, 10.5.3). The TCK's `0076-feel-external-java`
+  invokes static methods of `java.lang` classes that way (18 result nodes, all Java, none PMML). Praecepta runs no
+  code from outside the model it evaluates: evaluating a DMN file must not reach the class path, the file system or
+  anything else of the application around it, whatever the file says ([security assurance](SECURITY-ASSURANCE.md)). A
+  list of classes deemed safe would be a judgement each application would have to trust. So Praecepta rejects a model
+  that defines an external function when it reads it (an `UnsupportedFeatureException`), or, for a literal expression
+  of a graph built in code, reports it (`UNSUPPORTED_FEATURE`). The TCK's 18 nodes are not supported. A PMML import
+  is rejected with the other non-DMN imports, below. This choice is permanent, and so Praecepta can claim no
+  Conformance Level 3 ([conformance claim](#conformance-claim)).
+- **Imported values are not read** ([#245](https://github.com/brunopacheco1/praecepta/issues/245)). A literal
+  expression may take its value from an imported document through `importedValues` (7.3.5). Praecepta rejects such a
+  model when it reads it (`UnsupportedFeatureException`: `... imports values (importedValues), which Praecepta does
+  not read`). The TCK has no model of it.
+- **Only DMN models are imported** ([#246](https://github.com/brunopacheco1/praecepta/issues/246)). A model may import
+  other kinds of documents (6.3.3), such as an XML Schema whose types item definitions name (7.3.3), or a PMML model.
+  Praecepta reads imports of DMN models, and rejects a model that imports anything else when it reads it
+  (`UnsupportedFeatureException`: `DMN model imports '...' of type '...', which Praecepta does not read: it imports
+  DMN models`). The TCK has no model of it.
 
 ## How a null result is returned
 DMN 1.5 gives a decision table one result, which may be null. Praecepta's engine returns a list of

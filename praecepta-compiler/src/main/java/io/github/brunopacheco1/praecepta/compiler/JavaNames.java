@@ -62,17 +62,18 @@ final class JavaNames {
     /**
      * Applies {@code naming} to every text and fails if two texts get the same identifier.
      *
-     * @param what describes the texts in the error message, e.g. "columns of table X"
+     * @param what     describes the texts in the error message, e.g. "columns of table X"
+     * @param language the language of the generated sources, which the error message names
      */
-    static List<String> distinct(List<String> texts, UnaryOperator<String> naming, String what) {
+    static List<String> distinct(List<String> texts, UnaryOperator<String> naming, String what, Language language) {
         var names = new ArrayList<String>();
         var seen = new HashMap<String, String>();
         for (var text : texts) {
             var name = naming.apply(text);
             var previous = seen.putIfAbsent(name, text);
             if (previous != null) {
-                throw new IllegalArgumentException("%s: '%s' and '%s' both become the Java name %s; rename one"
-                        .formatted(what, previous, text, name));
+                throw new IllegalArgumentException("%s: '%s' and '%s' both become the %s name %s; rename one"
+                        .formatted(what, previous, text, language.displayName(), name));
             }
             names.add(name);
         }

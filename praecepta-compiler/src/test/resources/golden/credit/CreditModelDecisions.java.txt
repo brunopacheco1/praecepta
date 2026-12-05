@@ -8,7 +8,7 @@ package com.acme.credit;
  */
 public final class CreditModelDecisions implements io.github.brunopacheco1.praecepta.engine.TypedDecisions {
 
-    @Override
+    @java.lang.Override
     public java.util.List<io.github.brunopacheco1.praecepta.engine.TypedDecision<?, ?>> decisions() {
         return java.util.List.of(RiskCategory.decision(), CreditLimit.decision(), MonthlyLimit.decision());
     }

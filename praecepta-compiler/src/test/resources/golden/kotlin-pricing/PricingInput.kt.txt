@@ -4,5 +4,5 @@
  * Input data of the [Pricing] decision: those it needs, directly or through the decisions it requires.
  */
 data class PricingInput(
-    val customerType: String?,
+    val customerType: kotlin.String?,
 )

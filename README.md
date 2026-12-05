@@ -24,9 +24,9 @@ them when you build. Evaluate them with an engine that has no runtime dependenci
 Spring Boot, Quarkus or Micronaut.
 
 > **Status: 0.x.** The API may change between minor versions until 1.0. Praecepta passes 3,514 of the
-> 3,541 checks of the DMN TCK (99.2 %) and rejects external functions by design. Its
-> [claim of DMN 1.5 conformance](docs/DMN-CONFORMANCE.md#conformance-claim), Level 3 with external functions as its
-> one exception, applies from 1.0.
+> 3,541 checks of the DMN TCK (99.2 %) and rejects external functions by design. It is
+> [based on DMN 1.5](docs/DMN-CONFORMANCE.md#conformance-claim) and claims no conformance level: it does not
+> implement external functions, imported values and imports of anything but DMN models.
 
 # Features
 - **Every DMN hit policy**: UNIQUE, ANY, PRIORITY, FIRST, OUTPUT ORDER, RULE ORDER, and COLLECT with SUM,
@@ -34,8 +34,8 @@ Spring Boot, Quarkus or Micronaut.
 - **Validation when the table is built**: overlapping rules, conflicting outputs, rules that can never be
   selected, gaps, and default outputs no input can reach.
 - **Bitset matching**: one lookup per column and a bitwise AND. Memory grows linearly with the table.
-- **The full FEEL language** with its built-in functions, in cells, input expressions, output entries
-  and literal expressions.
+- **The full FEEL language, except external functions**, with its built-in functions, in cells, input
+  expressions, output entries and literal expressions.
 - **Decision requirement graphs**: decision tables, literal and boxed expressions, business knowledge
   models, decision services and imported models.
 - **Rules from code, Excel, CSV or DMN** (DMN 1.1 to 1.5), and DMN export.
@@ -210,14 +210,17 @@ If you need one of these, use an engine that has it, such as Camunda or Drools.
 | Not supported (external functions) | 18 | 0.5 % |
 | **Total** | **3,541** | |
 
-- The 9 failures are [known](praecepta-tck/README.md#known-failures): loan payments that the kit states as a
-  `double` computes them, where FEEL has 34 decimal digits.
+- The 9 failures are [known](praecepta-tck/README.md#known-failures): loan payments that the kit states to about
+  15 digits, several of them off in their last digits, where FEEL has 34 decimal digits.
 - [praecepta-tck/RESULTS.md](praecepta-tck/RESULTS.md) has the results per model.
 - The build fails when a check that passed stops passing.
 - Praecepta judges semantics by DMN 1.5 and the TCK alone. Where both leave a case open,
   [docs/DMN-CONFORMANCE.md](docs/DMN-CONFORMANCE.md) records what Praecepta does.
-- From 1.0, Praecepta [claims DMN 1.5 conformance](docs/DMN-CONFORMANCE.md#conformance-claim) at Level 3, with
-  external functions as its one exception, and at Level 2 without exception.
+- Praecepta is [based on DMN 1.5](docs/DMN-CONFORMANCE.md#conformance-claim), as DMN 1.5's clause 2.1 lets software
+  that does not fully match its compliance points say: it rejects external functions, for security, permanently,
+  imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN
+  models ([#246](https://github.com/brunopacheco1/praecepta/issues/246)). A claim of Conformance Level 2 needs the
+  last two; Level 3 is not possible while external functions are rejected.
 
 # Benchmarks
 `praecepta-benchmarks` compares Praecepta in-process with Camunda 8's DMN engine and Drools DMN, using
@@ -278,7 +281,7 @@ implementation on random tables, and the DMN TCK. [CONTRIBUTING.md](CONTRIBUTING
 - [User guide](docs/GUIDE.md): tables, cells, DMN files and decision graphs.
 - [Integrations](docs/INTEGRATIONS.md): the build plugins, the framework integrations and native images.
 - [Architecture](docs/ARCHITECTURE.md): how Praecepta is built, in C4 diagrams.
-- [DMN conformance](docs/DMN-CONFORMANCE.md): the conformance claim, the cases DMN 1.5 and its TCK leave
+- [DMN conformance](docs/DMN-CONFORMANCE.md): what Praecepta implements of DMN 1.5, the cases DMN 1.5 and its TCK leave
   open, and the known deviations.
 - [Roadmap](docs/ROADMAP.md) and [changelog](CHANGELOG.md).
 - [Security assurance case](docs/SECURITY-ASSURANCE.md) and [security policy](SECURITY.md).

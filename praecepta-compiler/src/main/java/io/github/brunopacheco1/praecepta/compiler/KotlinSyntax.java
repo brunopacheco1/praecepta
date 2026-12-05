@@ -11,8 +11,8 @@ import java.util.StringJoiner;
 /**
  * What the Kotlin generators share ({@link KotlinSourceGenerator}, {@link KotlinGraphSourceGenerator}): how Kotlin spells
  * a JVM type, a class literal, a string and documentation, the files' header, and the provider of the typed decisions.
- * Every type outside the package is fully qualified, as in the Java output, but for {@code String}, {@code Boolean} and
- * {@code Any}, which Java leaves unqualified too.
+ * Every type outside the package is fully qualified, as in the Java output, Kotlin's own too ({@code kotlin.String},
+ * {@code kotlin.Any}), so that a class of the same name in the package cannot shadow it.
  */
 final class KotlinSyntax {
 
@@ -22,6 +22,10 @@ final class KotlinSyntax {
     static final String LIST = "kotlin.collections.List";
 
     private static final String JAVA_LIST = "java.util.List";
+    /** The JVM types that Kotlin maps to types of its own, as the Java output writes them. */
+    static final String JAVA_BOOLEAN = "java.lang.Boolean";
+    private static final String JAVA_STRING = "java.lang.String";
+    private static final String JAVA_OBJECT = "java.lang.Object";
 
     private static final String PROVIDER_CLASS = """
             /**
@@ -39,15 +43,21 @@ final class KotlinSyntax {
     }
 
     /**
-     * A JVM type, as Java writes it, as Kotlin does: {@code Object} is {@code Any?} and a list's elements are nullable,
-     * as FEEL's lists may hold null ({@code java.util.List<String>} is {@code kotlin.collections.List<String?>}); the
-     * type itself is not nullable ({@link #nullable} makes it so).
+     * A JVM type, as Java writes it, as Kotlin does: {@code java.lang.Object} is {@code kotlin.Any}, {@code java.lang.String}
+     * {@code kotlin.String}, and a list's elements are nullable, as FEEL's lists may hold null
+     * ({@code java.util.List<java.lang.String>} is {@code kotlin.collections.List<kotlin.String?>}); the type itself is not
+     * nullable ({@link #nullable} makes it so).
      */
     static String type(String javaType) {
         var type = javaType.strip();
         int open = type.indexOf('<');
         if (open < 0) {
-            return type.equals("Object") ? "Any" : type;
+            return switch (type) {
+                case JAVA_OBJECT -> "kotlin.Any";
+                case JAVA_STRING -> "kotlin.String";
+                case JAVA_BOOLEAN -> "kotlin.Boolean";
+                default -> type;
+            };
         }
         var raw = type.substring(0, open).strip();
         var arguments = new StringJoiner(", ", "<", ">");
@@ -62,14 +72,14 @@ final class KotlinSyntax {
 
     /**
      * The expression of a JVM type as a {@code TypedDecision} gives it: {@code java.math.BigDecimal::class.java}, the
-     * wrapper class of {@code Boolean} ({@code Boolean::class.javaObjectType}), or
+     * wrapper class of {@code Boolean} ({@code kotlin.Boolean::class.javaObjectType}), or
      * {@code parameterized(kotlin.collections.List::class.java, CreditModel.Loan::class.java)} for a type with arguments.
      */
     static String typeExpression(String javaType) {
         var type = javaType.strip();
         int open = type.indexOf('<');
         if (open < 0) {
-            return type.equals("Boolean") ? "Boolean::class.javaObjectType" : type(type) + "::class.java";
+            return type.equals(JAVA_BOOLEAN) ? "kotlin.Boolean::class.javaObjectType" : type(type) + "::class.java";
         }
         var raw = type.substring(0, open).strip();
         var expression = new StringJoiner(", ", "parameterized(", ")");

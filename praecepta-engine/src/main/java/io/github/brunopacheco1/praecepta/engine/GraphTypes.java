@@ -62,6 +62,7 @@ final class GraphTypes {
         }
         typeKnowledge();
         reportTypeRefConflicts();
+        GraphNames.report(model, graph::issue);
         typeDecisions();
         for (int k = 0; k < slots.serviceCount; k++) {
             typeService(k);

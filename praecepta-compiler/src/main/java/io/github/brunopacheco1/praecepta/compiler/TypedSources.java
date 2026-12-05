@@ -29,7 +29,7 @@ final class TypedSources {
              */
             public final class %s implements %s {
 
-                @Override
+                @java.lang.Override
                 public java.util.List<%s<?, ?>> decisions() {
                     return java.util.List.of(%s);
                 }

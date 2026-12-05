@@ -3,7 +3,7 @@
 /**
  * Output of a rule of the {@link Discount} decision.
  */
-public record DiscountOutput(java.math.BigDecimal discount, String tier) {
+public record DiscountOutput(java.math.BigDecimal discount, java.lang.String tier) {
 
     static DiscountOutput of(io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput output) {
         var values = output.values();
@@ -11,7 +11,7 @@ public record DiscountOutput(java.math.BigDecimal discount, String tier) {
                 values.get("tier"));
     }
 
-    private static java.math.BigDecimal number(String value) {
+    private static java.math.BigDecimal number(java.lang.String value) {
         return value == null ? null : new java.math.BigDecimal(value);
     }
 }

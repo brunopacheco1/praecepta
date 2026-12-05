@@ -9,7 +9,7 @@
 object Shipping {
 
     /** The decision's name in the model. */
-    const val DECISION: String = "Shipping"
+    const val DECISION: kotlin.String = "Shipping"
 
     /**
      * Evaluates the decision: its value, a `string`; null for FEEL's null, as when no rule matches and the table has no default output.
@@ -17,10 +17,10 @@ object Shipping {
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException if a decision table's hit policy is violated
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException if a value is outside its column's value list
      */
-    fun evaluate(input: ShippingInput): String? {
-        val inputData = java.util.HashMap<String, Any?>()
+    fun evaluate(input: ShippingInput): kotlin.String? {
+        val inputData = java.util.HashMap<kotlin.String, kotlin.Any?>()
         inputData["Customer Type"] = input.customerType
-        return PricingModel.graph().evaluate(DECISION, inputData) as String?
+        return PricingModel.graph().evaluate(DECISION, inputData) as kotlin.String?
     }
 
     /** Findings of the static analysis of the decision's table (overlaps, unreachable rules, gaps); empty for other logic. */
@@ -30,13 +30,13 @@ object Shipping {
      * The decision with its types, as the Spring Boot, Micronaut and Quarkus integrations inject it by its
      * name (`PricingModelDecisions`).
      */
-    fun decision(): io.github.brunopacheco1.praecepta.engine.TypedDecision<ShippingInput, String?> = TYPED
+    fun decision(): io.github.brunopacheco1.praecepta.engine.TypedDecision<ShippingInput, kotlin.String?> = TYPED
 
-    private val TYPED: io.github.brunopacheco1.praecepta.engine.TypedDecision<ShippingInput, String?> =
-        object : io.github.brunopacheco1.praecepta.engine.TypedDecision<ShippingInput, String?>(DECISION, ShippingInput::class.java) {
-            override fun outputType(): java.lang.reflect.Type = String::class.java
+    private val TYPED: io.github.brunopacheco1.praecepta.engine.TypedDecision<ShippingInput, kotlin.String?> =
+        object : io.github.brunopacheco1.praecepta.engine.TypedDecision<ShippingInput, kotlin.String?>(DECISION, ShippingInput::class.java) {
+            override fun outputType(): java.lang.reflect.Type = kotlin.String::class.java
 
-            override fun evaluate(input: ShippingInput): String? = Shipping.evaluate(input)
+            override fun evaluate(input: ShippingInput): kotlin.String? = Shipping.evaluate(input)
 
             override fun validationReport(): io.github.brunopacheco1.praecepta.engine.ValidationReport = Shipping.validationReport()
         }

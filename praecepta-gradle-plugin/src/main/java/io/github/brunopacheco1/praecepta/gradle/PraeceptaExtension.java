@@ -80,6 +80,7 @@ public abstract class PraeceptaExtension {
      * @param action the configuration
      */
     public void java(Action<? super JavaSpec> action) {
+        getJava().getConfigured().set(true);
         action.execute(getJava());
     }
 
@@ -97,6 +98,7 @@ public abstract class PraeceptaExtension {
      * @param action the configuration
      */
     public void kotlin(Action<? super KotlinSpec> action) {
+        getKotlin().getConfigured().set(true);
         action.execute(getKotlin());
     }
 

@@ -43,7 +43,7 @@ final class GraphSourceGenerator {
     private static final String EXCEPTIONS = "io.github.brunopacheco1.praecepta.engine.exceptions.";
     /** The suffix of the name of a decision's input record, and the template slot of that name. */
     private static final String INPUT = "Input";
-    /** The Java type of a value no closer type holds: one of any type, the null type or FEEL time, with or without a zone. */
+    /** The simple name of the Java type of a value no closer type holds, in {@code java.lang}: one of any type, the null type or FEEL time. */
     private static final String OBJECT = "Object";
 
     // ---- templates ------------------------------------------------------------------------------
@@ -60,7 +60,7 @@ final class GraphSourceGenerator {
             public final class ${Model} {
 
                 /** The DMN resource, relative to this class. */
-                public static final String RESOURCE = ${resource};
+                public static final java.lang.String RESOURCE = ${resource};
 
                 private static final ${Graph} GRAPH = build();
 
@@ -78,7 +78,7 @@ final class GraphSourceGenerator {
                 }
 
                 /** A list the graph gives, each element converted; null for null. */
-                static <T${Element}> java.util.${N}List<T> list(${N}Object value, java.util.function.Function<${N}Object, T> element) {
+                static <T${Element}> java.util.${N}List<T> list(${Object} value, java.util.function.Function<${Object}, T> element) {
                     if (!(value instanceof java.util.List<?> values)) {
                         return null;
                     }
@@ -88,17 +88,17 @@ final class GraphSourceGenerator {
                 }
 
                 /** A list for the graph, each element converted; null for null. */
-                static <T${Element}> java.util.${N}List<${N}Object> values(java.util.${N}List<T> list, ${Function}<T, ${N}Object> element) {
+                static <T${Element}> java.util.${N}List<${Object}> values(java.util.${N}List<T> list, ${Function}<T, ${Object}> element) {
                     if (list == null) {
                         return null;
                     }
-                    var values = new java.util.ArrayList<${N}Object>(list.size());
+                    var values = new java.util.ArrayList<${Object}>(list.size());
                     list.forEach(item -> values.add(element.apply(item)));
                     return values;
                 }
 
                 /** A years and months duration the graph gives, as a {@code Period}; null for null. */
-                static java.time.${N}Period period(${N}Object value) {
+                static java.time.${N}Period period(${Object} value) {
                     return value instanceof io.github.brunopacheco1.praecepta.engine.feel.YearsAndMonths duration
                             ? duration.toPeriod() : (java.time.Period) value;
                 }
@@ -111,7 +111,7 @@ final class GraphSourceGenerator {
                 private static ${Graph} build() {
                     try (var dmn = ${Model}.class.getResourceAsStream(RESOURCE)) {
                         if (dmn == null) {
-                            throw new IllegalStateException("Missing resource " + RESOURCE + " next to " + ${Model}.class.getName());
+                            throw new java.lang.IllegalStateException("Missing resource " + RESOURCE + " next to " + ${Model}.class.getName());
                         }
                         return ${Graph}.read(dmn);
                     } catch (java.io.IOException e) {
@@ -134,10 +134,10 @@ final class GraphSourceGenerator {
                     }
                 }
 
-                private static java.io.InputStream open(String resource) {
+                private static java.io.InputStream open(java.lang.String resource) {
                     var dmn = ${Model}.class.getResourceAsStream(resource);
                     if (dmn == null) {
-                        throw new IllegalStateException("Missing resource " + resource + " next to " + ${Model}.class.getName());
+                        throw new java.lang.IllegalStateException("Missing resource " + resource + " next to " + ${Model}.class.getName());
                     }
                     return dmn;
                 }
@@ -161,7 +161,7 @@ final class GraphSourceGenerator {
             public final class ${Decision} {
 
                 /** The decision's name in the model. */
-                public static final String DECISION = ${name};
+                public static final java.lang.String DECISION = ${name};
 
                 private ${Decision}() {
                 }
@@ -172,7 +172,7 @@ final class GraphSourceGenerator {
                  * @throws ${Exceptions}InvalidInputException if a value is outside its column's value list
                  */
                 public static ${Value} evaluate(${Input} input) {
-                    var inputData = new java.util.HashMap<String, ${N}Object>();${puts}
+                    var inputData = new java.util.HashMap<java.lang.String, ${Object}>();${puts}
                     return ${result};
                 }
 
@@ -191,17 +191,17 @@ final class GraphSourceGenerator {
 
                 private static final ${Typed}<${Input}, ${Value}> TYPED =
                         new ${Typed}<>(DECISION, ${Input}.class) {
-                            @Override
+                            @java.lang.Override
                             public java.lang.reflect.Type outputType() {
                                 return ${valueType};
                             }
 
-                            @Override
+                            @java.lang.Override
                             public ${Value} evaluate(${Input} input) {
                                 return ${Decision}.evaluate(input);
                             }
 
-                            @Override
+                            @java.lang.Override
                             public ${Report} validationReport() {
                                 return ${Decision}.validationReport();
                             }
@@ -215,15 +215,15 @@ final class GraphSourceGenerator {
             ${indent}/** ${description} */
             ${indent}public record ${Record}(${components}) {
 
-            ${indent}    static ${N}${Record} of(${N}Object value) {
+            ${indent}    static ${N}${Record} of(${Object} value) {
             ${indent}        if (!(value instanceof java.util.Map<?, ?> context)) {
             ${indent}            return null;
             ${indent}        }
             ${indent}        return new ${Record}(${arguments});
             ${indent}    }
 
-            ${indent}    java.util.Map<String, ${N}Object> toMap() {
-            ${indent}        var context = new java.util.LinkedHashMap<String, ${N}Object>();${puts}
+            ${indent}    java.util.Map<java.lang.String, ${Object}> toMap() {
+            ${indent}        var context = new java.util.LinkedHashMap<java.lang.String, ${Object}>();${puts}
             ${indent}        return context;
             ${indent}    }
             ${records}${indent}}
@@ -413,6 +413,11 @@ final class GraphSourceGenerator {
         return java.append('\n').toString();
     }
 
+    /** {@code java.lang.Object}, {@code @Nullable} if the files carry nullness annotations. */
+    private String object() {
+        return "java.lang." + (nullMarked ? TypedSources.NULLABLE : "") + OBJECT;
+    }
+
     /** The template with every slot replaced by its value, in one pass, so a value is never searched for slots. */
     private String fill(String template, Map<String, String> slots) {
         return SLOT.matcher(template).replaceAll(slot -> Matcher.quoteReplacement(switch (slot.group(1)) {
@@ -421,7 +426,9 @@ final class GraphSourceGenerator {
             case "N" -> nullMarked ? TypedSources.NULLABLE : "";
             // the bound of a list's element type, whose elements may be null
             case "Function" -> "java.util.function.Function";
-            case "Element" -> nullMarked ? " extends " + TypedSources.NULLABLE + OBJECT : "";
+            case "Element" -> nullMarked ? " extends " + object() : "";
+            // a value of the graph, which may be null
+            case OBJECT -> object();
             default -> Objects.requireNonNull(slots.get(slot.group(1)), slot.group());
         }));
     }

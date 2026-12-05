@@ -99,8 +99,8 @@ say why in the pull request.
 
 ## Known failures
 
-Nine result nodes fail, all loan payments. The kit states them as a double computes them. FEEL has 34 digits, so Praecepta's result
-differs beyond the digits a double holds ([DMN conformance](../docs/DMN-CONFORMANCE.md), case 33):
+Nine result nodes fail, all loan payments. The kit states them to about 15 digits, several of them off in their last
+digits. FEEL has 34 digits, so Praecepta's result differs in those digits ([DMN conformance](../docs/DMN-CONFORMANCE.md), case 33):
 
 - `0008-LX-arithmetic` (2): `(loan.principal*loan.rate/12)/(1-(1+loan.rate/12)**-loan.termMonths)`. Praecepta
   gives `562.7073593732659271562143285576524`, and a 50-digit computation agrees with it. The kit states

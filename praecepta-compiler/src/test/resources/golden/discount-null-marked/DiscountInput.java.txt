@@ -12,14 +12,14 @@ public record DiscountInput(@org.jspecify.annotations.Nullable Country country, 
         ES("ES"),
         FR("FR");
 
-        private final String value;
+        private final java.lang.String value;
 
-        Country(String value) {
+        Country(java.lang.String value) {
             this.value = value;
         }
 
         /** The value as written in the table. */
-        public String value() {
+        public java.lang.String value() {
             return value;
         }
     }

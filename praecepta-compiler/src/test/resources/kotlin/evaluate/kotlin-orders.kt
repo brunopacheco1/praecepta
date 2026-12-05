@@ -20,5 +20,7 @@ fun check(): String {
     val big: List<BigItemsOutput?>? = BigItems.evaluate(BigItemsInput(order))
     val renewal: Period? = Renewal.evaluate(RenewalInput(Period.ofYears(1)))
     val label = Label.evaluate(LabelInput(order, when_ = "rush"))
-    return "$lines; $summary; $big; $renewal; $label; ${Label.evaluate(LabelInput(order, "later"))}"
+    // a context without components: a class with no properties
+    val extras: ExtrasOutput? = Extras.evaluate(ExtrasInput())
+    return "$lines; $summary; $big; $renewal; $label; ${Label.evaluate(LabelInput(order, "later"))}; ${extras?.toMap()}"
 }

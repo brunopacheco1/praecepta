@@ -54,8 +54,8 @@ class KotlinGeneratedSourcesTest {
                         List.of("Risk Category", "Credit Limit", "Monthly Limit")),
                 Arguments.of("kotlin-pricing", "", "PricingOutput(discount=0.2, grade=A); Standard; 80", List.of("Pricing", "Shipping", "Total")),
                 Arguments.of("kotlin-orders", "com.acme.orders", "[300, 20]; SummaryOutput(count=2, total=320); "
-                        + "[BigItemsOutput(price=150, quantity=2)]; P2Y; express; standard",
-                        List.of("Line Totals", "Summary", "Big Items", "Renewal", "Label")));
+                        + "[BigItemsOutput(price=150, quantity=2)]; P2Y; express; standard; {}",
+                        List.of("Line Totals", "Summary", "Big Items", "Renewal", "Label", "Extras")));
     }
 
     @ParameterizedTest(name = "{0}")

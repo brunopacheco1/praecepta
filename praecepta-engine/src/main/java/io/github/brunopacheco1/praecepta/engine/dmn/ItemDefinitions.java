@@ -190,7 +190,7 @@ final class ItemDefinitions {
      * LiteralExpression, DecisionTable (see 8) and Invocation"; 10.5: a context, a function definition, a list, a
      * relation, a conditional, a filter and an iterator each "inherits all the attributes and model associations from
      * Expression", its typeRef among them). Two {@code typeRef}s name the same type when they are the
-     * same text, or when {@link #feelType} resolves them to the same type, as the reader types the
+     * same text, or the same once a namespace prefix is stripped, or when {@link #feelType} resolves them to the same type, as the reader types the
      * decision: an item definition {@code tNumber} of base type {@code number} is a {@code number}, its allowed values
      * aside. One that names no type the model has is not the same type as another.
      */
@@ -203,8 +203,15 @@ final class ItemDefinitions {
         return new DecisionModel.TypeRefConflict(logic.getLocalName(), declared, own);
     }
 
-    /** Whether two {@code typeRef}s resolve to the same type; not if either names no type the model has. */
+    /**
+     * Whether two {@code typeRef}s name the same type: the same name once a namespace prefix is stripped ({@code tFn} and
+     * {@code dmn:tFn}), even a type Praecepta cannot read, or two names that resolve to the same type; not if either names
+     * no type the model has.
+     */
     private boolean sameType(String one, String other, String where) {
+        if (localName(one).equals(localName(other))) {
+            return true;
+        }
         try {
             return feelType(one, where).equals(feelType(other, where));
         } catch (InvalidDecisionTableException e) {

@@ -3,5 +3,5 @@
 /**
  * Input data of the {@link Pricing} decision: those it needs, directly or through the decisions it requires.
  */
-public record PricingInput(String customerType) {
+public record PricingInput(java.lang.String customerType) {
 }

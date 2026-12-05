@@ -5,5 +5,5 @@
  */
 data class TotalInput(
     val orderTotal: java.math.BigDecimal?,
-    val customerType: String?,
+    val customerType: kotlin.String?,
 )

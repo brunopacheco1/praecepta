@@ -13,7 +13,7 @@ package com.acme.credit;
 public final class CreditModel {
 
     /** The DMN resource, relative to this class. */
-    public static final String RESOURCE = "CreditModel.dmn";
+    public static final java.lang.String RESOURCE = "CreditModel.dmn";
 
     private static final io.github.brunopacheco1.praecepta.engine.DecisionGraph GRAPH = build();
 
@@ -31,7 +31,7 @@ public final class CreditModel {
     }
 
     /** A list the graph gives, each element converted; null for null. */
-    static <T extends @org.jspecify.annotations.Nullable Object> java.util.@org.jspecify.annotations.Nullable List<T> list(@org.jspecify.annotations.Nullable Object value, java.util.function.Function<@org.jspecify.annotations.Nullable Object, T> element) {
+    static <T extends java.lang.@org.jspecify.annotations.Nullable Object> java.util.@org.jspecify.annotations.Nullable List<T> list(java.lang.@org.jspecify.annotations.Nullable Object value, java.util.function.Function<java.lang.@org.jspecify.annotations.Nullable Object, T> element) {
         if (!(value instanceof java.util.List<?> values)) {
             return null;
         }
@@ -41,17 +41,17 @@ public final class CreditModel {
     }
 
     /** A list for the graph, each element converted; null for null. */
-    static <T extends @org.jspecify.annotations.Nullable Object> java.util.@org.jspecify.annotations.Nullable List<@org.jspecify.annotations.Nullable Object> values(java.util.@org.jspecify.annotations.Nullable List<T> list, java.util.function.Function<T, @org.jspecify.annotations.Nullable Object> element) {
+    static <T extends java.lang.@org.jspecify.annotations.Nullable Object> java.util.@org.jspecify.annotations.Nullable List<java.lang.@org.jspecify.annotations.Nullable Object> values(java.util.@org.jspecify.annotations.Nullable List<T> list, java.util.function.Function<T, java.lang.@org.jspecify.annotations.Nullable Object> element) {
         if (list == null) {
             return null;
         }
-        var values = new java.util.ArrayList<@org.jspecify.annotations.Nullable Object>(list.size());
+        var values = new java.util.ArrayList<java.lang.@org.jspecify.annotations.Nullable Object>(list.size());
         list.forEach(item -> values.add(element.apply(item)));
         return values;
     }
 
     /** A years and months duration the graph gives, as a {@code Period}; null for null. */
-    static java.time.@org.jspecify.annotations.Nullable Period period(@org.jspecify.annotations.Nullable Object value) {
+    static java.time.@org.jspecify.annotations.Nullable Period period(java.lang.@org.jspecify.annotations.Nullable Object value) {
         return value instanceof io.github.brunopacheco1.praecepta.engine.feel.YearsAndMonths duration
                 ? duration.toPeriod() : (java.time.Period) value;
     }
@@ -59,7 +59,7 @@ public final class CreditModel {
     private static io.github.brunopacheco1.praecepta.engine.DecisionGraph build() {
         try (var dmn = CreditModel.class.getResourceAsStream(RESOURCE)) {
             if (dmn == null) {
-                throw new IllegalStateException("Missing resource " + RESOURCE + " next to " + CreditModel.class.getName());
+                throw new java.lang.IllegalStateException("Missing resource " + RESOURCE + " next to " + CreditModel.class.getName());
             }
             return io.github.brunopacheco1.praecepta.engine.DecisionGraph.read(dmn);
         } catch (java.io.IOException e) {

@@ -65,16 +65,21 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   "Kotlin and null safety" section (JSpecify, `nullMarked`, `language`, the Kotlin DSL), which the Gradle page has
   now too. The website fills in the latest release's version on every guide page, not only the Gradle one.
   [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) stays the reference.
-- **The claim of DMN 1.5 conformance, for 1.0** ([#215](https://github.com/brunopacheco1/praecepta/issues/215)).
-  [DMN conformance](docs/DMN-CONFORMANCE.md#conformance-claim) states it as DMN 1.5's clause 2 asks: Conformance
-  Level 3, with one exception, externally defined functions (Java and PMML), which Praecepta rejects for security,
-  permanently; and Conformance Level 2 without exception, as clause 10 alone defines external functions. The
+- **What Praecepta implements of DMN 1.5, for 1.0** ([#215](https://github.com/brunopacheco1/praecepta/issues/215)).
+  [DMN conformance](docs/DMN-CONFORMANCE.md#conformance-claim) states it as DMN 1.5's clause 2.1 allows: "Software
+  developed only partially matching the applicable compliance points may claim that the software was based on this
+  specification but may not claim compliance or conformance with this specification". Praecepta is based on DMN 1.5:
+  it implements clauses 6 to 10, listed by clause, but externally defined functions (Java and PMML), which it rejects
+  for security, permanently; imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)); and
+  imports of anything but DMN models ([#246](https://github.com/brunopacheco1/praecepta/issues/246)). A claim of
+  Conformance Level 2 needs the last two, and Level 3 is not possible while external functions are rejected. The
   evidence is the DMN TCK at the pinned kit commit: 3,514 of 3,541 result nodes pass, 18 are the external functions,
-  and the 9 that fail are loan payments the kit states as a double computes them, reported upstream
-  ([#211](https://github.com/brunopacheco1/praecepta/issues/211)). No other deviation stands since #213, and the cases
-  DMN 1.5 and the TCK leave open are recorded with what Praecepta does (#214). The claim applies from 1.0, which
-  still waits for a test with a real use case ([#162](https://github.com/brunopacheco1/praecepta/issues/162)). The
-  README, the website and the roadmap link it where they said a claim was planned and linked #120. A script run by
+  and the 9 that fail are loan payments the kit states to about 15 digits, several of them off in their last digits,
+  reported upstream ([#211](https://github.com/brunopacheco1/praecepta/issues/211)). The known deviations list the
+  three, and the cases DMN 1.5 and the TCK leave open are recorded with what Praecepta does (#214). The statement
+  applies from 1.0, which still waits for a test with a real use case
+  ([#162](https://github.com/brunopacheco1/praecepta/issues/162)). The README, the website and the roadmap link it
+  where they said a claim was planned and linked #120. A script run by
   the build and the release workflow (`.github/scripts/conformance_claim.py`) fails when the claim's TCK counts or
   kit commit differ from `praecepta-tck/RESULTS.md`, and [releasing](docs/RELEASING.md#releasing-a-version) says to
   check them before tagging.
@@ -151,7 +156,10 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   belongs to the thread. An evaluation takes it and gives it back in a `finally`, so one that fails halfway leaves
   nothing behind; one started on the same thread while it is taken (a decision service, a business knowledge model
   whose table invokes it again) allocates its own; and slots or a FEEL root whose scope a function value keeps (a
-  decision whose value is `function(x) x + Step`) are not reused. A virtual thread reuses nothing, as its scratch
+  decision whose value is `function(x) x + Step`) are not reused. The scratch space stays with its platform thread for
+  the thread's life, holding no value of an evaluation: an application server that redeploys a web application in
+  place, such as Tomcat, keeps the engine's classes loaded until its threads are renewed, while Spring Boot, Micronaut
+  and Quarkus applications are unaffected. A virtual thread reuses nothing, as its scratch
   space would be made again for each thread: measured with the new `GraphVirtualThreadBenchmark`, which evaluates
   each decision on a new virtual thread, reusing it there cost 1,336 bytes per evaluation against 1,315 before,
   and skipping it 1,254 to 1,295. A decision table evaluated alone allocates its 32 bytes of matching rules as
@@ -186,6 +194,20 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   decision's (a string). A `switch` over `ValidationReport.Kind` without a `default` branch
   must handle the new kind.
 
+- **A name that starts with a FEEL keyword is reported**, as DMN 1.5, 10.3.1.4, requires: "A name start (grammar
+  rule 26) SHALL NOT be a literal terminal symbol." A decision graph's validation report has a new kind,
+  `INVALID_NAME`, an ERROR, for an input data, decision, business knowledge model, item definition component or
+  context entry whose name starts with a keyword (`for x`, `in stock`, `if any`), quoting 10.3.1.4 and naming the
+  element and the keyword. A later word may be a keyword (`date of birth`), and `not`, `date`, `time` and `duration`,
+  which are also built-in functions' names, may start a name. The model is still evaluated. The new
+  `FeelExpression.keywordStart(name)` gives the keyword a name starts with. FEEL's parser no longer reads `of` or
+  `external` as a name's first word, as a list cell's variable for instance; inside a name they are kept
+  (`Applicant.Date of Birth`). No model of the DMN TCK has such a name, and its results
+  are unchanged ([DMN conformance](docs/DMN-CONFORMANCE.md), case 41, whose keyword half DMN 1.5 decides).
+  **Upgrade note:** a model with such a name loaded before, and now fails at `failOn = ERROR`, the default of the
+  build plugins and framework integrations, and of `DecisionGraph.builder().failOn(Severity.ERROR)`. Rename the
+  element so that its name does not start with a keyword. A `switch` over `ValidationReport.Kind` without a `default`
+  branch must handle the new kind.
 - **The cases DMN 1.5 leaves open, checked again and compared with Camunda and Drools**
   ([#214](https://github.com/brunopacheco1/praecepta/issues/214)). [DMN conformance](docs/DMN-CONFORMANCE.md) records,
   for each of the 24 open cases, that the TCK's `master` has no new test for any of them, and what Camunda 8
@@ -195,6 +217,26 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   behaviour changes.
 
 ### Fixed
+- **A table or decision named after a built-in type compiles** (`String`, `Override`, `Object`, `Boolean`,
+  `Integer`, `List`, `Map`, `Any`, `Unit`...). The class of that name, generated in the package, shadowed the type
+  that the generated Java and Kotlin named by its simple name, so the build failed. The generated sources now write
+  every JDK and Kotlin type fully qualified: `java.lang.String`, `@java.lang.Override`, `kotlin.String`, `kotlin.Any`.
+  A Kotlin class named `Nothing` would still shadow `kotlin.Nothing` in the package's own code, silently, so the
+  compiler refuses a table or decision that generates it, asking to rename it. Two names that become one name
+  (`"ES"` and `"es"` in a value list) are now reported as Kotlin names, not as Java names, in a Kotlin build.
+- **The Gradle plugin rejects a language block for the language not in use**, as the Maven plugin and the Gradle
+  plugin's guide do: an empty `java { }` with `language = "KOTLIN"`, or `kotlin { }` with `JAVA`, was ignored, and
+  now fails with Maven's message (`'java' applies only when 'language' is JAVA, not KOTLIN`).
+- **`language = "KOTLIN"` without the Kotlin JVM plugin fails `generatePraecepta`**, saying so; the Gradle plugin
+  wrote `.kt` files that nothing compiled.
+- **An output strategy that converts an output to null fails clearly.** `evaluateOne` returned null, which reads as no
+  rule matching, and `evaluate` threw a bare `NullPointerException`. Both now throw an `IllegalStateException` that
+  names the strategy and the rule (or the default output): when the engine is built, for an output that reads no
+  input, and on the evaluation that selects the rule, for one that does. `OutputStrategy.transform` may not return
+  null, as its documentation said.
+- **One type spelt with and without a namespace prefix is no `CONFLICTING_TYPE_REF`** (`tFn` and `dmn:tFn`): where
+  Praecepta could not read the type, such as a function item that takes a function of its own type, the two
+  `typeRef`s were reported as a conflict. Names equal once the prefix is stripped are now the same type.
 - **A model written as DMN reads back as it was written**, when a FEEL text of the model holds a name that `DmnWriter`
   would give an item definition of its own, such as `decision_3_input_0_list` for a decision table's list column.
   Read back, that item definition became a type of the model, which the text named, so writing the model again gave

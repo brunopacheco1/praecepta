@@ -7,7 +7,7 @@ package com.acme.`in`
 data class KeywordsInput(
     val when_: When?,
     val in_: kotlin.collections.List<java.math.BigDecimal?>?,
-    val fun_: String?,
+    val fun_: kotlin.String?,
     val is_: java.time.Duration?,
     val at: java.time.OffsetTime?,
     val val_: java.time.ZonedDateTime?,
@@ -16,7 +16,7 @@ data class KeywordsInput(
     /** Values of column `when`. */
     enum class When(
         /** The value as written in the table. */
-        val value: String,
+        val value: kotlin.String,
     ) {
         ON("on"),
         OFF("off"),

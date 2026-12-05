@@ -183,6 +183,20 @@ list FEEL's built-in functions) runs once per JVM, before PIT can change it, and
 
 The score is a way to find missing tests, not a target: do not write a test only to kill a mutant.
 
+`praecepta-compiler` has a `mutation` profile too, which mutates the compiler and runs its tests. PIT runs on one
+module, and the compiler reads the engine, the loader and the integration from the local repository, so install them
+first, then run PIT on the compiler alone:
+
+```
+mvn -pl praecepta-compiler -am install -DskipTests
+mvn -pl praecepta-compiler -P mutation test-compile pitest:mutationCoverage \
+    -Dpit.targetClasses='io.github.brunopacheco1.praecepta.compiler.JavaNames,io.github.brunopacheco1.praecepta.compiler.Kotlin*'
+```
+
+The tests that run the Java and Kotlin compilers on the generated sources make it slower per mutant than the engine;
+`-Dpit.excludedTestClasses='**.Kotlin*Test'` leaves the Kotlin ones out. The report is
+`praecepta-compiler/target/pit-reports/index.html`.
+
 ## Adding a module
 A new integration or other module needs these, and nothing else:
 1. **Reactor:** a `<module>` line in the parent POM, after `praecepta-maven-plugin` and before

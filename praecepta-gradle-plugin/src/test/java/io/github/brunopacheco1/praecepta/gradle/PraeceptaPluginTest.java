@@ -92,7 +92,7 @@ class PraeceptaPluginTest {
         extension.java(java -> java.getNullMarked().set(true));
         task().generate();
         Assertions.assertThat(fees).content().contains("@org.jspecify.annotations.NullMarked\npublic record FeesInput(")
-                .contains("@org.jspecify.annotations.Nullable String zone");
+                .contains("java.lang.@org.jspecify.annotations.Nullable String zone");
     }
 
     /** With {@code language = "kotlin"}, Kotlin files go to a directory of their own, which the main source set lists (#105). */
@@ -100,6 +100,8 @@ class PraeceptaPluginTest {
     void kotlin_sources_go_to_a_directory_of_their_own() {
         fees("fees");
         extension.getLanguage().set("kotlin");
+        // as the Kotlin JVM plugin, which this test's class path does not hold, makes the plugin set it
+        task().getKotlinPluginApplied().set(true);
 
         task().generate();
 
@@ -115,6 +117,7 @@ class PraeceptaPluginTest {
     void the_java_options_apply_to_java_only() {
         fees("fees");
         extension.getLanguage().set("KOTLIN");
+        task().getKotlinPluginApplied().set(true);
         extension.java(java -> java.getNullMarked().set(false));
         var kotlinTask = task();
         Assertions.assertThatThrownBy(kotlinTask::generate).isInstanceOf(GradleException.class)
@@ -124,6 +127,44 @@ class PraeceptaPluginTest {
         var scalaTask = task();
         Assertions.assertThatThrownBy(scalaTask::generate).isInstanceOf(GradleException.class)
                 .hasMessage("Praecepta: 'language' must be one of JAVA, KOTLIN, not Scala");
+    }
+
+    /** An empty block of the language not in use fails the build too, with the message Maven gives for its element. */
+    @Test
+    void an_empty_block_of_the_language_not_in_use_fails_the_build() {
+        fees("fees");
+        extension.getLanguage().set("KOTLIN");
+        task().getKotlinPluginApplied().set(true);
+        extension.java(java -> {
+        });
+        var javaBlock = task();
+        Assertions.assertThatThrownBy(javaBlock::generate).isInstanceOf(GradleException.class)
+                .hasMessage("'java' applies only when 'language' is JAVA, not KOTLIN");
+
+        extension.getJava().getConfigured().set(false);
+        extension.getLanguage().set("JAVA");
+        extension.kotlin(kotlin -> {
+        });
+        var kotlinBlock = task();
+        Assertions.assertThatThrownBy(kotlinBlock::generate).isInstanceOf(GradleException.class)
+                .hasMessage("'kotlin' applies only when 'language' is KOTLIN, not JAVA");
+
+        // the block of the language in use is fine, empty or not
+        extension.getLanguage().set("KOTLIN");
+        task().generate();
+        Assertions.assertThat(projectDir.resolve("build/generated/sources/praecepta/kotlin/main/com/acme/rules/Fees.kt")).exists();
+    }
+
+    /** Kotlin sources without the Kotlin JVM plugin would compile nowhere: the task fails, saying so. */
+    @Test
+    void kotlin_without_the_kotlin_plugin_fails_the_build() {
+        fees("fees");
+        extension.getLanguage().set("KOTLIN");
+        var generate = task();
+        Assertions.assertThatThrownBy(generate::generate).isInstanceOf(GradleException.class)
+                .hasMessage("language = \"KOTLIN\" generates Kotlin sources, but the project does not apply the Kotlin JVM plugin "
+                        + "(org.jetbrains.kotlin.jvm), so nothing would compile them: apply it, or set language = \"JAVA\"");
+        Assertions.assertThat(generate.getKotlinPluginApplied().get()).isFalse();
     }
 
     @Test
@@ -194,7 +235,7 @@ class PraeceptaPluginTest {
 
         var sources = projectDir.resolve("build/generated/sources/praecepta/java/main/com/acme/rules");
         Assertions.assertThat(sources.resolve("OfferInput.java")).content()
-                .contains("public record OfferInput(java.util.List<String> nationalities, java.util.List<java.math.BigDecimal> ages)");
+                .contains("public record OfferInput(java.util.List<java.lang.String> nationalities, java.util.List<java.math.BigDecimal> ages)");
         Assertions.assertThat(projectDir.resolve("build/generated/resources/praecepta/main/com/acme/rules/Offer.dmn")).content()
                 .contains("hitPolicy=\"FIRST\"", "isCollection=\"true\"",
                         "<outputValues id=\"output_values_0\"><text>\"iberian\", \"senior\", \"standard\"</text></outputValues>");

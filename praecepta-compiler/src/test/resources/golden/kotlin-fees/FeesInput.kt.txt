@@ -13,7 +13,7 @@ data class FeesInput(
     /** Values of column `zone`. */
     enum class Zone(
         /** The value as written in the table. */
-        val value: String,
+        val value: kotlin.String,
     ) {
         ISLANDS("islands"),
         MAINLAND("mainland"),

@@ -135,14 +135,15 @@ engine.validationReport();  // overlaps, unreachable rules, gaps</code></pre>
         <article>
           <h3>Decision requirement graphs</h3>
           <p>Decisions that require other decisions and input data, each a table, a literal expression or a
-            boxed expression, with the business knowledge models they invoke, in the full FEEL language, such
+            boxed expression, with the business knowledge models they invoke, in the full FEEL language except
+            external functions, such
             as <code>if Score &gt; 700 then Limit / 12 else 0</code>, evaluated in dependency order, with cycles,
             missing requirements and type mismatches reported when the graph is built.</p>
         </article>
         <article>
           <h3>DMN in, DMN out</h3>
           <p>Reads DMN 1.1 to 1.5, including files from Camunda Modeler, with input expressions and output
-            entries in the full FEEL language, as in <code>(price - discount) * 1.2</code> or
+            entries in the full FEEL language except external functions, as in <code>(price - discount) * 1.2</code> or
             <code>if score &gt; 700 then "A" else "B"</code>, and writes DMN 1.3
             that Camunda and Drools evaluate the same way.</p>
         </article>
@@ -309,10 +310,11 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
           decisions beans of your application, with a read-only report endpoint at most.</li>
         <li><strong>A runner of external functions.</strong> DMN lets a model call Java or PMML; Praecepta runs no
           code from outside the model, by design. If you need them, use Camunda or Drools.</li>
-        <li><strong>Formally DMN 1.5 conformant, yet.</strong> It passes 3,514 of the 3,541 checks of the
-          <a href="https://github.com/brunopacheco1/praecepta/blob/main/praecepta-tck/RESULTS.md">DMN conformance kit</a>;
-          its <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/DMN-CONFORMANCE.md#conformance-claim">claim
-          of DMN 1.5 conformance</a>, Level 3 with external functions as its one exception, applies from 1.0.</li>
+        <li><strong>Formally DMN 1.5 conformant.</strong> It passes 3,514 of the 3,541 checks of the
+          <a href="https://github.com/brunopacheco1/praecepta/blob/main/praecepta-tck/RESULTS.md">DMN conformance kit</a>,
+          and is <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/DMN-CONFORMANCE.md#conformance-claim">based
+          on DMN 1.5</a>: it does not implement external functions, imported values and imports of anything but DMN
+          models, so it claims no conformance level.</li>
       </ul>
     </section>
 
@@ -488,7 +490,8 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
         <li>
           <h3>Today</h3>
           <ul class="plain">
-            <li>All of DMN 1.5 but external functions, which Praecepta rejects by design</li>
+            <li>All of DMN 1.5 but external functions, which Praecepta rejects by design, imported values and imports
+              of anything but DMN models</li>
             <li>3,514 of the 3,541 result nodes of the DMN conformance kit pass; the 18 it does not evaluate
               are all external functions
               (<a href="https://github.com/brunopacheco1/praecepta/blob/main/praecepta-tck/RESULTS.md">results</a>)</li>
@@ -511,8 +514,8 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
           <ul class="plain">
             <li>Released only once Praecepta has been tested with a real use case
               (<a href="https://github.com/brunopacheco1/praecepta/issues/162">#162</a>)</li>
-            <li>With it: the <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/DMN-CONFORMANCE.md#conformance-claim">DMN 1.5
-              conformance claim</a> and a stable API</li>
+            <li>With it: a stable API, and the <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/DMN-CONFORMANCE.md#conformance-claim">statement
+              of what Praecepta implements of DMN 1.5</a>, which is based on it</li>
           </ul>
         </li>
       </ol>

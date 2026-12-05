@@ -2,17 +2,17 @@
 
 /** The context {@code PricingOutput}: its components, as the graph gives and takes them. */
 @org.jspecify.annotations.NullMarked
-public record PricingOutput(java.math.@org.jspecify.annotations.Nullable BigDecimal discount, @org.jspecify.annotations.Nullable String grade) {
+public record PricingOutput(java.math.@org.jspecify.annotations.Nullable BigDecimal discount, java.lang.@org.jspecify.annotations.Nullable String grade) {
 
-    static @org.jspecify.annotations.Nullable PricingOutput of(@org.jspecify.annotations.Nullable Object value) {
+    static @org.jspecify.annotations.Nullable PricingOutput of(java.lang.@org.jspecify.annotations.Nullable Object value) {
         if (!(value instanceof java.util.Map<?, ?> context)) {
             return null;
         }
-        return new PricingOutput((java.math.BigDecimal) context.get("discount"), (String) context.get("grade"));
+        return new PricingOutput((java.math.BigDecimal) context.get("discount"), (java.lang.String) context.get("grade"));
     }
 
-    java.util.Map<String, @org.jspecify.annotations.Nullable Object> toMap() {
-        var context = new java.util.LinkedHashMap<String, @org.jspecify.annotations.Nullable Object>();
+    java.util.Map<java.lang.String, java.lang.@org.jspecify.annotations.Nullable Object> toMap() {
+        var context = new java.util.LinkedHashMap<java.lang.String, java.lang.@org.jspecify.annotations.Nullable Object>();
         context.put("discount", discount);
         context.put("grade", grade);
         return context;

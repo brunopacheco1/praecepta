@@ -12,7 +12,7 @@ data class DiscountInput(
     /** Values of column `country`. */
     enum class Country(
         /** The value as written in the table. */
-        val value: String,
+        val value: kotlin.String,
     ) {
         PT("PT"),
         ES("ES"),

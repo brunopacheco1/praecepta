@@ -3,5 +3,5 @@
 /**
  * Input data of the {@link Total} decision: those it needs, directly or through the decisions it requires.
  */
-public record TotalInput(java.math.BigDecimal orderTotal, String customerType) {
+public record TotalInput(java.math.BigDecimal orderTotal, java.lang.String customerType) {
 }

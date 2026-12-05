@@ -33,8 +33,8 @@ public interface FeelTests {
 
     /**
      * From the range's start to its end, both included: `18..65` is `[18..65]`. An [IntRange] is no different
-     * from a range of numbers: `18..<65` is `18..64`, so `[18..64]`, which 64.5 is not in; for an end left out,
-     * use [interval].
+     * from a range of numbers: `18..<65` and `18 until 65` are `18..64`, so `[18..64]`, which 64.5 is not in; for an
+     * end left out, use [interval]: `interval(18, 65, endIncluded = false)` is `[18..65)`.
      */
     public fun <T : Comparable<T>> between(range: ClosedRange<T>): UnaryTest = interval(range.start, range.endInclusive)
 

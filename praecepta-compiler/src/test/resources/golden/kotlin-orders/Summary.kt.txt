@@ -10,7 +10,7 @@ package com.acme.orders
 object Summary {
 
     /** The decision's name in the model. */
-    const val DECISION: String = "Summary"
+    const val DECISION: kotlin.String = "Summary"
 
     /**
      * Evaluates the decision: its value, a `context<Count: number, Total: number>`; null for FEEL's null.
@@ -19,7 +19,7 @@ object Summary {
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException if a value is outside its column's value list
      */
     fun evaluate(input: SummaryInput): SummaryOutput? {
-        val inputData = java.util.HashMap<String, Any?>()
+        val inputData = java.util.HashMap<kotlin.String, kotlin.Any?>()
         inputData["Order"] = input.order?.toMap()
         return SummaryOutput.of(OrdersModel.graph().evaluate(DECISION, inputData))
     }

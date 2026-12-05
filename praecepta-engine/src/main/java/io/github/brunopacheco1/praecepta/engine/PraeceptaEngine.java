@@ -259,7 +259,8 @@ public final class PraeceptaEngine<I, O> {
             count.apply(1); // so that a strategy without count fails here, not when a rule first matches
         }
         // DMN 1.5, 10.3.2.10, step 2: no match gives the default output, else null, before any aggregation
-        noMatch = builder.defaultOutput == null ? List.of() : List.of(outputStrategy.transform(builder.defaultOutput));
+        noMatch = builder.defaultOutput == null ? List.of() : List.of(nonNull(outputStrategy.transform(builder.defaultOutput),
+                "the default output"));
         noMatchOne = noMatch.isEmpty() ? null : noMatch.getFirst();
         singleResult = hitPolicy.isSingleHit() || builder.aggregation != null;
 
@@ -299,7 +300,7 @@ public final class PraeceptaEngine<I, O> {
                 computedByBit[bit] = ComputedOutputs.of(rule, bitToRule[bit], context);
                 anyReads = true;
             } else {
-                var output = outputStrategy.transform(rule.output());
+                var output = nonNull(outputStrategy.transform(rule.output()), "the output of rule " + rule.priority());
                 outputByBit[bit] = output;
                 singleByBit[bit] = List.of(output);
             }
@@ -492,7 +493,7 @@ public final class PraeceptaEngine<I, O> {
                     var selected = new Object[BitsetIndex.count(matches)];
                     int i = 0;
                     for (int bit = BitsetIndex.first(matches); bit >= 0; bit = BitsetIndex.next(matches, bit + 1)) {
-                        selected[i++] = computedByBit[bit] == null ? outputByBit[bit] : transform(output(bit, input, reader, errors));
+                        selected[i++] = computedByBit[bit] == null ? outputByBit[bit] : transform(bit, output(bit, input, reader, errors));
                     }
                     yield List.of(selected);
                 }
@@ -510,7 +511,7 @@ public final class PraeceptaEngine<I, O> {
         if (computedByBit[bit] == null) {
             return one ? outputByBit[bit] : singleByBit[bit];
         }
-        var output = transform(output(bit, input, reader, errors));
+        var output = transform(bit, output(bit, input, reader, errors));
         return one ? output : List.of(output);
     }
 
@@ -533,7 +534,7 @@ public final class PraeceptaEngine<I, O> {
                 }
             } else {
                 var computed = output(bit, input, reader, errors);
-                output = transform(computed);
+                output = transform(bit, computed);
                 if (aggregatedOutput != null && computed.isNull(aggregatedOutput)) {
                     return output;
                 }
@@ -644,10 +645,27 @@ public final class PraeceptaEngine<I, O> {
      * Converts computed outputs with the output strategy: their values, and the other outputs' text, for one that takes
      * values ({@link ValueOutputs}), which so never has them written as text; else all of them as text.
      */
-    private O transform(ComputedOutputs.Output output) {
-        return outputStrategy instanceof ValueOutputs<O> values
+    private O transform(int bit, ComputedOutputs.Output output) {
+        var transformed = outputStrategy instanceof ValueOutputs<O> values
                 ? values.transform(output.outputs.literals, output.values())
                 : outputStrategy.transform(output.text());
+        return nonNull(transformed, "the output of rule " + idByBit[bit]);
+    }
+
+    /**
+     * An output the strategy converted, which may not be null ({@link OutputStrategy#transform}): null would read as no
+     * rule matching from {@link #evaluateOne}, and {@link #evaluate} cannot list it. Checked when the engine is built for an
+     * output that reads no input, and on each evaluation for one that does.
+     *
+     * @param what the output converted, as the message names it: {@code the output of rule 3}
+     * @throws IllegalStateException if it is null
+     */
+    private O nonNull(@Nullable O output, String what) {
+        if (output == null) {
+            throw new IllegalStateException("The output strategy %s converted %s to null; OutputStrategy.transform must give an output"
+                    .formatted(outputStrategy.getClass().getName(), what));
+        }
+        return output;
     }
 
     // ---- reading the input ----------------------------------------------------------------------------

@@ -11,7 +11,7 @@ package com.acme.credit;
 public final class RiskCategory {
 
     /** The decision's name in the model. */
-    public static final String DECISION = "Risk Category";
+    public static final java.lang.String DECISION = "Risk Category";
 
     private RiskCategory() {
     }
@@ -21,10 +21,10 @@ public final class RiskCategory {
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException if a decision table's hit policy is violated
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException if a value is outside its column's value list
      */
-    public static String evaluate(RiskCategoryInput input) {
-        var inputData = new java.util.HashMap<String, Object>();
+    public static java.lang.String evaluate(RiskCategoryInput input) {
+        var inputData = new java.util.HashMap<java.lang.String, java.lang.Object>();
         inputData.put("Applicant Age", input.applicantAge());
-        return (String) CreditModel.graph().evaluate(DECISION, inputData);
+        return (java.lang.String) CreditModel.graph().evaluate(DECISION, inputData);
     }
 
     /** Findings of the static analysis of the decision's table (overlaps, unreachable rules, gaps); empty for other logic. */
@@ -36,23 +36,23 @@ public final class RiskCategory {
      * The decision with its Java types, as the Spring Boot, Micronaut and Quarkus integrations inject it by its
      * name ({@code CreditModelDecisions}).
      */
-    public static io.github.brunopacheco1.praecepta.engine.TypedDecision<RiskCategoryInput, String> decision() {
+    public static io.github.brunopacheco1.praecepta.engine.TypedDecision<RiskCategoryInput, java.lang.String> decision() {
         return TYPED;
     }
 
-    private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<RiskCategoryInput, String> TYPED =
+    private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<RiskCategoryInput, java.lang.String> TYPED =
             new io.github.brunopacheco1.praecepta.engine.TypedDecision<>(DECISION, RiskCategoryInput.class) {
-                @Override
+                @java.lang.Override
                 public java.lang.reflect.Type outputType() {
-                    return String.class;
+                    return java.lang.String.class;
                 }
 
-                @Override
-                public String evaluate(RiskCategoryInput input) {
+                @java.lang.Override
+                public java.lang.String evaluate(RiskCategoryInput input) {
                     return RiskCategory.evaluate(input);
                 }
 
-                @Override
+                @java.lang.Override
                 public io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
                     return RiskCategory.validationReport();
                 }

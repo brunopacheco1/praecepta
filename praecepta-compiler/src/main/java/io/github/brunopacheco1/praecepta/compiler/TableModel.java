@@ -10,7 +10,6 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.UnaryOperator;
 
 import org.jspecify.annotations.Nullable;
 
@@ -26,7 +25,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
  * with (a column whose input expression is an expression, {@code Age * 12}, is computed from those), an output field per
  * output column, each with its JVM type, and the table's result: one output or every matching rule's.
  *
- * <p>A JVM type is written as Java names it ({@code String}, {@code java.math.BigDecimal},
+ * <p>A JVM type is written as Java names it ({@code java.lang.String}, {@code java.math.BigDecimal},
  * {@code java.util.List<java.time.LocalDate>}); each language's generator spells it its own way.
  */
 final class TableModel {
@@ -41,18 +40,21 @@ final class TableModel {
     private final List<OutputField> outputs;
 
     /**
-     * @param members the generator's name for the field of a column ({@link Generator#member})
+     * @param naming the generator, which names the field of a column ({@link Generator#member})
      * @throws IllegalArgumentException if two inputs, or two outputs, get one name
      */
-    TableModel(String className, DecisionTable table, String sourceFile, UnaryOperator<String> members) {
+    TableModel(String className, DecisionTable table, String sourceFile, Generator naming) {
         this.className = className;
         this.table = table;
         this.sourceFile = sourceFile;
         var where = "Table '" + table.name() + "'";
         var inputColumns = new ArrayList<>(table.inputs().stream().filter(column -> CellParser.isName(column.name())).toList());
         table.namedInputs().forEach((name, type) -> inputColumns.add(new InputColumn(name, type)));
-        var inputMembers = JavaNames.distinct(inputColumns.stream().map(InputColumn::name).toList(), members, where + " inputs");
-        var outputMembers = JavaNames.distinct(table.outputs().stream().map(OutputColumn::name).toList(), members, where + " outputs");
+        var language = naming.language();
+        var inputMembers = JavaNames.distinct(inputColumns.stream().map(InputColumn::name).toList(), naming::member, where + " inputs",
+                language);
+        var outputMembers = JavaNames.distinct(table.outputs().stream().map(OutputColumn::name).toList(), naming::member,
+                where + " outputs", language);
         var zoned = TimeZones.of(table);
         this.inputs = new ArrayList<>();
         for (int c = 0; c < inputColumns.size(); c++) {
@@ -175,8 +177,8 @@ final class TableModel {
         }
 
         /** The names of the enum's constants, in the order of {@link #enumValues()}. */
-        List<String> enumConstants() {
-            return JavaNames.distinct(enumValues, JavaNames::constant, "Values of column '" + column.name() + "'");
+        List<String> enumConstants(Language language) {
+            return JavaNames.distinct(enumValues, JavaNames::constant, "Values of column '" + column.name() + "'", language);
         }
 
         /**
@@ -253,11 +255,11 @@ final class TableModel {
                 return new Converter("java.time.ZonedDateTime", "zonedDateTimeInput", "zonedDateTime", TEMPORALS, "parseZonedDateTime");
             }
             return switch (type) {
-                case STRING -> new Converter("String", "input", null, null, null);
+                case STRING -> new Converter("java.lang.String", "input", null, null, null);
                 case NUMBER -> new Converter("java.math.BigDecimal", "numberInput", "number", "java.math.BigDecimal", null);
                 // a year of more than four digits is written without Java's '+' (99999-12-31), which LocalDate.parse wants
                 case DATE -> new Converter("java.time.LocalDate", "dateInput", "date", TEMPORALS, "parseDate");
-                case BOOLEAN -> new Converter("Boolean", "booleanInput", "bool", "Boolean", "valueOf");
+                case BOOLEAN -> new Converter("java.lang.Boolean", "booleanInput", "bool", "java.lang.Boolean", "valueOf");
                 case TIME -> new Converter("java.time.LocalTime", "timeInput", "time", "java.time.LocalTime", PARSE);
                 case DATE_TIME -> new Converter("java.time.LocalDateTime", "dateTimeInput", "dateTime", TEMPORALS, "parseLocalDateTime");
                 case DAY_TIME_DURATION -> new Converter("java.time.Duration", "durationInput", "duration", "java.time.Duration", PARSE);

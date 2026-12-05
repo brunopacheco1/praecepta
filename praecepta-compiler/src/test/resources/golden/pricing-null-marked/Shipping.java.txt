@@ -10,7 +10,7 @@
 public final class Shipping {
 
     /** The decision's name in the model. */
-    public static final String DECISION = "Shipping";
+    public static final java.lang.String DECISION = "Shipping";
 
     private Shipping() {
     }
@@ -20,10 +20,10 @@ public final class Shipping {
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException if a decision table's hit policy is violated
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException if a value is outside its column's value list
      */
-    public static @org.jspecify.annotations.Nullable String evaluate(ShippingInput input) {
-        var inputData = new java.util.HashMap<String, @org.jspecify.annotations.Nullable Object>();
+    public static java.lang.@org.jspecify.annotations.Nullable String evaluate(ShippingInput input) {
+        var inputData = new java.util.HashMap<java.lang.String, java.lang.@org.jspecify.annotations.Nullable Object>();
         inputData.put("Customer Type", input.customerType());
-        return (String) PricingModel.graph().evaluate(DECISION, inputData);
+        return (java.lang.String) PricingModel.graph().evaluate(DECISION, inputData);
     }
 
     /** Findings of the static analysis of the decision's table (overlaps, unreachable rules, gaps); empty for other logic. */
@@ -35,23 +35,23 @@ public final class Shipping {
      * The decision with its Java types, as the Spring Boot, Micronaut and Quarkus integrations inject it by its
      * name ({@code PricingModelDecisions}).
      */
-    public static io.github.brunopacheco1.praecepta.engine.TypedDecision<ShippingInput, @org.jspecify.annotations.Nullable String> decision() {
+    public static io.github.brunopacheco1.praecepta.engine.TypedDecision<ShippingInput, java.lang.@org.jspecify.annotations.Nullable String> decision() {
         return TYPED;
     }
 
-    private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<ShippingInput, @org.jspecify.annotations.Nullable String> TYPED =
+    private static final io.github.brunopacheco1.praecepta.engine.TypedDecision<ShippingInput, java.lang.@org.jspecify.annotations.Nullable String> TYPED =
             new io.github.brunopacheco1.praecepta.engine.TypedDecision<>(DECISION, ShippingInput.class) {
-                @Override
+                @java.lang.Override
                 public java.lang.reflect.Type outputType() {
-                    return String.class;
+                    return java.lang.String.class;
                 }
 
-                @Override
-                public @org.jspecify.annotations.Nullable String evaluate(ShippingInput input) {
+                @java.lang.Override
+                public java.lang.@org.jspecify.annotations.Nullable String evaluate(ShippingInput input) {
                     return Shipping.evaluate(input);
                 }
 
-                @Override
+                @java.lang.Override
                 public io.github.brunopacheco1.praecepta.engine.ValidationReport validationReport() {
                     return Shipping.validationReport();
                 }

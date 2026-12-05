@@ -4,5 +4,5 @@
  * Input data of the {@link Total} decision: those it needs, directly or through the decisions it requires.
  */
 @org.jspecify.annotations.NullMarked
-public record TotalInput(java.math.@org.jspecify.annotations.Nullable BigDecimal orderTotal, @org.jspecify.annotations.Nullable String customerType) {
+public record TotalInput(java.math.@org.jspecify.annotations.Nullable BigDecimal orderTotal, java.lang.@org.jspecify.annotations.Nullable String customerType) {
 }
