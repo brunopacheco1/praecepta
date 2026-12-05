@@ -124,6 +124,25 @@ public abstract class GeneratePraecepta extends DefaultTask {
     public abstract JavaSpec getJava();
 
     /**
+     * The options of Kotlin sources.
+     *
+     * @return the options
+     */
+    @Nested
+    public abstract KotlinSpec getKotlin();
+
+    /**
+     * Whether the project applies the Kotlin JVM plugin ({@value PraeceptaPlugin#KOTLIN_PLUGIN_ID}), which compiles Kotlin
+     * sources; the plugin sets it. When it is false, {@code language = "KOTLIN"} fails the task, as nothing would compile
+     * the sources; when it is unset, as for a task registered by hand, the task does not check.
+     *
+     * @return whether the Kotlin JVM plugin is applied
+     */
+    @Input
+    @Optional
+    public abstract Property<Boolean> getKotlinPluginApplied();
+
+    /**
      * Whether to write nothing.
      *
      * @return whether to skip
@@ -179,13 +198,19 @@ public abstract class GeneratePraecepta extends DefaultTask {
             throw new GradleException("Register at least one table: praecepta { tables { register(\"discount\") { ... } } }");
         }
         var packageName = getPackageName().get();
+        var language = parse(Language.class, getLanguage().get(), "Praecepta", "language");
+        if (language == Language.KOTLIN && !getKotlinPluginApplied().getOrElse(true).booleanValue()) {
+            throw new GradleException("language = \"KOTLIN\" generates Kotlin sources, but the project does not apply the Kotlin JVM "
+                    + "plugin (" + PraeceptaPlugin.KOTLIN_PLUGIN_ID + "), so nothing would compile them: apply it, or set language = \"JAVA\"");
+        }
         // a DMN file compiled as its decision table alone, as its model uses what Praecepta does not evaluate: once per file
         var logged = new HashSet<String>();
         var options = CompilerOptions.of(packageName, GENERATOR)
                 .withFailOn(severity(getFailOn().get()))
                 .withFileHeader(getFileHeader().getOrNull())
-                .withLanguage(parse(Language.class, getLanguage().get(), "Praecepta", "language"))
+                .withLanguage(language)
                 .withJava(getJava().options())
+                .withKotlin(getKotlin().options())
                 .withSettingNames(SETTING_NAMES)
                 .withLog(line -> {
                     if (logged.add(line)) {

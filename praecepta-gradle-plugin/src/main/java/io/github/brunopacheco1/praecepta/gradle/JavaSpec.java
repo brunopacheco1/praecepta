@@ -35,8 +35,21 @@ public abstract class JavaSpec {
     @Optional
     public abstract Property<Boolean> getNullMarked();
 
-    /** The options as praecepta-compiler takes them; null when none is set. */
+    /**
+     * Whether a {@code java { }} block configured these options, even an empty one, which the block sets: the block then
+     * applies only to Java sources, and fails the build with another language, as Maven's {@code <java>} element does.
+     *
+     * @return whether the block is configured
+     */
+    @Input
+    @Optional
+    public abstract Property<Boolean> getConfigured();
+
+    /** The options as praecepta-compiler takes them; null when none is set and no {@code java { }} block configured them. */
     JavaOptions options() {
-        return getNullMarked().isPresent() ? new JavaOptions(getNullMarked().get()) : null;
+        if (getNullMarked().isPresent()) {
+            return new JavaOptions(getNullMarked().get());
+        }
+        return getConfigured().getOrElse(false).booleanValue() ? JavaOptions.DEFAULTS : null;
     }
 }

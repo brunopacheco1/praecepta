@@ -88,6 +88,9 @@ public class PraeceptaPlugin implements Plugin<Project> {
             generate.getFileHeader().set(extension.getFileHeader());
             generate.getLanguage().set(extension.getLanguage());
             generate.getJava().getNullMarked().set(extension.getJava().getNullMarked());
+            generate.getJava().getConfigured().set(extension.getJava().getConfigured());
+            generate.getKotlin().getConfigured().set(extension.getKotlin().getConfigured());
+            generate.getKotlinPluginApplied().convention(false);
             generate.getSkip().set(extension.getSkip());
             // in the order of their names (as a NamedDomainObjectContainer iterates), read when the task runs, so
             // tables registered after this are included
@@ -109,6 +112,7 @@ public class PraeceptaPlugin implements Plugin<Project> {
         project.getPluginManager().withPlugin(KOTLIN_PLUGIN_ID, kotlin -> {
             var main = project.getExtensions().getByType(SourceSetContainer.class).getByName(SourceSet.MAIN_SOURCE_SET_NAME);
             ((SourceDirectorySet) main.getExtensions().getByName("kotlin")).srcDir(task.flatMap(GeneratePraecepta::getSourceDirectory));
+            task.configure(generate -> generate.getKotlinPluginApplied().set(true));
         });
     }
 }
