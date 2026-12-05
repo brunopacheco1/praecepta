@@ -11,6 +11,20 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+### Added
+- **The threats and risks of what a model may reach, stated** in the security assurance case
+  ([Threats and risks](docs/SECURITY-ASSURANCE.md#threats-and-risks)). A threat review covered the four DMN 1.5
+  features Praecepta rejects because they let a model reach outside itself (external Java functions, PMML, imported
+  values, XML Schema imports) and what Praecepta does today. For each risk it says whether it is countered, with the
+  evidence, or residual, with the issue that mitigates it; for each rejected feature, what other engines suffered
+  (among them a critical remote code execution through Camunda's FEEL external functions while they were disabled,
+  GHSA-vx3p-v6cf-vfjw) and the design that would support it safely. The mitigations and the features are planned
+  after 1.0 ([roadmap](docs/ROADMAP.md#after-10)): hardening in 1.3 ([#255](https://github.com/brunopacheco1/praecepta/issues/255) to [#258](https://github.com/brunopacheco1/praecepta/issues/258)), the
+  features in 1.4 ([#259](https://github.com/brunopacheco1/praecepta/issues/259), [#245](https://github.com/brunopacheco1/praecepta/issues/245), [#250](https://github.com/brunopacheco1/praecepta/issues/250), [#260](https://github.com/brunopacheco1/praecepta/issues/260), [#246](https://github.com/brunopacheco1/praecepta/issues/246)) and PMML in 1.5
+  ([#254](https://github.com/brunopacheco1/praecepta/issues/254)). *Users cannot expect* now says that the framework integrations let models loaded together import
+  one another by namespace ([#257](https://github.com/brunopacheco1/praecepta/issues/257)). The conformance text no longer calls the rejection of external functions
+  permanent.
+
 ## [0.15.0] - 2026-12-05
 
 Praecepta for Kotlin, and a precise statement of what it implements of DMN 1.5: a null-safe API (JSpecify), Kotlin code
