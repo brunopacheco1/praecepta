@@ -11,28 +11,26 @@ for, so a 👍 or a comment on an issue moves it up. [GOVERNANCE.md](../GOVERNAN
 project decides. The [changelog](../CHANGELOG.md) lists what each release brought.
 
 ## Where it stands
-Praecepta evaluates all of DMN 1.5 except external functions, which it rejects by design. It passes
-3,514 of the 3,541 checks of the DMN TCK ([results](../praecepta-tck/RESULTS.md)). It has modules for Spring Boot 4,
-Micronaut 4 and 5, and Quarkus 3 and 4. The results of 0.14 are to be listed on the
-[DMN TCK results site](https://dmn-tck.github.io/tck/) ([#149](https://github.com/brunopacheco1/praecepta/issues/149)), and the
-[performance report](https://bruno.pacheco.lu/praecepta/performance/) compares it with Camunda 8 and Drools.
+Praecepta implements DMN 1.5 but for three features it rejects: external functions, by design and for good, imported
+values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN models
+([#246](https://github.com/brunopacheco1/praecepta/issues/246)); [what it implements](DMN-CONFORMANCE.md#conformance-claim)
+lists the rest by clause. It passes 3,514 of the 3,541 checks of the DMN TCK ([results](../praecepta-tck/RESULTS.md)),
+and the results of 0.14.0 are submitted to the [DMN TCK results site](https://dmn-tck.github.io/tck/). It has modules for
+Spring Boot 4, Micronaut 4 and 5, and Quarkus 3 and 4, a Kotlin DSL and Kotlin code from its build plugins, and the
+[performance report](https://bruno.pacheco.lu/praecepta/performance/) compares it with Camunda 8 and Drools, and its
+three modes with each other.
 
 ## Before 1.0
-Everything planned comes before 1.0, in one release. The milestones list every issue. The project's
-baselines do not change before 1.0: Java 21, and the oldest framework and build-tool versions supported
-today.
+Everything planned comes before 1.0. The project's baselines do not change before 1.0: Java 21, and the oldest
+framework and build-tool versions supported today.
 
-**[0.15](https://github.com/brunopacheco1/praecepta/milestone/14): the playground and Kotlin**
-- An online playground ([#21](https://github.com/brunopacheco1/praecepta/issues/21)): paste a table, see its validation report and evaluate inputs,
-  without installing anything.
-- Praecepta for Kotlin: a null-safe API through [JSpecify](https://jspecify.dev) ([#104](https://github.com/brunopacheco1/praecepta/issues/104)), Kotlin
-  code from the build plugins ([#105](https://github.com/brunopacheco1/praecepta/issues/105)) and a Kotlin DSL ([#106](https://github.com/brunopacheco1/praecepta/issues/106)).
-- Website guides for the Maven plugin, Spring Boot, Micronaut and Quarkus, as the Gradle plugin has
-  ([#206](https://github.com/brunopacheco1/praecepta/issues/206)): what each supports, its versions, settings, beans,
-  endpoints and native images.
-- Benchmarks of Praecepta's three modes, runtime loading, generated classes and native image
-  ([#222](https://github.com/brunopacheco1/praecepta/issues/222)): start-up, steady-state latency, memory and size
-  of each, on the same models, so that the website can state what each mode costs or saves.
+No release after 0.15 is planned yet. These issues are open and not in a milestone:
+- Imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and XML Schema imports
+  ([#246](https://github.com/brunopacheco1/praecepta/issues/246)), which a claim of Conformance Level 2 needs.
+- Benchmarks of Oracle GraalVM's G1 native images on Linux ([#243](https://github.com/brunopacheco1/praecepta/issues/243)).
+- Technical debt: CI jobs failing on Maven Central's rate limits ([#238](https://github.com/brunopacheco1/praecepta/issues/238)),
+  a reusable evaluator for a graph decision if a use case needs it ([#234](https://github.com/brunopacheco1/praecepta/issues/234)),
+  and unnamed patterns once the baseline is the next LTS ([#227](https://github.com/brunopacheco1/praecepta/issues/227)).
 
 ## 1.0
 1.0 is released only once Praecepta has been tested with a real use case ([#162](https://github.com/brunopacheco1/praecepta/issues/162)): real tables or
