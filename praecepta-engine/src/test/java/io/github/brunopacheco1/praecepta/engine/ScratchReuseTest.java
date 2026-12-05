@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
@@ -277,10 +278,10 @@ class ScratchReuseTest {
     }
 
     /** Whether the referent is collected, asking the garbage collector up to 50 times. */
-    private static boolean collected(WeakReference<?> reference) throws InterruptedException {
+    private static boolean collected(WeakReference<?> reference) {
         for (int attempt = 0; attempt < 50 && reference.get() != null; attempt++) {
             System.gc();
-            Thread.sleep(20);
+            LockSupport.parkNanos(20_000_000L); // time for the collector to clear the reference
         }
         return reference.get() == null;
     }

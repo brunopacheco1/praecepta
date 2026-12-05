@@ -428,7 +428,7 @@ final class GraphSourceGenerator {
             case "Function" -> "java.util.function.Function";
             case "Element" -> nullMarked ? " extends " + object() : "";
             // a value of the graph, which may be null
-            case "Object" -> object();
+            case OBJECT -> object();
             default -> Objects.requireNonNull(slots.get(slot.group(1)), slot.group());
         }));
     }
