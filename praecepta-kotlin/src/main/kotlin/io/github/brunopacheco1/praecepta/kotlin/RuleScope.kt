@@ -58,7 +58,11 @@ public class RuleScope internal constructor() : FeelTests {
     /** The column is greater than the value or equal to it: `"age" ge 18`. */
     public infix fun String.ge(value: Any): Unit = matches(FeelTests.ge(value))
 
-    /** The column is in the range, both ends included: `"age" between 18..65`. See [FeelTests.between]. */
+    /**
+     * The column is in the range, both ends included: `"age" between 18..65`. `18..<65` and `18 until 65` give
+     * `[18..64]`; for a number column, write `"age" matches interval(18, 65, endIncluded = false)`. See
+     * [FeelTests.between].
+     */
     public infix fun <T : Comparable<T>> String.between(range: ClosedRange<T>): Unit = matches(FeelTests.between(range))
 
     /** The column holds one of the values: `"country" oneOf listOf("PT", "ES")`. */

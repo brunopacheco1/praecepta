@@ -310,6 +310,9 @@ praecepta {
     output { it["tier"]!! }
 }</code></pre>
       </figure>
+      <p><code>"age" between 18..65</code> includes both ends. <code>18..&lt;65</code> and <code>18 until 65</code>
+        are integer ranges, so they give <code>[18..64]</code>, which 64.5 is not in: for a number column, write
+        <code>"age" matches interval(18, 65, endIncluded = false)</code>, which is <code>[18..65)</code>.</p>
     </section>
 
     <section id="task" class="wrap section prose" aria-labelledby="task-title">

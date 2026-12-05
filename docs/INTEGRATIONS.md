@@ -633,7 +633,7 @@ cell matches any value, missing ones too.
 | `"country" eq "PT"`, `"country" eq null` | `"PT"`, `null` (only a missing value) |
 | `"country" ne "PT"`, `"country" ne null` | `!= "PT"`, `!= null` |
 | `"age" lt 18`, `le`, `gt`, `ge` | `< 18`, `<=`, `>`, `>=` |
-| `"age" between 18..65` | `[18..65]`: both ends included. `18..<65` is an `IntRange` too, `18..64`, so for a number column use `interval` |
+| `"age" between 18..65` | `[18..65]`: both ends included. `18..<65` and `18 until 65` are `IntRange`s too, `18..64`, and give `[18..64]`, which 64.5 is not in: for a number column, use `interval` |
 | `"age" matches interval(18, 65, endIncluded = false)` | `[18..65)` |
 | `"country" oneOf listOf("PT", "ES")` | `"PT", "ES"` |
 | `"country" noneOf listOf("FR", "DE")` | `not("FR", "DE")` |

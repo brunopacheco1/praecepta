@@ -264,6 +264,10 @@ graph.validationReport("Credit Limit");        // that table's own analysis
 ```
 
 A graph is immutable and thread-safe. It parses every table, expression and name when it is built.
+On a platform thread, its evaluations reuse a scratch space that belongs to the thread, holding no value of an
+evaluation once it is done, for the thread's life. So an application server that redeploys a web application in
+place, such as Tomcat, keeps the engine's classes loaded until its threads are renewed. Spring Boot, Micronaut and
+Quarkus applications, which run in a JVM of their own, are unaffected.
 
 What a model may hold:
 

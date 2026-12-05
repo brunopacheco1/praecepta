@@ -156,7 +156,10 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   belongs to the thread. An evaluation takes it and gives it back in a `finally`, so one that fails halfway leaves
   nothing behind; one started on the same thread while it is taken (a decision service, a business knowledge model
   whose table invokes it again) allocates its own; and slots or a FEEL root whose scope a function value keeps (a
-  decision whose value is `function(x) x + Step`) are not reused. A virtual thread reuses nothing, as its scratch
+  decision whose value is `function(x) x + Step`) are not reused. The scratch space stays with its platform thread for
+  the thread's life, holding no value of an evaluation: an application server that redeploys a web application in
+  place, such as Tomcat, keeps the engine's classes loaded until its threads are renewed, while Spring Boot, Micronaut
+  and Quarkus applications are unaffected. A virtual thread reuses nothing, as its scratch
   space would be made again for each thread: measured with the new `GraphVirtualThreadBenchmark`, which evaluates
   each decision on a new virtual thread, reusing it there cost 1,336 bytes per evaluation against 1,315 before,
   and skipping it 1,254 to 1,295. A decision table evaluated alone allocates its 32 bytes of matching rules as
