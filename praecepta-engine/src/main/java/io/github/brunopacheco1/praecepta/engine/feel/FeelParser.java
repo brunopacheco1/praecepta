@@ -91,9 +91,15 @@ final class FeelParser {
     private static final String EVERY = "every";
     private static final String FALSE = "false";
 
-    /** Words that end a name read word by word: FEEL's keywords and the words of its operators. */
-    private static final Set<String> STOP_WORDS = Set.of("and", "or", "in", BETWEEN, INSTANCE_WORD, "then", "else", "return",
-            "satisfies", "if", "for", "some", EVERY, FUNCTION, "true", FALSE, "null");
+    /**
+     * Words that end a name read word by word: FEEL's keywords and the words of its operators, the literal terminal symbols
+     * of its grammar that are words (DMN 1.5, 10.3.1.4), which a name may not start with ({@link #keywordStart}). Not
+     * {@code not}, though grammar rule 17 has it: it is also the name of a built-in function ({@code not(x)}, 10.3.4.1),
+     * which a name in scope may be; nor {@code date}, {@code time} and {@code duration} of rule 60, built-in functions too,
+     * nor {@code list}, {@code context} and {@code range}, which 10.3.1.4 does not hold as literal terminal symbols.
+     */
+    private static final Set<String> STOP_WORDS = Set.of("and", "or", "in", BETWEEN, INSTANCE_WORD, "of", "then", "else", "return",
+            "satisfies", "if", "for", "some", EVERY, FUNCTION, "external", "true", FALSE, "null");
     /** The keywords that start an expression. */
     private static final Set<String> KEYWORDS = Set.of("if", "for", "some", EVERY, FUNCTION, "true", FALSE, "null");
     /** FEEL's names of its built-in types (10.3.2.9.1). */
@@ -1021,6 +1027,27 @@ final class FeelParser {
         }
         var first = words.getFirst();
         return words.size() == 2 && first.kind() == Kind.WORD && !STOP_WORDS.contains(first.text());
+    }
+
+    /**
+     * The keyword a name starts with, if its name start (grammar rule 26: the characters up to the first that is no name
+     * part character, such as a space or {@code -}) is one of {@link #STOP_WORDS}: DMN 1.5, 10.3.1.4, "A name start
+     * (grammar rule 26) SHALL NOT be a literal terminal symbol."
+     */
+    static @Nullable String keywordStart(String name) {
+        var text = name.strip();
+        int end = 0;
+        while (end < text.length() && isNamePartChar(text.charAt(end))) {
+            end++;
+        }
+        var start = text.substring(0, end);
+        return STOP_WORDS.contains(start) ? start : null;
+    }
+
+    /** A name part character (grammar rules 28 and 29): a name start character, a digit, or a combining mark. */
+    private static boolean isNamePartChar(char c) {
+        return Character.isLetterOrDigit(c) || c == '_' || c == '?' || c == '\u00B7' || c >= '\u0300' && c <= '\u036F'
+                || c == '\u203F' || c == '\u2040';
     }
 
     private Node keyword(String keyword) {

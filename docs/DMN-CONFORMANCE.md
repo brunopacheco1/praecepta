@@ -125,7 +125,7 @@ found ([#203](https://github.com/brunopacheco1/praecepta/issues/203)), were not 
 | 38 | [Invoking a function nothing names](#38-invoking-a-function-nothing-names) | decided by the TCK; followed |
 | 39 | [A built-in function as a value, of a function type](#39-a-built-in-function-as-a-value-of-a-function-type) | decided by the TCK for binding; open for `instance of` |
 | 40 | [Logic that declares another type than its decision](#40-logic-that-declares-another-type-than-its-decision) | decided by DMN 1.5 (7.3.1); followed |
-| 41 | [A name that starts with a keyword or a built-in function's name](#41-a-name-that-starts-with-a-keyword-or-a-built-in-functions-name) | open; Praecepta's choice, not compared with Camunda and Drools |
+| 41 | [A name that starts with a keyword or a built-in function's name](#41-a-name-that-starts-with-a-keyword-or-a-built-in-functions-name) | decided by DMN 1.5 (10.3.1.4) for a keyword, reported; open for a built-in function's name, Praecepta's choice, not compared with Camunda and Drools |
 | 42 | [A string as a context type's key, and a parameter of no known type](#42-a-string-as-a-context-types-key-and-a-parameter-of-no-known-type) | open; Praecepta's choice, not compared with Camunda and Drools |
 
 How Praecepta returns DMN's null result is a choice of representation, not of semantics:
@@ -547,7 +547,7 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **Praecepta.** A name in scope is read as the longest name in scope the text holds, with whitespace where the
   name has a space and none where it has none. So `Date-Time` is a name where it is in scope, and `Date - Time`
   otherwise. A name in no scope is read as words separated by whitespace, up to a keyword (`and`, `or`, `in`,
-  `between`, `instance`, `then`, `else`, `return`, `satisfies`) or anything that is not a word. Outside a filter,
+  `between`, `instance`, `of`, `then`, `else`, `return`, `satisfies`) or anything that is not a word. Outside a filter,
   it is a name the decision reads, which no requirement provides (`MISSING_REQUIREMENT`). Inside one, it is an
   entry of the element tested, null where the element has none. There a built-in function's name is the function
   only where it is invoked: `[{count: 1}][count > 0]` reads the entry `count`, and `[1, 2][count(item) = 0]` invokes
@@ -862,21 +862,30 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   and `DecisionsTest` the integrations' loading.
 
 ## 41. A name that starts with a keyword or a built-in function's name
-- **DMN 1.5.** 10.3.1.2 lets a name hold spaces and keywords (`Another Date and Time`), and grammar rules 27 to 30 say
-  what it may be made of. They do not say how the text reads where a name in scope starts with a keyword (`for x`,
-  `if only`), and so does an expression (`for x in [1] return x`), or where a name in scope and a built-in function's
-  name both start at the same word (`date` and `date and time(...)`).
+- **DMN 1.5.** The keyword half is decided. 10.3.1.4: "A name start (grammar rule 26) SHALL NOT be a literal terminal
+  symbol", and "A name part (grammar rule 27) MAY be a literal terminal symbol" (grammar rules 25 and 26 define a
+  name and its start): `for x` and `if only` are not valid names, `date of birth` is. 10.3.1.4 also says that "list",
+  "context" and "range" "are not considered literal terminal symbols". The built-in function half is open: nothing
+  says how the text reads where a name in scope and a built-in function's name both start at the same word (`date`
+  and `date and time(...)`), and `not`, `date`, `time` and `duration` are both literal terminal symbols (grammar
+  rules 17 and 60) and built-in functions' names (10.3.4).
 - **TCK.** No model has a name that starts with a keyword. The only name a model gives that is also a built-in
   function's is a context entry `max` in `0076-feel-external-java`, whose functions are external and not evaluated.
-- **Praecepta.** The longest name the text holds wins, as for names in scope ([case 22](#22-a-name-in-no-scope)): a name
-  in scope of two words or more that starts with a keyword is read as the name, so where `for x` is in scope,
+- **Praecepta.** A decision graph reports a name of its model that starts with a keyword as an ERROR
+  (`INVALID_NAME`), quoting 10.3.1.4, as it reports the other "SHALL"s of a model: of an input data, a decision, a
+  business knowledge model, an item definition component or a context entry. The keywords are the words of FEEL's
+  grammar (`if`, `then`, `else`, `for`, `in`, `return`, `some`, `every`, `satisfies`, `and`, `or`, `between`,
+  `instance`, `of`, `function`, `external`, `true`, `false`, `null`), but `not`, `date`, `time` and `duration`,
+  which are built-in functions' names too, so a name in scope may be one. The model is still evaluated: the longest
+  name the text holds wins, as for names in scope ([case 22](#22-a-name-in-no-scope)), so where `for x` is in scope,
   `for x + 1` reads it, and `for x in [1] return x` is a syntax error. A keyword alone (`true`, `null`) is always the
   keyword, even where a name `true` is in scope. A built-in function's name, where it is invoked, wins over a shorter
   name in scope at the same word: with `date` in scope, `date and time("2020-01-01T10:00:00")` is the function's value.
   A name in scope as long as the function's wins over it: with `date and time` in scope, the same text invokes that
   name's value.
 - **Other engines.** Not compared.
-- **Pinned by** `ConformanceCasesTest.case_41_a_name_that_starts_with_a_keyword_or_a_built_in_function`.
+- **Pinned by** `ConformanceCasesTest.case_41_a_name_that_starts_with_a_keyword_or_a_built_in_function`, and
+  `KeywordNamesTest` for the report.
 
 ## 42. A string as a context type's key, and a parameter of no known type
 - **DMN 1.5.** Grammar rule 54 writes a context type's keys as names (`context<a: number>`), where a context's own

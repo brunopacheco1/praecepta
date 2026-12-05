@@ -27,7 +27,8 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
  *
  * <p>A {@link DecisionGraph} reports what is wrong with its decision model the same way: cycles of required decisions,
  * missing requirements and type mismatches ({@link Kind#DECISION_CYCLE}, {@link Kind#MISSING_REQUIREMENT},
- * {@link Kind#TYPE_MISMATCH}), logic whose own type is not its decision's ({@link Kind#CONFLICTING_TYPE_REF}), what it
+ * {@link Kind#TYPE_MISMATCH}), logic whose own type is not its decision's ({@link Kind#CONFLICTING_TYPE_REF}), names
+ * that start with a FEEL keyword ({@link Kind#INVALID_NAME}), what it
  * does not evaluate ({@link Kind#UNSUPPORTED_FEATURE}), literal expressions
  * that are not valid FEEL ({@link Kind#INVALID_EXPRESSION}) and decisions whose
  * value is always null ({@link Kind#ALWAYS_NULL}), beside each of its tables' own reports. A release may add kinds, so a
@@ -142,6 +143,14 @@ public record ValidationReport(List<Issue> issues) {
          */
         CONFLICTING_TYPE_REF(Severity.ERROR),
         /**
+         * A name of a decision model that starts with a FEEL keyword ({@code for x}, {@code if then}): DMN 1.5, 10.3.1.4,
+         * "A name start (grammar rule 26) SHALL NOT be a literal terminal symbol." It holds for the names of input data,
+         * decisions, business knowledge models, the components of item definitions and the entries of contexts, which
+         * FEEL reads. A later word may be a keyword ({@code date of birth}). The model is not valid, but it is evaluated:
+         * an expression reads such a name where it is in scope; the detail names the element and the keyword.
+         */
+        INVALID_NAME(Severity.ERROR),
+        /**
          * A decision whose value DMN 1.5 defines as null whatever its inputs: its literal expression combines operands FEEL
          * does not combine, such as a string and a number, or reads a component its type does not have (FEEL gives
          * null, DMN 1.5, 10.3.2.15, Tables 56 to 59), or
@@ -172,7 +181,7 @@ public record ValidationReport(List<Issue> issues) {
      *                columns not mentioned may take any declared value; for the issues of a decision model
      *                ({@link Kind#DECISION_CYCLE}, {@link Kind#MISSING_REQUIREMENT}, {@link Kind#TYPE_MISMATCH},
      *                {@link Kind#UNSUPPORTED_FEATURE}, {@link Kind#INVALID_EXPRESSION}, {@link Kind#CONFLICTING_TYPE_REF},
-     *                {@link Kind#ALWAYS_NULL}), what is
+     *                {@link Kind#INVALID_NAME}, {@link Kind#ALWAYS_NULL}), what is
      *                found, naming the decision. Null
      *                otherwise.
      * @param example for gaps, one concrete uncovered input (columns not mentioned: any value).
@@ -205,8 +214,8 @@ public record ValidationReport(List<Issue> issues) {
                 case GAP -> "WARNING no rule matches " + detail;
                 case UNREACHABLE_DEFAULT_OUTPUT -> "ERROR every input matches a rule, so the default output is never given "
                         + "(a complete table declares no default output: DMN 1.5, 10.3.2.10)";
-                case DECISION_CYCLE, MISSING_REQUIREMENT, TYPE_MISMATCH, UNSUPPORTED_FEATURE, INVALID_EXPRESSION, CONFLICTING_TYPE_REF ->
-                        "ERROR " + detail;
+                case DECISION_CYCLE, MISSING_REQUIREMENT, TYPE_MISMATCH, UNSUPPORTED_FEATURE, INVALID_EXPRESSION, CONFLICTING_TYPE_REF,
+                        INVALID_NAME -> "ERROR " + detail;
                 case ALWAYS_NULL -> "WARNING " + detail;
             };
         }
@@ -222,6 +231,17 @@ public record ValidationReport(List<Issue> issues) {
                 + "decision's output SHALL be the same as the decision's (DMN 1.5, 7.3.1), so its value is bound to '%s' (10.3.2.9.4)")
                 .formatted(decision, conflict.variableTypeRef(), element, conflict.expressionTypeRef(), conflict.variableTypeRef());
         return new Issue(Kind.CONFLICTING_TYPE_REF, List.of(), detail, Map.of());
+    }
+
+    /**
+     * The issue of a name that starts with a FEEL keyword ({@link Kind#INVALID_NAME}).
+     *
+     * @param element the element the name is of, as the detail names it: {@code input data 'for x'}
+     */
+    static Issue keywordName(String element, String keyword) {
+        var detail = ("%s starts with the FEEL keyword '%s'; a name SHALL NOT start with one (DMN 1.5, 10.3.1.4: \"A name start "
+                + "(grammar rule 26) SHALL NOT be a literal terminal symbol.\")").formatted(element, keyword);
+        return new Issue(Kind.INVALID_NAME, List.of(), detail, Map.of());
     }
 
     public boolean isEmpty() {

@@ -199,7 +199,7 @@ exact: it searches the same value classes the index uses, so it reports nothing 
 | `CONFLICTING_TYPE_REF` | ERROR | A DMN table declares a `typeRef` of another type than its decision's (DMN 1.5, 7.3.1). |
 
 A [decision graph](#decision-requirement-graphs) adds `DECISION_CYCLE`, `MISSING_REQUIREMENT`,
-`TYPE_MISMATCH`, `UNSUPPORTED_FEATURE` and `INVALID_EXPRESSION`, all errors, and reports a
+`TYPE_MISMATCH`, `UNSUPPORTED_FEATURE`, `INVALID_EXPRESSION` and `INVALID_NAME`, all errors, and reports a
 `CONFLICTING_TYPE_REF` of any logic, not only of a table.
 
 Limits of the analysis:
@@ -290,8 +290,8 @@ each value to the type the decision declares (DMN 1.5, 10.3.2.9.4).
 inputData)` returns the value with FEEL's errors.
 
 **Checks.** The graph's validation report lists what is wrong with the model. A decision with an error,
-and every decision that requires it, cannot be evaluated; the others can. A `CONFLICTING_TYPE_REF` is the
-exception: the decision is evaluated, bound to its variable's type.
+and every decision that requires it, cannot be evaluated; the others can. A `CONFLICTING_TYPE_REF` and an
+`INVALID_NAME` are the exceptions: the decision is evaluated, bound to its variable's type.
 `DecisionGraph.builder().failOn(Severity.ERROR)` rejects the graph instead.
 
 | Kind | Meaning |
@@ -302,6 +302,7 @@ exception: the decision is evaluated, bound to its variable's type.
 | `UNSUPPORTED_FEATURE` | The model uses an external function. |
 | `INVALID_EXPRESSION` | A literal expression is not FEEL. |
 | `CONFLICTING_TYPE_REF` | A decision's logic declares a `typeRef` of another type than its variable's (DMN 1.5, 7.3.1). |
+| `INVALID_NAME` | A name starts with a FEEL keyword, such as an input data `for x` (DMN 1.5, 10.3.1.4: "A name start (grammar rule 26) SHALL NOT be a literal terminal symbol"). |
 | `ALWAYS_NULL` (WARNING) | A decision is null whatever its inputs. |
 
 **In code.** `DecisionGraph.builder()` assembles a graph from input data, decision tables, literal
