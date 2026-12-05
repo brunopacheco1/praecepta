@@ -23,6 +23,18 @@
 # modes-native Maven profile) when it finds GraalVM: GRAALVM_HOME, or native-image on the PATH. Without
 # GraalVM it skips the native mode and says so.
 #
+# ORACLE_GRAALVM_HOME adds native images built by Oracle GraalVM, next to that one (#237), one per entry of
+# ORACLE_VARIANTS, separated by commas (default: all four; on macOS, which has no G1 in native images, default and pgo):
+#   default  Oracle GraalVM's defaults: Serial GC, profiles inferred by its machine-learning model  (mode oracle)
+#   pgo      profile-guided optimisation: an instrumented build (--pgo-instrument), a training run of the harness on
+#            each model (the measured workload, so the profile suits it better than production traffic would), then
+#            the build with --pgo                                                                    (mode oracle-pgo)
+#   g1       the G1 collector (--gc=G1; Linux on x64 and AArch64 only)                                (mode oracle-g1)
+#   pgo-g1   both                                                                                 (mode oracle-pgo-g1)
+# Oracle GraalVM is under the GraalVM Free Terms and Conditions, not open source: the published headline figures
+# stay on GraalVM Community, and a run with these variants is a labelled comparison. Run both GraalVMs for the same
+# JDK, on the same machine: environment.txt records each image's GraalVM, options and SHA-256.
+#
 # Build first: mvn -pl praecepta-benchmarks -am package -DskipTests
 # The java on the PATH (or $JAVA) runs the benchmarks; its version is recorded.
 set -euo pipefail
@@ -53,6 +65,7 @@ case "$profile" in
     features=bkm,context,relation,lists,strings,dates,boxed
     modes_runs=(--warmup-seconds 10 --decisions 10000000)
     modes_throughput=(--warmup-seconds 10 --seconds 10)
+    pgo_training=(--warmup-seconds 0 --decisions 1000000)
     ;;
   quick)
     runs=(-f 1 -wi 2 -w 1s -i 3 -r 1s)
@@ -68,6 +81,7 @@ case "$profile" in
     features=bkm,context,relation,lists,strings,dates,boxed
     modes_runs=(--warmup-seconds 3 --decisions 2000000)
     modes_throughput=(--warmup-seconds 3 --seconds 3)
+    pgo_training=(--warmup-seconds 0 --decisions 1000000)
     ;;
   smoke)
     runs=(-f 1 -wi 1 -w 100ms -i 1 -r 100ms)
@@ -83,6 +97,7 @@ case "$profile" in
     features=bkm
     modes_runs=(--warmup-seconds 0.2 --decisions 20000)
     modes_throughput=(--warmup-seconds 0.2 --seconds 0.2)
+    pgo_training=(--warmup-seconds 0 --decisions 20000)
     ;;
   *)
     echo "Unknown profile '$profile': use full, quick or smoke" >&2
@@ -108,27 +123,137 @@ record() {
   { printf '%q ' "$@"; echo; } | sed "s:$root/::g" >> "$out/commands.txt"
 }
 
-# the modes suite's native image, built from modes.jar when GraalVM is found and the image is older than the jar;
-# first, as the build replaces the jars whose SHA-256 environment.txt records
-graalvm=
-native=
+sha256() {
+  { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d ' ' -f 1
+}
+
+# The modes suite's native images, each a mode of modes.txt: native_labels[i] built by native_graalvms[i] with
+# native_options[i] into native_images[i]. Built first, as the builds replace the jars whose SHA-256 environment.txt
+# records (with the same bytes: the build is reproducible).
+native_labels=()
+native_images=()
+native_graalvms=()
+native_options=()
+oracle=
+oracle_variants=()
+fixtures_dir=$out/modes-fixtures
+
+# Builds a native image of modes.jar with the modes-native Maven profile, passing the options in NATIVE_IMAGE_OPTIONS,
+# into target/<name>; native_build <name> <graalvm> <options> [what else the image depends on, such as profiles]. It
+# skips the build when the image's stamp (<name>.built: modes.jar's SHA-256, the GraalVM, the options and the rest)
+# is unchanged.
+native_build() {
+  local name=$1 home=$2 options=$3 depends=${4:-}
+  local image=$root/praecepta-benchmarks/target/$name stamp
+  stamp=$(printf 'modes.jar %s\n%s\noptions %s\n%s' "$(sha256 "$modes_jar")" "$("$home/bin/native-image" --version 2>&1)" \
+    "$options" "$depends")
+  if [ -x "$image" ] && [ "$(cat "$image.built" 2>/dev/null)" = "$stamp" ]; then
+    echo "== modes: $name is up to date"
+    return
+  fi
+  echo "== modes: building $name with $home${options:+ ($options)}"
+  local variables=("GRAALVM_HOME=$home")
+  [ -z "$options" ] || variables+=("NATIVE_IMAGE_OPTIONS=$options")
+  local build=(env -u NATIVE_IMAGE_OPTIONS "${variables[@]}" "$root/mvnw" -B -f "$root/pom.xml" -pl praecepta-benchmarks -am
+    package -DskipTests -Pmodes-native "-Dmodes.native.image=$name")
+  record "${build[@]}"
+  rm -f "$image.built"
+  { echo "== $name"; "${build[@]}"; } >> "$out/modes-native.log" 2>&1 \
+    || { echo "The native build of $name failed: see $out/modes-native.log" >&2; exit 1; }
+  printf '%s\n' "$stamp" > "$image.built"
+}
+
+# Adds a native image to the modes: native_mode <label> <graalvm> <options> [depends]
+native_mode() {
+  local name=praecepta-modes
+  [ "$1" = native ] || name=$name-$1
+  native_build "$name" "$2" "$3" "${4:-}"
+  native_labels+=("$1")
+  native_images+=("$root/praecepta-benchmarks/target/$name")
+  native_graalvms+=("$2")
+  native_options+=("$3")
+}
+
+# Profile-guided optimisation: an instrumented image, a training run of the harness on each model, whose profiles
+# (target/pgo/<label>/<model>.iprof) the optimised image is built with; native_pgo <label> <graalvm> <other options>
+native_pgo() {
+  local label=$1 home=$2 options=$3
+  native_build "praecepta-modes-$label-instrumented" "$home" "--pgo-instrument${options:+ $options}"
+  local instrumented=$root/praecepta-benchmarks/target/praecepta-modes-$label-instrumented
+  local profiles=$root/praecepta-benchmarks/target/pgo/$label
+  rm -rf "$profiles"
+  mkdir -p "$profiles"
+  local model files=() depends=
+  for model in real mixed-1000 credit; do
+    local train=("$instrumented" "-XX:ProfilesDumpFile=$profiles/$model.iprof" native "$model" "$fixtures_dir" "${pgo_training[@]}")
+    echo "== modes: training $label on $model"
+    record "${train[@]}"
+    { echo "== $label: $model"; "${train[@]}"; } >> "$out/modes-pgo.log" 2>&1 \
+      || { echo "The training run of $label on $model failed: see $out/modes-pgo.log" >&2; exit 1; }
+    [ -s "$profiles/$model.iprof" ] || { echo "The training run of $label on $model wrote no profile: see $out/modes-pgo.log" >&2; exit 1; }
+    files+=("$profiles/$model.iprof")
+    depends+="$model.iprof $(sha256 "$profiles/$model.iprof")"$'\n'
+  done
+  native_mode "$label" "$home" "--pgo=$(IFS=,; echo "${files[*]}")${options:+ $options}" "$depends"
+}
+
 if wanted modes; then
   [ -f "$modes_jar" ] || { echo "No $modes_jar: build it first (see the header of this script)" >&2; exit 1; }
+  # the models' DMN, inputs and answers, which the PGO training runs read too
+  fixtures=("$java" -cp "$jar" io.github.brunopacheco1.praecepta.benchmarks.ModeFixtures "$fixtures_dir")
+  record "${fixtures[@]}"
+  "${fixtures[@]}" > "$out/modes.log" 2>&1 || { echo "modes fixtures failed: see $out/modes.log" >&2; exit 1; }
+  : > "$out/modes-native.log"
+
   graalvm=${GRAALVM_HOME:-}
   if [ -z "$graalvm" ] && command -v native-image > /dev/null; then
     graalvm=$(python3 -c 'import os, sys; print(os.path.dirname(os.path.dirname(os.path.realpath(sys.argv[1]))))' "$(command -v native-image)")
   fi
   if [ -n "$graalvm" ] && [ -x "$graalvm/bin/native-image" ]; then
-    native=$root/praecepta-benchmarks/target/praecepta-modes
-    if [ ! "$native" -nt "$modes_jar" ]; then
-      echo "== modes: building the native image with $graalvm"
-      build=(env "GRAALVM_HOME=$graalvm" "$root/mvnw" -B -f "$root/pom.xml" -pl praecepta-benchmarks -am package -DskipTests -Pmodes-native)
-      record "${build[@]}"
-      "${build[@]}" > "$out/modes-native.log" 2>&1 || { echo "The native build failed: see $out/modes-native.log" >&2; exit 1; }
-    fi
+    native_mode native "$graalvm" ""
   else
-    graalvm=
     echo "== modes: no GraalVM (no GRAALVM_HOME, no native-image on the PATH), so the native mode is skipped"
+  fi
+
+  if [ -n "${ORACLE_GRAALVM_HOME:-}" ]; then
+    oracle=$ORACLE_GRAALVM_HOME
+    [ -x "$oracle/bin/native-image" ] || { echo "ORACLE_GRAALVM_HOME has no bin/native-image: $oracle" >&2; exit 1; }
+    "$oracle/bin/native-image" --version 2>&1 | grep -q 'Oracle GraalVM' \
+      || { echo "ORACLE_GRAALVM_HOME is not Oracle GraalVM: $("$oracle/bin/native-image" --version 2>&1 | sed -n 2p)" >&2; exit 1; }
+    # the variants are compared with the native mode: GraalVM Community, for the same JDK
+    if [ -n "$graalvm" ]; then
+      ! "$graalvm/bin/native-image" --version 2>&1 | grep -q 'Oracle GraalVM' \
+        || echo "== modes: warning: the native mode is Oracle GraalVM too ($graalvm), not GraalVM Community" >&2
+      jdk() { "$1/bin/native-image" --version 2>&1 | head -n 1 | sed -E 's/^native-image ([0-9]+).*/\1/'; }
+      [ "$(jdk "$graalvm")" = "$(jdk "$oracle")" ] \
+        || echo "== modes: warning: GraalVM Community is for JDK $(jdk "$graalvm"), Oracle GraalVM for JDK $(jdk "$oracle")" >&2
+    fi
+    # G1 in native images: Linux on x64 and AArch64 only
+    g1=false
+    [ "$(uname)" != Linux ] || case "$(uname -m)" in x86_64|amd64|aarch64|arm64) g1=true ;; esac
+    if [ -n "${ORACLE_VARIANTS:-}" ]; then
+      IFS=, read -r -a oracle_variants <<< "$ORACLE_VARIANTS"
+    elif $g1; then
+      oracle_variants=(default pgo g1 pgo-g1)
+    else
+      oracle_variants=(default pgo)
+      echo "== modes: no G1 in native images on $(uname) $(uname -m), so the g1 and pgo-g1 variants are skipped"
+    fi
+    for variant in "${oracle_variants[@]}"; do
+      case "$variant" in
+        default|pgo) ;;
+        g1|pgo-g1) $g1 || { echo "The $variant variant needs G1, which native images have on Linux x64 and AArch64 only" >&2; exit 1; } ;;
+        *) echo "Unknown Oracle GraalVM variant '$variant': use some of default,pgo,g1,pgo-g1" >&2; exit 1 ;;
+      esac
+    done
+    for variant in "${oracle_variants[@]}"; do
+      case "$variant" in
+        default) native_mode oracle "$oracle" "" ;;
+        pgo) native_pgo oracle-pgo "$oracle" "" ;;
+        g1) native_mode oracle-g1 "$oracle" "--gc=G1" ;;
+        pgo-g1) native_pgo oracle-pgo-g1 "$oracle" "--gc=G1" ;;
+      esac
+    done
   fi
 fi
 
@@ -141,14 +266,15 @@ jmh() {
   "${command[@]}" > "$out/$suite.log" 2>&1 || { echo "$suite failed: see $out/$suite.log" >&2; exit 1; }
 }
 
-# One run of the modes harness in a fresh process, as one row of modes.txt: modes_run <run> <size> <command...>; the
-# throughput runs fill threads and ops_ms, the others leave them "-".
+# One run of the modes harness in a fresh process, as one row of modes.txt: modes_run <run> <size> <mode> <command...>,
+# where the mode names the row (a native image's label: the harness itself says native); the throughput runs fill
+# threads and ops_ms, the others leave them "-".
 # The process start is the time python3 notes just before it replaces itself with the command (exec), so the time to
 # the first answer counts the whole process. Runs other than "first" measure the peak memory with /usr/bin/time on
 # macOS; on Linux the harness reads it from /proc.
 modes_run() {
-  local run=$1 size=$2
-  shift 2
+  local run=$1 size=$2 mode=$3
+  shift 3
   local command=("$@")
   if [ "$run" != first ] && [ "$(uname)" = Darwin ]; then
     command=(/usr/bin/time -l "${command[@]}")
@@ -177,15 +303,11 @@ os.execvp(sys.argv[2], sys.argv[2:])' "$out/modes.stamp" "${command[@]}" > "$out
   if [ "$(uname)" = Darwin ]; then
     rss=$(LC_ALL=C awk '/maximum resident set size/ { printf "%d", $1 / 1024 }' "$out/modes.err")
   fi
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(field mode)" "$(field model)" "$run" \
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$mode" "$(field model)" "$run" \
     "$(LC_ALL=C awk -v a="$(field answer_us)" -v s="$start" 'BEGIN { printf "%.1f", (a - s) / 1000 }')" \
     "$(LC_ALL=C awk -v m="$(field main_us)" -v s="$start" 'BEGIN { printf "%.1f", (m - s) / 1000 }')" \
     "${rss:--}" "$(field decisions)" "$(field mean_ns)" "$(field p50_ns)" "$(field p90_ns)" "$(field p99_ns)" "$(field p999_ns)" \
     "$(field max_ns)" "$(field timer_ns)" "$size" "$(field threads)" "$(field ops_ms)" >> "$out/modes.txt"
-}
-
-sha256() {
-  { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d ' ' -f 1
 }
 
 property() {
@@ -215,13 +337,17 @@ property() {
   echo "benchmarks.jar sha256: $(sha256 "$jar")"
   if wanted modes; then
     echo "modes.jar sha256: $(sha256 "$modes_jar")"
-    if [ -n "$native" ]; then
-      echo "graalvm: $("$graalvm/bin/native-image" --version 2>&1 | sed -n 2p)"
-      echo "native-image: $("$graalvm/bin/native-image" --version 2>&1 | head -n 1)"
-      echo "praecepta-modes sha256: $(sha256 "$native")"
-    else
-      echo "graalvm: not found, native mode skipped"
-    fi
+    [ "${native_labels[0]:-}" = native ] || echo "graalvm: not found, native mode skipped"
+    for ((i = 0; i < ${#native_labels[@]}; i++)); do
+      label=${native_labels[i]} home=${native_graalvms[i]}
+      prefix=$label
+      [ "$label" != native ] || prefix=
+      echo "${prefix:+$prefix }graalvm: $("$home/bin/native-image" --version 2>&1 | sed -n 2p)"
+      echo "${prefix:+$prefix }native-image: $("$home/bin/native-image" --version 2>&1 | head -n 1)"
+      [ "$label" = native ] || echo "$label options: $(sed "s:$root/::g" <<< "${native_options[i]:-none, the defaults}")"
+      echo "$(basename "${native_images[i]}") sha256: $(sha256 "${native_images[i]}")"
+    done
+    [ -z "$oracle" ] || [[ " ${oracle_variants[*]} " != *pgo* ]] || echo "pgo training: ${pgo_training[*]}, on each model"
   fi
 } > "$out/environment.txt"
 cat "$out/environment.txt"
@@ -288,37 +414,35 @@ fi
 # throughput), for comparison, and the input paths of the generated classes
 if wanted modes; then
   echo "== modes"
-  fixtures=("$java" -cp "$jar" io.github.brunopacheco1.praecepta.benchmarks.ModeFixtures "$out/modes-fixtures")
-  record "${fixtures[@]}"
-  "${fixtures[@]}" > "$out/modes.log" 2>&1 || { echo "modes fixtures failed: see $out/modes.log" >&2; exit 1; }
-  modes=(runtime generated)
-  [ -z "$native" ] || modes+=(native)
+  modes=(runtime generated ${native_labels[@]+"${native_labels[@]}"})
   printf 'mode\tmodel\trun\tfirst_ms\tmain_ms\trss_kb\tdecisions\tmean_ns\tp50_ns\tp90_ns\tp99_ns\tp999_ns\tmax_ns\ttimer_ns\tsize_bytes\tthreads\tops_ms\n' \
     > "$out/modes.txt"
   for model in real mixed-1000 credit; do
-    for mode in "${modes[@]}"; do
-      if [ "$mode" = native ]; then
-        command=("$native" "$mode" "$model" "$out/modes-fixtures")
-        size=$(wc -c < "$native" | tr -d ' ')
+    for ((m = 0; m < ${#modes[@]}; m++)); do
+      mode=${modes[m]}
+      if [ "$m" -ge 2 ]; then
+        image=${native_images[m - 2]}
+        command=("$image" native "$model" "$fixtures_dir")
+        size=$(wc -c < "$image" | tr -d ' ')
       else
-        command=("$java" -jar "$modes_jar" "$mode" "$model" "$out/modes-fixtures")
+        command=("$java" -jar "$modes_jar" "$mode" "$model" "$fixtures_dir")
         size=$(wc -c < "$modes_jar" | tr -d ' ')
       fi
       record "${command[@]}" --first
       for _ in $(seq "$first_forks"); do
-        modes_run first "$size" "${command[@]}" --first
+        modes_run first "$size" "$mode" "${command[@]}" --first
       done
       # macOS has no /proc: /usr/bin/time measures the peak memory there, in a run of its own
-      [ "$(uname)" != Darwin ] || modes_run first-rss "$size" "${command[@]}" --first
+      [ "$(uname)" != Darwin ] || modes_run first-rss "$size" "$mode" "${command[@]}" --first
       record "${command[@]}" "${modes_runs[@]}"
-      modes_run steady "$size" "${command[@]}" "${modes_runs[@]}"
+      modes_run steady "$size" "$mode" "${command[@]}" "${modes_runs[@]}"
       for t in "${threads[@]}"; do
         record "${command[@]}" --threads "$t" "${modes_throughput[@]}"
-        modes_run throughput "$size" "${command[@]}" --threads "$t" "${modes_throughput[@]}"
+        modes_run throughput "$size" "$mode" "${command[@]}" --threads "$t" "${modes_throughput[@]}"
       done
     done
   done
-  rm -rf "$out/modes-fixtures" "$out/modes.stamp" "$out/modes.out" "$out/modes.err"
+  rm -rf "$fixtures_dir" "$out/modes.stamp" "$out/modes.out" "$out/modes.err"
   jmh modes-jmh ModesBenchmark "${runs[@]}" -bm avgt,sample -tu ns
   for t in "${threads[@]}"; do
     jmh "modes-throughput-$t" ModesThroughputBenchmark "${runs[@]}" -t "$t"

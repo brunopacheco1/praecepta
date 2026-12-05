@@ -93,6 +93,7 @@ An application runs Praecepta in one of three ways, and the `modes` suite measur
 | `runtime` | The DMN document, read at startup with `DmnReader` (a table) or `DecisionGraph.read` (a graph); inputs as maps. |
 | `generated` | The classes praecepta-maven-plugin generates; inputs as their records, with enums for value lists. They read the same engine from their DMN resource when they load: what they save is the build-time validation, Apache POI at runtime, and maps. |
 | `native` | The generated classes compiled by GraalVM's `native-image` (with its defaults: Serial GC, no profile-guided optimisation). |
+| `oracle`, `oracle-pgo`, `oracle-g1`, `oracle-pgo-g1` | The same, compiled by Oracle GraalVM: its defaults, with profile-guided optimisation, with G1, or both. Only with `ORACLE_GRAALVM_HOME`: see [Oracle GraalVM](#oracle-graalvm-profile-guided-optimisation-and-g1). |
 
 The models are `real` (the real table; generated as `RealEnums`), `mixed-1000` (the `mixed-1000` table; generated from
 [`src/main/rules/mixed-1000.csv`](src/main/rules/mixed-1000.csv), which `ModesTest` keeps equal to the generator)
@@ -148,10 +149,60 @@ time, `modes-jmh.json`) and `ModesThroughputBenchmark` (JMH's throughput with `-
 (`modes-inputs.json`). `summarise.py` sets them side by side.
 
 The native mode needs GraalVM: the suite builds the image with the `modes-native` Maven profile when `GRAALVM_HOME`
-is set or `native-image` is on the `PATH` (and the image is older than `modes.jar`), and records GraalVM's edition
-and version in `environment.txt`. Without GraalVM it skips the native mode and says so. To publish a run of the
-modes alone next to a full run, write it into the full run's `modes/` directory, as `features/` is; the performance
-report reads it from there.
+is set or `native-image` is on the `PATH`, and records GraalVM's edition and version in `environment.txt`. It
+rebuilds an image only when `modes.jar`, the GraalVM or the options changed (`target/<image>.built` keeps them; the
+build is reproducible). Without GraalVM it skips the native mode and says so. To publish a run of the modes alone
+next to a full run, write it into the full run's `modes/` directory, as `features/` is; the performance report reads
+it from there.
+
+### Oracle GraalVM: profile-guided optimisation and G1
+The `native` mode is GraalVM Community's image with its defaults, and the published figures stay on it: anyone can
+reproduce them. Oracle GraalVM adds what Community lacks for steady-state speed: profile-guided optimisation (PGO),
+profiles inferred by a machine-learning model when there is none, and the G1 collector in native images (Linux on x64
+and AArch64 only). It is free to use, benchmarking included, under the
+[GraalVM Free Terms and Conditions](https://www.oracle.com/downloads/licenses/graal-free-license.html), but it is
+not open source, so a run with it is a labelled comparison. With `ORACLE_GRAALVM_HOME` set, the suite adds a mode for
+each Oracle GraalVM variant in `ORACLE_VARIANTS` (separated by commas; by default all four, or `default,pgo` where
+native images have no G1, such as macOS):
+
+| Variant | Mode | How the image is built |
+|---|---|---|
+| `default` | `oracle` | Oracle GraalVM's defaults: Serial GC, profiles inferred by its model. |
+| `pgo` | `oracle-pgo` | An instrumented image (`--pgo-instrument`), a training run of the harness on each model (`--warmup-seconds 0 --decisions 1000000`; the measured workload, so the profile suits it better than a profile of production traffic would), then the image built with `--pgo` and the three profiles. |
+| `g1` | `oracle-g1` | `--gc=G1`. |
+| `pgo-g1` | `oracle-pgo-g1` | Both. |
+
+Each variant is the same `modes-native` build, into `target/praecepta-modes-<mode>`, with its options in
+`NATIVE_IMAGE_OPTIONS`. `environment.txt` records each image's GraalVM, options and SHA-256, and `commands.txt` the
+builds and training runs (their output is in `modes-native.log` and `modes-pgo.log`). `summary.md` and the
+performance report set each variant against the `native` mode, as ratios, so run both GraalVMs, for the same JDK, on
+one machine:
+
+```
+GRAALVM_HOME=/path/to/graalvm-community-25 ORACLE_GRAALVM_HOME=/path/to/oracle-graalvm-25 \
+  SUITES=modes praecepta-benchmarks/run-benchmarks.sh full
+```
+
+G1 needs Linux, so the Apple M2 Pro runs `default` and `pgo` only. CI runs all four (the Benchmarks workflow with
+`oracle`) to check that the variants build and run; its runners are too noisy for published latency figures.
+
+What Oracle GraalVM changes, as the published run
+[`results/2026-12-05-apple-m2-pro-oracle-graalvm`](results/2026-12-05-apple-m2-pro-oracle-graalvm) shows it (Praecepta
+0.15.0-SNAPSHOT on the Apple M2 Pro; GraalVM CE and Oracle GraalVM 25.6.5.1, both for JDK 25.0.5.1; Temurin 25 for
+the JVM modes; no G1, which macOS lacks):
+
+- **PGO closes most of the gap to the JIT.** The PGO image takes 0.76–0.93× the time per decision of GraalVM
+  Community's (`credit` gains the most: 395 ns against 523) and makes 1.11–1.37× its decisions per ms, with 1 thread as
+  with 8. Against the generated classes on the JIT, in the same run, the native image goes from 1.21–1.46× their time
+  per decision to 1.10–1.13×, and from 71–81% of their throughput with 8 threads to 88–99%. Its executable is the
+  smallest, 16.1 MB against 18.3 MB, and its first decision comes sooner (0.57–0.97×; 52 ms against 92 on
+  `mixed-1000`).
+- **Oracle GraalVM's defaults gain less, and not everywhere:** 0.84–0.98× the time per decision (`mixed-1000` hardly
+  changes), 1.00–1.19× the throughput, and an executable 1.23× as large (22.5 MB).
+- **Memory does not change:** peak resident memory is within 5% of GraalVM Community's in both.
+
+The profile came from training on the measured workload, so these figures are the most PGO can give here; a profile
+of production traffic would suit it less. What G1 changes is still to be measured, on Linux.
 
 What each mode is good for, as the published run
 [`results/2026-12-01-apple-m2-pro-full/modes`](results/2026-12-01-apple-m2-pro-full/modes) shows it (Praecepta

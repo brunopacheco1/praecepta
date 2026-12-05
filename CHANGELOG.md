@@ -102,6 +102,15 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   they; with 4 threads each mode makes 3.8–4.0× the decisions of 1. The README, the integrations guide, the website's
   home page and its performance report quote them. With 8 threads the harness and JMH differ by up to 1.5×, so the
   report marks those figures rough.
+- **Benchmarks of Oracle GraalVM's native images: profile-guided optimisation and G1**
+  ([#237](https://github.com/brunopacheco1/praecepta/issues/237)). With `ORACLE_GRAALVM_HOME`, the modes suite adds
+  Oracle GraalVM's native images next to GraalVM Community's: its defaults, PGO (an instrumented build trained on
+  the measured workload), G1 (Linux only) and both (`ORACLE_VARIANTS`). `summary.md` and the performance report set
+  each against GraalVM Community's image as ratios. Run on the Apple M2 Pro
+  ([`results/2026-12-05-apple-m2-pro-oracle-graalvm`](praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm),
+  without G1, which macOS lacks): PGO takes 0.76–0.93× the time per decision of GraalVM Community's image, for
+  1.12–1.37× its throughput with 8 threads, and brings the native image to 1.10–1.13× the generated classes' time
+  on the JIT. Oracle GraalVM is not open source, so the headline figures stay on GraalVM Community.
 - **Mutation testing that counts the DMN TCK, and the gaps it showed in the FEEL parser, `Node` and the DMN readers**
   ([#203](https://github.com/brunopacheco1/praecepta/issues/203)). The new profile `mutation-tck`, beside `mutation`,
   puts `praecepta-tck`'s `TckMutationTest` on PIT's class path, which evaluates the whole kit and fails on the first

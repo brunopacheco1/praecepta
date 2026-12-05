@@ -46,11 +46,23 @@ FEATURES = [
      "date built-ins and arithmetic: `years and months duration`, `day of week`, `week of year` and a date plus `P1M`"),
     ("boxed", "Score", "the boxed filter, iterator (`for`), quantifiers (`some`, `every`) and conditional of DMN 1.4"),
 ]
-MODES = [
+BASE_MODES = [
     ("runtime", "Runtime loading", "the DMN document read at startup (`DmnReader`, `DecisionGraph.read`), inputs as maps"),
     ("generated", "Generated classes", "the classes praecepta-maven-plugin generates, inputs as their typed records"),
     ("native", "Native image", "the same generated classes compiled by GraalVM's `native-image`"),
 ]
+# the native images Oracle GraalVM builds (ORACLE_GRAALVM_HOME, #237), compared with the native mode's
+NATIVE_VARIANTS = [
+    ("oracle", "Native, Oracle GraalVM",
+     "the native image built by Oracle GraalVM with its defaults: Serial GC, profiles inferred by its machine-learning "
+     "model"),
+    ("oracle-pgo", "Native, Oracle GraalVM, PGO",
+     "with profile-guided optimisation, from a training run of the harness on the measured workload"),
+    ("oracle-g1", "Native, Oracle GraalVM, G1", "with the G1 collector (`--gc=G1`)"),
+    ("oracle-pgo-g1", "Native, Oracle GraalVM, PGO and G1", "with both"),
+]
+MODES = BASE_MODES + NATIVE_VARIANTS
+NATIVE_MODES = ["native"] + [mode for mode, _, _ in NATIVE_VARIANTS]
 MODELS = [
     ("real", "the bundled 119-rule FIRST table, generated with enums for its value lists"),
     ("mixed-1000", "1,000 COLLECT rules over string, number and date columns"),
@@ -270,7 +282,7 @@ def modes_section(directory):
            "runtime loading's before timing.", ""]
     out += [f"- {name}: {text}." for mode, name, text in MODES if any(key[1] == mode for key in runs)]
     out += [f"- `{model}`: {text}." for model, text in models]
-    if not any(key[1] == "native" for key in runs):
+    if not any(key[1] in NATIVE_MODES for key in runs):
         out += ["", "No native image: GraalVM was not found, so the native mode did not run."]
     first = []
     steady = []
@@ -330,6 +342,7 @@ def modes_section(directory):
                 "walking the workload from its own offset (the harness's `--threads`). In brackets, for the JVM "
                 "modes, JMH's measurement of the same (`ModesThroughputBenchmark`).", ""]
         out += grid(["Model", "Mode"] + [f"{t} thread{'' if t == 1 else 's'}" for t in thread_counts], rows, 2)
+    out += native_variants_section(runs, models)
     inputs = {e["params"]["input"]: e for e in load(directory, "modes-inputs")}
     if inputs:
         rows = [[f"`{name}`", text, measured(inputs[name], TO_NANOSECONDS), allocation(inputs[name])]
@@ -338,6 +351,46 @@ def modes_section(directory):
                 "and bytes allocated per decision.", ""]
         out += grid(["Input", "As", "ns per decision", "Bytes per decision"], rows, 2)
     return out + [""]
+
+
+def native_ratios(runs, model, mode, reference="native"):
+    """A native image against another on one model, as ratios (mode / reference): the median first decision, the
+    peak RSS in steady state, the steady state's mean and p99, the throughput by thread count, and the size. None
+    where either lacks the measurement."""
+    entry, base = runs.get((model, mode)), runs.get((model, reference))
+    if not entry or not base:
+        return None
+
+    def ratio(key):
+        return entry[key] / base[key] if entry.get(key) and base.get(key) else None
+    return {key: ratio(key) for key in ("first_ms", "rss_kb", "mean_ns", "p99_ns", "size_bytes")} | {
+        "throughput": {t: entry["throughput"][t] / base["throughput"][t] for t in entry["throughput"]
+                       if base["throughput"].get(t)}}
+
+
+def native_variants_section(runs, models):
+    """The native images of Oracle GraalVM against the native mode (GraalVM Community, as published), when the run
+    has both."""
+    variants = [(mode, name) for mode, name, _ in NATIVE_VARIANTS if any(key[1] == mode for key in runs)]
+    if not variants or not any(key[1] == "native" for key in runs):
+        return []
+    thread_counts = sorted({t for (_, mode), entry in runs.items() if mode in NATIVE_MODES for t in entry["throughput"]})
+    rows = []
+    for model, _ in models:
+        for mode, name in variants:
+            ratios = native_ratios(runs, model, mode)
+            if not ratios:
+                continue
+            rows.append([f"`{model}`", name] + [optional(ratios[k], 2) for k in ("first_ms", "mean_ns", "p99_ns", "rss_kb")]
+                        + [optional(ratios["throughput"].get(t), 2) for t in thread_counts]
+                        + [optional(ratios["size_bytes"], 2)])
+    out = ["", "Oracle GraalVM's native images against the native mode's (`native`, built by the GraalVM in "
+           "`environment.txt`), on the same machine: each measurement as a ratio, variant / `native`. Below 1 is "
+           "less time, memory or size; for throughput, above 1 is more decisions per ms. Oracle GraalVM is not open "
+           "source (GraalVM Free Terms and Conditions); its PGO profile comes from a training run on the measured "
+           "workload, which suits it better than a profile of production traffic would.", ""]
+    return out + grid(["Model", "Image", "First decision", "Mean", "p99", "Peak RSS"]
+                      + [f"Throughput, {t} thread{'' if t == 1 else 's'}" for t in thread_counts] + ["Size"], rows, 2)
 
 
 def score_in(entry, units):

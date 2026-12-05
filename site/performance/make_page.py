@@ -11,7 +11,8 @@ running this script again on a newer run.
 The results directory defaults to the run the page shows. Its features/ subdirectory, when present, holds
 a later run of the feature suite (SUITES=features), and its modes/ subdirectory one of the modes suite
 (SUITES=modes): the page has a section on Praecepta's modes only when the run, or that subdirectory, has
-modes.txt. The script reads summarise.py for the suites' wording.
+modes.txt. A section on Oracle GraalVM's native images (#237) comes from the latest run under results/ whose modes
+suite has them, on its own machine: NATIVE_RUN. The script reads summarise.py for the suites' wording.
 """
 import html
 import math
@@ -112,6 +113,22 @@ modes_inputs = {entry["params"]["input"]: entry for entry in summarise.load(MODE
 modes_throughput_jmh = summarise.jmh_modes_throughput(MODES_RUN)
 MODES_THREADS = sorted({t for entry in modes.values() for t in entry["throughput"]})
 modes_env = environment(MODES_RUN) if modes else {}
+
+
+def native_run():
+    """The latest published run whose modes suite has Oracle GraalVM's native images next to the native mode's, or
+    None: the runs are named by date first."""
+    for directory in sorted((ROOT / "praecepta-benchmarks/results").iterdir(), reverse=True):
+        for candidate in (directory / "modes", directory):
+            runs = summarise.modes(candidate) if candidate.is_dir() else {}
+            if any(mode == "native" for _, mode in runs) and any(mode.startswith("oracle") for _, mode in runs):
+                return candidate
+    return None
+
+
+NATIVE_RUN = native_run()
+native_runs = summarise.modes(NATIVE_RUN) if NATIVE_RUN else {}
+native_env = environment(NATIVE_RUN) if NATIVE_RUN else {}
 
 
 def micros(table, engine, source=None):
@@ -546,7 +563,7 @@ def modes_inputs_table():
 
 def modes_findings():
     """What each mode is good for, as this run's numbers show it: only when it has all three modes on every model."""
-    models = [model for model, _ in summarise.MODELS if all((model, m) in modes for m, _, _ in summarise.MODES)]
+    models = [model for model, _ in summarise.MODELS if all((model, m) in modes for m, _, _ in summarise.BASE_MODES)]
     if not models:
         return ""
 
@@ -566,7 +583,7 @@ def modes_findings():
     first_gap = max(abs(g / r - 1) for r, g in zip(values("runtime", "first_ms"), values("generated", "first_ms")))
     size_mb = modes[(models[0], "native")]["size_bytes"] / 1048576
     threads = [t for t in MODES_THREADS if all(t in modes[(model, m)]["throughput"] for model in models
-                                                for m, _, _ in summarise.MODES)]
+                                                for m, _, _ in summarise.BASE_MODES)]
     scaling = ""
     if len(threads) > 1:
         low, high = threads[0], threads[-1]
@@ -648,6 +665,92 @@ def modes_section():
     </section>"""
 
 
+def native_variants_section():
+    """Oracle GraalVM's native images against GraalVM Community's, from NATIVE_RUN (#237), only once one is published."""
+    if not NATIVE_RUN:
+        return ""
+    variants = [(mode, name) for mode, name, _ in summarise.NATIVE_VARIANTS if any(m == mode for _, m in native_runs)]
+    models = [model for model, _ in summarise.MODELS if (model, "native") in native_runs]
+    threads = sorted({t for (_, mode), e in native_runs.items() if mode in summarise.NATIVE_MODES for t in e["throughput"]})
+    ratios = {(model, mode): summarise.native_ratios(native_runs, model, mode) for model in models for mode, _ in variants}
+
+    def span(mode, key, thread=None):
+        values = [r["throughput"].get(thread) if thread else r[key] for (_, m), r in ratios.items() if m == mode and r]
+        values = [v for v in values if v]
+        if not values:
+            return "–"
+        low, high = min(values), max(values)
+        return f"{low:.2f}×" if f"{low:.2f}" == f"{high:.2f}" else f"{low:.2f}–{high:.2f}×"
+
+    names = {mode: name for mode, name, _ in summarise.MODES}
+    top = threads[-1] if threads else None
+
+    def against_generated(mode, key, thread=None):
+        """A native image against the generated classes on the JVM, in the same run: a span over the models."""
+        values = []
+        for model in models:
+            e, g = native_runs.get((model, mode)), native_runs.get((model, "generated"))
+            if not e or not g:
+                continue
+            a, b = (e["throughput"].get(thread), g["throughput"].get(thread)) if thread else (e[key], g[key])
+            if a and b:
+                values.append(a / b)
+        if not values:
+            return None
+        low, high = min(values), max(values)
+        return f"{low:.2f}×" if f"{low:.2f}" == f"{high:.2f}" else f"{low:.2f}–{high:.2f}×"
+
+    generated = "".join(
+        f"<li><strong>{esc(names[mode])}</strong>: {against_generated(mode, 'mean_ns')} the generated classes' mean time "
+        f"per decision" + (f", {against_generated(mode, None, top)} their throughput with {top} threads"
+                           if top and against_generated(mode, None, top) else "") + ".</li>"
+        for mode in summarise.NATIVE_MODES if against_generated(mode, "mean_ns"))
+    g1 = any(mode.endswith("g1") for mode, _ in variants)
+    no_g1 = "" if g1 else (" This run has no G1 variants: native images have G1 on Linux only, and this machine runs "
+                           f"{esc(native_env.get('os', 'another system'))}.")
+    findings = "".join(
+        f"<li><strong>{esc(name)}</strong>: mean time per decision {span(mode, 'mean_ns')} that of GraalVM Community's "
+        f"image, p99 {span(mode, 'p99_ns')}, first decision {span(mode, 'first_ms')}, peak memory {span(mode, 'rss_kb')}"
+        + (f", throughput with {top} thread{'' if top == 1 else 's'} {span(mode, None, top)}" if top else "")
+        + f", executable {span(mode, 'size_bytes')}.</li>" for mode, name in variants)
+    rows = []
+    for model in models:
+        for mode in summarise.NATIVE_MODES:
+            e = native_runs.get((model, mode))
+            if not e:
+                continue
+            rows.append([f"<code>{esc(model)}</code>", esc(names[mode]), optional(e["first_ms"]), optional(e["mean_ns"]),
+                         optional(e["p99_ns"]), megabytes(e["rss_kb"])]
+                        + [optional(e["throughput"].get(t)) for t in threads]
+                        + ["–" if e["size_bytes"] is None else f"{e['size_bytes'] / 1048576:,.1f} MB"])
+    absolute = table("Each native image: first decision (median ms), ns per decision (mean, p99), peak RSS in steady "
+                     "state, decisions per ms, and the executable's size",
+                     ["Model", "Image", "First decision", "Mean", "p99", "Peak RSS"]
+                     + [f"{t} thread{'' if t == 1 else 's'}" for t in threads] + ["Size"], rows, numeric_from=2)
+    oracle_graalvm = next((value for key, value in native_env.items() if key.startswith("oracle") and key.endswith(" graalvm")), "")
+    run_name = NATIVE_RUN.relative_to(ROOT / "praecepta-benchmarks/results")
+    return f"""
+
+    <section id="native-tuning" class="wrap section prose" aria-labelledby="native-tuning-title">
+      <h2 id="native-tuning-title">Tuning the native image: Oracle GraalVM</h2>
+      <p>
+        The native image above is GraalVM Community's, with its defaults: Serial GC and no profile-guided
+        optimisation. Oracle GraalVM adds profile-guided optimisation (PGO), profiles inferred by a machine-learning
+        model when there is none, and the G1 collector (on Linux only). This comparison ran on one machine,
+        {esc(native_env.get("cpu", ""))} ({esc(native_env.get("os", ""))}), apart from the rest of the page: GraalVM
+        Community's image, built by {esc(native_env.get("graalvm", ""))}, against Oracle GraalVM's
+        ({esc(oracle_graalvm)}), each figure below as a ratio to GraalVM Community's.
+        Oracle GraalVM is free to use under the GraalVM Free Terms and Conditions, but not open source, so the
+        figures elsewhere on this page stay on GraalVM Community. The PGO profile comes from a training run on the
+        measured workload itself, which suits it better than a profile of production traffic would.{no_g1}
+      </p>
+      <ul class="plain">{findings}</ul>{f"""
+      <p>Against the generated classes on the JIT compiler, in the same run, the gap this section is about:</p>
+      <ul class="plain">{generated}</ul>""" if generated else ""}
+      {numbers(absolute, label=f"The numbers (<code>results/{esc(run_name)}</code>)")}
+    </section>"""
+
+
 # ---------------------------------------------------------------------------------------------------- the page
 
 def ratios(source, names):
@@ -726,7 +829,7 @@ script, not this file.
         <ul>
           <li><a href="#size">Latency</a></li>
           <li><a href="#memory">Memory</a></li>
-          <li><a href="#beyond">Beyond tables</a></li>{chr(10) + '          <li><a href="#modes">Modes</a></li>' if modes else ""}
+          <li><a href="#beyond">Beyond tables</a></li>{chr(10) + '          <li><a href="#modes">Modes</a></li>' if modes else ""}{chr(10) + '          <li><a href="#native-tuning">Native tuning</a></li>' if NATIVE_RUN else ""}
           <li><a href="#reproduce">Reproduce</a></li>
           <li><a href="../">Home</a></li>
           <li><a href="{REPOSITORY}">GitHub</a></li>
@@ -886,7 +989,7 @@ script, not this file.
       {first_decision_chart()}
       {numbers(lifecycle_table(first, "First decision in a fresh JVM, ms, mean ± 99.9% confidence interval"),
                lifecycle_table(build, "Reading the DMN and building the engine in a warm JVM, ms"))}
-    </section>{modes_section()}
+    </section>{modes_section()}{native_variants_section()}
 
     <section id="reproduce" class="wrap section prose" aria-labelledby="reproduce-title">
       <h2 id="reproduce-title">Reproduce it</h2>

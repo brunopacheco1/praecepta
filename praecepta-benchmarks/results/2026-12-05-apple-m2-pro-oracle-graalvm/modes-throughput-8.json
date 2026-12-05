@@ -1,0 +1,418 @@
+[
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate",
+        "mode" : "thrpt",
+        "threads" : 8,
+        "forks" : 3,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "mode" : "runtime",
+            "model" : "real"
+        },
+        "primaryMetric" : {
+            "score" : 28516.86543584101,
+            "scoreError" : 1061.1082067345394,
+            "scoreConfidence" : [
+                27455.75722910647,
+                29577.973642575547
+            ],
+            "scorePercentiles" : {
+                "0.0" : 26965.055499514296,
+                "50.0" : 29149.423651837576,
+                "90.0" : 29289.43706278667,
+                "95.0" : 29319.62346614794,
+                "99.0" : 29319.62346614794,
+                "99.9" : 29319.62346614794,
+                "99.99" : 29319.62346614794,
+                "99.999" : 29319.62346614794,
+                "99.9999" : 29319.62346614794,
+                "100.0" : 29319.62346614794
+            },
+            "scoreUnit" : "ops/ms",
+            "rawData" : [
+                [
+                    29149.423651837576,
+                    29319.62346614794,
+                    29118.736386187345,
+                    29161.467192184806,
+                    29207.631732374957
+                ],
+                [
+                    29255.505106567765,
+                    29189.078185648777,
+                    29269.312793879155,
+                    29210.17454771295,
+                    29031.77038857599
+                ],
+                [
+                    26965.055499514296,
+                    27346.92282616782,
+                    27152.657670902758,
+                    27268.02302663115,
+                    27107.5990632819
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate",
+        "mode" : "thrpt",
+        "threads" : 8,
+        "forks" : 3,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "mode" : "runtime",
+            "model" : "mixed-1000"
+        },
+        "primaryMetric" : {
+            "score" : 13788.6380282741,
+            "scoreError" : 732.2055751065643,
+            "scoreConfidence" : [
+                13056.432453167536,
+                14520.843603380663
+            ],
+            "scorePercentiles" : {
+                "0.0" : 12838.589403221044,
+                "50.0" : 14036.935047060291,
+                "90.0" : 14542.54858257006,
+                "95.0" : 14550.924538335676,
+                "99.0" : 14550.924538335676,
+                "99.9" : 14550.924538335676,
+                "99.99" : 14550.924538335676,
+                "99.999" : 14550.924538335676,
+                "99.9999" : 14550.924538335676,
+                "100.0" : 14550.924538335676
+            },
+            "scoreUnit" : "ops/ms",
+            "rawData" : [
+                [
+                    12898.054766381167,
+                    12879.490374333385,
+                    12838.589403221044,
+                    12890.943638246541,
+                    12960.339309932257
+                ],
+                [
+                    14083.689455704884,
+                    14036.935047060291,
+                    14034.421711313258,
+                    14051.857414430364,
+                    13992.921202035086
+                ],
+                [
+                    14550.924538335676,
+                    14525.537827795704,
+                    14536.96461205965,
+                    14078.402863072572,
+                    14470.498260189617
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate",
+        "mode" : "thrpt",
+        "threads" : 8,
+        "forks" : 3,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "mode" : "runtime",
+            "model" : "credit"
+        },
+        "primaryMetric" : {
+            "score" : 21992.824338854884,
+            "scoreError" : 652.2879083876019,
+            "scoreConfidence" : [
+                21340.53643046728,
+                22645.112247242487
+            ],
+            "scorePercentiles" : {
+                "0.0" : 21059.21482119481,
+                "50.0" : 22352.049753506515,
+                "90.0" : 22504.018394519193,
+                "95.0" : 22553.0264230253,
+                "99.0" : 22553.0264230253,
+                "99.9" : 22553.0264230253,
+                "99.99" : 22553.0264230253,
+                "99.999" : 22553.0264230253,
+                "99.9999" : 22553.0264230253,
+                "100.0" : 22553.0264230253
+            },
+            "scoreUnit" : "ops/ms",
+            "rawData" : [
+                [
+                    21215.927581546035,
+                    21286.962896104746,
+                    21113.66692889486,
+                    21165.84755858035,
+                    21059.21482119481
+                ],
+                [
+                    22423.87251698787,
+                    22553.0264230253,
+                    22471.34637551512,
+                    22456.468500195915,
+                    22421.504850247613
+                ],
+                [
+                    22206.677422779034,
+                    22319.30617557878,
+                    22352.049753506515,
+                    22387.97061440872,
+                    22458.5226642576
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate",
+        "mode" : "thrpt",
+        "threads" : 8,
+        "forks" : 3,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "mode" : "generated",
+            "model" : "real"
+        },
+        "primaryMetric" : {
+            "score" : 51556.63959614577,
+            "scoreError" : 6031.681799419465,
+            "scoreConfidence" : [
+                45524.9577967263,
+                57588.32139556523
+            ],
+            "scorePercentiles" : {
+                "0.0" : 44679.71608897745,
+                "50.0" : 50165.34708943243,
+                "90.0" : 58984.027086758346,
+                "95.0" : 59125.50481056908,
+                "99.0" : 59125.50481056908,
+                "99.9" : 59125.50481056908,
+                "99.99" : 59125.50481056908,
+                "99.999" : 59125.50481056908,
+                "99.9999" : 59125.50481056908,
+                "100.0" : 59125.50481056908
+            },
+            "scoreUnit" : "ops/ms",
+            "rawData" : [
+                [
+                    58669.28033875202,
+                    58662.471142059825,
+                    58750.965213650634,
+                    58889.708604217856,
+                    59125.50481056908
+                ],
+                [
+                    49601.604530040735,
+                    50331.89431390777,
+                    50269.02459829435,
+                    50050.14697590373,
+                    50165.34708943243
+                ],
+                [
+                    46423.349517354036,
+                    44679.71608897745,
+                    46386.925182497325,
+                    44987.00810408965,
+                    46356.64743243959
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate",
+        "mode" : "thrpt",
+        "threads" : 8,
+        "forks" : 3,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "mode" : "generated",
+            "model" : "mixed-1000"
+        },
+        "primaryMetric" : {
+            "score" : 14619.553622088171,
+            "scoreError" : 471.5680940055133,
+            "scoreConfidence" : [
+                14147.985528082658,
+                15091.121716093685
+            ],
+            "scorePercentiles" : {
+                "0.0" : 14117.14180750032,
+                "50.0" : 14569.71172264489,
+                "90.0" : 15179.675390902707,
+                "95.0" : 15188.51544932165,
+                "99.0" : 15188.51544932165,
+                "99.9" : 15188.51544932165,
+                "99.99" : 15188.51544932165,
+                "99.999" : 15188.51544932165,
+                "99.9999" : 15188.51544932165,
+                "100.0" : 15188.51544932165
+            },
+            "scoreUnit" : "ops/ms",
+            "rawData" : [
+                [
+                    14141.69658597497,
+                    14121.683589502021,
+                    14135.669189020919,
+                    14117.14180750032,
+                    14129.489283837338
+                ],
+                [
+                    14569.71172264489,
+                    14585.304894813069,
+                    14518.54191820348,
+                    14601.94129128283,
+                    14536.480850176546
+                ],
+                [
+                    15173.78201862341,
+                    15156.614709365427,
+                    15163.62887055969,
+                    15153.10215049604,
+                    15188.51544932165
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate",
+        "mode" : "thrpt",
+        "threads" : 8,
+        "forks" : 3,
+        "jvm" : "/Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "mode" : "generated",
+            "model" : "credit"
+        },
+        "primaryMetric" : {
+            "score" : 20778.125344565953,
+            "scoreError" : 234.38723783150687,
+            "scoreConfidence" : [
+                20543.738106734447,
+                21012.51258239746
+            ],
+            "scorePercentiles" : {
+                "0.0" : 20336.125785408494,
+                "50.0" : 20817.57092710949,
+                "90.0" : 21061.513795066763,
+                "95.0" : 21086.615984885142,
+                "99.0" : 21086.615984885142,
+                "99.9" : 21086.615984885142,
+                "99.99" : 21086.615984885142,
+                "99.999" : 21086.615984885142,
+                "99.9999" : 21086.615984885142,
+                "100.0" : 21086.615984885142
+            },
+            "scoreUnit" : "ops/ms",
+            "rawData" : [
+                [
+                    20970.358657103447,
+                    20928.077547079036,
+                    20643.346411260147,
+                    20559.73834992573,
+                    20645.234875208203
+                ],
+                [
+                    20817.57092710949,
+                    21044.779001854513,
+                    20677.258927850526,
+                    20484.2601568896,
+                    20817.633712500334
+                ],
+                [
+                    20336.125785408494,
+                    21086.615984885142,
+                    20849.360405567117,
+                    20781.123661933998,
+                    21030.39576391359
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    }
+]
+
+

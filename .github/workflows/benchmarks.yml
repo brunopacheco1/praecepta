@@ -6,7 +6,9 @@ name: Benchmarks
 # On demand only. Shared GitHub runners are noisy: use these results to spot large regressions or
 # compare engines within one run, not to publish absolute numbers (run-benchmarks.sh full on a quiet
 # machine is for that). The smoke profile only checks that the suites run: SUITES=modes with smoke checks
-# the modes suite (#222), its native image included, in minutes.
+# the modes suite (#222), its native image included, in minutes. With oracle, the modes suite also builds and runs
+# Oracle GraalVM's native images (#237: defaults, PGO, G1, PGO with G1), for checking that they work; their published
+# figures come from a quiet machine.
 on:
   workflow_dispatch:
     inputs:
@@ -21,6 +23,11 @@ on:
         required: false
         default: ''
         type: string
+      oracle:
+        description: 'The modes suite also runs Oracle GraalVM native images (PGO, G1)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -38,6 +45,21 @@ jobs:
         with:
           distribution: graalvm-community
           java-version: '25'
+      # Oracle GraalVM for the same JDK, under the GraalVM Free Terms and Conditions, as ORACLE_GRAALVM_HOME; it sets
+      # GRAALVM_HOME too, which goes back to GraalVM Community's
+      - name: Keep GraalVM Community's home
+        if: inputs.oracle
+        run: echo "COMMUNITY_GRAALVM_HOME=$GRAALVM_HOME" >> "$GITHUB_ENV"
+      - uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1.6.10
+        if: inputs.oracle
+        with:
+          distribution: graalvm
+          java-version: '25'
+      - name: Point ORACLE_GRAALVM_HOME at Oracle GraalVM
+        if: inputs.oracle
+        run: |
+          echo "ORACLE_GRAALVM_HOME=$GRAALVM_HOME" >> "$GITHUB_ENV"
+          echo "GRAALVM_HOME=$COMMUNITY_GRAALVM_HOME" >> "$GITHUB_ENV"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin

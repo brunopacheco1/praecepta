@@ -34,6 +34,8 @@
         <japicmp.skip>true</japicmp.skip>
         <!-- left out of the Maven Central bundle (central-publishing-maven-plugin) -->
         <skipPublishing>true</skipPublishing>
+        <!-- the modes-native profile's executable, in target/; run-benchmarks.sh names each native variant (#237) -->
+        <modes.native.image>praecepta-modes</modes.native.image>
         <jacoco.skip>true</jacoco.skip>
         <!-- not published: no SBOM -->
         <cyclonedx.skip>true</cyclonedx.skip>
@@ -304,6 +306,9 @@
                 application of the generated classes would. Needs GraalVM (GRAALVM_HOME, or JAVA_HOME pointing at it);
                 run-benchmarks.sh builds it when it finds GraalVM:
                 ./mvnw -pl praecepta-benchmarks -am package -DskipTests -Pmodes-native
+                It builds Oracle GraalVM's variants (#237) the same way, each into its own executable
+                (-Dmodes.native.image=praecepta-modes-oracle-pgo, for one), with its options in NATIVE_IMAGE_OPTIONS,
+                which native-image reads.
             -->
             <id>modes-native</id>
             <build>
@@ -323,7 +328,7 @@
                             </execution>
                         </executions>
                         <configuration>
-                            <imageName>praecepta-modes</imageName>
+                            <imageName>${modes.native.image}</imageName>
                             <mainClass>io.github.brunopacheco1.praecepta.benchmarks.modes.ModesHarness</mainClass>
                             <classpath>
                                 <param>${project.build.directory}/modes.jar</param>

@@ -1,0 +1,27 @@
+date: 2026-12-04T23:13:48Z
+profile: full (-f 3 -wi 5 -w 2s -i 5 -r 3s)
+suites: modes
+commit: b6a1073
+cpu: Apple M2 Pro
+cores: 12 (8 performance)
+memory: 16 GiB
+os: macOS 27.2.1
+java: 25.0.5.1+2-LTS (OpenJDK 64-Bit Server VM)
+praecepta: 0.15.0-SNAPSHOT
+camunda dmn-scala: 1.12.7
+drools (kie-dmn-core): 10.2.0
+jmh: 1.37
+benchmarks.jar sha256: bcec4c02e940424642c5d17b759461bc6965dc84fd301caee30fc0104f29703c
+modes.jar sha256: c0bf4ad7c61fc1628564a2eff8d019a270d70edf30ece10c186791dca9dae7e0
+graalvm: GraalVM Runtime Environment GraalVM CE 25.6.5.1+2.1 (build 25.0.5.1+2-jvmci-25.6-b29)
+native-image: native-image 25.0.5.1 2026-11-17
+praecepta-modes sha256: 89ff20bf062cad7fb9615849025395a53eab6f24f714f41398cd1015fc6a4e85
+oracle graalvm: GraalVM Runtime Environment Oracle GraalVM 25.6.5.1+4.1 (build 25.0.5.1+4-LTS-jvmci-25.6-b29)
+oracle native-image: native-image 25.0.5.1 2026-11-17
+oracle options: none, the defaults
+praecepta-modes-oracle sha256: 65221ab513c750e9cf987f7e3f5238fb31a2270029f62bc1372d76d2ea26f899
+oracle-pgo graalvm: GraalVM Runtime Environment Oracle GraalVM 25.6.5.1+4.1 (build 25.0.5.1+4-LTS-jvmci-25.6-b29)
+oracle-pgo native-image: native-image 25.0.5.1 2026-11-17
+oracle-pgo options: --pgo=praecepta-benchmarks/target/pgo/oracle-pgo/real.iprof,praecepta-benchmarks/target/pgo/oracle-pgo/mixed-1000.iprof,praecepta-benchmarks/target/pgo/oracle-pgo/credit.iprof
+praecepta-modes-oracle-pgo sha256: 54a2d5f1205785d792128c3ae7ab0896a4536136ffb1ffc17251a387805b9f82
+pgo training: --warmup-seconds 0 --decisions 1000000, on each model
