@@ -11,8 +11,8 @@ for, so a 👍 or a comment on an issue moves it up. [GOVERNANCE.md](../GOVERNAN
 project decides. The [changelog](../CHANGELOG.md) lists what each release brought.
 
 ## Where it stands
-Praecepta implements DMN 1.5 but for three features it rejects: external functions, by design and for good, imported
-values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN models
+Praecepta implements DMN 1.5 but for three features it rejects: external functions, by design for now
+([#250](https://github.com/brunopacheco1/praecepta/issues/250)), imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN models
 ([#246](https://github.com/brunopacheco1/praecepta/issues/246)); [what it implements](DMN-CONFORMANCE.md#conformance-claim)
 lists the rest by clause. It passes 3,514 of the 3,541 checks of the DMN TCK ([results](../praecepta-tck/RESULTS.md)),
 and the results of 0.14.0 are submitted to the [DMN TCK results site](https://dmn-tck.github.io/tck/). It has modules for
@@ -24,13 +24,20 @@ three modes with each other.
 Everything planned comes before 1.0. The project's baselines do not change before 1.0: Java 21, and the oldest
 framework and build-tool versions supported today.
 
-No release after 0.15 is planned yet. These issues are open and not in a milestone:
-- Imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and XML Schema imports
-  ([#246](https://github.com/brunopacheco1/praecepta/issues/246)), which a claim of Conformance Level 2 needs.
-- Benchmarks of Oracle GraalVM's G1 native images on Linux ([#243](https://github.com/brunopacheco1/praecepta/issues/243)).
-- Technical debt: CI jobs failing on Maven Central's rate limits ([#238](https://github.com/brunopacheco1/praecepta/issues/238)),
-  a reusable evaluator for a graph decision if a use case needs it ([#234](https://github.com/brunopacheco1/praecepta/issues/234)),
-  and unnamed patterns once the baseline is the next LTS ([#227](https://github.com/brunopacheco1/praecepta/issues/227)).
+### 0.16: benchmarks on Linux, and a steadier CI
+- A Linux benchmark machine that can be rebuilt exactly, for long runs and native builds ([#249](https://github.com/brunopacheco1/praecepta/issues/249)).
+- On that machine, benchmarks of Oracle GraalVM's G1 native images, which macOS cannot build ([#243](https://github.com/brunopacheco1/praecepta/issues/243)).
+- CI jobs that no longer fail on Maven Central's rate limits ([#238](https://github.com/brunopacheco1/praecepta/issues/238)).
+
+### 0.17: what a model may reach
+External functions ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and XML Schema imports
+([#246](https://github.com/brunopacheco1/praecepta/issues/246)) all let a model reach something its caller did not hand over. 0.17 starts with a threat review of
+the three, then decides for each whether Praecepta supports it, and how, or keeps rejecting it. Imported values and
+XML Schema imports are what a claim of Conformance Level 2 needs.
+
+### Not in a milestone
+- A reusable evaluator for a graph decision, if a use case needs it ([#234](https://github.com/brunopacheco1/praecepta/issues/234)).
+- Unnamed patterns, once the baseline is the next LTS ([#227](https://github.com/brunopacheco1/praecepta/issues/227)).
 
 ## 1.0
 1.0 is released only once Praecepta has been tested with a real use case ([#162](https://github.com/brunopacheco1/praecepta/issues/162)): real tables or
@@ -42,7 +49,7 @@ With 1.0 come a stable API, after which breaking changes wait for a major versio
 1.5, with every clause it implements and the TCK's evidence, and what it does not implement. Unless imported values
 ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN models
 ([#246](https://github.com/brunopacheco1/praecepta/issues/246)) come first, which a claim of Conformance Level 2 needs,
-1.0 claims no conformance level; Level 3 is not possible while external functions are rejected, which is permanent.
+1.0 claims no conformance level; Level 3 is not possible while external functions are rejected ([#250](https://github.com/brunopacheco1/praecepta/issues/250)).
 
 ## The project itself
 - Find a second maintainer, so that someone other than its author reviews every change.
