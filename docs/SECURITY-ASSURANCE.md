@@ -55,6 +55,10 @@ tables to load and how strictly to check them.
   applications should cap upload sizes.
 - **Spreadsheet safety beyond Apache POI's.** Apache POI parses Excel files; Dependabot keeps it up to
   date.
+- **Isolation between models loaded together.** The framework integrations resolve a model's imports by namespace
+  among every file their `locations` setting names, so a model can import, and so evaluate or read the types of, any
+  other model loaded with it. An application that loads models from several parties must keep them apart itself
+  ([#257](https://github.com/brunopacheco1/praecepta/issues/257); see [Threats and risks](#threats-and-risks)).
 - **Confidential rules behind the report endpoints.** The Spring Boot Actuator endpoint and the
   Micronaut management endpoint `praecepta` describe every table, its columns and the rules' conditions.
   They only read, and nothing is evaluated through them; Actuator exposes the endpoint only when the
@@ -69,6 +73,53 @@ tables to load and how strictly to check them.
 | Correct decisions | Ambiguous or overlapping rules giving different answers than intended | Strict DMN hit policies; validation of overlaps, unreachable rules and gaps; property-based tests that compare the engine with a naive reference implementation |
 | A build using the Maven or Gradle plugin | Table content injected into generated Java code | `JavaNames` sanitises identifiers (reserved words included); string literals are escaped; comments escape unicode escapes and comment terminators |
 | Users' supply chain | A tampered release or dependency | Signed releases with provenance; pinned CI actions; Dependabot, dependency review and OSV scans; a signed-commit, pull-request-only `main` |
+
+## Threats and risks
+A threat review in December 2026 (0.16) asked what a model may reach beyond what its caller hands over: the
+features DMN 1.5 has for it, which Praecepta rejects, and what Praecepta does today. This section lists every
+risk it found, whether it is countered, and what would mitigate the rest. Each mitigation has an issue, planned
+after 1.0 ([roadmap](ROADMAP.md#after-10)).
+
+**Who writes models sets how much each risk matters.** A model in the application's own source tree, read at build
+time or startup, can only be changed by someone who can already change the application. A model from a business
+analyst's modelling tool crosses a review or a deployment step. A model uploaded at runtime by the application's
+users, in a multi-tenant service, is written by an attacker as soon as one user is hostile. Praecepta treats every
+DMN document as untrusted, and rates each risk below for the last case.
+
+### Risks in what Praecepta does today
+| Risk | How it would happen | Today | Mitigation |
+|---|---|---|---|
+| A model makes Praecepta fetch a URL (server-side request forgery) | A URL in the document that the parser follows: `xsi:schemaLocation`, a DOCTYPE, an XInclude. Camunda followed `xsi:schemaLocation` when parsing BPMN and DMN until December 2026 ([Camunda 8 Notice 107](https://docs.camunda.io/docs/reference/notices/)) | **Not affected, by reading the code:** the parser does not validate, disallows DTDs and turns XInclude and external entities off (`DmnXml`). No test proves it yet | A test that points every such URL at a local server and file and asserts that nothing is opened ([#255](https://github.com/brunopacheco1/praecepta/issues/255)) |
+| Models loaded together import one another | The framework integrations resolve an import by namespace among every file they load, whatever its `locationURI` says (`Decisions`) | **Residual, the application's to control:** stated under *Users cannot expect* | A setting that limits imports, for example to the importing model's directory ([#257](https://github.com/brunopacheco1/praecepta/issues/257)) |
+| The build plugins read a file that is not a model | Their resolver accepts any regular file inside the model's directory as the target of a `locationURI`, not only `.dmn` files (`GraphCompiler`) | **Low:** such a file fails to parse as "Not a DMN model". It would matter once Praecepta reads other kinds of imported documents | Resolve an import only to a file of the kind it names ([#256](https://github.com/brunopacheco1/praecepta/issues/256)) |
+| "No reflection, network, file or process access at runtime" stops being true | A later change adds reflection or class loading by name. A guarded reflective path is how Camunda's FEEL had a critical remote code execution in 2026 (below) | **Holds:** the engine's main code uses `java.lang.reflect` only for generic type parameters (`TypedDecision`) and never loads a class by name. Nothing enforces it but review | Architecture tests that fail the build ([#258](https://github.com/brunopacheco1/praecepta/issues/258)) |
+| A resolver serves a document it was not written for | `ImportResolver.open(namespace, locationUri)` is not told the import's type. Today every import is a DMN model, so this is no risk yet | **No risk today** | The resolver learns the type, and existing resolvers keep serving DMN models only ([#259](https://github.com/brunopacheco1/praecepta/issues/259)), before any new kind of document is read |
+| FEEL reaches the methods of Java objects | An input value or a function result is a Java object whose members an expression navigates to the class loader, as in Camunda's connectors ([Camunda 8 Notice 104](https://docs.camunda.io/docs/reference/notices/)) | **Countered:** FEEL in Praecepta has no member access to Java objects and the engine uses no reflection | Keep it so for external functions ([#250](https://github.com/brunopacheco1/praecepta/issues/250), condition 4) |
+
+### Features rejected for these risks
+Praecepta rejects four DMN 1.5 features when it reads a model, with an `UnsupportedFeatureException` that names
+the element ([DMN conformance](DMN-CONFORMANCE.md#known-deviations)). Each lets a model reach something its
+caller did not hand over. None is rejected for good: each has an issue with a design that removes the risk, rather
+than guarding it.
+
+| Feature | Threats if supported as other engines do | Evidence | Safe design |
+|---|---|---|---|
+| **External Java functions** (10.3.2.13.3, a boxed function of kind `Java`) | Remote code execution: the model names any class and static method (`java.lang.Runtime`, `System.exit`, `System.getenv`). Loading a named class runs its static initialiser, even if the method is then refused. An allow-list by class admits every method of it. A check that guards the reflective call can miss one syntax path. A model can probe the class path through different error messages. In a native image, reflective calls need metadata for every method | Drools loads any class a model names, with `Class.forName(name, true, …)`, and has no allow-list ([`FunctionDefNode`](https://github.com/apache/incubator-kie-drools/blob/main/kie-dmn/kie-dmn-feel/src/main/java/org/kie/dmn/feel/lang/ast/FunctionDefNode.java)). Camunda's FEEL disabled them by default in 2020, yet had a critical remote code execution through them while disabled, because the validator did not look inside function arguments ([GHSA-vx3p-v6cf-vfjw](https://github.com/camunda/feel-scala/security/advisories/GHSA-vx3p-v6cf-vfjw), CVSS 9.9, September 2026) | Functions the application registers in code, by the exact class name and method signature the model gives, which are only compared. No class loading and no reflection in the feature. Nothing registered by default. A reflective allow-list is ruled out ([#250](https://github.com/brunopacheco1/praecepta/issues/250); the framework integrations in [#260](https://github.com/brunopacheco1/praecepta/issues/260)) |
+| **PMML functions and imports** (10.3.2.13.3, 6.3.3) | A PMML evaluator becomes a dependency, with its own XML parsing of the model author's document, its size and its licence: JPMML-Evaluator, the usual Java one, is AGPL-3.0 | [JPMML-Evaluator](https://github.com/jpmml/jpmml-evaluator) | Not decided: keep rejecting, or bind a PMML definition to a function the application registers, so that Praecepta never opens the PMML document ([#254](https://github.com/brunopacheco1/praecepta/issues/254)) |
+| **Imported values** (7.3.5, `importedValues`) | The engine fetches the document a URI names (request forgery, local file reads). A second parser setup weaker than the first (XXE). Text selected from a document the model's author should not read, quoted in an error or returned as a value. An expensive selection language (XPath) on a large document | DMN 1.5 fixes neither the kind of document nor the selection language. No other engine evaluates it and no DMN TCK test uses it | Text of a literal expression, chosen by id, in a DMN model the caller's resolver returns; the same parser, FEEL parser and limits as the model's own text; every other kind of document rejected by name ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) |
+| **XML Schema imports** (6.3.3, 7.3.3) | `xs:include`, `xs:import` and `xs:redefine` make the JDK's schema compiler fetch further documents by default (request forgery, file reads). Schema compilation can exhaust memory or time. `xs:pattern` puts the author's regular expression on input values (ReDoS). A type read differently from what its author meant lets a value through. Type names written into generated code | Camunda 8 Notice 107 (above). The JDK allows external schema access by default (`ACCESS_EXTERNAL_SCHEMA`, [JAXP security guide](https://docs.oracle.com/en/java/javase/21/security/java-api-xml-processing-jaxp-security-guide.html)). DMN 1.5 defines no mapping from XML Schema types to FEEL types | Praecepta's own reader of a small subset, on the document its one hardened parser read, never the JDK's schema compiler; `include`, `import`, `redefine`, `pattern` and every other construct outside the subset rejected by name ([#246](https://github.com/brunopacheco1/praecepta/issues/246)) |
+
+### Rules for any feature that reaches outside a model
+The issues above follow these rules, and so should any later feature:
+1. **Remove the dangerous code path; do not guard it.** Reflection, fetching and schema compilation must be absent
+   from the jar, not switched off by a flag or a check.
+2. **The caller's `ImportResolver` is the only way in.** The engine opens no file and no URL itself, and a resolver
+   is told what kind of document it is asked for.
+3. **Nothing new works unless the caller acts.** No resolver, no imports; no registered functions, no external
+   functions. An upgrade never changes what an existing application accepts.
+4. **One parser.** Every XML document, of any kind, is read by the same hardened parser setup (`DmnXml`).
+5. **Build time and run time read the same thing.** What the build plugins resolve is packaged with the generated
+   code, and the generated code reads nothing else.
 
 ## Trust boundaries
 1. **Table sources** (DMN, Excel and CSV files, and rule lists built in code) cross into the engine
@@ -89,8 +140,9 @@ tables to load and how strictly to check them.
   They invoke only the functions the model defines (function definitions and business knowledge models, which
   the same interpreter evaluates within the same limits) and FEEL's built-in functions. The built-in functions
   compute values from their arguments, and none reads or writes anything, except `now()` and `today()`, which
-  read the clock. Praecepta rejects external Java and PMML functions, by design
-  ([DMN conformance](DMN-CONFORMANCE.md#known-deviations)). So evaluating a table or a graph cannot run arbitrary
+  read the clock. Praecepta rejects external Java and PMML functions
+  ([DMN conformance](DMN-CONFORMANCE.md#known-deviations); why, and how they could be supported safely, in
+  [Threats and risks](#threats-and-risks)). So evaluating a table or a graph cannot run arbitrary
   code, and each built-in function's work, a regular expression's matching included, counts against the
   evaluation's limits. The engine has no runtime dependencies (JSpecify's annotations, which it is compiled
   with, are optional and hold no code).

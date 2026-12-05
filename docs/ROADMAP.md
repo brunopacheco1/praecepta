@@ -21,15 +21,15 @@ Spring Boot 4, Micronaut 4 and 5, and Quarkus 3 and 4, a Kotlin DSL and Kotlin c
 three modes with each other.
 
 ## Before 1.0
-What Praecepta does comes before 1.0; work on the project's own tooling (CI, benchmark machines) waits until after it,
-for real use cases to show what matters ([After 1.0](#after-10)). The project's baselines do not change before 1.0:
+Before 1.0, only the real use case remains ([1.0](#10)). The rest waits until after it, for real use cases to show what
+matters ([After 1.0](#after-10)): the project's own tooling, the hardening a threat review found, and the DMN features
+that let a model reach outside itself. The project's baselines do not change before 1.0:
 Java 21, and the oldest framework and build-tool versions supported today.
 
-### 0.16: what a model may reach
-External functions ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and XML Schema imports
-([#246](https://github.com/brunopacheco1/praecepta/issues/246)) all let a model reach something its caller did not hand over. 0.16 starts with a threat review of
-the three, then decides for each whether Praecepta supports it, and how, or keeps rejecting it. Imported values and
-XML Schema imports are what a claim of Conformance Level 2 needs.
+### 0.16: threats and risks, stated
+A threat review of what a model may reach: external functions, imported values, XML Schema imports and PMML, and
+what Praecepta does today. Its findings are in the [security assurance case](SECURITY-ASSURANCE.md#threats-and-risks),
+each risk with the issue that mitigates it, planned after 1.0.
 
 ### Not in a milestone
 - A reusable evaluator for a graph decision, if a use case needs it ([#234](https://github.com/brunopacheco1/praecepta/issues/234)).
@@ -42,13 +42,12 @@ finds fixed first. Nothing else waits for 1.0.
 
 With 1.0 come a stable API, after which breaking changes wait for a major version, and the
 [statement of what Praecepta implements of DMN 1.5](DMN-CONFORMANCE.md#conformance-claim): that it is based on DMN
-1.5, with every clause it implements and the TCK's evidence, and what it does not implement. Unless imported values
-([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN models
-([#246](https://github.com/brunopacheco1/praecepta/issues/246)) come first, which a claim of Conformance Level 2 needs,
-1.0 claims no conformance level; Level 3 is not possible while external functions are rejected ([#250](https://github.com/brunopacheco1/praecepta/issues/250)).
+1.5, with every clause it implements and the TCK's evidence, and what it does not implement. 1.0 claims no conformance level:
+imported values and XML Schema imports, which Level 2 needs, come after it ([1.4](#14-what-a-model-may-reach)), and
+Level 3 is not possible while external functions are rejected.
 
 ## After 1.0
-The project's own tooling, which waits for real use cases. Both are marked as technical debt.
+What waits for real use cases. The tooling of 1.1 and 1.2 is marked as technical debt.
 
 ### 1.1: a simpler, steadier CI
 A pull request runs about 30 jobs, and one in three needs a re-run because Maven Central refused a download. CI is to
@@ -58,6 +57,24 @@ weekly instead of on every pull request ([#252](https://github.com/brunopacheco1
 ### 1.2: benchmarks on Linux
 A Linux benchmark machine on Gcore, created and deleted for each batch of runs ([#249](https://github.com/brunopacheco1/praecepta/issues/249)), and on it benchmarks
 of Oracle GraalVM's G1 native images, which macOS cannot build ([#243](https://github.com/brunopacheco1/praecepta/issues/243)).
+
+### 1.3: hardening
+The residual risks the threat review found in what Praecepta does today
+([threats and risks](SECURITY-ASSURANCE.md#threats-and-risks)): a test that reading DMN never follows a URL in the
+document ([#255](https://github.com/brunopacheco1/praecepta/issues/255)), the build plugins resolving an import only to a file of its kind ([#256](https://github.com/brunopacheco1/praecepta/issues/256)), a way
+for framework applications to keep models loaded together from importing one another ([#257](https://github.com/brunopacheco1/praecepta/issues/257)), and
+architecture tests that enforce "no reflection, network, file or process access" ([#258](https://github.com/brunopacheco1/praecepta/issues/258)).
+
+### 1.4: what a model may reach
+Each in the narrowest form the threat review allows. The resolver is told the import's type, so existing resolvers
+never serve new kinds of documents ([#259](https://github.com/brunopacheco1/praecepta/issues/259)). Imported values, as text taken from a DMN model the resolver
+returns ([#245](https://github.com/brunopacheco1/praecepta/issues/245)). Java external functions, as functions the application registers in code, never by
+reflection ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), then in the framework integrations ([#260](https://github.com/brunopacheco1/praecepta/issues/260)). XML Schema imports, as a small subset
+read by Praecepta's own reader ([#246](https://github.com/brunopacheco1/praecepta/issues/246)).
+
+### 1.5: PMML
+What PMML is, what DMN uses it for, and whether to support it: keep rejecting it, or bind it to functions the
+application registers, so that Praecepta never opens a PMML document ([#254](https://github.com/brunopacheco1/praecepta/issues/254)).
 
 ## The project itself
 - Find a second maintainer, so that someone other than its author reviews every change.

@@ -78,7 +78,8 @@ its own run ([releasing](RELEASING.md#releasing-a-version)).
     types from ([#246](https://github.com/brunopacheco1/praecepta/issues/246)).
 - **Toward a conformance claim.** A claim of Conformance Level 2 needs imported values (#245) and non-DMN imports
   (#246), which clauses 6 and 7 hold. Conformance Level 3 is not possible while external functions are rejected, as
-  clause 10 holds them, and that is permanent.
+  clause 10 holds them, Java and PMML. Each of the three is planned after 1.0 in the narrow form a threat review
+  allows ([threats and risks](SECURITY-ASSURANCE.md#threats-and-risks)), PMML aside, which is undecided ([#254](https://github.com/brunopacheco1/praecepta/issues/254)).
 - **The open cases.** Where DMN 1.5 contradicts itself or says nothing, and the TCK has no test, neither source
   decides, so Praecepta's behaviour is no deviation. The [open cases](#open-cases) record it case by case, with what
   Camunda and Drools do and the test that pins it ([#214](https://github.com/brunopacheco1/praecepta/issues/214)).
@@ -932,7 +933,7 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 ## Known deviations
 Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports or documents each where it shows.
 Three are left, and the [conformance claim](#conformance-claim) lists them as what Praecepta does not implement: external
-functions, which are deliberate and permanent, for security; imported values; and imports of anything but a DMN model.
+functions, for security; imported values; and imports of anything but a DMN model.
 A literal expression's own `typeRef` that differs from its decision's was a known deviation until
 [#213](https://github.com/brunopacheco1/praecepta/issues/213); it is reported now
 ([case 40](#40-logic-that-declares-another-type-than-its-decision)).
@@ -947,17 +948,23 @@ A literal expression's own `typeRef` that differs from its decision's was a know
   list of classes deemed safe would be a judgement each application would have to trust. So Praecepta rejects a model
   that defines an external function when it reads it (an `UnsupportedFeatureException`), or, for a literal expression
   of a graph built in code, reports it (`UNSUPPORTED_FEATURE`). The TCK's 18 nodes are not supported. A PMML import
-  is rejected with the other non-DMN imports, below. This choice is permanent, and so Praecepta can claim no
-  Conformance Level 3 ([conformance claim](#conformance-claim)).
+  is rejected with the other non-DMN imports, below. Supporting Java functions safely means functions the
+  application registers in code, which the model's names are only compared with, never reflection or class loading
+  ([#250](https://github.com/brunopacheco1/praecepta/issues/250), planned after 1.0); [threats and risks](SECURITY-ASSURANCE.md#threats-and-risks) has why, with the remote code executions other
+  engines had. PMML is undecided ([#254](https://github.com/brunopacheco1/praecepta/issues/254)). Until then Praecepta can claim no Conformance Level 3
+  ([conformance claim](#conformance-claim)).
 - **Imported values are not read** ([#245](https://github.com/brunopacheco1/praecepta/issues/245)). A literal
   expression may take its value from an imported document through `importedValues` (7.3.5). Praecepta rejects such a
   model when it reads it (`UnsupportedFeatureException`: `... imports values (importedValues), which Praecepta does
-  not read`). The TCK has no model of it.
+  not read`). The TCK has no model of it. Planned after 1.0, as text taken from a DMN model the caller's resolver
+  returns ([threats and risks](SECURITY-ASSURANCE.md#threats-and-risks)).
 - **Only DMN models are imported** ([#246](https://github.com/brunopacheco1/praecepta/issues/246)). A model may import
   other kinds of documents (6.3.3), such as an XML Schema whose types item definitions name (7.3.3), or a PMML model.
   Praecepta reads imports of DMN models, and rejects a model that imports anything else when it reads it
   (`UnsupportedFeatureException`: `DMN model imports '...' of type '...', which Praecepta does not read: it imports
-  DMN models`). The TCK has no model of it.
+  DMN models`). The TCK has no model of it. XML Schema imports are planned after 1.0, as a small subset read by
+  Praecepta's own reader, never by the JDK's schema compiler, which fetches further documents
+  ([threats and risks](SECURITY-ASSURANCE.md#threats-and-risks)); PMML imports go with PMML functions ([#254](https://github.com/brunopacheco1/praecepta/issues/254)).
 
 ## How a null result is returned
 DMN 1.5 gives a decision table one result, which may be null. Praecepta's engine returns a list of
