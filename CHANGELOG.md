@@ -133,11 +133,12 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   The Kotlin DSL builds a `PraeceptaEngine`, so `evaluateOne` is there as it is, typed `O?`.
 
 ### Changed
-- **A decision graph allocates about 40 % less per evaluation**
-  ([#208](https://github.com/brunopacheco1/praecepta/issues/208)), with no change to the API: `GraphBenchmark` went
-  from 683 to 392 bytes per evaluation. On a platform thread, an evaluation reuses the thread's scratch space instead
-  of allocating it: the graph's slots, its decision tables' matching rules, and the root of each FEEL evaluation (its
-  environment, scope and shared state). Engines and graphs stay immutable and safe to share: the scratch space
+- **A decision graph allocates 44 % less per evaluation, and is 7 % faster**
+  ([#208](https://github.com/brunopacheco1/praecepta/issues/208)), with no change to the API. On the Apple M2 Pro
+  with Temurin 25, `GraphBenchmark` went from 664 to 373 bytes and from 379 to 352 ns per evaluation (median of three
+  runs of three forks each, before and after taking turns). On a platform thread, an evaluation reuses the thread's
+  scratch space instead of allocating it: the graph's slots, its decision tables' matching rules, and the root of
+  each FEEL evaluation (its environment, scope and shared state). Engines and graphs stay immutable and safe to share: the scratch space
   belongs to the thread. An evaluation takes it and gives it back in a `finally`, so one that fails halfway leaves
   nothing behind; one started on the same thread while it is taken (a decision service, a business knowledge model
   whose table invokes it again) allocates its own; and slots or a FEEL root whose scope a function value keeps (a
@@ -147,9 +148,9 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   and skipping it 1,254 to 1,295. A decision table evaluated alone allocates its 32 bytes of matching rules as
   before, as looking up a thread's scratch space took longer than allocating them. The decision graph also uses
   the single result of single-hit tables (`evaluateOne`, above), and finds a decision's plan without allocating.
-  A graph's evaluation takes a little longer, the price of the reused FEEL root: on a quiet machine, `GraphBenchmark`
-  took 276 to 292 ns before and 291 to 328 ns after; without reusing the FEEL root it took 276 to 291 ns, for 556
-  bytes. The real table alone is unchanged: 193 to 202 ns before, 194 to 209 ns after.
+  The real table alone is unchanged: 32 bytes, and 195 against 187 ns, within the runs' error. On GraalVM's JIT
+  (GraalVM CE 21), which removes more short-lived objects by itself, the graph went from 577 to 425 bytes and from
+  361 to 346 ns; on a busy x64 desktop with OpenJDK 21, from 683 to 392 bytes, and a few percent slower.
 - **A decision's logic that declares another type than the decision is reported**
   ([#213](https://github.com/brunopacheco1/praecepta/issues/213)), as DMN 1.5, 7.3.1, requires: "If an instance of
   Expression that defines the output of a Decision element includes a typeRef, the referenced type SHALL be the same
