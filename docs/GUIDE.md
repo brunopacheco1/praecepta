@@ -270,7 +270,7 @@ What a model may hold:
 | DMN element | Notes |
 |---|---|
 | Decision tables | Each keeps its bitset index and its own validation report. |
-| Literal expressions | The full FEEL language (DMN 1.5, chapter 10) with every built-in function (10.3.4). |
+| Literal expressions | The full FEEL language (DMN 1.5, chapter 10) with every built-in function (10.3.4), except external functions. |
 | Boxed expressions | Contexts, invocations, function definitions, relations, lists, conditionals, iterators and filters (10.2). |
 | Business knowledge models | A decision invokes them by name: `PMT(Principal, Rate, 12)`. |
 | Decision services | A decision invokes them by name. From outside: `graph.evaluateService("Pricing", arguments)`. |
