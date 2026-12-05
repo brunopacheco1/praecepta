@@ -98,6 +98,20 @@ class KeywordNamesTest {
         }
     }
 
+    @Test
+    void a_name_may_hold_of_and_external_after_its_start() {
+        // 10.3.1.4 forbids a keyword at a name's start only: Date of Birth is a name, as an input, a context key and a path
+        Map<String, Object> applicant = Map.of("Date of Birth", new BigDecimal("1990"), "has external rating", new BigDecimal("3"));
+        Map<String, Object> scope = Map.of("Date of Birth", BigDecimal.ONE, "Applicant", applicant);
+        assertThat(FeelExpression.parse("Date of Birth + 1").evaluate(scope::get)).isEqualTo(new BigDecimal("2"));
+        assertThat(FeelExpression.parse("Applicant.Date of Birth").evaluate(scope::get)).isEqualTo(new BigDecimal("1990"));
+        assertThat(FeelExpression.parse("Applicant.has external rating").evaluate(scope::get)).isEqualTo(new BigDecimal("3"));
+        assertThat(FeelExpression.parse("{date of birth: 1}.date of birth").evaluate(scope::get)).isEqualTo(BigDecimal.ONE);
+        assertThat(FeelExpression.keywordStart("Date of Birth")).isNull();
+        assertThat(FeelExpression.keywordStart("of Birth")).isEqualTo("of");
+        assertThat(FeelExpression.keywordStart("external rating")).isEqualTo("external");
+    }
+
     private static String detail(String element, String keyword) {
         return element + " starts with the FEEL keyword '" + keyword + "'; a name SHALL NOT start with one (DMN 1.5, 10.3.1.4: "
                 + "\"A name start (grammar rule 26) SHALL NOT be a literal terminal symbol.\")";

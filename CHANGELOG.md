@@ -200,8 +200,9 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   context entry whose name starts with a keyword (`for x`, `in stock`, `if any`), quoting 10.3.1.4 and naming the
   element and the keyword. A later word may be a keyword (`date of birth`), and `not`, `date`, `time` and `duration`,
   which are also built-in functions' names, may start a name. The model is still evaluated. The new
-  `FeelExpression.keywordStart(name)` gives the keyword a name starts with. FEEL's parser now ends a name read word by
-  word at `of` and `external` too, as at the other keywords. No model of the DMN TCK has such a name, and its results
+  `FeelExpression.keywordStart(name)` gives the keyword a name starts with. FEEL's parser no longer reads `of` or
+  `external` as a name's first word, as a list cell's variable for instance; inside a name they are kept
+  (`Applicant.Date of Birth`). No model of the DMN TCK has such a name, and its results
   are unchanged ([DMN conformance](docs/DMN-CONFORMANCE.md), case 41, whose keyword half DMN 1.5 decides).
   **Upgrade note:** a model with such a name loaded before, and now fails at `failOn = ERROR`, the default of the
   build plugins and framework integrations, and of `DecisionGraph.builder().failOn(Severity.ERROR)`. Rename the
