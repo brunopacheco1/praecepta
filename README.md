@@ -217,8 +217,8 @@ If you need one of these, use an engine that has it, such as Camunda or Drools.
 - Praecepta judges semantics by DMN 1.5 and the TCK alone. Where both leave a case open,
   [docs/DMN-CONFORMANCE.md](docs/DMN-CONFORMANCE.md) records what Praecepta does.
 - Praecepta is [based on DMN 1.5](docs/DMN-CONFORMANCE.md#conformance-claim), as DMN 1.5's clause 2.1 lets software
-  that does not fully match its compliance points say: it rejects external functions, for security, permanently,
-  imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN
+  that does not fully match its compliance points say: it rejects external functions, for security
+  ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN
   models ([#246](https://github.com/brunopacheco1/praecepta/issues/246)). A claim of Conformance Level 2 needs the
   last two; Level 3 is not possible while external functions are rejected.
 

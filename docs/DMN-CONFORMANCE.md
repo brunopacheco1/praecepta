@@ -17,7 +17,7 @@ This document states Praecepta's [conformance claim](#conformance-claim), then r
 
 ## Conformance claim
 **Praecepta is based on DMN 1.5.** It implements clauses 6 to 10 but for three features, which it rejects:
-externally defined functions (Java and PMML), permanently, for security; imported values (`importedValues`); and
+externally defined functions (Java and PMML), for security ([#250](https://github.com/brunopacheco1/praecepta/issues/250)); imported values (`importedValues`); and
 imports of anything but a DMN model. So it makes no claim of conformance at any of DMN 1.5's Conformance Levels.
 
 The statement is made for Praecepta 1.0 and applies from that release on. 1.0 is not released: it waits for a test with
@@ -69,7 +69,7 @@ its own run ([releasing](RELEASING.md#releasing-a-version)).
   unchanged.
 - **What it does not implement** ([known deviations](#known-deviations)). Praecepta rejects each when it reads the
   model, naming it (`UnsupportedFeatureException`):
-  - **Externally defined functions**, permanently, for security: a boxed function of kind Java or PMML (10.2.1.7,
+  - **Externally defined functions**, for security ([#250](https://github.com/brunopacheco1/praecepta/issues/250)): a boxed function of kind Java or PMML (10.2.1.7,
     10.5.3) and a FEEL function definition that is `external` (10.3.2.13.3). Praecepta runs no code from outside the
     model it evaluates. A PMML import, which brings the PMML functions a model invokes, belongs here too.
   - **Imported values**: a literal expression's `importedValues` (7.3.5)
