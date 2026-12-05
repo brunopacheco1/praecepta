@@ -21,17 +21,13 @@ Spring Boot 4, Micronaut 4 and 5, and Quarkus 3 and 4, a Kotlin DSL and Kotlin c
 three modes with each other.
 
 ## Before 1.0
-Everything planned comes before 1.0. The project's baselines do not change before 1.0: Java 21, and the oldest
-framework and build-tool versions supported today.
+What Praecepta does comes before 1.0; work on the project's own tooling (CI, benchmark machines) waits until after it,
+for real use cases to show what matters ([After 1.0](#after-10)). The project's baselines do not change before 1.0:
+Java 21, and the oldest framework and build-tool versions supported today.
 
-### 0.16: benchmarks on Linux, and a steadier CI
-- A Linux benchmark machine that can be rebuilt exactly, for long runs and native builds ([#249](https://github.com/brunopacheco1/praecepta/issues/249)).
-- On that machine, benchmarks of Oracle GraalVM's G1 native images, which macOS cannot build ([#243](https://github.com/brunopacheco1/praecepta/issues/243)).
-- CI jobs that no longer fail on Maven Central's rate limits ([#238](https://github.com/brunopacheco1/praecepta/issues/238)).
-
-### 0.17: what a model may reach
+### 0.16: what a model may reach
 External functions ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and XML Schema imports
-([#246](https://github.com/brunopacheco1/praecepta/issues/246)) all let a model reach something its caller did not hand over. 0.17 starts with a threat review of
+([#246](https://github.com/brunopacheco1/praecepta/issues/246)) all let a model reach something its caller did not hand over. 0.16 starts with a threat review of
 the three, then decides for each whether Praecepta supports it, and how, or keeps rejecting it. Imported values and
 XML Schema imports are what a claim of Conformance Level 2 needs.
 
@@ -50,6 +46,18 @@ With 1.0 come a stable API, after which breaking changes wait for a major versio
 ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN models
 ([#246](https://github.com/brunopacheco1/praecepta/issues/246)) come first, which a claim of Conformance Level 2 needs,
 1.0 claims no conformance level; Level 3 is not possible while external functions are rejected ([#250](https://github.com/brunopacheco1/praecepta/issues/250)).
+
+## After 1.0
+The project's own tooling, which waits for real use cases. Both are marked as technical debt.
+
+### 1.1: a simpler, steadier CI
+A pull request runs about 30 jobs, and one in three needs a re-run because Maven Central refused a download. CI is to
+build Praecepta once, run fewer and larger jobs, and run the full compatibility matrix on release pull requests and
+weekly instead of on every pull request ([#252](https://github.com/brunopacheco1/praecepta/issues/252)), with caches and retries for what is left ([#238](https://github.com/brunopacheco1/praecepta/issues/238)).
+
+### 1.2: benchmarks on Linux
+A Linux benchmark machine on Gcore, created and deleted for each batch of runs ([#249](https://github.com/brunopacheco1/praecepta/issues/249)), and on it benchmarks
+of Oracle GraalVM's G1 native images, which macOS cannot build ([#243](https://github.com/brunopacheco1/praecepta/issues/243)).
 
 ## The project itself
 - Find a second maintainer, so that someone other than its author reviews every change.
