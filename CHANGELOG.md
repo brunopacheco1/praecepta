@@ -23,7 +23,9 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   features in 1.4 ([#259](https://github.com/brunopacheco1/praecepta/issues/259), [#245](https://github.com/brunopacheco1/praecepta/issues/245), [#250](https://github.com/brunopacheco1/praecepta/issues/250), [#260](https://github.com/brunopacheco1/praecepta/issues/260), [#246](https://github.com/brunopacheco1/praecepta/issues/246)) and PMML in 1.5
   ([#254](https://github.com/brunopacheco1/praecepta/issues/254)). *Users cannot expect* now says that the framework integrations let models loaded together import
   one another by namespace ([#257](https://github.com/brunopacheco1/praecepta/issues/257)). The conformance text no longer calls the rejection of external functions
-  permanent.
+  permanent. The website states the same on a page of its own,
+  [threats and risks](https://bruno.pacheco.lu/praecepta/security/), linked from its security section and its roadmap,
+  which now shows the plans after 1.0.
 
 ## [0.15.0] - 2026-12-05
 
