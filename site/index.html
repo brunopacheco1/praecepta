@@ -344,13 +344,15 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
             <li>The Spring Boot and Micronaut report endpoints show the rules' conditions: expose them as you
               would any configuration.</li>
             <li>The framework integrations let models loaded together import one another: keep models from
-              different parties apart (<a href="security/#today">threats and risks</a>).</li>
+              different parties apart (<a href="https://github.com/brunopacheco1/praecepta/issues/257">#257</a>).</li>
           </ul>
         </div>
       </div>
-      <p class="more">What a model could reach, which risks are countered and which remain, with the evidence and
-        the plans, is stated openly in <a href="security/">threats and risks</a>. The threat model, trust boundaries
-        and evidence are in the
+      <p class="more"><strong>Rejected until they are safe:</strong> external Java functions, PMML, imported values
+        and XML Schema imports, which let a model reach outside itself. Other engines suffered remote code execution
+        and request forgery through them. Every known risk, its status and its planned fix is listed in
+        <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/SECURITY-ASSURANCE.md#threats-and-risks">threats and risks</a>.</p>
+      <p class="more">The threat model, trust boundaries and evidence are in the
         <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/SECURITY-ASSURANCE.md">security assurance case</a>. To report a
         vulnerability, see the <a href="https://github.com/brunopacheco1/praecepta/blob/main/SECURITY.md">security policy</a>.</p>
     </section>
@@ -519,10 +521,8 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
           <h3>After 1.0</h3>
           <ul class="plain">
             <li>1.1 and 1.2: a simpler CI, and benchmarks on Linux</li>
-            <li>1.3: hardening, for the risks in what Praecepta does today
-              (<a href="security/#today">threats and risks</a>)</li>
-            <li>1.4: imported values, external Java functions and XML Schema imports, each in the narrowest safe form
-              (<a href="security/#rejected">why and how</a>)</li>
+            <li>1.3: hardening (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/SECURITY-ASSURANCE.md#threats-and-risks">threats and risks</a>)</li>
+            <li>1.4: imported values, external Java functions and XML Schema imports, in safe forms</li>
             <li>1.5: whether to support PMML (<a href="https://github.com/brunopacheco1/praecepta/issues/254">#254</a>)</li>
           </ul>
         </li>
@@ -552,7 +552,6 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
         <li><a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/ROADMAP.md">Roadmap</a></li>
         <li><a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/ARCHITECTURE.md">Architecture</a></li>
         <li><a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/SECURITY-ASSURANCE.md">Assurance case</a></li>
-        <li><a href="security/">Threats and risks</a></li>
         <li><a href="https://github.com/brunopacheco1/praecepta/blob/main/GOVERNANCE.md">Governance</a></li>
         <li><a href="https://github.com/brunopacheco1/praecepta/blob/main/SECURITY.md">Security</a></li>
         <li><a href="api/engine/">API</a></li>

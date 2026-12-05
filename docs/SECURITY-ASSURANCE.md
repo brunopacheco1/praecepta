@@ -78,8 +78,7 @@ tables to load and how strictly to check them.
 A threat review in December 2026 (0.16) asked what a model may reach beyond what its caller hands over: the
 features DMN 1.5 has for it, which Praecepta rejects, and what Praecepta does today. This section lists every
 risk it found, whether it is countered, and what would mitigate the rest. Each mitigation has an issue, planned
-after 1.0 ([roadmap](ROADMAP.md#after-10)). The website states the same on its
-[threats and risks](https://bruno.pacheco.lu/praecepta/security/) page; this section is the reference.
+after 1.0 ([roadmap](ROADMAP.md#after-10)).
 
 **Who writes models sets how much each risk matters.** A model in the application's own source tree, read at build
 time or startup, can only be changed by someone who can already change the application. A model from a business

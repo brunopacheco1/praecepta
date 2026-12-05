@@ -401,20 +401,6 @@ h3 { font-size: 1.02rem; letter-spacing: .03em; margin: 0 0 .45rem; }
 .settings th, .settings td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
 .settings th { font: 500 .85rem var(--display); letter-spacing: .05em; color: var(--muted); }
 .settings td:first-child { white-space: nowrap; }
-/* the risk tables of the security page: the first column is a sentence, not a setting name */
-.settings.risks td:first-child { white-space: normal; min-width: 11em; color: var(--text); }
-@media (max-width: 700px) {
-  /* each risk a card of labelled lines, rather than four narrow columns */
-  .settings.risks thead { display: none; }
-  .settings.risks caption { display: block; }
-  .settings.risks, .settings.risks tbody, .settings.risks tr, .settings.risks td { display: block; width: auto; }
-  .settings.risks tr { border-bottom: 1px solid var(--line); padding: 10px 0; }
-  .settings.risks td { border: 0; padding: 4px 0; min-width: 0; }
-  .settings.risks td::before {
-    content: attr(data-label); display: block;
-    font: 500 .8rem var(--display); letter-spacing: .05em; color: var(--second);
-  }
-}
 .prose p, .prose li { color: var(--muted); max-width: 46em; }
 .prose h3 { margin-top: 28px; }
 /* a long name in running text (a path, coordinates) breaks rather than widen the page on a phone */
