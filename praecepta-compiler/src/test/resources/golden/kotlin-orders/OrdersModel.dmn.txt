@@ -91,4 +91,8 @@
       </rule>
     </decisionTable>
   </decision>
+  <decision id="decision_5" name="Extras">
+    <variable id="decision_5_variable" name="Extras"/>
+    <literalExpression id="decision_5_literal"><text>{}</text></literalExpression>
+  </decision>
 </definitions>

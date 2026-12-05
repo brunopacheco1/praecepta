@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.ref.WeakReference;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -190,6 +191,98 @@ class ScratchReuseTest {
                 assertThat(onVirtual.get(i).get()).isEqualTo(expected.get(i));
             }
         }
+    }
+
+    /**
+     * A COLLECT table whose output entries invoke a business knowledge model that is a decision table of as many words of
+     * matching rules: the outer table, collecting its matches, does not read the inner table's, which match in an array
+     * of their own while the outer one holds its own.
+     */
+    @Test
+    void a_table_whose_outputs_invoke_a_table_of_as_many_words_keeps_its_own_matches() {
+        var graph = graph("nested-collect.dmn");
+        for (int round = 0; round < 3; round++) {
+            assertThat(graph.evaluate("All", Map.of("X", 5))).as("round %d", round).isEqualTo(List.of("a low", "c high", "d"));
+            assertThat(graph.evaluate("All", Map.of("X", -1))).as("round %d", round).isEqualTo(List.of("b"));
+        }
+    }
+
+    /** A table of more than {@link Scratch#MAX_WORDS} words of rules matches in an array allocated for each evaluation. */
+    @Test
+    void a_table_of_more_rules_than_the_scratch_keeps_evaluates_alike_again_and_again() {
+        int rules = Scratch.MAX_WORDS * 64 + 10;
+        var rows = new ArrayList<List<String>>();
+        for (int rule = 0; rule < rules; rule++) {
+            rows.add(List.of(String.valueOf(rule), "\"r" + rule + "\""));
+        }
+        var graph = DecisionGraph.builder()
+                .logValidationReport(false)
+                .inputData("X", ColumnType.NUMBER)
+                .decision(Tables.table("Big", "FIRST", List.of("X:number"), List.of("Big:string"), rows))
+                .literalDecision("Label", "\"rule \" + Big")
+                .build();
+        for (int round = 0; round < 3; round++) {
+            assertThat(graph.evaluate("Label", Map.of("X", rules - 1))).isEqualTo("rule r" + (rules - 1));
+            assertThat(graph.evaluate("Label", Map.of("X", 0))).isEqualTo("rule r0");
+            assertThat(graph.evaluate("Big", Map.of("X", rules))).isNull();
+        }
+    }
+
+    /**
+     * A business knowledge model that invokes itself evaluates as deep as the nesting allows, {@code factorial(113)}, and
+     * no deeper: {@code factorial(114)} is null, with an error. Evaluation after evaluation, as each gives its nesting
+     * back.
+     */
+    @Test
+    void a_recursive_knowledge_model_evaluates_up_to_the_nesting_limit_and_no_deeper() {
+        var graph = graph("knowledge.dmn");
+        for (int round = 0; round < 3; round++) {
+            var deepest = graph.evaluateWithErrors("Months Factorial", Map.of("Months", 113));
+            assertThat(deepest.value()).as("round %d", round).isNotNull();
+            assertThat(deepest.errors()).isEmpty();
+            var deeper = graph.evaluateWithErrors("Months Factorial", Map.of("Months", 114));
+            assertThat(deeper.value()).isNull();
+            assertThat(deeper.errors().get("Months Factorial")).first().asString()
+                    .isEqualTo("functions invoke one another more deeply than Praecepta evaluates (800 levels)");
+        }
+    }
+
+    /**
+     * The thread keeps no value of an evaluation once it is done: an input a graph or an expression was given can be
+     * collected (best effort: the garbage collector is asked a bounded number of times).
+     */
+    @Test
+    void the_thread_keeps_no_value_of_an_evaluation() throws InterruptedException {
+        var graph = DecisionGraph.builder()
+                .logValidationReport(false)
+                .inputData("Text", ColumnType.STRING)
+                .literalDecision("Length", "string length(Text)")
+                .build();
+        assertThat(collected(evaluatedByGraph(graph))).as("an input of a graph's evaluation").isTrue();
+        assertThat(collected(evaluatedByExpression())).as("a value given to an expression").isTrue();
+    }
+
+    /** Evaluates a graph on a new string, and gives a weak reference to it alone. */
+    private static WeakReference<String> evaluatedByGraph(DecisionGraph graph) {
+        var text = new String(new char[] {'a', 'b', 'c'});
+        assertThat(graph.evaluate("Length", Map.of("Text", text))).isEqualTo(new BigDecimal(3));
+        return new WeakReference<>(text);
+    }
+
+    /** Evaluates an expression on a new string, and gives a weak reference to it alone. */
+    private static WeakReference<String> evaluatedByExpression() {
+        var text = new String(new char[] {'a', 'b'});
+        assertThat(FeelExpression.parse("string length(s)", List.of("s")).evaluate(name -> text)).isEqualTo(new BigDecimal(2));
+        return new WeakReference<>(text);
+    }
+
+    /** Whether the referent is collected, asking the garbage collector up to 50 times. */
+    private static boolean collected(WeakReference<?> reference) throws InterruptedException {
+        for (int attempt = 0; attempt < 50 && reference.get() != null; attempt++) {
+            System.gc();
+            Thread.sleep(20);
+        }
+        return reference.get() == null;
     }
 
     // ---- FEEL ------------------------------------------------------------------------------

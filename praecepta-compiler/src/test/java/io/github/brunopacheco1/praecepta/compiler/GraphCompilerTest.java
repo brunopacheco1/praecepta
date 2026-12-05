@@ -306,6 +306,29 @@ class GraphCompilerTest {
                 .hasMessageStartingWith("Decision model 'Cycle': Decision 'C' cannot be evaluated: ");
     }
 
+    /**
+     * A decision's type nests at most 66 levels ({@code GraphModel.MAX_DEPTH}: twice the reader's levels of item
+     * definitions and components, and two): a list of lists 66 deep compiles, one deeper is rejected, naming the decision.
+     */
+    @Test
+    void a_type_nests_as_deep_as_the_graph_model_allows_and_no_deeper() throws IOException {
+        for (int depth : new int[] {66, 67}) {
+            var file = out.resolve("deep" + depth + ".dmn");
+            Files.writeString(file, """
+                    <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="d" name="Deep" namespace="n">
+                      <decision id="lists" name="Lists"><literalExpression><text>%s</text></literalExpression></decision>
+                    </definitions>""".formatted("[".repeat(depth) + "1" + "]".repeat(depth)), StandardCharsets.UTF_8);
+            var definition = TableDefinition.dmn(file);
+            if (depth == 66) {
+                Assertions.assertThat(compile(definition, Severity.ERROR).sources().get("Lists"))
+                        .contains("java.util.List<".repeat(66) + "java.math.BigDecimal" + ">".repeat(66) + " evaluate(");
+            } else {
+                Assertions.assertThatThrownBy(() -> compile(definition, Severity.ERROR)).isInstanceOf(IllegalArgumentException.class)
+                        .hasMessage("Decision model 'Deep': the type of 'ListsOutput' nests more than 66 levels");
+            }
+        }
+    }
+
     @Test
     void what_praecepta_does_not_evaluate_is_rejected_naming_it() throws IOException {
         var file = out.resolve("bkm.dmn");

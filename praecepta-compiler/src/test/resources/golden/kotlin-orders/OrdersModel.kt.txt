@@ -2,7 +2,7 @@
 package com.acme.orders
 
 /**
- * The `Orders` decision model: a decision requirements graph of the decisions `Line Totals`, `Summary`, `Big Items`, `Renewal`, `Label`.
+ * The `Orders` decision model: a decision requirements graph of the decisions `Line Totals`, `Summary`, `Big Items`, `Renewal`, `Label`, `Extras`.
  *
  * Read once from `OrdersModel.dmn` on the classpath, written by praecepta-maven-plugin from
  * `orders.dmn` and validated at build time. Each decision has an object of its own, whose

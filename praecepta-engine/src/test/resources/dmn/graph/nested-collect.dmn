@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A COLLECT table whose output entries invoke a business knowledge model that is a decision table of as many words of
+     matching rules (one): each evaluation of the inner table matches in a scratch array of its own, not the outer one's. -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="n" name="Nested" namespace="https://example.com/nested">
+  <inputData id="x" name="X"><variable name="X" typeRef="number"/></inputData>
+  <businessKnowledgeModel id="bkm" name="Grade">
+    <encapsulatedLogic>
+      <formalParameter name="v" typeRef="number"/>
+      <decisionTable hitPolicy="FIRST">
+        <input id="bi"><inputExpression typeRef="number"><text>v</text></inputExpression></input>
+        <output id="bo" name="g" typeRef="string"/>
+        <rule><inputEntry><text>&gt; 100</text></inputEntry><outputEntry><text>"high"</text></outputEntry></rule>
+        <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"low"</text></outputEntry></rule>
+      </decisionTable>
+    </encapsulatedLogic>
+  </businessKnowledgeModel>
+  <decision id="all" name="All">
+    <informationRequirement><requiredInput href="#x"/></informationRequirement>
+    <knowledgeRequirement><requiredKnowledge href="#bkm"/></knowledgeRequirement>
+    <decisionTable hitPolicy="COLLECT">
+      <input id="i"><inputExpression typeRef="number"><text>X</text></inputExpression></input>
+      <output id="o" name="r" typeRef="string"/>
+      <rule><inputEntry><text>&gt; 0</text></inputEntry><outputEntry><text>"a " + Grade(X)</text></outputEntry></rule>
+      <rule><inputEntry><text>&lt; 0</text></inputEntry><outputEntry><text>"b"</text></outputEntry></rule>
+      <rule><inputEntry><text>&gt; 1</text></inputEntry><outputEntry><text>"c " + Grade(X * 1000)</text></outputEntry></rule>
+      <rule><inputEntry><text>&gt; 2</text></inputEntry><outputEntry><text>"d"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>

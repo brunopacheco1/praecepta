@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Structured input data, lists of contexts, a context value, a years and months duration and an input data named by a
-     Kotlin keyword: what the Kotlin output of a decision model is tested on (#105) -->
+<!-- Structured input data, lists of contexts, a context value, a context without components, a years and months duration
+     and an input data named by a Kotlin keyword: what the Kotlin output of a decision model is tested on (#105) -->
 <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="orders" name="Orders" namespace="https://example.com/orders">
   <itemDefinition name="tItem">
     <itemComponent name="Price"><typeRef>number</typeRef></itemComponent>
@@ -52,5 +52,8 @@
       <rule><inputEntry><text>not("rush")</text></inputEntry><inputEntry><text>&gt;= 1000</text></inputEntry><outputEntry><text>"insured"</text></outputEntry></rule>
       <rule><inputEntry><text>not("rush")</text></inputEntry><inputEntry><text>&lt; 1000</text></inputEntry><outputEntry><text>"standard"</text></outputEntry></rule>
     </decisionTable>
+  </decision>
+  <decision id="extras" name="Extras">
+    <literalExpression><text>{}</text></literalExpression>
   </decision>
 </definitions>
