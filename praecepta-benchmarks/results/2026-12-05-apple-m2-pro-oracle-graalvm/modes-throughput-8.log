@@ -1,0 +1,459 @@
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java
+# VM options: <none>
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 3 s each
+# Timeout: 10 min per iteration
+# Threads: 8 threads, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate
+# Parameters: (mode = runtime, model = real)
+
+# Run progress: 0.00% complete, ETA 00:07:30
+# Fork: 1 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 2026-12-05T00:05:03.358984Z io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate-jmh-worker-2 ERROR Log4j API could not find a logging provider.
+31222.044 ops/ms
+# Warmup Iteration   2: 29488.080 ops/ms
+# Warmup Iteration   3: 28991.761 ops/ms
+# Warmup Iteration   4: 29125.619 ops/ms
+# Warmup Iteration   5: 29385.856 ops/ms
+Iteration   1: 29149.424 ops/ms
+Iteration   2: 29319.623 ops/ms
+Iteration   3: 29118.736 ops/ms
+Iteration   4: 29161.467 ops/ms
+Iteration   5: 29207.632 ops/ms
+
+# Run progress: 5.56% complete, ETA 00:07:17
+# Fork: 2 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 2026-12-05T00:05:29.091632Z io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate-jmh-worker-2 ERROR Log4j API could not find a logging provider.
+31643.635 ops/ms
+# Warmup Iteration   2: 31099.969 ops/ms
+# Warmup Iteration   3: 28990.068 ops/ms
+# Warmup Iteration   4: 29260.913 ops/ms
+# Warmup Iteration   5: 29110.818 ops/ms
+Iteration   1: 29255.505 ops/ms
+Iteration   2: 29189.078 ops/ms
+Iteration   3: 29269.313 ops/ms
+Iteration   4: 29210.175 ops/ms
+Iteration   5: 29031.770 ops/ms
+
+# Run progress: 11.11% complete, ETA 00:06:51
+# Fork: 3 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 2026-12-05T00:05:54.808063Z io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate-jmh-worker-1 ERROR Log4j API could not find a logging provider.
+32839.605 ops/ms
+# Warmup Iteration   2: 29459.723 ops/ms
+# Warmup Iteration   3: 26848.653 ops/ms
+# Warmup Iteration   4: 27159.271 ops/ms
+# Warmup Iteration   5: 27272.594 ops/ms
+Iteration   1: 26965.055 ops/ms
+Iteration   2: 27346.923 ops/ms
+Iteration   3: 27152.658 ops/ms
+Iteration   4: 27268.023 ops/ms
+Iteration   5: 27107.599 ops/ms
+
+
+Result "io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate":
+  28516.865 ±(99.9%) 1061.108 ops/ms [Average]
+  (min, avg, max) = (26965.055, 28516.865, 29319.623), stdev = 992.561
+  CI (99.9%): [27455.757, 29577.974] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java
+# VM options: <none>
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 3 s each
+# Timeout: 10 min per iteration
+# Threads: 8 threads, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate
+# Parameters: (mode = runtime, model = mixed-1000)
+
+# Run progress: 16.67% complete, ETA 00:06:25
+# Fork: 1 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 13397.155 ops/ms
+# Warmup Iteration   2: 12582.975 ops/ms
+# Warmup Iteration   3: 12829.636 ops/ms
+# Warmup Iteration   4: 13005.332 ops/ms
+# Warmup Iteration   5: 12865.352 ops/ms
+Iteration   1: 12898.055 ops/ms
+Iteration   2: 12879.490 ops/ms
+Iteration   3: 12838.589 ops/ms
+Iteration   4: 12890.944 ops/ms
+Iteration   5: 12960.339 ops/ms
+
+# Run progress: 22.22% complete, ETA 00:06:00
+# Fork: 2 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 13902.192 ops/ms
+# Warmup Iteration   2: 13811.154 ops/ms
+# Warmup Iteration   3: 14164.499 ops/ms
+# Warmup Iteration   4: 14047.739 ops/ms
+# Warmup Iteration   5: 13950.632 ops/ms
+Iteration   1: 14083.689 ops/ms
+Iteration   2: 14036.935 ops/ms
+Iteration   3: 14034.422 ops/ms
+Iteration   4: 14051.857 ops/ms
+Iteration   5: 13992.921 ops/ms
+
+# Run progress: 27.78% complete, ETA 00:05:34
+# Fork: 3 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 13915.614 ops/ms
+# Warmup Iteration   2: 14484.461 ops/ms
+# Warmup Iteration   3: 14478.194 ops/ms
+# Warmup Iteration   4: 14491.095 ops/ms
+# Warmup Iteration   5: 14593.448 ops/ms
+Iteration   1: 14550.925 ops/ms
+Iteration   2: 14525.538 ops/ms
+Iteration   3: 14536.965 ops/ms
+Iteration   4: 14078.403 ops/ms
+Iteration   5: 14470.498 ops/ms
+
+
+Result "io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate":
+  13788.638 ±(99.9%) 732.206 ops/ms [Average]
+  (min, avg, max) = (12838.589, 13788.638, 14550.925), stdev = 684.906
+  CI (99.9%): [13056.432, 14520.844] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java
+# VM options: <none>
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 3 s each
+# Timeout: 10 min per iteration
+# Threads: 8 threads, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate
+# Parameters: (mode = runtime, model = credit)
+
+# Run progress: 33.33% complete, ETA 00:05:08
+# Fork: 1 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 16004.483 ops/ms
+# Warmup Iteration   2: 20903.578 ops/ms
+# Warmup Iteration   3: 21547.751 ops/ms
+# Warmup Iteration   4: 20953.658 ops/ms
+# Warmup Iteration   5: 21203.893 ops/ms
+Iteration   1: 21215.928 ops/ms
+Iteration   2: 21286.963 ops/ms
+Iteration   3: 21113.667 ops/ms
+Iteration   4: 21165.848 ops/ms
+Iteration   5: 21059.215 ops/ms
+
+# Run progress: 38.89% complete, ETA 00:04:42
+# Fork: 2 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 17748.675 ops/ms
+# Warmup Iteration   2: 22174.942 ops/ms
+# Warmup Iteration   3: 22355.267 ops/ms
+# Warmup Iteration   4: 22531.144 ops/ms
+# Warmup Iteration   5: 22337.473 ops/ms
+Iteration   1: 22423.873 ops/ms
+Iteration   2: 22553.026 ops/ms
+Iteration   3: 22471.346 ops/ms
+Iteration   4: 22456.469 ops/ms
+Iteration   5: 22421.505 ops/ms
+
+# Run progress: 44.44% complete, ETA 00:04:16
+# Fork: 3 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 17892.397 ops/ms
+# Warmup Iteration   2: 22043.150 ops/ms
+# Warmup Iteration   3: 22688.446 ops/ms
+# Warmup Iteration   4: 22187.258 ops/ms
+# Warmup Iteration   5: 22443.798 ops/ms
+Iteration   1: 22206.677 ops/ms
+Iteration   2: 22319.306 ops/ms
+Iteration   3: 22352.050 ops/ms
+Iteration   4: 22387.971 ops/ms
+Iteration   5: 22458.523 ops/ms
+
+
+Result "io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate":
+  21992.824 ±(99.9%) 652.288 ops/ms [Average]
+  (min, avg, max) = (21059.215, 21992.824, 22553.026), stdev = 610.151
+  CI (99.9%): [21340.536, 22645.112] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java
+# VM options: <none>
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 3 s each
+# Timeout: 10 min per iteration
+# Threads: 8 threads, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate
+# Parameters: (mode = generated, model = real)
+
+# Run progress: 50.00% complete, ETA 00:03:50
+# Fork: 1 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 2026-12-05T00:08:53.995629Z io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate-jmh-worker-3 ERROR Log4j API could not find a logging provider.
+61147.707 ops/ms
+# Warmup Iteration   2: 58546.013 ops/ms
+# Warmup Iteration   3: 58137.905 ops/ms
+# Warmup Iteration   4: 58435.455 ops/ms
+# Warmup Iteration   5: 58889.434 ops/ms
+Iteration   1: 58669.280 ops/ms
+Iteration   2: 58662.471 ops/ms
+Iteration   3: 58750.965 ops/ms
+Iteration   4: 58889.709 ops/ms
+Iteration   5: 59125.505 ops/ms
+
+# Run progress: 55.56% complete, ETA 00:03:25
+# Fork: 2 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 2026-12-05T00:09:19.723407Z io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate-jmh-worker-4 ERROR Log4j API could not find a logging provider.
+56949.996 ops/ms
+# Warmup Iteration   2: 48390.804 ops/ms
+# Warmup Iteration   3: 49916.711 ops/ms
+# Warmup Iteration   4: 49380.988 ops/ms
+# Warmup Iteration   5: 50044.989 ops/ms
+Iteration   1: 49601.605 ops/ms
+Iteration   2: 50331.894 ops/ms
+Iteration   3: 50269.025 ops/ms
+Iteration   4: 50050.147 ops/ms
+Iteration   5: 50165.347 ops/ms
+
+# Run progress: 61.11% complete, ETA 00:02:59
+# Fork: 3 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 2026-12-05T00:09:45.449381Z io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate-jmh-worker-6 ERROR Log4j API could not find a logging provider.
+55413.805 ops/ms
+# Warmup Iteration   2: 46117.797 ops/ms
+# Warmup Iteration   3: 45994.212 ops/ms
+# Warmup Iteration   4: 45071.621 ops/ms
+# Warmup Iteration   5: 46373.905 ops/ms
+Iteration   1: 46423.350 ops/ms
+Iteration   2: 44679.716 ops/ms
+Iteration   3: 46386.925 ops/ms
+Iteration   4: 44987.008 ops/ms
+Iteration   5: 46356.647 ops/ms
+
+
+Result "io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate":
+  51556.640 ±(99.9%) 6031.682 ops/ms [Average]
+  (min, avg, max) = (44679.716, 51556.640, 59125.505), stdev = 5642.039
+  CI (99.9%): [45524.958, 57588.321] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java
+# VM options: <none>
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 3 s each
+# Timeout: 10 min per iteration
+# Threads: 8 threads, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate
+# Parameters: (mode = generated, model = mixed-1000)
+
+# Run progress: 66.67% complete, ETA 00:02:33
+# Fork: 1 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 14530.520 ops/ms
+# Warmup Iteration   2: 13930.730 ops/ms
+# Warmup Iteration   3: 14095.861 ops/ms
+# Warmup Iteration   4: 14237.938 ops/ms
+# Warmup Iteration   5: 14108.543 ops/ms
+Iteration   1: 14141.697 ops/ms
+Iteration   2: 14121.684 ops/ms
+Iteration   3: 14135.669 ops/ms
+Iteration   4: 14117.142 ops/ms
+Iteration   5: 14129.489 ops/ms
+
+# Run progress: 72.22% complete, ETA 00:02:08
+# Fork: 2 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 14832.792 ops/ms
+# Warmup Iteration   2: 14483.939 ops/ms
+# Warmup Iteration   3: 14582.823 ops/ms
+# Warmup Iteration   4: 14547.090 ops/ms
+# Warmup Iteration   5: 14597.111 ops/ms
+Iteration   1: 14569.712 ops/ms
+Iteration   2: 14585.305 ops/ms
+Iteration   3: 14518.542 ops/ms
+Iteration   4: 14601.941 ops/ms
+Iteration   5: 14536.481 ops/ms
+
+# Run progress: 77.78% complete, ETA 00:01:42
+# Fork: 3 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 15066.758 ops/ms
+# Warmup Iteration   2: 14924.417 ops/ms
+# Warmup Iteration   3: 15129.199 ops/ms
+# Warmup Iteration   4: 15276.082 ops/ms
+# Warmup Iteration   5: 15127.486 ops/ms
+Iteration   1: 15173.782 ops/ms
+Iteration   2: 15156.615 ops/ms
+Iteration   3: 15163.629 ops/ms
+Iteration   4: 15153.102 ops/ms
+Iteration   5: 15188.515 ops/ms
+
+
+Result "io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate":
+  14619.554 ±(99.9%) 471.568 ops/ms [Average]
+  (min, avg, max) = (14117.142, 14619.554, 15188.515), stdev = 441.105
+  CI (99.9%): [14147.986, 15091.122] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /Users/bruno.pacheco/.sdkman/candidates/java/25.0.5.1+2-tem/bin/java
+# VM options: <none>
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 3 s each
+# Timeout: 10 min per iteration
+# Threads: 8 threads, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate
+# Parameters: (mode = generated, model = credit)
+
+# Run progress: 83.33% complete, ETA 00:01:17
+# Fork: 1 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 15734.510 ops/ms
+# Warmup Iteration   2: 20768.489 ops/ms
+# Warmup Iteration   3: 21617.572 ops/ms
+# Warmup Iteration   4: 20971.745 ops/ms
+# Warmup Iteration   5: 21100.031 ops/ms
+Iteration   1: 20970.359 ops/ms
+Iteration   2: 20928.078 ops/ms
+Iteration   3: 20643.346 ops/ms
+Iteration   4: 20559.738 ops/ms
+Iteration   5: 20645.235 ops/ms
+
+# Run progress: 88.89% complete, ETA 00:00:51
+# Fork: 2 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 16355.242 ops/ms
+# Warmup Iteration   2: 20687.380 ops/ms
+# Warmup Iteration   3: 20969.039 ops/ms
+# Warmup Iteration   4: 21156.734 ops/ms
+# Warmup Iteration   5: 20805.870 ops/ms
+Iteration   1: 20817.571 ops/ms
+Iteration   2: 21044.779 ops/ms
+Iteration   3: 20677.259 ops/ms
+Iteration   4: 20484.260 ops/ms
+Iteration   5: 20817.634 ops/ms
+
+# Run progress: 94.44% complete, ETA 00:00:25
+# Fork: 3 of 3
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 16333.373 ops/ms
+# Warmup Iteration   2: 20901.932 ops/ms
+# Warmup Iteration   3: 20713.401 ops/ms
+# Warmup Iteration   4: 20854.149 ops/ms
+# Warmup Iteration   5: 20580.140 ops/ms
+Iteration   1: 20336.126 ops/ms
+Iteration   2: 21086.616 ops/ms
+Iteration   3: 20849.360 ops/ms
+Iteration   4: 20781.124 ops/ms
+Iteration   5: 21030.396 ops/ms
+
+
+Result "io.github.brunopacheco1.praecepta.benchmarks.ModesThroughputBenchmark.evaluate":
+  20778.125 ±(99.9%) 234.387 ops/ms [Average]
+  (min, avg, max) = (20336.126, 20778.125, 21086.616), stdev = 219.246
+  CI (99.9%): [20543.738, 21012.513] (assumes normal distribution)
+
+
+# Run complete. Total time: 00:07:41
+
+REMEMBER: The numbers below are just data. To gain reusable insights, you need to follow up on
+why the numbers are the way they are. Use profilers (see -prof, -lprof), design factorial
+experiments, perform baseline and negative tests that provide experimental control, make sure
+the benchmarking environment is safe on JVM/OS/HW level, ask for reviews from the domain experts.
+Do not assume the numbers tell you what you want them to tell.
+
+NOTE: Current JVM experimentally supports Compiler Blackholes, and they are in use. Please exercise
+extra caution when trusting the results, look into the generated code to check the benchmark still
+works, and factor in a small probability of new VM bugs. Additionally, while comparisons between
+different JVMs are already problematic, the performance difference caused by different Blackhole
+modes can be very significant. Please make sure you use the consistent Blackhole mode for comparisons.
+
+Benchmark                             (mode)     (model)   Mode  Cnt      Score      Error   Units
+ModesThroughputBenchmark.evaluate    runtime        real  thrpt   15  28516.865 ± 1061.108  ops/ms
+ModesThroughputBenchmark.evaluate    runtime  mixed-1000  thrpt   15  13788.638 ±  732.206  ops/ms
+ModesThroughputBenchmark.evaluate    runtime      credit  thrpt   15  21992.824 ±  652.288  ops/ms
+ModesThroughputBenchmark.evaluate  generated        real  thrpt   15  51556.640 ± 6031.682  ops/ms
+ModesThroughputBenchmark.evaluate  generated  mixed-1000  thrpt   15  14619.554 ±  471.568  ops/ms
+ModesThroughputBenchmark.evaluate  generated      credit  thrpt   15  20778.125 ±  234.387  ops/ms
+
+Benchmark result is saved to /Users/bruno.pacheco/dev/personal_git/praecepta-237/praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-throughput-8.json

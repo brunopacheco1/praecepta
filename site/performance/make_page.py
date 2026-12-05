@@ -682,13 +682,37 @@ def native_variants_section():
         low, high = min(values), max(values)
         return f"{low:.2f}×" if f"{low:.2f}" == f"{high:.2f}" else f"{low:.2f}–{high:.2f}×"
 
+    names = {mode: name for mode, name, _ in summarise.MODES}
     top = threads[-1] if threads else None
+
+    def against_generated(mode, key, thread=None):
+        """A native image against the generated classes on the JVM, in the same run: a span over the models."""
+        values = []
+        for model in models:
+            e, g = native_runs.get((model, mode)), native_runs.get((model, "generated"))
+            if not e or not g:
+                continue
+            a, b = (e["throughput"].get(thread), g["throughput"].get(thread)) if thread else (e[key], g[key])
+            if a and b:
+                values.append(a / b)
+        if not values:
+            return None
+        low, high = min(values), max(values)
+        return f"{low:.2f}×" if f"{low:.2f}" == f"{high:.2f}" else f"{low:.2f}–{high:.2f}×"
+
+    generated = "".join(
+        f"<li><strong>{esc(names[mode])}</strong>: {against_generated(mode, 'mean_ns')} the generated classes' mean time "
+        f"per decision" + (f", {against_generated(mode, None, top)} their throughput with {top} threads"
+                           if top and against_generated(mode, None, top) else "") + ".</li>"
+        for mode in summarise.NATIVE_MODES if against_generated(mode, "mean_ns"))
+    g1 = any(mode.endswith("g1") for mode, _ in variants)
+    no_g1 = "" if g1 else (" This run has no G1 variants: native images have G1 on Linux only, and this machine runs "
+                           f"{esc(native_env.get('os', 'another system'))}.")
     findings = "".join(
         f"<li><strong>{esc(name)}</strong>: mean time per decision {span(mode, 'mean_ns')} that of GraalVM Community's "
         f"image, p99 {span(mode, 'p99_ns')}, first decision {span(mode, 'first_ms')}, peak memory {span(mode, 'rss_kb')}"
         + (f", throughput with {top} thread{'' if top == 1 else 's'} {span(mode, None, top)}" if top else "")
         + f", executable {span(mode, 'size_bytes')}.</li>" for mode, name in variants)
-    names = {mode: name for mode, name, _ in summarise.MODES}
     rows = []
     for model in models:
         for mode in summarise.NATIVE_MODES:
@@ -718,9 +742,11 @@ def native_variants_section():
         ({esc(oracle_graalvm)}), each figure below as a ratio to GraalVM Community's.
         Oracle GraalVM is free to use under the GraalVM Free Terms and Conditions, but not open source, so the
         figures elsewhere on this page stay on GraalVM Community. The PGO profile comes from a training run on the
-        measured workload itself, which suits it better than a profile of production traffic would.
+        measured workload itself, which suits it better than a profile of production traffic would.{no_g1}
       </p>
-      <ul class="plain">{findings}</ul>
+      <ul class="plain">{findings}</ul>{f"""
+      <p>Against the generated classes on the JIT compiler, in the same run, the gap this section is about:</p>
+      <ul class="plain">{generated}</ul>""" if generated else ""}
       {numbers(absolute, label=f"The numbers (<code>results/{esc(run_name)}</code>)")}
     </section>"""
 

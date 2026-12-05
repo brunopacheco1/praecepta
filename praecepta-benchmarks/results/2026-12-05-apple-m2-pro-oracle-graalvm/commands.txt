@@ -1,0 +1,87 @@
+java -cp praecepta-benchmarks/target/benchmarks.jar io.github.brunopacheco1.praecepta.benchmarks.ModeFixtures praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures 
+env -u NATIVE_IMAGE_OPTIONS GRAALVM_HOME=/Users/bruno.pacheco/.sdkman/candidates/java/25.6.5.1-graal mvnw -B -f pom.xml -pl praecepta-benchmarks -am package -DskipTests -Pmodes-native -Dmodes.native.image=praecepta-modes-oracle 
+env -u NATIVE_IMAGE_OPTIONS GRAALVM_HOME=/Users/bruno.pacheco/.sdkman/candidates/java/25.6.5.1-graal NATIVE_IMAGE_OPTIONS=--pgo-instrument mvnw -B -f pom.xml -pl praecepta-benchmarks -am package -DskipTests -Pmodes-native -Dmodes.native.image=praecepta-modes-oracle-pgo-instrumented 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo-instrumented -XX:ProfilesDumpFile=praecepta-benchmarks/target/pgo/oracle-pgo/real.iprof native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 0 --decisions 1000000 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo-instrumented -XX:ProfilesDumpFile=praecepta-benchmarks/target/pgo/oracle-pgo/mixed-1000.iprof native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 0 --decisions 1000000 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo-instrumented -XX:ProfilesDumpFile=praecepta-benchmarks/target/pgo/oracle-pgo/credit.iprof native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 0 --decisions 1000000 
+env -u NATIVE_IMAGE_OPTIONS GRAALVM_HOME=/Users/bruno.pacheco/.sdkman/candidates/java/25.6.5.1-graal NATIVE_IMAGE_OPTIONS=--pgo=praecepta-benchmarks/target/pgo/oracle-pgo/real.iprof\,praecepta-benchmarks/target/pgo/oracle-pgo/mixed-1000.iprof\,praecepta-benchmarks/target/pgo/oracle-pgo/credit.iprof mvnw -B -f pom.xml -pl praecepta-benchmarks -am package -DskipTests -Pmodes-native -Dmodes.native.image=praecepta-modes-oracle-pgo 
+java -jar praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+java -jar praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+java -jar praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar runtime real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+java -jar praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+java -jar praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar generated real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+praecepta-benchmarks/target/praecepta-modes-oracle native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+praecepta-benchmarks/target/praecepta-modes-oracle native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native real praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+java -jar praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+java -jar praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar runtime mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+java -jar praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+java -jar praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar generated mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+praecepta-benchmarks/target/praecepta-modes-oracle native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+praecepta-benchmarks/target/praecepta-modes-oracle native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native mixed-1000 praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+java -jar praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+java -jar praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar runtime credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+java -jar praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+java -jar praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/modes.jar generated credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+praecepta-benchmarks/target/praecepta-modes-oracle native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+praecepta-benchmarks/target/praecepta-modes-oracle native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --first 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --warmup-seconds 10 --decisions 10000000 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 1 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 4 --warmup-seconds 10 --seconds 10 
+praecepta-benchmarks/target/praecepta-modes-oracle-pgo native credit praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-fixtures --threads 8 --warmup-seconds 10 --seconds 10 
+java -jar praecepta-benchmarks/target/benchmarks.jar -foe true -rf json -rff praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-jmh.json ModesBenchmark -f 3 -wi 5 -w 2s -i 5 -r 3s -bm avgt\,sample -tu ns 
+java -jar praecepta-benchmarks/target/benchmarks.jar -foe true -rf json -rff praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-throughput-1.json ModesThroughputBenchmark -f 3 -wi 5 -w 2s -i 5 -r 3s -t 1 
+java -jar praecepta-benchmarks/target/benchmarks.jar -foe true -rf json -rff praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-throughput-4.json ModesThroughputBenchmark -f 3 -wi 5 -w 2s -i 5 -r 3s -t 4 
+java -jar praecepta-benchmarks/target/benchmarks.jar -foe true -rf json -rff praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-throughput-8.json ModesThroughputBenchmark -f 3 -wi 5 -w 2s -i 5 -r 3s -t 8 
+java -jar praecepta-benchmarks/target/benchmarks.jar -foe true -rf json -rff praecepta-benchmarks/results/2026-12-05-apple-m2-pro-oracle-graalvm/modes-inputs.json InputPathBenchmark -f 3 -wi 5 -w 2s -i 5 -r 3s -prof gc 

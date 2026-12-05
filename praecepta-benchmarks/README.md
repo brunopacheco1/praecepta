@@ -183,8 +183,26 @@ GRAALVM_HOME=/path/to/graalvm-community-25 ORACLE_GRAALVM_HOME=/path/to/oracle-g
   SUITES=modes praecepta-benchmarks/run-benchmarks.sh full
 ```
 
-G1 needs Linux, so this run cannot come from the Apple M2 Pro. CI runs it (the Benchmarks workflow with `oracle`)
-to check that the variants build and run; its runners are too noisy for published latency figures.
+G1 needs Linux, so the Apple M2 Pro runs `default` and `pgo` only. CI runs all four (the Benchmarks workflow with
+`oracle`) to check that the variants build and run; its runners are too noisy for published latency figures.
+
+What Oracle GraalVM changes, as the published run
+[`results/2026-12-05-apple-m2-pro-oracle-graalvm`](results/2026-12-05-apple-m2-pro-oracle-graalvm) shows it (Praecepta
+0.15.0-SNAPSHOT on the Apple M2 Pro; GraalVM CE and Oracle GraalVM 25.6.5.1, both for JDK 25.0.5.1; Temurin 25 for
+the JVM modes; no G1, which macOS lacks):
+
+- **PGO closes most of the gap to the JIT.** The PGO image takes 0.76–0.93× the time per decision of GraalVM
+  Community's (`credit` gains the most: 395 ns against 523) and makes 1.11–1.37× its decisions per ms, with 1 thread as
+  with 8. Against the generated classes on the JIT, in the same run, the native image goes from 1.21–1.46× their time
+  per decision to 1.10–1.13×, and from 71–81% of their throughput with 8 threads to 88–99%. Its executable is the
+  smallest, 16.1 MB against 18.3 MB, and its first decision comes sooner (0.57–0.97×; 52 ms against 92 on
+  `mixed-1000`).
+- **Oracle GraalVM's defaults gain less, and not everywhere:** 0.84–0.98× the time per decision (`mixed-1000` hardly
+  changes), 1.00–1.19× the throughput, and an executable 1.23× as large (22.5 MB).
+- **Memory does not change:** peak resident memory is within 5% of GraalVM Community's in both.
+
+The profile came from training on the measured workload, so these figures are the most PGO can give here; a profile
+of production traffic would suit it less. What G1 changes is still to be measured, on Linux.
 
 What each mode is good for, as the published run
 [`results/2026-12-01-apple-m2-pro-full/modes`](results/2026-12-01-apple-m2-pro-full/modes) shows it (Praecepta
