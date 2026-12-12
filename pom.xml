@@ -116,7 +116,7 @@
         <exec-maven-plugin.version>3.6.4</exec-maven-plugin.version>
         <!-- the Kotlin DSL (#106): its style check (ktlint, through its Maven plugin) and its API documentation (Dokka) -->
         <ktlint-maven-plugin.version>3.7.1</ktlint-maven-plugin.version>
-        <dokka-maven-plugin.version>2.3.0</dokka-maven-plugin.version>
+        <dokka-maven-plugin.version>2.3.1</dokka-maven-plugin.version>
         <!-- the release of the Kotlin DSL: fixes the footer of Dokka's pages, which names the year of the build -->
         <maven-antrun-plugin.version>3.2.0</maven-antrun-plugin.version>
 
