@@ -12,6 +12,13 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 ## [Unreleased]
 
 ### Added
+- **`praecepta-tck` is published**, for the DMN TCK's own Praecepta runner (`runners/dmn-tck-runner-praecepta` of
+  dmn-tck/tck), which the kit's maintainers asked for so that anyone can reproduce the results submitted to its site
+  ([dmn-tck/tck#764](https://github.com/dmn-tck/tck/pull/764)). `PraeceptaTck.run` scores the test cases of one test
+  file of the kit as the kit's results site counts them, with the same evaluation and comparison Praecepta's build runs
+  the kit with, so both give the same results. The kit's runner gives, line for line, the `tck_results.csv` that
+  `-Dtck.results` writes. The module is not for applications. The release now builds and publishes it, and Reproducible
+  Central's buildspec must stop leaving it out from 0.16.0 ([releasing](docs/RELEASING.md#rebuilding-a-release)).
 - **The threats and risks of what a model may reach, stated** in the security assurance case
   ([Threats and risks](docs/SECURITY-ASSURANCE.md#threats-and-risks)). A threat review covered the four DMN 1.5
   features Praecepta rejects because they let a model reach outside itself (external Java functions, PMML, imported
@@ -25,6 +32,17 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   one another by namespace ([#257](https://github.com/brunopacheco1/praecepta/issues/257)). The conformance text no longer calls the rejection of external functions
   permanent. The website's security section says so in
   short and links here, and its roadmap shows the plans after 1.0.
+
+### Changed
+- **`praecepta-tck` runs the DMN TCK at `83608b1`**, its `master` of 17 December 2026, which adds two test cases of
+  decision services whose inputs and output decisions are of imported models, one of them imported without a name
+  ([dmn-tck/tck#753](https://github.com/dmn-tck/tck/pull/753)). **3,518 of 3,545 result nodes pass**; the 9 that fail
+  and the 18 not supported are those of 0.15.0. The site's count is 3,412 of 3,439 test cases.
+
+### Fixed
+- **`praecepta-tck` gives a decision service the test case's inputs of imported models.** It looked them up by the
+  test file's namespace and name, not by the parameter's name in the graph (`modelA.InputA`), so it invoked the service
+  without them, and the kit's two new test cases got null. The engine was right: it names the parameters so.
 
 ## [0.15.0] - 2026-12-05
 

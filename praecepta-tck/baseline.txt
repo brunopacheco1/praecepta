@@ -1437,6 +1437,10 @@ compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml #01
 compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml #014 decision_014_1
 compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml #015 decision_015_1
 compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml #015 decision_015_2
+compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml #016 DecisionA
+compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml #016 modelA.DecisionA
+compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml #017 decision_017
+compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml #017 modelA.DecisionA
 compliance-level-3/0086-import/0086-import-test-01.xml #test_001 A Decision Ctx with DT
 compliance-level-3/0086-import/0086-import-test-01.xml #test_002 A Decision Ctx with DT
 compliance-level-3/0087-chapter-11-example/0087-chapter-11-example-test-01.xml #001 Strategy

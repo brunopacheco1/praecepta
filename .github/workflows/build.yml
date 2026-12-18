@@ -55,7 +55,7 @@ jobs:
         # the compilation on a value that may be null where the code says it may not (the nullaway profile)
         run: >
           python3 .github/scripts/retry_downloads.py
-          mvn -B -P nullaway -pl praecepta-engine,praecepta-loader,praecepta-compiler,praecepta-integration -am
+          mvn -B -P nullaway -pl praecepta-engine,praecepta-loader,praecepta-compiler,praecepta-integration,praecepta-tck -am
           compile -Dcheckstyle.skip -Dlicense.skip
       - name: Show the API changes
         if: ${{ env.PRIMARY == 'true' }}

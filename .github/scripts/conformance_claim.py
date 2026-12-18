@@ -19,7 +19,7 @@ CLAIM = Path("docs/DMN-CONFORMANCE.md")
 RESULTS = Path("praecepta-tck/RESULTS.md")
 CLAIM_HEADING = "## Conformance claim"
 
-# "**3,514 of 3,541 result nodes pass (99.2 %).** Failed: 9. Not supported: 18."
+# "**3,518 of 3,545 result nodes pass (99.2 %).** Failed: 9. Not supported: 18."
 COUNTS = re.compile(
     r"\*\*([\d,]+) of ([\d,]+) result nodes pass \(([\d.]+) %\)\.\*\*\s+Failed: ([\d,]+)\.\s+Not supported: ([\d,]+)\.")
 COMMIT = re.compile(r"github\.com/dmn-tck/tck/tree/([0-9a-f]{40})")

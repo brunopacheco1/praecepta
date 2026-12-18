@@ -11,23 +11,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import io.github.brunopacheco1.praecepta.tck.TckRunner.Outcome;
+import io.github.brunopacheco1.praecepta.tck.TckRunner.Result;
 import io.github.brunopacheco1.praecepta.tck.TckRunner.Status;
-import io.github.brunopacheco1.praecepta.tck.TckSuite.Check;
 
 /**
  * Renders RESULTS.md: how many result nodes pass, by compliance level and by model, each failure with what the kit
  * expects and what Praecepta gives, and each node that is not supported with the reason.
  */
 final class TckResults {
-
-    /** A result node and how it scored. */
-    record Result(Check check, Outcome outcome) {
-
-        Status status() {
-            return outcome.status();
-        }
-    }
 
     private TckResults() {
     }
@@ -68,7 +59,7 @@ final class TckResults {
                 It is *not supported* when its model uses what Praecepta rejects by design: an external function
                 ([known deviations](../docs/DMN-CONFORMANCE.md#known-deviations)). Result nodes that a test file has
                 commented out are not counted.
-                """.formatted(TckSuite.TCK_COMMIT.substring(0, 7), TckSuite.TCK_COMMIT, number(passed), number(results.size()),
+                """.formatted(VendoredKit.TCK_COMMIT.substring(0, 7), VendoredKit.TCK_COMMIT, number(passed), number(results.size()),
                 percent(passed, results.size()), number(count(results, Status.FAILED)), number(count(results, Status.UNSUPPORTED))));
     }
 
@@ -149,7 +140,7 @@ final class TckResults {
     }
 
     private static String link(String testCase) {
-        return "[%s](https://github.com/dmn-tck/tck/tree/%s/TestCases/%s)".formatted(testCase, TckSuite.TCK_COMMIT, testCase);
+        return "[%s](https://github.com/dmn-tck/tck/tree/%s/TestCases/%s)".formatted(testCase, VendoredKit.TCK_COMMIT, testCase);
     }
 
     /** Appends a line ending in {@code \n} on every platform, so RESULTS.md is the same everywhere. */

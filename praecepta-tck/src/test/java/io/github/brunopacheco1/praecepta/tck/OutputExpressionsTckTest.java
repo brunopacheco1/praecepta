@@ -49,7 +49,7 @@ class OutputExpressionsTckTest {
             "compliance-level-3/0100-arithmetic,          1087, 819",
     })
     void every_expression_gives_the_kits_result_as_an_output_entry(String testCase, int expectedPassed, int expectedNull) {
-        var directory = TckSuite.root().resolve(Path.of(testCase));
+        var directory = VendoredKit.root().resolve(Path.of(testCase));
         var name = Path.of(testCase).getFileName().toString();
         var expressions = expressions(directory.resolve(name + ".dmn"));
         var passed = 0;

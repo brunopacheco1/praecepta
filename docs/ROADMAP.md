@@ -14,7 +14,7 @@ project decides. The [changelog](../CHANGELOG.md) lists what each release brough
 Praecepta implements DMN 1.5 but for three features it rejects: external functions, by design for now
 ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN models
 ([#246](https://github.com/brunopacheco1/praecepta/issues/246)); [what it implements](DMN-CONFORMANCE.md#conformance-claim)
-lists the rest by clause. It passes 3,514 of the 3,541 checks of the DMN TCK ([results](../praecepta-tck/RESULTS.md)),
+lists the rest by clause. It passes 3,518 of the 3,545 checks of the DMN TCK ([results](../praecepta-tck/RESULTS.md)),
 and the results of 0.14.0 are submitted to the [DMN TCK results site](https://dmn-tck.github.io/tck/). It has modules for
 Spring Boot 4, Micronaut 4 and 5, and Quarkus 3 and 4, a Kotlin DSL and Kotlin code from its build plugins, and the
 [performance report](https://bruno.pacheco.lu/praecepta/performance/) compares it with Camunda 8 and Drools, and its

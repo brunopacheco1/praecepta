@@ -28,7 +28,7 @@ class TckMutationTest {
     void every_node_the_baseline_has_passing_still_passes() {
         var baseline = Baseline.read(Baseline.FILE, false);
         var runner = new TckRunner();
-        TckSuite.load().values().stream()
+        VendoredKit.load().values().stream()
                 .flatMap(List::stream)
                 .filter(check -> baseline.contains(check.key()))
                 .forEach(check -> assertThat(runner.run(check).status()).as(check.key()).isEqualTo(Status.PASSED));

@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
-import io.github.brunopacheco1.praecepta.tck.TckResults.Result;
+import io.github.brunopacheco1.praecepta.tck.TckRunner.Result;
 import io.github.brunopacheco1.praecepta.tck.TckRunner.Status;
 
 /**
@@ -49,7 +49,7 @@ class TckTest {
     private static Map<String, List<Result>> run() {
         var runner = new TckRunner();
         var results = new LinkedHashMap<String, List<Result>>();
-        TckSuite.load().forEach((testCase, checks) -> results.put(testCase, checks.stream()
+        VendoredKit.load().forEach((testCase, checks) -> results.put(testCase, checks.stream()
                 .map(check -> new Result(check, runner.run(check)))
                 .toList()));
         return results;
@@ -101,11 +101,11 @@ class TckTest {
 
     @Test
     void the_kit_has_every_model_and_result_node_of_levels_2_and_3() {
-        // at 22f109c, without the result nodes the test files have commented out
+        // at 83608b1, without the result nodes the test files have commented out
         assertThat(RUN.keySet().stream().filter(testCase -> testCase.startsWith("compliance-level-2/"))).hasSize(28);
         assertThat(RUN.keySet().stream().filter(testCase -> testCase.startsWith("compliance-level-3/"))).hasSize(122);
         assertThat(results().stream().filter(result -> result.check().level() == 2)).hasSize(126);
-        assertThat(results().stream().filter(result -> result.check().level() == 3)).hasSize(3_415);
+        assertThat(results().stream().filter(result -> result.check().level() == 3)).hasSize(3_419);
     }
 
     @Test
@@ -138,7 +138,7 @@ class TckTest {
 
         TckExport.write(directory, results(), version, LocalDate.now());
 
-        assertThat(directory.resolve(TckExport.CSV)).isNotEmptyFile();
-        assertThat(directory.resolve(TckExport.PROPERTIES)).isNotEmptyFile();
+        assertThat(directory.resolve(TckExport.CSV_FILE)).isNotEmptyFile();
+        assertThat(directory.resolve(TckExport.PROPERTIES_FILE)).isNotEmptyFile();
     }
 }

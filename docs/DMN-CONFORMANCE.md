@@ -9,7 +9,7 @@ SPDX-License-Identifier: Apache-2.0
 Two sources alone judge Praecepta's semantics: the
 [DMN 1.5 specification](https://www.omg.org/spec/DMN/1.5/) and the
 [DMN Technology Compatibility Kit](https://github.com/dmn-tck/tck) (TCK), at the commit
-[`22f109c`](https://github.com/dmn-tck/tck/tree/22f109c37cb55d5ac9bc84feaa1bb51b156f76ba) that
+[`83608b1`](https://github.com/dmn-tck/tck/tree/83608b156ec261462f55d9826ea11bc44f3d9c7d) that
 `praecepta-tck` runs. No other engine is a reference.
 
 This document states Praecepta's [conformance claim](#conformance-claim), then records the
@@ -52,8 +52,8 @@ its own run ([releasing](RELEASING.md#releasing-a-version)).
     (`DmnReader`, `DmnWriter`), or in code (`DecisionModel`).
 - **The evidence.** `praecepta-tck` runs the [DMN TCK](https://github.com/dmn-tck/tck) in every build: every model of
   compliance levels 2 and 3 at the commit
-  [`22f109c`](https://github.com/dmn-tck/tck/tree/22f109c37cb55d5ac9bc84feaa1bb51b156f76ba).
-  **3,514 of 3,541 result nodes pass (99.2 %).** Failed: 9. Not supported: 18.
+  [`83608b1`](https://github.com/dmn-tck/tck/tree/83608b156ec261462f55d9826ea11bc44f3d9c7d).
+  **3,518 of 3,545 result nodes pass (99.2 %).** Failed: 9. Not supported: 18.
   [praecepta-tck/RESULTS.md](../praecepta-tck/RESULTS.md) lists every model, and the build fails when it no longer
   matches the run. The [DMN TCK results site](https://dmn-tck.github.io/tck/) counts test cases instead of result
   nodes: the results of Praecepta 0.14.0, 3,410 of 3,437 test cases successful, 9 in error and 18 ignored, are
@@ -93,7 +93,9 @@ as such. Where DMN 1.5 or the TCK decides and Praecepta does otherwise, the case
 [known deviation](#known-deviations), listed apart.
 
 **Checked again for [#214](https://github.com/brunopacheco1/praecepta/issues/214) (December 2026).** The TCK's
-`master` (`ce9dbb4`) has no new test since the commit `praecepta-tck` runs. The DMN RTF's issue list needs an OMG
+`master` (`ce9dbb4`) had no new test since the commit `praecepta-tck` ran then (`22f109c`). `praecepta-tck` now runs
+`83608b1`, which adds two test cases of decision services over imported models
+([dmn-tck/tck#753](https://github.com/dmn-tck/tck/pull/753)). The DMN RTF's issue list needs an OMG
 login, and was not read. Each case still open records what Camunda (Camunda 8's
 engine: dmn-scala 1.12.7 with FEEL 1.22.1) and Drools (KIE 10.2.0) give on the same models, run as
 `praecepta-benchmarks` runs them, and the test that pins Praecepta's choice (in `praecepta-engine` unless it says
