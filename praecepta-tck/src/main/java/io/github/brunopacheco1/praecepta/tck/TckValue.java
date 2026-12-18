@@ -107,7 +107,7 @@ sealed interface TckValue {
      */
     default boolean matches(TckValue actual, boolean ordered) {
         return switch (this) {
-            case Nil nil -> actual instanceof Nil || actual instanceof Items(var items) && items.isEmpty();
+            case Nil() -> actual instanceof Nil || actual instanceof Items(var items) && items.isEmpty();
             case Simple expected -> actual instanceof Simple(var type, var text) && sameKind(expected.type(), type)
                     && sameSimple(expected, text);
             case Components(var expected) -> actual instanceof Components(var components)

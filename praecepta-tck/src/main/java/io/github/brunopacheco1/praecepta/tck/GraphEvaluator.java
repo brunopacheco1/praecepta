@@ -333,7 +333,7 @@ final class GraphEvaluator {
      */
     private static Object input(TckValue given, FeelType type) {
         return switch (given) {
-            case TckValue.Nil nil -> null;
+            case TckValue.Nil() -> null;
             case TckValue.Simple simple when type instanceof FeelType.Any -> typed(simple);
             case TckValue.Simple simple -> simple.text();
             case TckValue.Items(var items) -> {
