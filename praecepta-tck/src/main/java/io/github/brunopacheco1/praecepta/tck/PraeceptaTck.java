@@ -9,8 +9,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 
-import org.jspecify.annotations.NullMarked;
-
 /**
  * Runs test files of the <a href="https://github.com/dmn-tck/tck">DMN Technology Compatibility Kit</a> against
  * Praecepta, and scores each test case as the kit's results site does. It is how Praecepta runs the kit in its own
@@ -28,7 +26,6 @@ import org.jspecify.annotations.NullMarked;
  *
  * <p>Every value it takes or gives is non-null (JSpecify's {@code @NullMarked}).
  */
-@NullMarked
 public final class PraeceptaTck {
 
     /** A test case's result, as the kit names it. */

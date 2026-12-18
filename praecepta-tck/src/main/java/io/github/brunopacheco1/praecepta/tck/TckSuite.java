@@ -16,11 +16,14 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import org.w3c.dom.Element;
+import org.jspecify.annotations.NullUnmarked;
 
 /**
  * The result nodes of the kit's test files, read from a copy of its {@code TestCases} directory: the one the module's
  * tests carry (src/test/resources/tck), or a checkout of dmn-tck/tck.
  */
+// internal, and not null-checked: it carries the null values that DMN and the kit's files have (package-info)
+@NullUnmarked
 final class TckSuite {
 
     /** What a test case invokes, from its {@code type}. */

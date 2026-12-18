@@ -44,6 +44,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 import io.github.brunopacheco1.praecepta.engine.feel.YearsAndMonths;
 import io.github.brunopacheco1.praecepta.engine.feel.ZonedTime;
 import io.github.brunopacheco1.praecepta.tck.TckSuite.Check;
+import org.jspecify.annotations.NullUnmarked;
 
 /**
  * Evaluates a result node through its model's decision requirements graph, as Praecepta does: {@link DmnReader#readModel}
@@ -60,6 +61,8 @@ import io.github.brunopacheco1.praecepta.tck.TckSuite.Check;
  * <p>A hit policy violation and an input outside its value list are an {@link Evaluation.Error}; so is a null value
  * FEEL reported an error for, where the kit expects one ({@link #evaluation}).
  */
+// internal, and not null-checked: it carries the null values that DMN and the kit's files have (package-info)
+@NullUnmarked
 final class GraphEvaluator {
 
     /** What reading a model gives: the model and its graph, or what its nodes are instead, where the reader rejects it. */
@@ -228,8 +231,9 @@ final class GraphEvaluator {
      * ({@link TckSuite#imported}), the name the graph gives it.
      */
     private static String graphName(String key, DecisionGraph graph) {
-        if (key.startsWith("{") && key.indexOf('}') > 0) {
-            return graph.nameOf(key.substring(1, key.indexOf('}')), key.substring(key.indexOf('}') + 1));
+        int end = key.indexOf('}');
+        if (key.startsWith("{") && end != -1) {
+            return graph.nameOf(key.substring(1, end), key.substring(end + 1));
         }
         return key;
     }
@@ -332,16 +336,16 @@ final class GraphEvaluator {
             case TckValue.Nil nil -> null;
             case TckValue.Simple simple when type instanceof FeelType.Any -> typed(simple);
             case TckValue.Simple simple -> simple.text();
-            case TckValue.Items items -> {
+            case TckValue.Items(var items) -> {
                 var element = type instanceof FeelType.ListOf(var of) ? of : FeelType.ANY;
                 var list = new ArrayList<>();
-                items.values().forEach(item -> list.add(input(item, element)));
+                items.forEach(item -> list.add(input(item, element)));
                 yield list;
             }
-            case TckValue.Components components -> {
+            case TckValue.Components(var components) -> {
                 var declared = type instanceof FeelType.Context(var of) ? of : Map.<String, FeelType>of();
                 var map = new LinkedHashMap<String, Object>();
-                components.values().forEach((name, value) -> map.put(name, input(value, declared.getOrDefault(name, FeelType.ANY))));
+                components.forEach((name, value) -> map.put(name, input(value, declared.getOrDefault(name, FeelType.ANY))));
                 yield map;
             }
         };

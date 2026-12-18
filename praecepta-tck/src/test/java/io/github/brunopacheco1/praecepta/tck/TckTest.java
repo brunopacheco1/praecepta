@@ -138,7 +138,7 @@ class TckTest {
 
         TckExport.write(directory, results(), version, LocalDate.now());
 
-        assertThat(directory.resolve(TckExport.CSV)).isNotEmptyFile();
-        assertThat(directory.resolve(TckExport.PROPERTIES)).isNotEmptyFile();
+        assertThat(directory.resolve(TckExport.CSV_FILE)).isNotEmptyFile();
+        assertThat(directory.resolve(TckExport.PROPERTIES_FILE)).isNotEmptyFile();
     }
 }

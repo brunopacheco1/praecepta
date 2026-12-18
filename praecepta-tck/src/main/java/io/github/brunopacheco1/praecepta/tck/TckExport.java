@@ -30,8 +30,8 @@ import io.github.brunopacheco1.praecepta.tck.TckRunner.Status;
  */
 final class TckExport {
 
-    static final String CSV = "tck_results.csv";
-    static final String PROPERTIES = "tck_results.properties";
+    static final String CSV_FILE = "tck_results.csv";
+    static final String PROPERTIES_FILE = "tck_results.properties";
 
     /** A test case's result, as the kit names it ({@code TestResult.Result}). */
     enum Verdict {
@@ -62,9 +62,9 @@ final class TckExport {
     /** Writes both files to a directory, which it creates. */
     static void write(Path directory, List<Result> results, String version, LocalDate date) throws IOException {
         Files.createDirectories(directory);
-        Files.writeString(directory.resolve(CSV), csv(rows(results)));
+        Files.writeString(directory.resolve(CSV_FILE), csv(rows(results)));
         // every character outside ASCII is escaped, so the file reads the same in ISO 8859-1 and in UTF-8
-        Files.writeString(directory.resolve(PROPERTIES), properties(version, date), StandardCharsets.US_ASCII);
+        Files.writeString(directory.resolve(PROPERTIES_FILE), properties(version, date), StandardCharsets.US_ASCII);
     }
 
     /** One row per test case of each test file, in the order of the results, which is the kit's. */

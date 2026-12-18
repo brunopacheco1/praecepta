@@ -19,11 +19,20 @@ import org.w3c.dom.Element;
 
 import io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals;
 import io.github.brunopacheco1.praecepta.engine.feel.YearsAndMonths;
+import org.jspecify.annotations.NullUnmarked;
 
 /** A value in a TCK test file: an input node, an expected result, or a result computed by Praecepta. */
+// internal, and not null-checked: it carries the null values that DMN and the kit's files have (package-info)
+@NullUnmarked
 sealed interface TckValue {
 
     String XSI = "http://www.w3.org/2001/XMLSchema-instance";
+
+    /** The kinds of simple value {@link #kind} names. */
+    String STRING = "string";
+    String BOOLEAN = "boolean";
+    String DATETIME = "datetime";
+    String DURATION = "duration";
 
     /** No value: {@code xsi:nil}, a missing input, or no matching rule. */
     record Nil() implements TckValue {
@@ -40,7 +49,7 @@ sealed interface TckValue {
     record Simple(String type, String text) implements TckValue {
         @Override
         public String toString() {
-            return type.equals("string") ? '"' + text + '"' : text;
+            return type.equals(STRING) ? '"' + text + '"' : text;
         }
     }
 
@@ -98,15 +107,15 @@ sealed interface TckValue {
      */
     default boolean matches(TckValue actual, boolean ordered) {
         return switch (this) {
-            case Nil nil -> actual instanceof Nil || actual instanceof Items items && items.values().isEmpty();
-            case Simple expected -> actual instanceof Simple simple && sameKind(expected.type(), simple.type())
-                    && sameSimple(expected, simple.text());
-            case Components expected -> actual instanceof Components components
-                    && expected.values().keySet().equals(components.values().keySet())
-                    && expected.values().entrySet().stream()
-                            .allMatch(e -> e.getValue().matches(components.values().get(e.getKey()), ordered));
-            case Items expected -> actual instanceof Items items ? sameItems(expected.values(), items.values(), ordered)
-                    : expected.values().isEmpty() && actual instanceof Nil;
+            case Nil nil -> actual instanceof Nil || actual instanceof Items(var items) && items.isEmpty();
+            case Simple expected -> actual instanceof Simple(var type, var text) && sameKind(expected.type(), type)
+                    && sameSimple(expected, text);
+            case Components(var expected) -> actual instanceof Components(var components)
+                    && expected.keySet().equals(components.keySet())
+                    && expected.entrySet().stream()
+                            .allMatch(e -> e.getValue().matches(components.get(e.getKey()), ordered));
+            case Items(var expected) -> actual instanceof Items(var items) ? sameItems(expected, items, ordered)
+                    : expected.isEmpty() && actual instanceof Nil;
         };
     }
 
@@ -121,12 +130,12 @@ sealed interface TckValue {
     static String kind(String type) {
         return switch (type.toLowerCase(Locale.ROOT).replace(" ", "")) {
             case "decimal", "double", "integer", "int", "long", "float", "number" -> "number";
-            case "string" -> "string";
-            case "boolean" -> "boolean";
+            case STRING -> STRING;
+            case BOOLEAN -> BOOLEAN;
             case "date" -> "date";
             case "time" -> "time";
-            case "datetime", "dateandtime" -> "datetime";
-            case "duration", "daytimeduration", "yearmonthduration", "daysandtimeduration", "yearsandmonthsduration" -> "duration";
+            case DATETIME, "dateandtime" -> DATETIME;
+            case DURATION, "daytimeduration", "yearmonthduration", "daysandtimeduration", "yearsandmonthsduration" -> DURATION;
             default -> "";
         };
     }
@@ -138,10 +147,10 @@ sealed interface TckValue {
                         sameNumber(new BigDecimal(expected.text().strip()), new BigDecimal(actual.strip()));
                 case "date" -> FeelTemporals.parseDate(expected.text().strip()).equals(FeelTemporals.parseDate(actual.strip()));
                 case "time" -> sameTemporal(FeelTemporals.parseTime(expected.text().strip()), FeelTemporals.parseTime(actual.strip()));
-                case "datetime" -> sameTemporal(FeelTemporals.parseDateTime(expected.text().strip()),
+                case DATETIME -> sameTemporal(FeelTemporals.parseDateTime(expected.text().strip()),
                         FeelTemporals.parseDateTime(actual.strip()));
-                case "boolean" -> expected.text().strip().equalsIgnoreCase(actual.strip());
-                case "duration" -> duration(expected.text().strip()).equals(duration(actual.strip()));
+                case BOOLEAN -> expected.text().strip().equalsIgnoreCase(actual.strip());
+                case DURATION -> duration(expected.text().strip()).equals(duration(actual.strip()));
                 default -> expected.text().equals(actual);
             };
         } catch (IllegalArgumentException | DateTimeParseException e) {
