@@ -15,7 +15,8 @@ Praecepta implements DMN 1.5 but for three features it rejects: external functio
 ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN models
 ([#246](https://github.com/brunopacheco1/praecepta/issues/246)); [what it implements](DMN-CONFORMANCE.md#conformance-claim)
 lists the rest by clause. It passes 3,518 of the 3,545 checks of the DMN TCK ([results](../praecepta-tck/RESULTS.md)),
-and the results of 0.14.0 are submitted to the [DMN TCK results site](https://dmn-tck.github.io/tck/). It has modules for
+and its results are submitted to the [DMN TCK results site](https://dmn-tck.github.io/tck/) with the kit's own runner for
+Praecepta, so that anyone can reproduce them. It has modules for
 Spring Boot 4, Micronaut 4 and 5, and Quarkus 3 and 4, a Kotlin DSL and Kotlin code from its build plugins, and the
 [performance report](https://bruno.pacheco.lu/praecepta/performance/) compares it with Camunda 8 and Drools, and its
 three modes with each other.
@@ -25,11 +26,6 @@ Before 1.0, only the real use case remains ([1.0](#10)). The rest waits until af
 matters ([After 1.0](#after-10)): the project's own tooling, the hardening a threat review found, and the DMN features
 that let a model reach outside itself. The project's baselines do not change before 1.0:
 Java 21, and the oldest framework and build-tool versions supported today.
-
-### 0.16: threats and risks, stated
-A threat review of what a model may reach: external functions, imported values, XML Schema imports and PMML, and
-what Praecepta does today. Its findings are in the [security assurance case](SECURITY-ASSURANCE.md#threats-and-risks),
-each risk with the issue that mitigates it, planned after 1.0.
 
 ### Not in a milestone
 - A reusable evaluator for a graph decision, if a use case needs it ([#234](https://github.com/brunopacheco1/praecepta/issues/234)).

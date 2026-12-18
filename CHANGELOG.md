@@ -11,6 +11,16 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-18
+
+The DMN TCK's own runner for Praecepta, and a stated threat model: `praecepta-tck` is published, so that the kit's
+runner (`runners/dmn-tck-runner-praecepta` of dmn-tck/tck) reproduces Praecepta's results with the same scoring as its
+build; the kit is run at its latest commit, `83608b1`, whose new decision service tests over imported models pass
+(3,518 of 3,545 result nodes); and the security assurance case states the threats and risks of what a model may reach,
+with the issues that mitigate them after 1.0. Build plugins and actions were updated (Maven 3.10.3, the GraalVM
+native-maven-plugin 1.1.21, versions-maven-plugin 2.26.0, Dokka 2.3.1). **Upgrade notes:** none; the engine's API and
+behaviour are unchanged.
+
 ### Added
 - **`praecepta-tck` is published**, for the DMN TCK's own Praecepta runner (`runners/dmn-tck-runner-praecepta` of
   dmn-tck/tck), which the kit's maintainers asked for so that anyone can reproduce the results submitted to its site
@@ -2261,7 +2271,8 @@ Code written against the prototype needs the changes listed under *Changed*.
 - **`MissingOutputException`** (no match now yields an empty result), **`InvalidPraeceptaException`**
   and the trie visitor API.
 
-[Unreleased]: https://github.com/brunopacheco1/praecepta/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/brunopacheco1/praecepta/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/brunopacheco1/praecepta/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/brunopacheco1/praecepta/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/brunopacheco1/praecepta/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/brunopacheco1/praecepta/compare/v0.12.0...v0.13.0
