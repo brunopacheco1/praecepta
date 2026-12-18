@@ -23,8 +23,8 @@ the decision requirement graphs around them. Write tables in a DMN modeller, Exc
 them when you build. Evaluate them with an engine that has no runtime dependencies, on its own or as beans in
 Spring Boot, Quarkus or Micronaut.
 
-> **Status: 0.x.** The API may change between minor versions until 1.0. Praecepta passes 3,514 of the
-> 3,541 checks of the DMN TCK (99.2 %) and rejects external functions by design. It is
+> **Status: 0.x.** The API may change between minor versions until 1.0. Praecepta passes 3,518 of the
+> 3,545 checks of the DMN TCK (99.2 %) and rejects external functions by design. It is
 > [based on DMN 1.5](docs/DMN-CONFORMANCE.md#conformance-claim) and claims no conformance level: it does not
 > implement external functions, imported values and imports of anything but DMN models.
 
@@ -205,10 +205,10 @@ If you need one of these, use an engine that has it, such as Camunda or Drools.
 
 | | Result nodes | Share |
 |---|---:|---:|
-| Pass | 3,514 | 99.2 % |
+| Pass | 3,518 | 99.2 % |
 | Fail | 9 | 0.3 % |
 | Not supported (external functions) | 18 | 0.5 % |
-| **Total** | **3,541** | |
+| **Total** | **3,545** | |
 
 - The 9 failures are [known](praecepta-tck/README.md#known-failures): loan payments that the kit states to about
   15 digits, several of them off in their last digits, where FEEL has 34 decimal digits.

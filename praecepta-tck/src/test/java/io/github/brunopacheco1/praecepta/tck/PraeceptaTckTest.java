@@ -78,6 +78,6 @@ class PraeceptaTckTest {
                 .map(row -> String.join("|", row.testFile() + ".xml", row.testCase(), row.result().name(), TckExport.field(row.message())))
                 .toList();
 
-        assertThat(fromApi).hasSize(3_437).isEqualTo(fromExport);
+        assertThat(fromApi).hasSize(3_439).isEqualTo(fromExport);
     }
 }

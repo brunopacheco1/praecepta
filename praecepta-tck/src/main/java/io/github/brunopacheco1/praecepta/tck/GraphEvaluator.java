@@ -119,7 +119,8 @@ final class GraphEvaluator {
     }
 
     /**
-     * A decision service invoked with the test case's inputs as its arguments (DMN 1.5, 6.3.9): the value of the output
+     * A decision service invoked with the test case's inputs as its arguments (DMN 1.5, 6.3.9), those of imported models
+     * under the names the graph gives them ({@code modelA.InputA}): the value of the output
      * decision the node names, or, for {@code output} null, the service's value, its one output decision's or a context
      * of them all.
      */
@@ -128,9 +129,12 @@ final class GraphEvaluator {
         if (model == null) {
             return new Evaluation.Failure("the model has no decision service named '" + service + "'");
         }
+        // an input of an imported model is given by its namespace: the parameter's name is the one the graph gives it
+        var inputs = new HashMap<String, TckValue>();
+        check.inputs().forEach((key, value) -> inputs.put(graphName(key, graph), value));
         var arguments = new HashMap<String, Object>();
         for (var parameter : model.parameters()) {
-            var given = check.inputs().get(parameter);
+            var given = inputs.get(parameter);
             if (given != null) {
                 // FEEL values, typed as the kit types them, which the service binds to its parameters' types as an invocation does
                 arguments.put(parameter, input(given, FeelType.ANY));

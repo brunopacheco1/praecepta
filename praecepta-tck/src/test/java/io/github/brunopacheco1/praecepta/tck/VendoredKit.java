@@ -16,7 +16,7 @@ import io.github.brunopacheco1.praecepta.tck.TckSuite.Check;
 final class VendoredKit {
 
     /** The dmn-tck/tck commit the files were copied from. */
-    static final String TCK_COMMIT = "22f109c37cb55d5ac9bc84feaa1bb51b156f76ba";
+    static final String TCK_COMMIT = "83608b156ec261462f55d9826ea11bc44f3d9c7d";
 
     private VendoredKit() {
     }

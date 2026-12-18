@@ -33,6 +33,17 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   permanent. The website's security section says so in
   short and links here, and its roadmap shows the plans after 1.0.
 
+### Changed
+- **`praecepta-tck` runs the DMN TCK at `83608b1`**, its `master` of 17 December 2026, which adds two test cases of
+  decision services whose inputs and output decisions are of imported models, one of them imported without a name
+  ([dmn-tck/tck#753](https://github.com/dmn-tck/tck/pull/753)). **3,518 of 3,545 result nodes pass**; the 9 that fail
+  and the 18 not supported are those of 0.15.0. The site's count is 3,412 of 3,439 test cases.
+
+### Fixed
+- **`praecepta-tck` gives a decision service the test case's inputs of imported models.** It looked them up by the
+  test file's namespace and name, not by the parameter's name in the graph (`modelA.InputA`), so it invoked the service
+  without them, and the kit's two new test cases got null. The engine was right: it names the parameters so.
+
 ## [0.15.0] - 2026-12-05
 
 Praecepta for Kotlin, and a precise statement of what it implements of DMN 1.5: a null-safe API (JSpecify), Kotlin code

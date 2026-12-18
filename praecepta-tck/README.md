@@ -19,7 +19,7 @@ mvn -pl praecepta-tck -am test
 
 The kit's files are in `src/test/resources/tck`, at the commit `VendoredKit.TCK_COMMIT` names. A *result node* is one
 expected result in a test file: a decision, a decision service or a business knowledge model evaluated with one
-test case's inputs. The pinned commit has 3,541 result nodes: 126 in the 28 models of level 2 and 3,415 in the 122
+test case's inputs. The pinned commit has 3,545 result nodes: 126 in the 28 models of level 2 and 3,419 in the 122
 models of level 3. Result nodes that a test file has commented out are not counted.
 
 `TckTest` makes one check of each result node:
@@ -139,7 +139,7 @@ writes both to the directory `tck.results` names (`TckExport`). A relative direc
 `praecepta-tck`.
 
 The site counts test cases, and RESULTS.md counts result nodes, so the two totals differ. A test case can have
-several result nodes: the pinned commit has 3,437 test cases and 3,541 result nodes. `tck_results.csv` has one
+several result nodes: the pinned commit has 3,439 test cases and 3,545 result nodes. `tck_results.csv` has one
 line per test case:
 
 - `SUCCESS`: every result node of the test case passes.
