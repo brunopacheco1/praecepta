@@ -50,7 +50,7 @@ class IntegrationLoadsTckModelsTest {
     }
 
     private static Decisions load(String model) {
-        var path = TckSuite.root().resolve(Path.of(model));
+        var path = VendoredKit.root().resolve(Path.of(model));
         return Decisions.load(List.of(TableSource.of(path)), Severity.ERROR);
     }
 }

@@ -21,8 +21,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.brunopacheco1.praecepta.tck.TckExport.Row;
 import io.github.brunopacheco1.praecepta.tck.TckExport.Verdict;
-import io.github.brunopacheco1.praecepta.tck.TckResults.Result;
 import io.github.brunopacheco1.praecepta.tck.TckRunner.Outcome;
+import io.github.brunopacheco1.praecepta.tck.TckRunner.Result;
 import io.github.brunopacheco1.praecepta.tck.TckRunner.Status;
 import io.github.brunopacheco1.praecepta.tck.TckSuite.Check;
 import io.github.brunopacheco1.praecepta.tck.TckSuite.Invocable;

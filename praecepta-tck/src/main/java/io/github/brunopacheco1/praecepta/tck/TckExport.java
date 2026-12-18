@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
-import io.github.brunopacheco1.praecepta.tck.TckResults.Result;
+import io.github.brunopacheco1.praecepta.tck.TckRunner.Result;
 import io.github.brunopacheco1.praecepta.tck.TckRunner.Status;
 
 /**

@@ -12,6 +12,13 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 ## [Unreleased]
 
 ### Added
+- **`praecepta-tck` is published**, for the DMN TCK's own Praecepta runner (`runners/dmn-tck-runner-praecepta` of
+  dmn-tck/tck), which the kit's maintainers asked for so that anyone can reproduce the results submitted to its site
+  ([dmn-tck/tck#764](https://github.com/dmn-tck/tck/pull/764)). `PraeceptaTck.run` scores the test cases of one test
+  file of the kit as the kit's results site counts them, with the same evaluation and comparison Praecepta's build runs
+  the kit with, so both give the same results. The kit's runner gives, line for line, the `tck_results.csv` that
+  `-Dtck.results` writes. The module is not for applications. The release now builds and publishes it, and Reproducible
+  Central's buildspec must stop leaving it out from 0.16.0 ([releasing](docs/RELEASING.md#rebuilding-a-release)).
 - **The threats and risks of what a model may reach, stated** in the security assurance case
   ([Threats and risks](docs/SECURITY-ASSURANCE.md#threats-and-risks)). A threat review covered the four DMN 1.5
   features Praecepta rejects because they let a model reach outside itself (external Java functions, PMML, imported

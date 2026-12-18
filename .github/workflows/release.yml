@@ -72,11 +72,11 @@ jobs:
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           MAVEN_GPG_KEY: ${{ secrets.RELEASE_GPG_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
-        # Every module but the benchmarks and the TCK runner, which are slow to build and never
-        # published; other unpublished modules (test projects) skip publishing in their POM. The
+        # Every module but the benchmarks, which are slow to build and never published; other
+        # unpublished modules (test projects) skip publishing in their POM. The
         # Maven Wrapper pins Maven (.mvn/wrapper), so the release is built with the same Maven that
         # Reproducible Central's buildspec names (tool=)
-        run: ./mvnw -B -P release -pl '!praecepta-benchmarks,!praecepta-tck' deploy
+        run: ./mvnw -B -P release -pl '!praecepta-benchmarks' deploy
       - name: Find the published modules
         # the modules whose signed jars the build left in target/, so this list needs no upkeep
         id: published

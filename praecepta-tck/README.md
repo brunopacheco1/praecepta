@@ -8,13 +8,16 @@ SPDX-License-Identifier: Apache-2.0
 
 Runs the [DMN Technology Compatibility Kit](https://github.com/dmn-tck/tck) (TCK) against Praecepta in every
 build: every model of compliance levels 2 and 3. It scores each result, fails the build on a regression, and
-writes the results to [RESULTS.md](RESULTS.md). The module is not published.
+writes the results to [RESULTS.md](RESULTS.md).
+
+The module is published to Maven Central from 0.16.0, for the kit's own Praecepta runner: see
+[The kit's Praecepta runner](#the-kits-praecepta-runner). Applications do not need it.
 
 ```
 mvn -pl praecepta-tck -am test
 ```
 
-The kit's files are in `src/test/resources/tck`, at the commit `TckSuite.TCK_COMMIT` names. A *result node* is one
+The kit's files are in `src/test/resources/tck`, at the commit `VendoredKit.TCK_COMMIT` names. A *result node* is one
 expected result in a test file: a decision, a decision service or a business knowledge model evaluated with one
 test case's inputs. The pinned commit has 3,541 result nodes: 126 in the 28 models of level 2 and 3,415 in the 122
 models of level 3. Result nodes that a test file has commented out are not counted.
@@ -123,7 +126,7 @@ files, without the PDFs, images and other documents. They are copied unchanged f
 To update them:
 
 1. Copy the `*.dmn` and `*-test-*.xml` files of both levels from the newer commit.
-2. Set `TckSuite.TCK_COMMIT` to that commit, and update the counts in `TckTest` and in this file.
+2. Set `VendoredKit.TCK_COMMIT` to that commit, and update the counts in `TckTest` and in this file.
 3. Regenerate RESULTS.md and the baseline. Fix what fails, or record it under *Known failures*.
 4. Give the [conformance claim](../docs/DMN-CONFORMANCE.md#conformance-claim) RESULTS.md's counts and kit commit.
    The build fails until they match (`.github/scripts/conformance_claim.py`).

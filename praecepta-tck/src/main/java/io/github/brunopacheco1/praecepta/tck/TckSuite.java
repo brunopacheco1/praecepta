@@ -7,7 +7,6 @@ package io.github.brunopacheco1.praecepta.tck;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -18,11 +17,11 @@ import java.util.stream.Stream;
 
 import org.w3c.dom.Element;
 
-/** The vendored TCK (src/test/resources/tck): every result node of every test file of compliance levels 2 and 3. */
+/**
+ * The result nodes of the kit's test files, read from a copy of its {@code TestCases} directory: the one the module's
+ * tests carry (src/test/resources/tck), or a checkout of dmn-tck/tck.
+ */
 final class TckSuite {
-
-    /** The dmn-tck/tck commit the files were copied from. */
-    static final String TCK_COMMIT = "22f109c37cb55d5ac9bc84feaa1bb51b156f76ba";
 
     /** What a test case invokes, from its {@code type}. */
     enum Invocable {
@@ -85,17 +84,13 @@ final class TckSuite {
         return "{" + namespace + "}" + name;
     }
 
-    static Path root() {
-        try {
-            return Path.of(TckSuite.class.getResource("/tck").toURI());
-        } catch (URISyntaxException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    /** Every result node, by TCK test case directory ({@code compliance-level-2/0004-simpletable-U}), in name order. */
-    static Map<String, List<Check>> load() {
-        var root = root();
+    /**
+     * Every result node of the test files below a directory, by TCK test case directory
+     * ({@code compliance-level-2/0004-simpletable-U}), in name order.
+     *
+     * @param root the kit's {@code TestCases} directory, or a copy of it
+     */
+    static Map<String, List<Check>> load(Path root) {
         var byCase = new LinkedHashMap<String, List<Check>>();
         try (Stream<Path> files = Files.walk(root)) {
             for (var file : files.filter(f -> f.getFileName().toString().matches(".*-test-\\d+\\.xml")).sorted().toList()) {
@@ -108,6 +103,19 @@ final class TckSuite {
         }
         byCase.values().removeIf(List::isEmpty);
         return byCase;
+    }
+
+    /**
+     * The result nodes of one test file, in the file's order. The test case directory is named, as the kit names it, by
+     * the file's directory and the one that holds it ({@code compliance-level-3/0004-lending}).
+     */
+    static List<Check> read(Path file) {
+        var directory = file.toAbsolutePath().getParent();
+        var parent = directory.getParent();
+        var testCase = (parent == null ? "" : parent.getFileName() + "/") + directory.getFileName();
+        var checks = new ArrayList<Check>();
+        read(file, testCase, checks);
+        return checks;
     }
 
     private static void read(Path file, String testCase, List<Check> checks) {

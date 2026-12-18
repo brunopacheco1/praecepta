@@ -31,6 +31,14 @@ final class TckRunner {
         }
     }
 
+    /** A result node and how it scored. */
+    record Result(Check check, Outcome outcome) {
+
+        Status status() {
+            return outcome.status();
+        }
+    }
+
     private final GraphEvaluator evaluator = new GraphEvaluator();
 
     /** Evaluates a node and scores it; an evaluation that throws fails the node, not the run. */

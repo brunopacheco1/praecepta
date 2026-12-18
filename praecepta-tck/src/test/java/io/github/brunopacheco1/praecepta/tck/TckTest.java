@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
-import io.github.brunopacheco1.praecepta.tck.TckResults.Result;
+import io.github.brunopacheco1.praecepta.tck.TckRunner.Result;
 import io.github.brunopacheco1.praecepta.tck.TckRunner.Status;
 
 /**
@@ -49,7 +49,7 @@ class TckTest {
     private static Map<String, List<Result>> run() {
         var runner = new TckRunner();
         var results = new LinkedHashMap<String, List<Result>>();
-        TckSuite.load().forEach((testCase, checks) -> results.put(testCase, checks.stream()
+        VendoredKit.load().forEach((testCase, checks) -> results.put(testCase, checks.stream()
                 .map(check -> new Result(check, runner.run(check)))
                 .toList()));
         return results;

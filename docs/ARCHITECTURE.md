@@ -114,9 +114,12 @@ An arrow means "depends on".
 | `praecepta-quarkus4-deployment` | quarkus4, compiler | The same as `praecepta-quarkus3-deployment`, for Quarkus 4. |
 | `praecepta-kotlin` | engine, Kotlin's standard library | A Kotlin DSL over the engine's builder, with helpers that write cells as FEEL. The only Kotlin module: compiled by `kotlin-maven-plugin`, checked by ktlint, documented by Dokka. |
 
-Three more modules are never published: `praecepta-benchmarks` (JMH comparisons with Camunda and
-Drools), `praecepta-tck` (runs the DMN TCK) and `praecepta-native-tests` (builds an application per
-framework as a GraalVM native executable).
+`praecepta-tck` (engine) runs the DMN TCK: in every build against the copy of the kit its tests carry, and, published,
+in the kit's own Praecepta runner (`runners/dmn-tck-runner-praecepta` of dmn-tck/tck), so that anyone can reproduce
+the results submitted to the kit's site. It is not a dependency of applications.
+
+Two more modules are never published: `praecepta-benchmarks` (JMH comparisons with Camunda and
+Drools) and `praecepta-native-tests` (builds an application per framework as a GraalVM native executable).
 
 Two rules keep the modules apart:
 - **The engine depends on nothing but the JDK.** Every build tool and framework has a module of its own.

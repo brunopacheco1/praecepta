@@ -55,8 +55,8 @@
         <sonar.projectKey>brunopacheco1_praecepta</sonar.projectKey>
         <sonar.organization>brunopacheco1-github</sonar.organization>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
-        <!-- one SonarCloud project for all modules; the benchmarks and TCK runner are not published, so not analysed -->
-        <sonar.exclusions>**/praecepta/benchmarks/**/*,**/praecepta/tck/**/*</sonar.exclusions>
+        <!-- one SonarCloud project for all modules; the benchmarks are not published, so not analysed -->
+        <sonar.exclusions>**/praecepta/benchmarks/**/*</sonar.exclusions>
         <!-- CI tooling under .github is analysed for bugs and security, but has no coverage target -->
         <sonar.coverage.exclusions>.github/**/*</sonar.coverage.exclusions>
         <!-- each framework major has a module of its own (GOVERNANCE.md, "What is supported"), the newer a near copy
@@ -587,7 +587,7 @@ SPDX-License-Identifier: Apache-2.0</inlineHeader>
             NullAway (#104): the code of the @NullMarked packages (JSpecify) must say where null flows. Error Prone
             runs NullAway alone, as an error, on the main sources' compilation; code that is not null-marked is not
             checked. CI's Java 25 job compiles the published modules with it:
-            mvn -P nullaway -pl praecepta-engine,praecepta-loader,praecepta-compiler,praecepta-integration -am compile
+            mvn -P nullaway -pl praecepta-engine,praecepta-loader,praecepta-compiler,praecepta-integration,praecepta-tck -am compile
         -->
         <profile>
             <id>nullaway</id>

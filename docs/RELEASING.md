@@ -12,7 +12,7 @@ which:
    listed in `CHANGELOG.md`;
 2. sets the version from the tag, then builds and runs the tests;
 3. signs every artifact with the **release key**;
-4. publishes every module but the benchmarks, the TCK runner and the test projects that opt out
+4. publishes every module but the benchmarks and the test projects that opt out
    (`skipPublishing`; see [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-module)) to Maven Central,
    waiting until they are live. The workflow keeps no list of modules: the build deploys every module that
    does not opt out, and the workflow finds the published jars from their signatures
@@ -20,7 +20,7 @@ which:
    are the parent POM (`praecepta`), `praecepta-engine`, `praecepta-loader`, `praecepta-compiler`,
    `praecepta-integration`, `praecepta-maven-plugin`, `praecepta-gradle-plugin` with its plugin marker,
    `praecepta-spring-boot4-starter`, `praecepta-micronaut4`, `praecepta-micronaut5`, `praecepta-quarkus3`,
-   `praecepta-quarkus3-deployment`, `praecepta-quarkus4`, `praecepta-quarkus4-deployment` and `praecepta-kotlin`;
+   `praecepta-quarkus3-deployment`, `praecepta-quarkus4`, `praecepta-quarkus4-deployment`, `praecepta-kotlin` and `praecepta-tck`;
 5. records build provenance for the jars (GitHub artifact attestations);
 6. creates a GitHub release with the changelog section, jars, signatures, SBOMs, the provenance
    bundle (`praecepta-X.Y.Z.intoto.jsonl`) and `THIRD-PARTY-NOTICES.txt`;
@@ -149,7 +149,7 @@ it was built with (in the jar manifests' `Build-Jdk-Spec`; 25 for the current wo
 ```bash
 git checkout vX.Y.Z
 ./mvnw versions:set -DnewVersion=X.Y.Z -DgenerateBackupPoms=false -DprocessAllModules -DupdateBuildOutputTimestampPolicy=never
-./mvnw -Prelease clean package -pl '!praecepta-benchmarks,!praecepta-tck' -DskipTests -Dinvoker.skip -Dgpg.skip
+./mvnw -Prelease clean package -pl '!praecepta-benchmarks' -DskipTests -Dinvoker.skip -Dgpg.skip
 ```
 
 The command names only the modules left out, so a new published module changes nothing here, and the
@@ -182,6 +182,13 @@ it. The command last changed in 0.5.0: the buildspecs up to 0.4.0 rebuild the en
 Maven plugin and the modules they need (14 artifacts), and those from 0.5.0 every published module (44 artifacts in
 0.12.0), each identically. 0.2.0 is the exception: its workflow still stamped the time of the release run, so its `.buildspec` names 0.2.0
 and also sets `project.build.outputTimestamp` to `2026-11-08T20:08:06Z`.
+
+The command changes again in 0.16.0, which publishes `praecepta-tck` for the first time: it is
+`mvn -Prelease clean package -pl '!praecepta-benchmarks' -DskipTests -Dinvoker.skip -Dgpg.skip`, without
+`!praecepta-tck`. Leave 0.15.0's buildspec as it is: its command must not rebuild a module that 0.15.0 did not
+publish. Once Reproducible Central has added `praecepta-0.16.0.buildspec`, copied with the old command, open a pull
+request there that changes its `command=` to the new one, so that it compares `praecepta-tck` too and later
+releases copy it.
 
 ## If publishing fails
 If publishing fails after the tag is pushed, fix the cause, delete the tag (locally and with

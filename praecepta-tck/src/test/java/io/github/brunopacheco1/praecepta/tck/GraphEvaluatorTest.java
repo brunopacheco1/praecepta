@@ -23,7 +23,7 @@ import io.github.brunopacheco1.praecepta.tck.TckSuite.Invocable;
 /** How the run evaluates a result node through its model's decision requirements graph, and what it does not evaluate. */
 class GraphEvaluatorTest {
 
-    private static final Map<String, Check> KIT = TckSuite.load().values().stream().flatMap(List::stream)
+    private static final Map<String, Check> KIT = VendoredKit.load().values().stream().flatMap(List::stream)
             .collect(Collectors.toMap(Check::key, Function.identity()));
     private static final Path OFFERS = resource("/graphs/offers.dmn");
     private static final Path EXTERNAL = resource("/graphs/external.dmn");

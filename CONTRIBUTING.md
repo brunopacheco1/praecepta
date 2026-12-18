@@ -155,7 +155,7 @@ whole `feel` package (about 3,000 mutants) takes 20 minutes and the `dmn` packag
 with the property tests, 37 minutes.
 
 The engine's own tests do not reach everything the DMN TCK does. The profile `mutation-tck`, with `mutation`, counts
-the TCK too: it puts `praecepta-tck`'s test classes on PIT's class path and runs `TckMutationTest`, which evaluates the
+the TCK too: it puts `praecepta-tck`'s classes and test classes on PIT's class path and runs `TckMutationTest`, which evaluates the
 whole kit (about 3 seconds) and fails on the first result node that `baseline.txt` has passing and that no longer
 passes. PIT runs it only for a mutant the faster engine tests do not kill. Compile the TCK's tests first:
 
@@ -212,11 +212,11 @@ A new integration or other module needs these, and nothing else:
    it and no consumer needs JUnit's; being declared, they also win over the JUnit a framework's BOM
    manages. A test that needs another JUnit artifact adds it there. The enforcer's `dependencyConvergence`
    applies to every module.
-3. **Publishing:** nothing to list. The release builds every module but the benchmarks and the TCK runner
+3. **Publishing:** nothing to list. The release builds every module but the benchmarks
    and publishes every one that does not opt out; the GitHub release, provenance and third-party notices
    find the published jars themselves (`.github/scripts/published_modules.py`). A module that must never
    be published (test projects, samples) sets `skipPublishing`, `maven.deploy.skip`,
-   `maven.install.skip`, `cyclonedx.skip` and `japicmp.skip` to `true`, as `praecepta-tck` does; it is
+   `maven.install.skip`, `cyclonedx.skip` and `japicmp.skip` to `true`, as `praecepta-native-tests` does; it is
    still built and tested in the release. A published module's API is checked from the first release
    that has it: until then the module sets `japicmp.skip`, which the pull request that sets
    `praecepta.api.baseline` to that release removes ([docs/RELEASING.md](docs/RELEASING.md), step 4).

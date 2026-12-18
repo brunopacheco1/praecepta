@@ -203,6 +203,7 @@
                         <version>${pitest-maven.version}</version>
                         <configuration>
                             <additionalClasspathElements>
+                                <additionalClasspathElement>${project.basedir}/../praecepta-tck/target/classes</additionalClasspathElement>
                                 <additionalClasspathElement>${project.basedir}/../praecepta-tck/target/test-classes</additionalClasspathElement>
                             </additionalClasspathElements>
                             <jvmArgs combine.children="append">
