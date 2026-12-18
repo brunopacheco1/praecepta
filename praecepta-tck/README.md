@@ -131,6 +131,13 @@ To update them:
 4. Give the [conformance claim](../docs/DMN-CONFORMANCE.md#conformance-claim) RESULTS.md's counts and kit commit.
    The build fails until they match (`.github/scripts/conformance_claim.py`).
 
+## The kit's Praecepta runner
+
+`runners/dmn-tck-runner-praecepta` of [dmn-tck/tck](https://github.com/dmn-tck/tck) runs the kit against a Praecepta
+release from Maven Central, so that anyone can reproduce the results published on the kit's site. It implements the
+kit's JUnit 4 runner interface and scores each test file with this module's `PraeceptaTck`, the scoring this build
+runs, so both give the same result for each test case (`PraeceptaTckTest` checks it on the vendored kit).
+
 ## Publishing results on the DMN TCK site
 
 The [DMN TCK results site](https://dmn-tck.github.io/tck/) lists a product when its vendor adds two files to
@@ -151,10 +158,14 @@ To publish a release:
 
 1. Update the vendored kit to the upstream commit you publish against, if upstream `master` has moved on since
    the pinned commit (see *The TCK files*). Regenerate, and fix or record what changes.
-2. Check out the release and run `mvn -pl praecepta-tck -am test -Dtck.results=<dir>`.
-   `tck_results.properties` states the version of the build and the day of the run.
-3. Copy the two files to `TestResults/Praecepta/<version>/` in a fork of `dmn-tck/tck`, and open a pull request.
-   Once it is merged, the site shows Praecepta with its counts. `instructions.url` points readers to this README
-   to reproduce the run.
-4. Join the TCK group. It is free: see
+2. In a fork of `dmn-tck/tck`, on a branch from upstream `master`, set `praecepta.version` in
+   `runners/dmn-tck-runner-praecepta/pom.xml` to the release, once it is on Maven Central.
+3. Run the kit's runner, with Java 21 or later, from `runners/`:
+   `mvn clean install -Ppraecepta -Dmaven.test.failure.ignore=true`. It writes
+   `dmn-tck-runner-praecepta/tck_results.csv`, with the lines `mvn -pl praecepta-tck -am test -Dtck.results=<dir>`
+   writes, in the kit's order. That run also writes `tck_results.properties`, which names the version of the build
+   and the day of the run: from a release's tag, set its `product.version` to the release.
+4. Copy the two files to `TestResults/Praecepta/<version>/`, and open a pull request. Once it is merged, the site
+   shows Praecepta with its counts. `instructions.url` points readers to this README.
+5. Join the TCK group. It is free: see
    [Joining the Effort](https://github.com/dmn-tck/tck/wiki/Joining-the-Effort).
