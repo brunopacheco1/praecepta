@@ -56,8 +56,9 @@ its own run ([releasing](RELEASING.md#releasing-a-version)).
   **3,518 of 3,545 result nodes pass (99.2 %).** Failed: 9. Not supported: 18.
   [praecepta-tck/RESULTS.md](../praecepta-tck/RESULTS.md) lists every model, and the build fails when it no longer
   matches the run. The [DMN TCK results site](https://dmn-tck.github.io/tck/) counts test cases instead of result
-  nodes: the results of Praecepta 0.14.0, 3,410 of 3,437 test cases successful, 9 in error and 18 ignored, are
-  submitted to it in [dmn-tck/tck#764](https://github.com/dmn-tck/tck/pull/764)
+  nodes: the results of Praecepta 0.16.0, 3,412 of 3,439 test cases successful, 9 in error and 18 ignored, are
+  submitted to it in [dmn-tck/tck#764](https://github.com/dmn-tck/tck/pull/764), with the kit's own runner for Praecepta
+  (`runners/dmn-tck-runner-praecepta`), which reproduces them
   ([#149](https://github.com/brunopacheco1/praecepta/issues/149)). The 18 nodes not supported are the kit's model of
   external functions, `0076-feel-external-java`. The kit has no model of imported values or of a non-DMN import.
 - **The 9 failures are not deviations.** They are loan payments, which the kit states to about 15 digits, several of
