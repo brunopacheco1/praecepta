@@ -129,7 +129,7 @@ every release waits for a click.
    `project.build.outputTimestamp`, which the next release keeps (see *Rebuilding a release*). In the
    same pull request, set `praecepta.api.baseline` in the root `pom.xml` to the version just released,
    so that the API compatibility check compares the next release's API with it, and remove `japicmp.skip`
-   from the POM of each module that release published for the first time (`praecepta-kotlin` after 0.15.0),
+   from the POM of each module that release published for the first time (`praecepta-kotlin` after 0.15.0, `praecepta-tck` after 0.16.0),
    which skips the check until the baseline has the module.
 
 ## Checking a release
