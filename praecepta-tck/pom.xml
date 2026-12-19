@@ -11,7 +11,7 @@
     <parent>
         <groupId>io.github.brunopacheco1</groupId>
         <artifactId>praecepta</artifactId>
-        <version>0.16.0-SNAPSHOT</version>
+        <version>0.17.0-SNAPSHOT</version>
     </parent>
     <artifactId>praecepta-tck</artifactId>
     <packaging>jar</packaging>
@@ -23,10 +23,6 @@
         writes the published results (RESULTS.md) and, on request, the results in the kit's own format.
     </description>
 
-    <properties>
-        <!-- first published in 0.16.0: its API is checked once praecepta.api.baseline is that release (docs/RELEASING.md, step 4) -->
-        <japicmp.skip>true</japicmp.skip>
-    </properties>
 
     <dependencies>
         <dependency>
