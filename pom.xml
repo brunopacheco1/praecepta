@@ -100,7 +100,7 @@
         <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
         <japicmp-maven-plugin.version>0.28.0</japicmp-maven-plugin.version>
         <!-- the nullaway profile (#104): NullAway, run inside Error Prone, checks the null-marked code -->
-        <error-prone.version>2.53.0</error-prone.version>
+        <error-prone.version>2.54.0</error-prone.version>
         <nullaway.version>0.14.4</nullaway.version>
         <!-- the release each published module's API is compared with (#159; docs/RELEASING.md, step 4) -->
         <praecepta.api.baseline>0.16.0</praecepta.api.baseline>
