@@ -18,7 +18,7 @@
     <name>praecepta-loader</name>
     <description>Loads Praecepta decision-table rules from Excel (Apache POI) and CSV files.</description>
     <properties>
-        <poi.version>6.0.0</poi.version>
+        <poi.version>6.0.1</poi.version>
     </properties>
     <dependencies>
         <dependency>
