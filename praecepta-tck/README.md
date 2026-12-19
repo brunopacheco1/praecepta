@@ -154,6 +154,12 @@ line per test case:
   gives.
 - `IGNORED`: none fails and at least one is not supported. The message is the reason.
 
+The site keeps one version per vendor: a submission replaces the folder of the last one, in a new pull request to
+`dmn-tck/tck`. Submit a release when its results differ from the ones on the site: a release that passes or fails
+other test cases, or new test cases on the kit's `master`. A release that changes neither gives the same
+`tck_results.csv`, and needs no submission. The pull request also sets the runner's `praecepta.version` to the release,
+so that the runner reproduces the results on the site. The runner's code changes only with `PraeceptaTck`'s API.
+
 To publish a release:
 
 1. Update the vendored kit to the upstream commit you publish against, if upstream `master` has moved on since
