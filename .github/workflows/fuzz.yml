@@ -33,7 +33,6 @@ jobs:
         env:
           JAZZER_FUZZ: 1
         run: >
-          python3 .github/scripts/retry_downloads.py
           mvn -B -pl praecepta-engine -Dlicense.skip -Djacoco.skip test
           -Dtest=${{ matrix.target }} -Dsurefire.failIfNoSpecifiedTests=false
       - name: Upload crashing inputs

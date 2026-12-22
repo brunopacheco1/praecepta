@@ -84,12 +84,6 @@ into a repository of its own (`target/it-repo`). To keep a failed download from 
   Maven neither retries a 404 nor asks again later. In CI, `.github/scripts/retry_downloads.py` runs a build
   that failed on an unresolved artifact once more, after deleting the resolver's records of failed
   downloads. A build that fails for any other reason is not run again.
-- **From a mirror, on the rate limit:** Maven Central limits the requests of each address (429), and a runner that
-  reached the limit stays over it for longer than Maven's retries last. The second run then downloads from
-  [Google's mirror](https://maven-central.storage.googleapis.com/index.html), the only one
-  [Maven Central lists](https://repo.maven.apache.org/maven2/.meta/repository-metadata.xml), and so does the lookup of
-  the latest framework versions (`framework_versions.py`). It is not the default, as its metadata can be weeks behind
-  and Google does not support it officially. The release never uses it.
 - **Cache:** the workflows restore the Maven repositories, the invoker's included, with
   `.github/actions/maven-cache`, so a build downloads only what the cache lacks. A pull request that changes
   a POM restores the newest cache and downloads only what is new. Caches are saved from main only, so a

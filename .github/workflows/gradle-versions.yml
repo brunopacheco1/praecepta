@@ -93,14 +93,12 @@ jobs:
       - name: Build the plugin as a release would
         # the release's version change and profile (sources and javadoc jars), without signing
         run: |
-          retry=.github/scripts/retry_downloads.py
-          python3 "$retry" ./mvnw -B -q -N help:evaluate -Dexpression=project.version -Doutput="${RUNNER_TEMP}/version"
-          snapshot=$(cat "${RUNNER_TEMP}/version")
+          snapshot=$(./mvnw -B -q help:evaluate -Dexpression=project.version -DforceStdout)
           VERSION="${snapshot%-SNAPSHOT}"
           echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
-          python3 "$retry" ./mvnw -B -q versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false -DprocessAllModules \
+          ./mvnw -B -q versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false -DprocessAllModules \
             -DupdateBuildOutputTimestampPolicy=never
-          python3 "$retry" ./mvnw -B -P release -pl praecepta-gradle-plugin -am package -DskipTests -Dinvoker.skip -Dgpg.skip
+          ./mvnw -B -P release -pl praecepta-gradle-plugin -am package -DskipTests -Dinvoker.skip -Dgpg.skip
       - name: Check what the Portal build publishes
         run: |
           gradle --no-daemon -p praecepta-gradle-plugin/portal publishAllPublicationsToLocalRepository \

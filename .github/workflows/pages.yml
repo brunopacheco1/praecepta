@@ -51,9 +51,8 @@ jobs:
         run: |
           git worktree add ../release "${TAG}"
           cd ../release
-          retry="${GITHUB_WORKSPACE}/.github/scripts/retry_downloads.py" # main's, not the release's
-          python3 "$retry" mvn -B -q versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false -DprocessAllModules
-          python3 "$retry" mvn -B -q -Prelease -DskipTests -Dinvoker.skip -Dlicense.skip -Dgpg.skip -pl '!praecepta-benchmarks' package
+          mvn -B -q versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false -DprocessAllModules
+          mvn -B -q -Prelease -DskipTests -Dinvoker.skip -Dlicense.skip -Dgpg.skip -pl '!praecepta-benchmarks' package
       - name: Read the OpenSSF badge values
         # read at build time, so visitors' browsers never contact these services; if a lookup fails,
         # the last known values in site/badges.json stay. Each phalera's metal follows its level:
