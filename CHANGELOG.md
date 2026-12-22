@@ -16,6 +16,9 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   critical vulnerability in its `RewriteValve` (GHSA-hjgg-fgrg-v37h); 4.2.1 manages Tomcat 11.0.30. Praecepta uses
   Tomcat in the starter's tests only and does not publish a dependency on it. An application gets its Tomcat from its
   own Spring Boot version: one on 4.2.0 should update too.
+- **Dependencies updated:** `praecepta-loader` reads Excel files with Apache POI 6.0.1; the framework modules are built
+  and tested with Micronaut 4.10.26 and Quarkus 3.40.2.1; the build uses Surefire and Failsafe 3.7.0 and Error Prone
+  2.54.0.
 
 ## [0.16.0] - 2026-12-18
 
