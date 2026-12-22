@@ -11,6 +11,13 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-22
+
+A release of dependency updates: `praecepta-loader` depends on Apache POI 6.0.1, and the framework modules are built and
+tested with the latest Spring Boot 4.2.1, Micronaut 4.10.26 and 5.2.11, and Quarkus 3.40.2.1 and 4.0.2.1. Spring Boot
+4.2.1 and Quarkus 4.0.2.1 fix critical vulnerabilities that Praecepta does not pass on, but that an application on an
+earlier 4.2 or 4.0 should update for. **Upgrade notes:** none; the code of the published modules is that of 0.16.0.
+
 ### Changed
 - **The Spring Boot starter is built and tested with Spring Boot 4.2.1**, up from 4.2.0, whose Tomcat 11.0.27 has a
   critical vulnerability in its `RewriteValve` (GHSA-hjgg-fgrg-v37h); 4.2.1 manages Tomcat 11.0.30. Praecepta uses
@@ -2285,7 +2292,8 @@ Code written against the prototype needs the changes listed under *Changed*.
 - **`MissingOutputException`** (no match now yields an empty result), **`InvalidPraeceptaException`**
   and the trie visitor API.
 
-[Unreleased]: https://github.com/brunopacheco1/praecepta/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/brunopacheco1/praecepta/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/brunopacheco1/praecepta/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/brunopacheco1/praecepta/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/brunopacheco1/praecepta/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/brunopacheco1/praecepta/compare/v0.13.0...v0.14.0
