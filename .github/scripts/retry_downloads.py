@@ -41,9 +41,14 @@ DOWNLOAD_FAILURE = re.compile(
 # Maven Central's rate limit, in the same messages
 RATE_LIMIT = re.compile(r"status code: 429|Too Many Requests")
 
+# the Maven Wrapper (mvnw) could not download Maven itself; it neither retries nor says why
+WRAPPER_FAILURE = re.compile(r"^(?:wget|curl): Failed to fetch https://repo\.maven\.apache\.org/")
+
 # global settings that send Maven Central's requests to the mirror. Global, not user settings (-s): Maven merges
 # them with the settings a build has, such as those the invoker gives its test projects
 MIRROR_SETTINGS = Path(__file__).resolve().parent / "central_mirror_settings.xml"
+# the same mirror, for the Maven Wrapper, which still checks Maven's SHA-256 where its properties give one
+MIRROR = "https://maven-central.storage-download.googleapis.com/maven2"
 
 # what the resolver writes to remember that a download failed
 FAILURE_RECORDS = ("*.lastUpdated", "resolver-status.properties")
@@ -51,18 +56,21 @@ FAILURE_RECORDS = ("*.lastUpdated", "resolver-status.properties")
 
 def is_download_failure(line):
     """True if a line of Maven's output says that an artifact could not be resolved."""
-    return DOWNLOAD_FAILURE.search(line) is not None
+    return DOWNLOAD_FAILURE.search(line) is not None or WRAPPER_FAILURE.search(line) is not None
 
 
 def is_rate_limited(line):
-    """True if a line of Maven's output says that Maven Central's rate limit kept it from an artifact."""
-    return is_download_failure(line) and RATE_LIMIT.search(line) is not None
+    """True if a line of Maven's output says that Maven Central's rate limit kept it from an artifact, or may say so:
+    the wrapper gives no reason."""
+    return WRAPPER_FAILURE.search(line) is not None or (
+        is_download_failure(line) and RATE_LIMIT.search(line) is not None)
 
 
 def mirror_environment(environment):
-    """The environment with the mirror in MAVEN_ARGS, which the Maven that the invoker starts reads too."""
+    """The environment with the mirror in MAVEN_ARGS, which the Maven that the invoker starts reads too, and in the
+    wrapper's own variable."""
     arguments = f"{environment.get('MAVEN_ARGS', '')} -gs {MIRROR_SETTINGS}".strip()
-    return {**environment, "MAVEN_ARGS": arguments}
+    return {**environment, "MAVEN_ARGS": arguments, "MVNW_REPOURL": MIRROR}
 
 
 def run(command, environment=None):

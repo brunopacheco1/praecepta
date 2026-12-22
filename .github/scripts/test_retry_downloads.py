@@ -64,6 +64,10 @@ class DownloadFailureTest(unittest.TestCase):
             "io.quarkus:quarkus-bom:pom:4.0.2.1 (absent): Could not transfer artifact "
             "io.quarkus:quarkus-bom:pom:4.0.2.1 from/to central (https://repo.maven.apache.org/maven2): "
             "status code: 429, reason phrase: Too Many Requests (429) @ line 27, column 25"))
+        # the Maven Wrapper, which does not say why (Submit dependency graph on #242)
+        self.assertTrue(retry_downloads.is_rate_limited(
+            "wget: Failed to fetch https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.10.2/"
+            "apache-maven-3.10.2-bin.zip"))
         for line in [
             "[ERROR] Could not transfer artifact org.junit:junit-bom:pom:6.0.1 from/to central: Connection reset",
             "[ERROR]   ClientTest.limit:42 expected: <200> but was: <429 Too Many Requests>",
@@ -134,12 +138,13 @@ class RetryTest(unittest.TestCase):
         first, second = self.environments
         self.assertIsNone(first)
         self.assertEqual(f"-ntp -gs {retry_downloads.MIRROR_SETTINGS}", second["MAVEN_ARGS"])
+        self.assertEqual(retry_downloads.MIRROR, second["MVNW_REPOURL"])
         self.assertIn("PATH", second)
 
     def test_the_mirror_stands_for_maven_central_under_its_id(self):
-        mirrors = {mirror.findtext("mirrorOf"): mirror.findtext("id")
+        mirrors = {mirror.findtext("mirrorOf"): (mirror.findtext("id"), mirror.findtext("url"))
                    for mirror in ElementTree.parse(retry_downloads.MIRROR_SETTINGS).iter("mirror")}
-        self.assertEqual("central", mirrors["central"])
+        self.assertEqual(("central", f"{retry_downloads.MIRROR}/"), mirrors["central"])
 
     def test_the_build_runs_again_once_only(self):
         self.assertEqual(1, self.main((1, True, False), (1, True, False))[0])
