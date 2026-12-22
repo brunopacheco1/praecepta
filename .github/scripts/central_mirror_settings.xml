@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: Bruno Pacheco
+
+SPDX-License-Identifier: Apache-2.0
+-->
+<!-- Google's mirror of Maven Central (https://maven-central.storage.googleapis.com/index.html), which
+     retry_downloads.py gives Maven as global settings when Maven Central limits a runner's requests (#238). -->
+<settings>
+    <mirrors>
+        <mirror>
+            <!-- the id of the repository it stands for: the local repository records which id an artifact came
+                 from, so with another id Maven would download again what it has from Maven Central -->
+            <id>central</id>
+            <mirrorOf>central</mirrorOf>
+            <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+        </mirror>
+        <!-- as in Maven's own global settings, which these replace: no plain HTTP -->
+        <mirror>
+            <id>maven-default-http-blocker</id>
+            <mirrorOf>external:http:*</mirrorOf>
+            <url>http://0.0.0.0/</url>
+            <blocked>true</blocked>
+        </mirror>
+    </mirrors>
+</settings>

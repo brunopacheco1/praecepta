@@ -74,8 +74,14 @@ class FrameworkVersionsTest(unittest.TestCase):
         with mock.patch("urllib.request.urlopen", side_effect=[failure(404)]):
             with self.assertRaises(urllib.error.HTTPError):
                 framework_versions.metadata("io.quarkus:quarkus-bom", wait=waits.append)
-        with mock.patch("urllib.request.urlopen", side_effect=[failure(429)] * 4):
-            with self.assertRaises(urllib.error.HTTPError):
+        # over the limit to the end: the mirror is asked, once
+        with mock.patch("urllib.request.urlopen", side_effect=[failure(429)] * 4 + [response]) as urlopen:
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(QUARKUS, framework_versions.metadata("io.quarkus:quarkus-bom", wait=lambda seconds: None))
+        self.assertEqual(f"{framework_versions.MIRROR}/io/quarkus/quarkus-bom/maven-metadata.xml", urlopen.call_args.args[0])
+        self.assertIn("Google's mirror", err.getvalue())
+        with mock.patch("urllib.request.urlopen", side_effect=[failure(429)] * 5):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(urllib.error.HTTPError):
                 framework_versions.metadata("io.quarkus:quarkus-bom", wait=lambda seconds: None)
 
 

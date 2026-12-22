@@ -22,6 +22,8 @@ import urllib.request
 import xml.etree.ElementTree as ElementTree
 
 CENTRAL = "https://repo.maven.apache.org/maven2"
+# the mirror Maven Central lists (.meta/repository-metadata.xml there); its metadata may be some weeks old
+MIRROR = "https://maven-central.storage-download.googleapis.com/maven2"
 # a release: numbers only, as 4.2.0 or 3.40.1.2; no milestone, candidate or snapshot
 STABLE = re.compile(r"^\d+(\.\d+)*$")
 
@@ -57,18 +59,27 @@ def new_majors(listed, supported):
     return sorted({key(version)[0] for version in stable(listed) if key(version)[0] > max(supported)})
 
 
+def read(url):
+    with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 (a fixed https URL)
+        return response.read()
+
+
 def metadata(coordinates, attempts=4, wait=time.sleep):
     """The BOM's maven-metadata.xml, asked again after a 429 (Maven Central's rate limit) or a 5xx answer, waiting
-    as Retry-After says, or 10, 20 and 40 seconds."""
+    as Retry-After says, or 10, 20 and 40 seconds; then from the mirror (#238), as a runner's address stays over the
+    limit for longer: a version that may not be the very latest rather than none."""
     group, artifact = coordinates.split(":")
-    url = f"{CENTRAL}/{group.replace('.', '/')}/{artifact}/maven-metadata.xml"
+    path = f"{group.replace('.', '/')}/{artifact}/maven-metadata.xml"
     for attempt in range(attempts):
         try:
-            with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 (a fixed https URL)
-                return response.read()
+            return read(f"{CENTRAL}/{path}")
         except urllib.error.HTTPError as e:
-            if attempt == attempts - 1 or not (e.code == 429 or e.code >= 500):
+            if not (e.code == 429 or e.code >= 500):
                 raise
+            if attempt == attempts - 1:
+                print(f"::warning title=Maven Central::answered {e.code} for {coordinates}; its versions are read "
+                      "from Google's mirror, which may lack the latest", file=sys.stderr)
+                return read(f"{MIRROR}/{path}")
             retry_after = e.headers.get("Retry-After") if e.headers else None
             wait(int(retry_after) if retry_after and retry_after.isdigit() else 10 * 2 ** attempt)
     raise AssertionError("unreachable")

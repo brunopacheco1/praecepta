@@ -11,7 +11,9 @@ import io
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
+from unittest import mock
 
 import retry_downloads
 
@@ -55,6 +57,20 @@ class DownloadFailureTest(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertFalse(retry_downloads.is_download_failure(line))
 
+    def test_the_rate_limit_is_told_from_other_download_failures(self):
+        # Spring Boot 4 oldest on #279: Maven had asked again five times, for two and a half minutes
+        self.assertTrue(retry_downloads.is_rate_limited(
+            "[ERROR] Non-resolvable import POM: The following artifacts could not be resolved: "
+            "io.quarkus:quarkus-bom:pom:4.0.2.1 (absent): Could not transfer artifact "
+            "io.quarkus:quarkus-bom:pom:4.0.2.1 from/to central (https://repo.maven.apache.org/maven2): "
+            "status code: 429, reason phrase: Too Many Requests (429) @ line 27, column 25"))
+        for line in [
+            "[ERROR] Could not transfer artifact org.junit:junit-bom:pom:6.0.1 from/to central: Connection reset",
+            "[ERROR]   ClientTest.limit:42 expected: <200> but was: <429 Too Many Requests>",
+        ]:
+            with self.subTest(line=line):
+                self.assertFalse(retry_downloads.is_rate_limited(line))
+
 
 class RetryTest(unittest.TestCase):
 
@@ -70,15 +86,17 @@ class RetryTest(unittest.TestCase):
         touch(it_repository / "example-1.0.jar.lastUpdated")
         touch(it_repository / "example-1.0.jar")
         self.runs = 0
+        self.environments = []
 
     def tearDown(self):
         self.directory.cleanup()
 
     def runner(self, *results):
-        def run(command):
+        def run(command, environment):
             self.assertEqual(["mvn", "-B", "verify"], command)
             result = results[self.runs]
             self.runs += 1
+            self.environments.append(environment)
             return result
         return run
 
@@ -91,24 +109,40 @@ class RetryTest(unittest.TestCase):
         return sorted(path.name for path in Path(self.directory.name).rglob("*") if path.is_file())
 
     def test_a_build_that_passes_runs_once(self):
-        self.assertEqual((0, ""), self.main((0, False)))
+        self.assertEqual((0, ""), self.main((0, False, False)))
         self.assertEqual(1, self.runs)
 
     def test_a_build_that_fails_otherwise_runs_once_and_keeps_its_status(self):
-        self.assertEqual(1, self.main((1, False))[0])
+        self.assertEqual(1, self.main((1, False, False))[0])
         self.assertEqual(1, self.runs)
         self.assertIn("quarkus-bom-3.40.1.2.pom.lastUpdated", self.remaining())
 
     def test_a_failed_download_forgets_the_failures_and_runs_again(self):
-        status, out = self.main((1, True), (0, False))
+        status, out = self.main((1, True, False), (0, False, False))
         self.assertEqual(0, status)
         self.assertEqual(2, self.runs)
         self.assertIn("::warning title=Download failed::", out)
         self.assertIn("forgot 3 recorded failures", out)
+        self.assertEqual([None, None], self.environments)
         self.assertEqual(["example-1.0.jar", "quarkus-bom-3.40.1.2.jar"], self.remaining())
 
+    def test_a_rate_limited_build_runs_again_from_the_mirror(self):
+        with mock.patch.dict("os.environ", {"MAVEN_ARGS": "-ntp"}):
+            status, out = self.main((1, True, True), (0, False, False))
+        self.assertEqual(0, status)
+        self.assertIn("from Google's mirror", out)
+        first, second = self.environments
+        self.assertIsNone(first)
+        self.assertEqual(f"-ntp -gs {retry_downloads.MIRROR_SETTINGS}", second["MAVEN_ARGS"])
+        self.assertIn("PATH", second)
+
+    def test_the_mirror_stands_for_maven_central_under_its_id(self):
+        mirrors = {mirror.findtext("mirrorOf"): mirror.findtext("id")
+                   for mirror in ElementTree.parse(retry_downloads.MIRROR_SETTINGS).iter("mirror")}
+        self.assertEqual("central", mirrors["central"])
+
     def test_the_build_runs_again_once_only(self):
-        self.assertEqual(1, self.main((1, True), (1, True))[0])
+        self.assertEqual(1, self.main((1, True, False), (1, True, False))[0])
         self.assertEqual(2, self.runs)
 
     def test_run_copies_the_output_and_finds_the_failure(self):
@@ -117,9 +151,9 @@ class RetryTest(unittest.TestCase):
                   "raise SystemExit(1)")
         out = io.BytesIO()
         with contextlib.redirect_stdout(io.TextIOWrapper(out, encoding="utf-8")) as wrapper:
-            status, failed_download = retry_downloads.run([sys.executable, "-c", script])
+            status, failed_download, rate_limited = retry_downloads.run([sys.executable, "-c", script])
             wrapper.flush()
-            self.assertEqual((1, True), (status, failed_download))
+            self.assertEqual((1, True, False), (status, failed_download, rate_limited))
             self.assertIn(b"Scanning for projects", out.getvalue())
 
 
