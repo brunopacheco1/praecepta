@@ -16,9 +16,14 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   critical vulnerability in its `RewriteValve` (GHSA-hjgg-fgrg-v37h); 4.2.1 manages Tomcat 11.0.30. Praecepta uses
   Tomcat in the starter's tests only and does not publish a dependency on it. An application gets its Tomcat from its
   own Spring Boot version: one on 4.2.0 should update too.
+- **The Quarkus 4 extension is built and tested with Quarkus 4.0.2.1**, up from 4.0.1. 4.0.2.1 is an emergency release
+  of Quarkus that fixes critical vulnerabilities. The extension uses Quarkus's HTTP server in its tests only and does
+  not publish a dependency on it. An application gets its Quarkus from its own BOM: one on an earlier 4.0 should update
+  too.
 - **Dependencies updated:** `praecepta-loader` reads Excel files with Apache POI 6.0.1; the framework modules are built
-  and tested with Micronaut 4.10.26 and Quarkus 3.40.2.1; the build uses Surefire and Failsafe 3.7.0 and Error Prone
-  2.54.0.
+  and tested with Micronaut 4.10.26, Micronaut 5.2.11 and Quarkus 3.40.2.1; the Gradle plugin is tested with Gradle
+  9.9.4, which also runs the Plugin Portal build; the build uses Surefire and Failsafe 3.7.0, Error Prone 2.54.0,
+  japicmp 1.0.0, PIT 1.31.1 and the exec-maven-plugin 3.8.0; the benchmarks use Jackson 2.23.1.
 
 ## [0.16.0] - 2026-12-18
 

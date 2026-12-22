@@ -82,7 +82,7 @@
         <!-- the engine's package layering test (LayeringTest) -->
         <archunit.version>1.5.1</archunit.version>
         <!-- mutation testing of the engine, only with -P mutation (CONTRIBUTING.md, "Mutation testing") -->
-        <pitest-maven.version>1.30.2</pitest-maven.version>
+        <pitest-maven.version>1.31.1</pitest-maven.version>
         <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
 
         <!-- build plugins -->
@@ -98,7 +98,7 @@
         <checkstyle.version>14.5.0</checkstyle.version>
         <license-maven-plugin.version>5.1.2</license-maven-plugin.version>
         <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
-        <japicmp-maven-plugin.version>0.28.0</japicmp-maven-plugin.version>
+        <japicmp-maven-plugin.version>1.0.0</japicmp-maven-plugin.version>
         <!-- the nullaway profile (#104): NullAway, run inside Error Prone, checks the null-marked code -->
         <error-prone.version>2.54.0</error-prone.version>
         <nullaway.version>0.14.4</nullaway.version>
@@ -113,7 +113,7 @@
         <maven-invoker-plugin.version>3.10.1</maven-invoker-plugin.version>
         <!-- native images (#19): only the native-image test project uses them (praecepta-maven-plugin/src/it/native-app) -->
         <native-maven-plugin.version>1.1.21</native-maven-plugin.version>
-        <exec-maven-plugin.version>3.6.4</exec-maven-plugin.version>
+        <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
         <!-- the Kotlin DSL (#106): its style check (ktlint, through its Maven plugin) and its API documentation (Dokka) -->
         <ktlint-maven-plugin.version>3.7.1</ktlint-maven-plugin.version>
         <dokka-maven-plugin.version>2.3.1</dokka-maven-plugin.version>
@@ -126,7 +126,7 @@
         <!-- Micronaut module (#77): the Micronaut 4 platform BOM, imported by praecepta-micronaut4 alone -->
         <micronaut-platform.version>4.10.26</micronaut-platform.version>
         <!-- the Micronaut 5 module (#94): the same, imported by praecepta-micronaut5 alone, which needs Java 25 -->
-        <micronaut5-platform.version>5.2.8</micronaut5-platform.version>
+        <micronaut5-platform.version>5.2.11</micronaut5-platform.version>
         <!-- annotations on Micronaut 5's classes (@Contract), which its POMs do not declare: without them javac warns -->
         <jetbrains-annotations.version>26.1.0</jetbrains-annotations.version>
 
@@ -134,7 +134,7 @@
              only, and the extension's build plugin and annotation processor, released with it -->
         <quarkus.version>3.40.2.1</quarkus.version>
         <!-- the Quarkus 4 extension (#167): the same, for praecepta-quarkus4 and praecepta-quarkus4-deployment -->
-        <quarkus4.version>4.0.1</quarkus4.version>
+        <quarkus4.version>4.0.2.1</quarkus4.version>
 
         <!-- Gradle plugin (#18) -->
         <!-- the Gradle API the plugin compiles against, redistributed on Maven Central by gradleplugins.dev
@@ -143,7 +143,7 @@
         <!-- the Groovy that Gradle ${gradle-api.version} bundles; its in-process tests need more of it than the API -->
         <groovy.version>3.0.25</groovy.version>
         <!-- the Gradle version the functional tests run (-P gradle-functional); gradle-versions.yml sets others -->
-        <gradle-functional.version>9.9.3</gradle-functional.version>
+        <gradle-functional.version>9.9.4</gradle-functional.version>
     </properties>
 
     <modules>
