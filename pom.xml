@@ -121,7 +121,7 @@
         <maven-antrun-plugin.version>3.2.0</maven-antrun-plugin.version>
 
         <!-- Spring Boot starter (#20): its BOM is imported by praecepta-spring-boot4-starter only -->
-        <spring-boot.version>4.2.0</spring-boot.version>
+        <spring-boot.version>4.2.1</spring-boot.version>
 
         <!-- Micronaut module (#77): the Micronaut 4 platform BOM, imported by praecepta-micronaut4 alone -->
         <micronaut-platform.version>4.10.25</micronaut-platform.version>
