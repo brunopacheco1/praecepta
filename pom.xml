@@ -87,7 +87,7 @@
 
         <!-- build plugins -->
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
-        <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
+        <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
         <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
         <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
         <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
@@ -100,7 +100,7 @@
         <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
         <japicmp-maven-plugin.version>0.28.0</japicmp-maven-plugin.version>
         <!-- the nullaway profile (#104): NullAway, run inside Error Prone, checks the null-marked code -->
-        <error-prone.version>2.53.0</error-prone.version>
+        <error-prone.version>2.54.0</error-prone.version>
         <nullaway.version>0.14.4</nullaway.version>
         <!-- the release each published module's API is compared with (#159; docs/RELEASING.md, step 4) -->
         <praecepta.api.baseline>0.16.0</praecepta.api.baseline>
@@ -121,10 +121,10 @@
         <maven-antrun-plugin.version>3.2.0</maven-antrun-plugin.version>
 
         <!-- Spring Boot starter (#20): its BOM is imported by praecepta-spring-boot4-starter only -->
-        <spring-boot.version>4.2.0</spring-boot.version>
+        <spring-boot.version>4.2.1</spring-boot.version>
 
         <!-- Micronaut module (#77): the Micronaut 4 platform BOM, imported by praecepta-micronaut4 alone -->
-        <micronaut-platform.version>4.10.25</micronaut-platform.version>
+        <micronaut-platform.version>4.10.26</micronaut-platform.version>
         <!-- the Micronaut 5 module (#94): the same, imported by praecepta-micronaut5 alone, which needs Java 25 -->
         <micronaut5-platform.version>5.2.8</micronaut5-platform.version>
         <!-- annotations on Micronaut 5's classes (@Contract), which its POMs do not declare: without them javac warns -->
@@ -132,7 +132,7 @@
 
         <!-- Quarkus extension (#76): the BOM, imported by praecepta-quarkus3 and praecepta-quarkus3-deployment
              only, and the extension's build plugin and annotation processor, released with it -->
-        <quarkus.version>3.40.2</quarkus.version>
+        <quarkus.version>3.40.2.1</quarkus.version>
         <!-- the Quarkus 4 extension (#167): the same, for praecepta-quarkus4 and praecepta-quarkus4-deployment -->
         <quarkus4.version>4.0.1</quarkus4.version>
 
