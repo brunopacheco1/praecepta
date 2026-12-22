@@ -64,25 +64,29 @@ def read(url):
         return response.read()
 
 
+def delay(error, attempt):
+    """The seconds to wait before asking again: as Retry-After says, or 10, 20 and 40."""
+    retry_after = error.headers.get("Retry-After") if error.headers else None
+    return int(retry_after) if retry_after and retry_after.isdigit() else 10 * 2 ** attempt
+
+
 def metadata(coordinates, attempts=4, wait=time.sleep):
-    """The BOM's maven-metadata.xml, asked again after a 429 (Maven Central's rate limit) or a 5xx answer, waiting
-    as Retry-After says, or 10, 20 and 40 seconds; then from the mirror (#238), as a runner's address stays over the
-    limit for longer: a version that may not be the very latest rather than none."""
+    """The BOM's maven-metadata.xml, asked again after a 429 (Maven Central's rate limit) or a 5xx answer; then from
+    the mirror (#238), as a runner's address stays over the limit for longer: a version that may not be the very
+    latest rather than none."""
     group, artifact = coordinates.split(":")
     path = f"{group.replace('.', '/')}/{artifact}/maven-metadata.xml"
     for attempt in range(attempts):
         try:
             return read(f"{CENTRAL}/{path}")
         except urllib.error.HTTPError as e:
-            if not (e.code == 429 or e.code >= 500):
+            if e.code != 429 and e.code < 500:
                 raise
-            if attempt == attempts - 1:
-                print(f"::warning title=Maven Central::answered {e.code} for {coordinates}; its versions are read "
-                      "from Google's mirror, which may lack the latest", file=sys.stderr)
-                return read(f"{MIRROR}/{path}")
-            retry_after = e.headers.get("Retry-After") if e.headers else None
-            wait(int(retry_after) if retry_after and retry_after.isdigit() else 10 * 2 ** attempt)
-    raise AssertionError("unreachable")
+            if attempt < attempts - 1:
+                wait(delay(e, attempt))
+    print(f"::warning title=Maven Central::did not answer for {coordinates}, or limits this runner's requests; its "
+          "versions are read from Google's mirror, which may lack the latest", file=sys.stderr)
+    return read(f"{MIRROR}/{path}")
 
 
 def main(args, fetch=metadata):
