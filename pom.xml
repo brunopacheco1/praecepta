@@ -105,7 +105,7 @@
         <!-- the release each published module's API is compared with (#159; docs/RELEASING.md, step 4) -->
         <praecepta.api.baseline>0.16.0</praecepta.api.baseline>
         <!-- release (Maven Central) -->
-        <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
+        <maven-source-plugin.version>3.5.0</maven-source-plugin.version>
         <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
         <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
         <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
@@ -124,7 +124,7 @@
         <spring-boot.version>4.2.1</spring-boot.version>
 
         <!-- Micronaut module (#77): the Micronaut 4 platform BOM, imported by praecepta-micronaut4 alone -->
-        <micronaut-platform.version>4.10.26</micronaut-platform.version>
+        <micronaut-platform.version>4.10.28</micronaut-platform.version>
         <!-- the Micronaut 5 module (#94): the same, imported by praecepta-micronaut5 alone, which needs Java 25 -->
         <micronaut5-platform.version>5.2.11</micronaut5-platform.version>
         <!-- annotations on Micronaut 5's classes (@Contract), which its POMs do not declare: without them javac warns -->
