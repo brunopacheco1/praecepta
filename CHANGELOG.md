@@ -11,6 +11,12 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+### Changed
+- **Dependencies updated:** the Micronaut 4 module is built and tested with Micronaut 4.10.28; the build uses the
+  maven-source-plugin 3.5.0, the Maven Wrapper 3.4.0, the SonarCloud scanner 5.9.0 and the OSV scanner's reusable
+  workflow 2.8.1; the ClusterFuzzLite image uses Temurin 25.0.5.1, which fixes the vulnerabilities of OpenJDK's
+  advisory of 17 November 2026, and the current `base-builder-jvm`. No published module changes its dependencies.
+
 ## [0.17.0] - 2026-12-22
 
 A release of dependency updates: `praecepta-loader` depends on Apache POI 6.0.1, and the framework modules are built and
