@@ -11,18 +11,10 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
-### Changed
-- **Dependencies updated:** the Micronaut 4 module is built and tested with Micronaut 4.10.28; the build uses the
-  maven-source-plugin 3.5.0, the maven-enforcer-plugin 3.8.0, the maven-invoker-plugin 3.11.0, Checkstyle 14.6.0,
-  japicmp 1.1.0, the Maven Wrapper 3.4.0, the SonarCloud scanner 5.9.0 and the OSV scanner's reusable workflow 2.8.1;
-  the Gradle plugin is tested with Gradle 8.14.9, the last 8.x; the ClusterFuzzLite image uses Temurin 25.0.5.1, which
-  fixes the vulnerabilities of OpenJDK's advisory of 17 November 2026, and the current `base-builder-jvm`. No published
-  module changes its dependencies.
-
-## [0.17.0] - 2026-12-22
+## [0.17.0] - 2027-01-01
 
 A release of dependency updates: `praecepta-loader` depends on Apache POI 6.0.1, and the framework modules are built and
-tested with the latest Spring Boot 4.2.1, Micronaut 4.10.26 and 5.2.11, and Quarkus 3.40.2.1 and 4.0.2.1. Spring Boot
+tested with the latest Spring Boot 4.2.1, Micronaut 4.10.28 and 5.2.11, and Quarkus 3.40.2.1 and 4.0.2.1. Spring Boot
 4.2.1 and Quarkus 4.0.2.1 fix critical vulnerabilities that Praecepta does not pass on, but that an application on an
 earlier 4.2 or 4.0 should update for. **Upgrade notes:** none; the code of the published modules is that of 0.16.0.
 
@@ -36,9 +28,13 @@ earlier 4.2 or 4.0 should update for. **Upgrade notes:** none; the code of the p
   not publish a dependency on it. An application gets its Quarkus from its own BOM: one on an earlier 4.0 should update
   too.
 - **Dependencies updated:** `praecepta-loader` reads Excel files with Apache POI 6.0.1; the framework modules are built
-  and tested with Micronaut 4.10.26, Micronaut 5.2.11 and Quarkus 3.40.2.1; the Gradle plugin is tested with Gradle
-  9.9.4, which also runs the Plugin Portal build; the build uses Surefire and Failsafe 3.7.0, Error Prone 2.54.0,
-  japicmp 1.0.0, PIT 1.31.1 and the exec-maven-plugin 3.8.0; the benchmarks use Jackson 2.23.1.
+  and tested with Micronaut 4.10.28, Micronaut 5.2.11 and Quarkus 3.40.2.1; the Gradle plugin is tested with Gradle
+  9.9.4, which also runs the Plugin Portal build, and 8.14.9, the last 8.x; the build uses Surefire and Failsafe 3.7.0,
+  Error Prone 2.54.0, japicmp 1.1.0, PIT 1.31.1, Checkstyle 14.6.0, the exec-maven-plugin 3.8.0, the
+  maven-source-plugin 3.5.0, the maven-enforcer-plugin 3.8.0, the maven-invoker-plugin 3.11.0, the Maven Wrapper 3.4.0,
+  the SonarCloud scanner 5.9.0 and the OSV scanner's reusable workflow 2.8.1; the ClusterFuzzLite image uses Temurin
+  25.0.5.1, which fixes the vulnerabilities of OpenJDK's advisory of 17 November 2026, and a newer `base-builder-jvm`;
+  the benchmarks use Jackson 2.23.1.
 
 ## [0.16.0] - 2026-12-18
 
