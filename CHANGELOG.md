@@ -13,9 +13,11 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ### Changed
 - **Dependencies updated:** the Micronaut 4 module is built and tested with Micronaut 4.10.28; the build uses the
-  maven-source-plugin 3.5.0, the Maven Wrapper 3.4.0, the SonarCloud scanner 5.9.0 and the OSV scanner's reusable
-  workflow 2.8.1; the ClusterFuzzLite image uses Temurin 25.0.5.1, which fixes the vulnerabilities of OpenJDK's
-  advisory of 17 November 2026, and the current `base-builder-jvm`. No published module changes its dependencies.
+  maven-source-plugin 3.5.0, the maven-enforcer-plugin 3.8.0, the maven-invoker-plugin 3.11.0, Checkstyle 14.6.0,
+  japicmp 1.1.0, the Maven Wrapper 3.4.0, the SonarCloud scanner 5.9.0 and the OSV scanner's reusable workflow 2.8.1;
+  the Gradle plugin is tested with Gradle 8.14.9, the last 8.x; the ClusterFuzzLite image uses Temurin 25.0.5.1, which
+  fixes the vulnerabilities of OpenJDK's advisory of 17 November 2026, and the current `base-builder-jvm`. No published
+  module changes its dependencies.
 
 ## [0.17.0] - 2026-12-22
 

@@ -88,17 +88,17 @@
         <!-- build plugins -->
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
-        <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
+        <maven-enforcer-plugin.version>3.8.0</maven-enforcer-plugin.version>
         <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
         <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
         <maven-install-plugin.version>3.2.0</maven-install-plugin.version>
         <maven-shade-plugin.version>3.6.2</maven-shade-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
-        <checkstyle.version>14.5.0</checkstyle.version>
+        <checkstyle.version>14.6.0</checkstyle.version>
         <license-maven-plugin.version>5.1.2</license-maven-plugin.version>
         <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
-        <japicmp-maven-plugin.version>1.0.0</japicmp-maven-plugin.version>
+        <japicmp-maven-plugin.version>1.1.0</japicmp-maven-plugin.version>
         <!-- the nullaway profile (#104): NullAway, run inside Error Prone, checks the null-marked code -->
         <error-prone.version>2.54.0</error-prone.version>
         <nullaway.version>0.14.4</nullaway.version>
@@ -110,7 +110,7 @@
         <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
         <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
         <versions-maven-plugin.version>2.26.0</versions-maven-plugin.version>
-        <maven-invoker-plugin.version>3.10.1</maven-invoker-plugin.version>
+        <maven-invoker-plugin.version>3.11.0</maven-invoker-plugin.version>
         <!-- native images (#19): only the native-image test project uses them (praecepta-maven-plugin/src/it/native-app) -->
         <native-maven-plugin.version>1.1.21</native-maven-plugin.version>
         <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
