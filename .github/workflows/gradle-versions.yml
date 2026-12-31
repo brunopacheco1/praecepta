@@ -56,7 +56,7 @@ jobs:
             # latest line that applies on it
             kotlin: '2.1.21'
           # the last Gradle 8
-          - gradle: '8.14.7'
+          - gradle: '8.14.9'
             java: '21'
           # the current Gradle
           - gradle: '9.9.4'
