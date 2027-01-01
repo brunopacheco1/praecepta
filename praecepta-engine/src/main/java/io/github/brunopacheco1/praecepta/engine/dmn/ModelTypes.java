@@ -104,21 +104,40 @@ final class ModelTypes {
      * longest part before a dot, at the path the rest names, when that is a simple type or a list of one.
      */
     Optional<Type> columnType(String column) {
-        var element = DecisionModel.elementOf(column, types::containsKey);
-        if (element == null) {
-            return Optional.empty();
-        }
-        var type = types.get(element);
-        if (element.length() < column.length()) {
-            for (var component : column.substring(element.length() + 1).split("\\.")) {
-                type = type == null ? null : type.component(component);
-            }
-        }
-        return switch (type) {
+        return switch (typeAt(column, false)) {
             case FeelType.Simple(var simple) -> Optional.of(new Type(simple, null, false));
             case FeelType.ListOf(FeelType.Simple(var simple)) -> Optional.of(new Type(simple, null, true));
             case null, default -> Optional.empty();
         };
+    }
+
+    /**
+     * Whether a name reads a component that the type of an input data or a decision declares, all along its path; not one
+     * that a value of any type may have.
+     */
+    boolean declaresPath(String name) {
+        return typeAt(name, true) != null;
+    }
+
+    /**
+     * The type of what a name reads: an input data or a decision, or what the path after the longest part of it before a dot
+     * that names one reads in its value; null if nothing is known of it.
+     *
+     * @param declared whether to take only a path into components that the types declare
+     */
+    private @Nullable FeelType typeAt(String name, boolean declared) {
+        var element = DecisionModel.elementOf(name, types::containsKey);
+        if (element == null) {
+            return null;
+        }
+        var type = types.get(element);
+        if (element.length() < name.length()) {
+            for (var component : name.substring(element.length() + 1).split("\\.")) {
+                var holder = type instanceof FeelType.ListOf(var item) ? item : type;
+                type = type == null || declared && !(holder instanceof FeelType.Context) ? null : type.component(component);
+            }
+        }
+        return type;
     }
 
     /**

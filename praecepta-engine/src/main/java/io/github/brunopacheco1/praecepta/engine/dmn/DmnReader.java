@@ -68,6 +68,7 @@ public final class DmnReader {
     //   TableReader       one decision table: its hit policy, its input and output columns, its default outputs
     //   RuleReader        a table's rules: input entries, output entries, the inputs the cells compare with
     //   Literals          value lists and literal output entries
+    //   DeclaredNames     the names a table may read, which tell a name that holds a keyword from an expression
     //   ModelTypes        the types of a model's input data and decisions, for the columns and outputs that declare none
     //   ModelReader       a whole model: its imports, input data, decisions, knowledge models and decision services
     //   ExpressionReader  a decision's literal expression or boxed expression, part by part

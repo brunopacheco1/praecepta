@@ -348,6 +348,15 @@ public final class FeelExpression {
         }
     }
 
+    /** Whether it only reads a name, or a path into a name's value ({@code a.b.c}). */
+    boolean isPath() {
+        var node = root;
+        while (node instanceof Node.Path(var target, var name)) {
+            node = target;
+        }
+        return node instanceof Node.Name;
+    }
+
     /** The expression as written. */
     public String text() {
         return text;

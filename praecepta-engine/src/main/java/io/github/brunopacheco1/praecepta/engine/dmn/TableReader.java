@@ -136,13 +136,14 @@ final class TableReader {
         var aggregation = aggregation(table.getAttribute(AGGREGATION), where);
 
         var lists = new HashSet<String>();
-        var inputs = inputColumns(children(table, "input"), types, model, lists, where);
+        var names = new DeclaredNames(types, model, locals, name);
+        var inputs = inputColumns(children(table, "input"), types, model, names, lists, where);
         var outputElements = children(table, "output");
         if (outputElements.isEmpty()) {
             throw new InvalidDecisionTableException(where + ": the decision table has no output");
         }
         // a table read alone has no model, whose item definitions its FEEL could name
-        var scope = new TableScope(types, inputs, model != null, locals);
+        var scope = new TableScope(types, inputs, model != null, locals, names);
         // a single unnamed output is the decision's result, named after the decision, and typed by it
         var single = outputElements.size() == 1;
         var unnamedOutput = single ? name : "";
@@ -178,13 +179,20 @@ final class TableReader {
         private final boolean model;
         /** The names a boxed expression around the table binds. */
         private final Set<String> locals;
+        /** What the model declares here, which tells a name in a cell from an expression. */
+        private final DeclaredNames declared;
         private FeelExpression.@Nullable Scope scope;
 
-        TableScope(ItemDefinitions types, List<InputColumn> inputs, boolean model, Set<String> locals) {
+        TableScope(ItemDefinitions types, List<InputColumn> inputs, boolean model, Set<String> locals, DeclaredNames declared) {
             this.types = types;
             this.inputs = inputs;
             this.model = model;
             this.locals = locals;
+            this.declared = declared;
+        }
+
+        DeclaredNames declared() {
+            return declared;
         }
 
         FeelExpression.Scope get() {
@@ -227,15 +235,16 @@ final class TableReader {
     /**
      * The table's columns, those that hold lists added to {@code lists}. A column is named by what it reads, and each has
      * its own cells, so one that reads what an earlier one does is named by that expression in parentheses, which has the
-     * same value: {@code (x)} beside {@code x} (docs/DMN-CONFORMANCE.md, case 46).
+     * same value: {@code (x)} beside {@code x} (docs/DMN-CONFORMANCE.md, case 46). So is one whose words are an expression
+     * though they could be a name ({@link DeclaredNames}).
      *
      * @throws InvalidDecisionTableException if two columns read one input as values of two types
      */
     private static List<InputColumn> inputColumns(List<Element> elements, ItemDefinitions types, @Nullable ModelTypes model,
-            Set<String> lists, String where) {
+            DeclaredNames names, Set<String> lists, String where) {
         var read = new ArrayList<String>();
         for (var element : elements) {
-            read.add(columnRead(element, types, model, where, read.size() + 1));
+            read.add(columnRead(element, types, model, names, where, read.size() + 1));
         }
         var taken = new HashSet<>(read);
         var inputs = new ArrayList<InputColumn>();
@@ -243,7 +252,7 @@ final class TableReader {
             var name = read.get(i);
             int first = read.indexOf(name);
             var columnLists = new HashSet<String>();
-            var column = inputColumn(elements.get(i), name, declaredType(elements, read, name), types, model, columnLists, where);
+            var column = inputColumn(elements.get(i), name, declaredType(elements, read, name), types, model, names, columnLists, where);
             if (first < i) {
                 var other = inputs.get(first);
                 if (other.type() != column.type() || lists.contains(name) == columnLists.isEmpty()) {
@@ -285,14 +294,15 @@ final class TableReader {
     }
 
     /** What an input reads, as FEEL: its input expression, or, where it has none, what {@link #unwrittenInput} gives. */
-    private static String columnRead(Element input, ItemDefinitions types, @Nullable ModelTypes model, String where, int number) {
+    private static String columnRead(Element input, ItemDefinitions types, @Nullable ModelTypes model, DeclaredNames names, String where,
+            int number) {
         var expression = child(input, "inputExpression");
         var text = expression == null ? "" : textOf(expression).strip();
         if (expression == null || text.isEmpty()) {
-            return unwrittenInput(input, types, model, where, number);
+            return unwrittenInput(input, types, model, names, where, number);
         }
         checkFeel(expression, "input expression is", inputWhere(where, text));
-        return text;
+        return names.read(text);
     }
 
     /**
@@ -306,8 +316,8 @@ final class TableReader {
      * @param declared the type it has where neither it nor the model declares one ({@link #declaredType}); empty for none
      */
     private static InputColumn inputColumn(Element input, String column, String declared, ItemDefinitions types, @Nullable ModelTypes model,
-            Set<String> lists, String where) {
-        var computed = CellParser.isName(column) ? null : inputExpression(column, types.expressionScope(), where);
+            DeclaredNames names, Set<String> lists, String where) {
+        var computed = CellParser.isName(column) ? null : inputExpression(column, names.scope(), where);
         var typeRef = typeRef(input);
         var type = typeRef.isBlank()
                 ? untypedColumnType(column, computed, model, types).orElseGet(() -> types.resolve(declared, inputWhere(where, column)))
@@ -337,13 +347,14 @@ final class TableReader {
      *                                       read as an expression ({@code my-var} as a subtraction), nor, in a model, that
      *                                       of an input data or a decision, which FEEL then reads by it
      */
-    private static String unwrittenInput(Element input, ItemDefinitions types, @Nullable ModelTypes model, String where, int number) {
+    private static String unwrittenInput(Element input, ItemDefinitions types, @Nullable ModelTypes model, DeclaredNames names, String where,
+            int number) {
         var variable = input.getAttributeNS(CAMUNDA, "inputVariable").strip();
         if (!variable.isEmpty() && !CellParser.isName(variable) && (model == null || !types.elementNames().contains(variable))) {
             throw new InvalidDecisionTableException(("%s: input %d has no input expression, and its camunda:inputVariable '%s' is not a name "
                     + "FEEL can read; rename the variable, or write the input expression").formatted(where, number, variable));
         }
-        var name = variable.isEmpty() ? input.getAttribute(LABEL).strip() : variable;
+        var name = variable.isEmpty() ? names.read(input.getAttribute(LABEL).strip()) : variable;
         if (name.isEmpty()) {
             throw new InvalidDecisionTableException("%s: input %d has no input expression".formatted(where, number));
         }

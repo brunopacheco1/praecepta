@@ -19,7 +19,6 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -55,6 +54,9 @@ final class ItemDefinitions {
     private final Element root;
     /** The names of the model's input data and decisions, found once for all its tables; null until asked for. */
     private @Nullable Set<String> elementNames;
+    /** The names of the model's input data, found with them. */
+    private Set<String> inputDataNames = Set.of();
+    private @Nullable Set<String> readableNames;
     private FeelExpression.@Nullable Scope expressionScope;
     private @Nullable ModelTypes modelTypes;
     /** Every type the item definitions define ({@link #all}), read once. */
@@ -76,24 +78,59 @@ final class ItemDefinitions {
     /** The names of the model's input data and decisions, which its expressions may read, found once. */
     Set<String> elementNames() {
         if (elementNames == null) {
-            var names = new LinkedHashSet<String>();
-            for (var kind : List.of(INPUT_DATA, DECISION)) {
-                descendants(root, kind).forEach(element -> {
-                    var name = element.getAttribute("name").strip();
-                    if (!name.isEmpty()) {
-                        names.add(name);
-                    }
-                });
-            }
+            inputDataNames = names(INPUT_DATA);
+            var names = new LinkedHashSet<>(inputDataNames);
+            names.addAll(names(DECISION));
             elementNames = names;
         }
         return elementNames;
     }
 
-    /** Those names in scope, for an input expression, indexed once. */
+    /** The names of the model's elements of a kind, in document order. */
+    private Set<String> names(String kind) {
+        var names = new LinkedHashSet<String>();
+        descendants(root, kind).forEach(element -> {
+            var name = element.getAttribute("name").strip();
+            if (!name.isEmpty()) {
+                names.add(name);
+            }
+        });
+        return names;
+    }
+
+    /** Whether an input data of the model has that name. */
+    boolean isInputData(String name) {
+        return elementNames().contains(name) && inputDataNames.contains(name);
+    }
+
+    /** The {@link #elementNames}, and those of the models the model imports, each qualified by its import's name ({@code Lib.x}). */
+    Set<String> readableNames() {
+        if (imported.isEmpty()) {
+            return elementNames();
+        }
+        if (readableNames == null) {
+            var names = new LinkedHashSet<>(elementNames());
+            imported.forEach((name, types) -> types.elementNames().forEach(element -> names.add(prefix(name) + element)));
+            readableNames = names;
+        }
+        return readableNames;
+    }
+
+    /** What an import's name qualifies the names of the imported model with: {@code Lib.}, or nothing where it has none. */
+    private static String prefix(String importName) {
+        return importName.isEmpty() ? "" : importName + ".";
+    }
+
+    /** Whether a name reads a component that the type of an imported model's element declares ({@link ModelTypes#declaresPath}). */
+    boolean importDeclaresPath(String name) {
+        return imported.entrySet().stream().anyMatch(entry -> name.startsWith(prefix(entry.getKey()))
+                && entry.getValue().modelTypes().declaresPath(name.substring(prefix(entry.getKey()).length())));
+    }
+
+    /** The {@link #readableNames} in scope, for an input expression, indexed once. */
     FeelExpression.Scope expressionScope() {
         if (expressionScope == null) {
-            expressionScope = FeelExpression.scope(elementNames(), Map.of());
+            expressionScope = FeelExpression.scope(readableNames(), Map.of());
         }
         return expressionScope;
     }
@@ -273,7 +310,7 @@ final class ItemDefinitions {
         var definition = byName.get(name);
         if (definition == null) {
             for (var entry : imported.entrySet()) {
-                var prefix = entry.getKey().isEmpty() ? "" : entry.getKey() + ".";
+                var prefix = prefix(entry.getKey());
                 var rest = typeRef.strip();
                 if (rest.startsWith(prefix) && entry.getValue().byName.containsKey(rest.substring(prefix.length()))) {
                     return entry.getValue().feelType(rest.substring(prefix.length()), where);

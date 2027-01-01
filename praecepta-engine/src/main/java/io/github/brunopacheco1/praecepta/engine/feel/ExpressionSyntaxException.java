@@ -15,7 +15,20 @@ public class ExpressionSyntaxException extends IllegalArgumentException {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** Whether the text nests too deeply. */
+    private final boolean tooDeep;
+
     public ExpressionSyntaxException(String problem) {
+        this(problem, false);
+    }
+
+    ExpressionSyntaxException(String problem, boolean tooDeep) {
         super(problem);
+        this.tooDeep = tooDeep;
+    }
+
+    /** Whether the text nests more deeply than Praecepta parses, rather than not being FEEL. */
+    boolean isTooDeep() {
+        return tooDeep;
     }
 }

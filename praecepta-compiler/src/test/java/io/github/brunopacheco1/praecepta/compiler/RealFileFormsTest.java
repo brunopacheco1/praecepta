@@ -205,6 +205,27 @@ class RealFileFormsTest {
         Assertions.assertThat(compiled.sources().get("DInput")).contains("public record DInput(java.lang.String state)");
     }
 
+    /** Case 48: words with a keyword among them are an expression where the file declares the first name. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", OTHER})
+    void an_input_expression_that_holds_a_keyword_has_a_component_for_each_input_it_reads(String other) throws Exception {
+        var compiled = compile(file("keywords", """
+                <inputData id="v" name="vip"><variable name="vip" typeRef="boolean"/></inputData>
+                <inputData id="e" name="employee"><variable name="employee" typeRef="boolean"/></inputData>
+                <decision id="d" name="D"><informationRequirement><requiredInput href="#v"/></informationRequirement>
+                  <informationRequirement><requiredInput href="#e"/></informationRequirement><decisionTable>
+                  <input><inputExpression typeRef="boolean"><text>vip or employee</text></inputExpression></input><output name="o" typeRef="string"/>
+                  <rule><inputEntry><text>true</text></inputEntry><outputEntry><text>"less"</text></outputEntry></rule>
+                </decisionTable></decision>""" + other));
+
+        Assertions.assertThat(compiled.sources().get("DInput")).contains("public record DInput(java.lang.Boolean vip, java.lang.Boolean employee)");
+        try (var loader = GeneratedClasses.compileAndLoad(compiled, out)) {
+            var decision = GeneratedClasses.decision(loader, PACKAGE, "D");
+            Assertions.assertThat(String.valueOf(decision.evaluate(false, true))).contains("less");
+            Assertions.assertThat(String.valueOf(decision.evaluate(false, false))).isIn("Optional.empty", "null");
+        }
+    }
+
     /** Two inputs of one variable are one component of the generated input, which both test. */
     @ParameterizedTest
     @ValueSource(strings = {"", OTHER})

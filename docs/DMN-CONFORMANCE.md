@@ -155,6 +155,7 @@ is 7.24).
 | 45 | [An output entry that is a list or a context](#45-an-output-entry-that-is-a-list-or-a-context) | decided by DMN 1.5 for the value; open for a literal among lists |
 | 46 | [Two inputs that read the same value](#46-two-inputs-that-read-the-same-value) | open; each tests it, as in Camunda 7 |
 | 47 | [Equal outputs under ANY](#47-equal-outputs-under-any) | open; values that no column type holds are compared as FEEL's `=` compares them |
+| 48 | [A name or an expression in a table](#48-a-name-or-an-expression-in-a-table) | decided by DMN 1.5 (10.3.2.11) where the model declares the names; open where it declares none, Praecepta reads a name |
 
 How Praecepta returns DMN's null result is a choice of representation, not of semantics:
 see [the end](#how-a-null-result-is-returned).
@@ -612,6 +613,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   reject the model (`Unknown Name + 1` does not parse), Praecepta reports a `MISSING_REQUIREMENT`. In a filter, all
   three read a name as an entry of the element tested, null where it has none (Praecepta with an error, the others
   without), and `count` as the entry where it is not invoked.
+  A decision table's input expressions and cells that hold a keyword have rules of their own where nothing declares
+  their names ([case 48](#48-a-name-or-an-expression-in-a-table)).
 - **Pinned by** `ConformanceCasesTest.case_22_a_name_in_no_scope`.
 
 ## 23. Limits of one evaluation
@@ -1015,7 +1018,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   expression that has text is always the one read, and an input that nothing names is rejected by its position
   (`input 2 has no input expression`). A variable whose name is not one FEEL reads, such as `my-var`, which FEEL reads as
   a subtraction, is rejected with a message that quotes it, unless the model has an input data or a decision of that name.
-  Two inputs may name one variable ([case 46](#46-two-inputs-that-read-the-same-value)).
+  Two inputs may name one variable ([case 46](#46-two-inputs-that-read-the-same-value)). A variable is always a name,
+  whatever keywords it holds; a label is read as an input expression is ([case 48](#48-a-name-or-an-expression-in-a-table)).
 - **Other engines.** Camunda 7 tests the variable `camunda:inputVariable` names, whatever its name, and ignores the label:
   with the variable `state` and the label `Case Label`, a value given as `state` matches, and one given as `Case Label`
   does not.
@@ -1099,6 +1103,34 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **Other engines.** Camunda 7 compares values too: it takes `[1.0]` with `[1]` and the two contexts, and rejects `"10"`
   with 10. Drools rejects `[1.0]` with `[1]`.
 - **Pinned by** `ConformanceCasesTest.case_47_any_compares_values_as_feel_does`, and `ListOutputsTest`.
+
+## 48. A name or an expression in a table
+- **DMN 1.5.** A name may hold keywords (10.3.1.2), and names are resolved by scope, the longest in scope first
+  (10.3.2.11 and 10.3.1.4). So `a or b` is a disjunction where `a` and `b` are in scope, and a name where `a or b` is. What
+  such text is in a table whose file declares none of its names, which a decision's requirements would (7.3.4), is not
+  said.
+- **TCK.** The only input expressions or cells of it that hold one of these keywords are names in scope, such as
+  `Another Date and Time` (`0036-dt-variable-input`).
+- **Praecepta.** Words with `and`, `or`, `in` or `between` among them, such as `customer.vip or customer.employee`, in a
+  table's input expression, or where a cell names an input:
+  - They are an expression, as in a literal expression, where the first name FEEL reads in them is declared: by an input
+    data or a decision of the file (not the table's own decision), by an element of a model it imports, or by the boxed
+    expression or business knowledge model around the table.
+  - They are a name where an element has that whole name (`days in weekend`), or where the type of one declares a
+    component of it: `period.days in weekend`, which a literal expression reads as `(period.days) in weekend`. A
+    component of a value whose type declares none is not known to be there, so the text is then the expression.
+  - They are a name where the file does not declare the first name, as in files of Camunda Modeler without input data, and
+    where FEEL cannot read the text (`check in`). The columns of a table from Excel, CSV or code are always names.
+  - A column that is such an expression is known by it in parentheses, `(customer.vip or customer.employee)`, which has the
+    same value: in `DecisionTable.inputs()`, in messages and in a file `DmnWriter` writes, as in
+    [case 46](#46-two-inputs-that-read-the-same-value). A cell is kept alike.
+  - A cell that compares with such words, `= customer.vip or customer.employee`, is not FEEL, and is rejected.
+- **Other engines.** Camunda 7 and Drools read `customer.vip or customer.employee` and `customer.age between 18 and 65` as
+  these expressions, in an input expression and in a cell. Drools also reads `days in weekend` and
+  `period.days in weekend` as names where an input data, or a component of its type, is so named, and the latter as an
+  expression where its type declares nothing. Camunda 7, which reads no declarations, always reads an expression.
+- **Pinned by** `ConformanceCasesTest.case_48_an_input_expression_that_holds_a_keyword`, and
+  `InputExpressionKeywordsTest`.
 
 ## Known deviations
 Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports or documents each where it shows.

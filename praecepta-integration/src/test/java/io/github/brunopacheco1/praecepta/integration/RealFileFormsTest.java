@@ -148,6 +148,38 @@ class RealFileFormsTest {
         Assertions.assertThat(decisions.evaluate("D", Map.of("c.age", "10"))).isEmpty();
     }
 
+    /** Case 48: words with a keyword among them are an expression where the file declares the first name, alone or in a graph. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", OTHER})
+    void an_input_expression_that_holds_a_keyword_is_given_the_inputs_it_reads(String other) {
+        var decisions = load("""
+                <inputData id="v" name="vip"><variable name="vip" typeRef="boolean"/></inputData>
+                <inputData id="e" name="employee"><variable name="employee" typeRef="boolean"/></inputData>
+                <decision id="d" name="D"><informationRequirement><requiredInput href="#v"/></informationRequirement>
+                  <informationRequirement><requiredInput href="#e"/></informationRequirement><decisionTable>
+                  <input><inputExpression typeRef="boolean"><text>vip or employee</text></inputExpression></input><output name="o" typeRef="string"/>
+                  <rule><inputEntry><text>true</text></inputEntry><outputEntry><text>"less"</text></outputEntry></rule>
+                </decisionTable></decision>""" + other);
+
+        Assertions.assertThat(decisions.evaluate("D", Map.of("vip", "false", "employee", "true"))).containsExactly(Map.of("o", "less"));
+        Assertions.assertThat(decisions.evaluate("D", Map.of("vip", "false", "employee", "false"))).isEmpty();
+    }
+
+    @Test
+    void an_input_expression_that_holds_a_keyword_is_given_the_components_it_reads_by_path() {
+        var decisions = load("""
+                <inputData id="c" name="customer"><variable name="customer"/></inputData>
+                <decision id="d" name="D"><informationRequirement><requiredInput href="#c"/></informationRequirement><decisionTable>
+                  <input><inputExpression typeRef="boolean"><text>customer.state in customer.states</text></inputExpression></input>
+                  <output name="o" typeRef="string"/>
+                  <rule><inputEntry><text>true</text></inputEntry><outputEntry><text>"home"</text></outputEntry></rule>
+                </decisionTable></decision>""" + OTHER);
+
+        Assertions.assertThat(decisions.evaluate("D", Map.of("customer.state", "PA", "customer.states", "PA")))
+                .containsExactly(Map.of("o", "home"));
+        Assertions.assertThat(decisions.evaluate("D", Map.of("customer.state", "NY", "customer.states", "PA"))).isEmpty();
+    }
+
     private static final String LISTS = """
             <itemDefinition name="tStrings" isCollection="true"><typeRef>string</typeRef></itemDefinition>
             <itemDefinition name="tPerson"><itemComponent name="name"><typeRef>string</typeRef></itemComponent></itemDefinition>

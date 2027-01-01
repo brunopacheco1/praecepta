@@ -32,6 +32,24 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 - **`DmnReader.importedNamespaces`** gives the namespaces a DMN file imports, also where the model cannot be read.
 
 ### Fixed
+- **A decision table's input expression with `and`, `or`, `in` or `between`, such as `customer.vip or customer.employee`,
+  is that expression, where it was taken for one name. Such tables gave a wrong result before**: where `customer`
+  declared no structure, the input was null, so its rules did not match, and the validation report had no issue; where it
+  declared one, the decision was refused (`has no component 'vip or customer'`). So it was for such text in a cell. The
+  same text in parentheses or in a literal expression, and input expressions with a comparison (`customer.age > 17`),
+  were read rightly. It is now read as in a literal expression where the file declares the first name, unless an input
+  data, a decision or a declared component has the whole text for its name, such as `days in weekend`. Where the file
+  declares no such name, as files with a table and no input data, and in tables from Excel, CSV and code, it is a name, as
+  before ([case 48](docs/DMN-CONFORMANCE.md#48-a-name-or-an-expression-in-a-table)). **Upgrade notes:** review the results
+  of a decision whose table has such an input expression or cell: they change. Its column is named by the expression in
+  parentheses, `(customer.vip or customer.employee)`, in messages, in `DecisionTable.inputs()` and in the management
+  endpoints. Where such a table is read alone, as the framework integrations and build plugins read a file whose
+  decisions are all tables that require no other, its inputs are now those the expression reads: give `vip` and `employee` for
+  `vip or employee`, where the value was given under the whole text, and expect the generated input classes to change
+  alike. They cannot give a table read alone the components of a structured input that an expression reads
+  (`customer.vip`), as they could not for `customer.age > 17`: evaluate such a file through its `DecisionGraph`. A component
+  that holds a keyword and that no type declares (`period.days in weekend`, where `period` has no type) was read by its
+  name: declare the type of `period`. A cell such as `= a or b`, which is not FEEL, is now rejected where the file declares `a`.
 - **`?` in a comparison or an interval after `in`**, as in a cell `100 in (> ?)` or `5 in [?..10]`, is the value the cell
   tests. It was the value before `in`, so such a cell never matched. In a boolean expression, `100 in (? > 5)`, it is
   still the value before `in`. In a literal expression, where nothing tests a value, it is now reported as a missing

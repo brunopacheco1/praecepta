@@ -243,7 +243,7 @@ What a DMN table may hold:
 
 | Part | Supported |
 |---|---|
-| Input expressions | A name (`age`, `customer.age`, `Credit Score`) or any FEEL expression (`Age * 12`, `Birth.year`), of a FEEL simple type or an item definition of one. An empty one reads the variable `camunda:inputVariable` names, else the input's label. Several inputs may read one value. |
+| Input expressions | A name (`age`, `customer.age`, `Credit Score`) or any FEEL expression (`Age * 12`, `Birth.year`), of a FEEL simple type or an item definition of one. An empty one reads the variable `camunda:inputVariable` names, else the input's label. Several inputs may read one value. Words with a keyword among them, such as `customer.vip or customer.employee`, are an expression where the file declares `customer`, unless an element or a component has the whole for its name ([case 48](DMN-CONFORMANCE.md#48-a-name-or-an-expression-in-a-table)). |
 | Input entries | The [cells](#cells) above, as strict FEEL, and any FEEL unary test: `> Limit * 2`, `[Low..Low + 10]`, `? > 5 and ? < 10`. A name that is not a column becomes an input of the engine. |
 | Output entries | A literal, or any FEEL expression: `(price - discount) * 1.2`, `if score > 700 then "A" else "B"`. The engine parses and types each entry when it is built, and evaluates it only for the rules that match. In a [model](#decision-requirement-graphs), an output may also be a list, a context or of type `Any`. |
 | Default outputs | `defaultOutputEntry`: a literal, or a FEEL expression that reads no input. |

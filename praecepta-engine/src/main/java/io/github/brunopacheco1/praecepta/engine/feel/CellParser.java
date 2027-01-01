@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
@@ -112,10 +113,34 @@ public final class CellParser {
      * {@code for ... in ... return ...}, {@code some} or {@code every ... in ... satisfies ...}, with their keyword
      * first; and {@code instance of} between words. Words such as {@code and}, {@code in} or {@code of} anywhere else
      * are part of a name ({@code days in weekend}); and text that is no name here is read as FEEL, which reads a name
-     * in scope as the name, however many keywords it holds.
+     * in scope as the name, however many keywords it holds. Where names are in scope,
+     * {@link #isName(String, FeelExpression.Scope, Predicate)} tells.
      */
     public static boolean isName(String text) {
         return isNameText(text) && !readsAsExpression(text);
+    }
+
+    /**
+     * Whether text is a name where a model declares names, for which a name's words may be an expression FEEL reads:
+     * {@code customer.vip or customer.employee}, where {@code customer} is declared. DMN 1.5 lets a name hold keywords
+     * (10.3.1.2) and resolves names by scope (10.3.2.11), so such text is a name, as {@link #isName(String)} has it, unless
+     * FEEL reads it, with those names in scope, as more than a name or a path ({@code days in weekend} is one where that
+     * is in scope, or nothing is), and the first name it reads is declared. Text FEEL cannot read stays a name, but where
+     * it only nests too deeply.
+     *
+     * @param scope    the names in scope, the longest of which wins
+     * @param declared whether the model declares a name in scope
+     */
+    public static boolean isName(String text, FeelExpression.Scope scope, Predicate<String> declared) {
+        if (!isName(text)) {
+            return false;
+        }
+        try {
+            var expression = FeelExpression.parse(text, scope);
+            return expression.isPath() || expression.names().isEmpty() || !declared.test(expression.names().getFirst());
+        } catch (ExpressionSyntaxException e) {
+            return !e.isTooDeep();
+        }
     }
 
     /** The textual expressions, by their first keyword, and the keywords they hold after it, in order. */

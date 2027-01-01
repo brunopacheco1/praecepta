@@ -617,6 +617,22 @@ class ConformanceCasesTest {
         assertThatThrownBy(() -> different.evaluate("t", inputs("x", BigDecimal.ONE))).isInstanceOf(HitPolicyViolationException.class);
     }
 
+    /** Case 48: words with a keyword among them are an expression where the model declares the first name, else a name. */
+    @Test
+    void case_48_an_input_expression_that_holds_a_keyword() {
+        var expression = table("UNIQUE", column("a or b", "boolean", null), "<output/>", rule("true", "\"hit\""), "a", "b");
+        var component = table("UNIQUE", column("a.b or c", "boolean", null), "<output/>", rule("true", "\"hit\""), "a");
+        var type = """
+                <itemDefinition name="tA"><itemComponent name="b"><typeRef>boolean</typeRef></itemComponent>
+                  <itemComponent name="b or c"><typeRef>boolean</typeRef></itemComponent></itemDefinition>""";
+
+        assertThat(graph(input("a", "boolean") + input("b", "boolean") + expression).evaluate("t", inputs("a", false, "b", true)))
+                .isEqualTo("hit");
+        assertThat(graph(type + input("a", "tA") + component).evaluate("t", inputs("a", Map.of("b", false, "b or c", true)))).isEqualTo("hit");
+        var alone = DmnReader.read(new ByteArrayInputStream(DEFINITIONS.formatted(expression).getBytes(StandardCharsets.UTF_8)));
+        assertThat(alone.inputs()).extracting(DecisionTable.InputColumn::name).containsExactly("a or b");
+    }
+
     @Test
     void case_44_a_context_of_no_declared_entries_is_checked_to_be_one() {
         var graph = graph("""
