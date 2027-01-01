@@ -7,7 +7,7 @@
 # project's fuzz tests use (keep JAZZER_VERSION equal to jazzer.version in the root pom.xml), and the
 # JSpecify annotations the engine compiles against (keep JSPECIFY_VERSION equal to jspecify.version).
 # Every download is checked against its SHA-256.
-FROM gcr.io/oss-fuzz-base/base-builder-jvm@sha256:1f0f89dce69043651dd608d2e12032e20239f943ac0cc1fdb33d9866ea0d0189
+FROM gcr.io/oss-fuzz-base/base-builder-jvm@sha256:33800a65bb8d7f63a4ef5626f81f7391e2c93fbf9444acd9614ff484c80d6f91
 
 ARG JDK_URL=https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz
 ARG JDK_SHA256=760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0
