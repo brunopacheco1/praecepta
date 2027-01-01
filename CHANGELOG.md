@@ -81,7 +81,14 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
     provides: a function runs only if both have it. Setting a list, even an empty one, can stop files from loading that load
     without one: a file whose tables loaded alone becomes a graph, and a decision of it that needs an unlisted function is an
     ERROR. The problem says so, and that `fail-on` `NONE` loads the other decisions.
-  - **The build plugins and the framework integrations have no setting for the list yet**, and work as before.
+  - **In the Maven and Gradle plugins**, `externalFunctions` is the list. They generate `PraeceptaFunctions`, a Java class that
+    calls each function, in Kotlin projects too, and `tables` may then be empty. The build fails for a function that does not
+    exist as listed: in Maven through the new goal `check-functions`, which a build with a list must have, and in Gradle at the
+    end of every Java compilation. An empty list allows no function. In Maven, the next build deletes the class of a list that
+    was removed or moved to another package, two executions with other lists for one package fail the build, and so does an
+    empty list that Maven merged with a parent pom's. **Without the setting, the plugins work as before**
+    ([guide](docs/GUIDE.md#java-functions-a-model-calls)).
+  - **The framework integrations have no setting for the list yet**, and work as before.
 
   **Upgrade notes:** the record `DecisionLogic.FunctionDefinition` has a fourth component, its `kind` (FEEL or JAVA), so a
   record pattern must name it; the constructor with three stays, for FEEL. The record `CompilerOptions` has a tenth

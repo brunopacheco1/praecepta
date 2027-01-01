@@ -111,7 +111,8 @@ Optional<DiscountOutput> discount = Discount.evaluate(new DiscountInput(Discount
 - Generated code carries no licence header. Set `<fileHeader>` to add your own.
 
 Settings: `packageName`, `failOn`, `fileHeader`, `language` (`JAVA` or `KOTLIN`, see
-[Kotlin](#kotlin-in-generated-code)), `skip`; the options of one language in a block of its own, `<java>`
+[Kotlin](#kotlin-in-generated-code)), `skip`; `externalFunctions`, the
+[Java functions that models may call](GUIDE.md#java-functions-a-model-calls), with the goal `check-functions`; the options of one language in a block of its own, `<java>`
 (`nullMarked`, see [null safety](#null-safety-in-generated-code)) and `<kotlin>` (none yet); per table `source`,
 `name`, `decision`, `hitPolicy`, `aggregation`; per column `name`, `type`, `allowedValues`, `priority`, `list`.
 A block of a language other than `language` fails the build rather than being ignored.
@@ -169,6 +170,8 @@ praecepta {
   ([Kotlin](#kotlin-in-generated-code)).
 - A language's options go in a block of their own: `java { nullMarked = true }`, `kotlin { }`.
 - The task is cacheable and works with the configuration cache.
+- With `externalFunctions`, the [Java functions that models may call](GUIDE.md#java-functions-a-model-calls), every Java
+  compilation ends by checking that they exist as listed.
 - One setting differs from Maven: `name` is the name you register a table under, so `className` names the
   generated class.
 
@@ -194,7 +197,8 @@ DecisionGraph graph = CreditModel.graph();     // the whole graph
 - `<decision>` compiles one decision of the file.
 - The plugins find imported models beside the file, by `locationURI` or by namespace.
 - A file that defines an external function is not a graph Praecepta evaluates. The plugins compile its
-  decision table alone and log one line that says so. Without a table, the build fails.
+  decision table alone and log one line that says so. Without a table, the build fails. If it is a function in Java,
+  [set `externalFunctions`](GUIDE.md#java-functions-a-model-calls), and the file is compiled as any other.
 
 ### Null safety in generated code
 Praecepta's API is annotated with [JSpecify](https://jspecify.dev): every package is `@NullMarked`, and a value
@@ -281,6 +285,12 @@ them; declare it after `praecepta-maven-plugin` as usual:
 
 If your build sets `<sourceDirs>` on `kotlin-maven-plugin`, add `${project.build.directory}/generated-sources/praecepta`
 to them.
+
+If `externalFunctions` lists a function written in Kotlin in the same module, `kotlin-maven-plugin` must compile before
+`maven-compiler-plugin`, as the class that calls the functions is Java: give its `compile` execution
+`<phase>process-sources</phase>`, and the build `<sourceDirectory>src/main/kotlin</sourceDirectory>`. A top-level function
+`score` in `Fraud.kt` is listed as `com.acme.FraudKt.score(java.lang.String)`. One in an object or a companion object needs
+`@JvmStatic`, and is listed under the object, or the class that has the companion: `com.acme.Fraud.score(java.lang.String)`.
 
 **Gradle.** With the Kotlin plugin applied, the plugin adds its source directory,
 `build/generated/sources/praecepta/kotlin/main`, to the `main` source set's Kotlin sources, so `compileKotlin`

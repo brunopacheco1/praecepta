@@ -222,6 +222,11 @@ A build tool translates its own configuration into a `TableDefinition`, calls `T
 and writes the result with `CompiledTable.write`. So every tool generates the same files. The generated
 classes need only `praecepta-engine` at run time (and Kotlin's standard library, for Kotlin).
 
+Where the build lists [Java functions](GUIDE.md#java-functions-a-model-calls), `ExternalFunctionSources` writes one class more,
+`PraeceptaFunctions`, with a direct call of each. Once it is compiled, `ExternalFunctionCheck` reads the class file and finds
+the functions for which Java called another method than the one listed: in the Maven goal `check-functions`, and at the end
+of a Gradle project's Java compilations.
+
 The compilers build a language-independent model of the classes (`TableModel`, `GraphModel`: names, JVM types,
 columns, results), and the language's `Generator` (`CompilerOptions.language`) writes it out. The Java and Kotlin
 generators share only that model; where the model needs a language's answer, such as a member's name clear of

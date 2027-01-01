@@ -362,13 +362,56 @@ For FEEL alone, `FeelExpression.scope(names, types).externalFunctions(functions)
   cannot be evaluated: an ERROR, `EXTERNAL_FUNCTION`, names the function. The other decisions are evaluated. Where no
   decision needs it, it is a WARNING, `UNUSED_EXTERNAL_FUNCTION`.
 - **Nothing is looked up by name.** The entry and the model's text are only compared. The code after each entry makes the
-  call, and Praecepta does not check that it calls the method the entry names.
+  call. Where you write it yourself, Praecepta does not check that it calls the method the entry names.
 - **Still rejected with a list:** a function in PMML, a class or signature that is not a string literal, and a function in
   Java in a table's own text (cells, input expressions, output entries, default outputs). A table may call one that a
   business knowledge model defines.
 
-The build plugins and the framework integrations have no setting for the list yet: they reject or load such files as
-[before](INTEGRATIONS.md).
+**In the build plugins** the list is the setting `externalFunctions`, and the plugin writes the calls:
+
+```xml
+<executions><execution><goals><goal>generate</goal><goal>check-functions</goal></goals></execution></executions>
+<configuration>
+  <packageName>com.acme.pricing</packageName>
+  <externalFunctions>
+    <externalFunction>java.lang.Math.max(double,double)</externalFunction>
+    <externalFunction>com.acme.Fraud$Rules.score(java.lang.String,java.util.List)</externalFunction>
+  </externalFunctions>
+  <tables>...</tables>
+</configuration>
+```
+
+```kotlin
+praecepta {
+    packageName = "com.acme.pricing"
+    // a $ between double quotes needs a backslash
+    externalFunctions = listOf("java.lang.Math.max(double,double)", "com.acme.Fraud\$Rules.score(java.lang.String,java.util.List)")
+    tables { ... }
+}
+```
+
+- **`PraeceptaFunctions`**, a generated Java class in `packageName`, calls each function. The generated classes of a model use
+  it. For a model your application reads itself, `PraeceptaFunctions.functions()` is the list; `tables` may then be empty.
+- **A function that does not exist as listed fails the build.** For `java.lang.Math.sqrt(int)`, Java would call
+  `sqrt(double)` without a word. In Maven the goal `check-functions` finds that, in the phase `process-classes`, and
+  `generate` fails if a list needs the goal and the build does not have it. `mvn compile` stops before that phase. In
+  Gradle every Java compilation ends with the check.
+- **What a function needs:** to be `public` and `static`, and to return a value. One declared `throws Throwable` needs a
+  method of your own around it.
+- **Setting a list, even an empty one, changes how files are compiled.** Without it, a file that defines a Java function has
+  its decision table compiled alone, or is rejected. With it, the file is compiled as any other. It may become a
+  [decision graph](#decision-requirement-graphs), with other classes, and a decision that needs an unlisted function fails
+  the build, unless `failOn` is `NONE`.
+- **An empty list**, `<externalFunctions/>` or `externalFunctions = emptyList()`, allows no function. In a Maven module
+  whose parent has a list, write `<externalFunctions combine.self="override"/>`: Maven merges the two otherwise, and the build
+  fails.
+- **A function taken off the list** cannot be called after the next build, also without `mvn clean`. If you remove
+  `externalFunctions` altogether, run `mvn clean`, as classes generated before may use `PraeceptaFunctions`.
+- Maven executions that write into one package need the same list. Functions written in
+  [Kotlin](INTEGRATIONS.md#kotlin-in-generated-code) in the same Maven module must be compiled first.
+
+The framework integrations have no setting for the list yet, and load such files as
+[before](INTEGRATIONS.md#frameworks).
 
 **Writing an entry.** The class with its package, the method and the parameter types in full:
 `com.acme.Fraud$Rules.check(java.util.List,java.lang.Object[])`. A nested class follows a `$`, and a method's variable
