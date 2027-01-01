@@ -865,5 +865,5 @@ classes compiled to a native executable answer their first decision 7.2–94 ms 
 155–349 ms on the JVM, and peak at 62–66 MB of resident memory, against 220–426 MB for a JVM with its default heap
 settings. Each decision takes 1.2–1.5 times as long as on the JVM, as the native image has no JIT compiler.
 
-CI builds and runs a native application of each kind: one without a framework (GraalVM for JDK 21 and
-25), and a Spring Boot, a Micronaut and a Quarkus application (`praecepta-native-tests`).
+CI builds and runs a native application of each kind: one without a framework (GraalVM for JDK 21),
+and a Spring Boot, a Micronaut and a Quarkus application (`praecepta-native-tests`).
