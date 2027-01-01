@@ -130,7 +130,7 @@ public class GenerateMojo extends AbstractMojo {
         }
         // a DMN file compiled as its decision table alone, as its model uses what Praecepta does not evaluate: once per file
         var logged = new HashSet<String>();
-        var options = new CompilerOptions(packageName, severity(failOn), fileHeader, GENERATOR, CompilerOptions.XML_ELEMENTS)
+        var options = options()
                 .withLanguage(language)
                 .withJava(java == null ? null : java.options())
                 .withKotlin(kotlin == null ? null : kotlin.options())
@@ -165,6 +165,15 @@ public class GenerateMojo extends AbstractMojo {
         var resource = new Resource();
         resource.setDirectory(resourceDirectory.getPath());
         project.addResource(resource);
+    }
+
+    /** The options without those of a language; a package name that is none fails the build as a wrong table does. */
+    private CompilerOptions options() throws MojoFailureException {
+        try {
+            return new CompilerOptions(packageName, severity(failOn), fileHeader, GENERATOR, CompilerOptions.XML_ELEMENTS);
+        } catch (IllegalArgumentException e) {
+            throw new MojoFailureException(e.getMessage(), e);
+        }
     }
 
     /** Resolves a table's relative source against the project directory. */

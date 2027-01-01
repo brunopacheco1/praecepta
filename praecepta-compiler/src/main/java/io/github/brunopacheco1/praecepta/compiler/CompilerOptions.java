@@ -5,6 +5,7 @@
  */
 package io.github.brunopacheco1.praecepta.compiler;
 
+import java.util.Arrays;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
@@ -16,7 +17,8 @@ import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 /**
  * How {@link TableCompiler} compiles tables for one build tool.
  *
- * @param packageName  package of the generated classes and DMN resources; empty for the default package
+ * @param packageName  package of the generated classes and DMN resources, Java identifiers between dots; empty for the
+ *                     default package. It names the directory they are written to, so anything else is rejected
  * @param failOn       compiling fails when validation finds an issue at least this severe; null never fails
  *                     on validation (configuration and table errors always fail)
  * @param fileHeader   text put first in every generated source as {@code //} comments (typically the
@@ -70,6 +72,22 @@ public record CompilerOptions(String packageName, @Nullable Severity failOn, @Nu
         Objects.requireNonNull(settingNames, "settingNames");
         Objects.requireNonNull(log, "log");
         Objects.requireNonNull(language, LANGUAGE_SETTING);
+        if (!isPackageName(packageName)) {
+            // quoted without what would break the line of a build's log
+            throw new IllegalArgumentException("%s is not a package name, such as com.acme.pricing: '%s'"
+                    .formatted(settingNames.apply("packageName"), packageName.replaceAll("\\p{Cntrl}", "\uFFFD")));
+        }
+    }
+
+    /**
+     * Whether it is empty, or Java identifiers between dots: no path that leads out of the directory the sources are written
+     * to, and nothing that ends the {@code package} directive. A reserved word is left to the compiler of the sources, as
+     * Kotlin takes some that Java does not.
+     */
+    private static boolean isPackageName(String name) {
+        return name.isEmpty() || Arrays.stream(name.split("\\.", -1)).allMatch(segment -> !segment.isEmpty()
+                && Character.isJavaIdentifierStart(segment.codePointAt(0))
+                && segment.codePoints().allMatch(c -> Character.isJavaIdentifierPart(c) && !Character.isISOControl(c)));
     }
 
     /** Options without a list of Java functions ({@link #withExternalFunctions} sets one). */
@@ -96,6 +114,7 @@ public record CompilerOptions(String packageName, @Nullable Severity failOn, @Nu
      *
      * @param packageName package of the generated classes and DMN resources; empty for the default package
      * @param generator   the tool named in the generated sources, such as {@code praecepta-gradle-plugin}
+     * @throws IllegalArgumentException if {@code packageName} is not one
      */
     public static CompilerOptions of(String packageName, String generator) {
         return new CompilerOptions(packageName, Severity.ERROR, null, generator, QUOTED, NO_LOG);

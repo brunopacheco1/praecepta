@@ -132,6 +132,17 @@ class GenerateMojoTest {
         Assertions.assertThat(infos).filteredOn(line -> line.startsWith("Compiled table")).hasSize(2);
     }
 
+    /** A package name is no path: one that led out of the output directory would have the build write anywhere. */
+    @Test
+    void a_package_name_that_is_a_path_fails_the_build_and_writes_nothing() {
+        var mojo = mojo(List.of(fees("Fees")), "ERROR", null);
+        set(mojo, "packageName", "../../evil");
+
+        Assertions.assertThatThrownBy(mojo::execute).isInstanceOf(MojoFailureException.class)
+                .hasMessage("<packageName> is not a package name, such as com.acme.pricing: '../../evil'");
+        Assertions.assertThat(basedir.resolve("target")).doesNotExist();
+    }
+
     /**
      * A source the engine rejects, or that uses what Praecepta does not evaluate with no table to compile alone, fails the
      * build as a MojoFailureException, with the engine's message and exception as its cause.
