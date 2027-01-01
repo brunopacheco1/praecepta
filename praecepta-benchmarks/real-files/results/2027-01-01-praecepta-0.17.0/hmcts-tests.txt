@@ -1,0 +1,99 @@
+DECISION	wa-task-configuration-civil-civil	{same but for a time's text=92}	
+DECISION	wa-task-court-location-civil-civil	{same=280}	
+DECISION	wa-task-completion-civil-civil	{same=21}	
+DECISION	wa-task-types-civil-civil	{same=1}	
+DECISION	wa-task-permissions-civil-civil	{same=76}	
+DECISION	wa-task-initiation-civil-civil	{same=425, value outside the input values=82}	
+DECISION	wa-task-cancellation-civil-civil	{same=22}	
+DECISION	wa-task-cancellation-civil-generalapplication	{same=13}	
+DECISION	wa-task-permissions-civil-generalapplication	{same=40}	
+DECISION	wa-task-configuration-civil-generalapplication	{same but for a time's text=72}	
+DECISION	wa-task-completion-civil-generalapplication	{same=9}	
+DECISION	wa-task-initiation-civil-generalapplication	{same=337}	
+DECISION	wa-task-cancellation-employment-et_englandwales	{same=13}	
+DECISION	wa-task-cancellation-employment-et_scotland	{same=13}	
+DECISION	wa-task-configuration-employment-et_englandwales	{same but for a time's text=134, different=1}	
+DECISION	wa-task-permissions-employment-et_scotland_multiple	{same=5}	
+DECISION	wa-task-permissions-employment-et_englandwales_multiple	{same=5}	
+DECISION	wa-task-types-employment-et_scotland_multiple	{same=1}	
+DECISION	wa-task-configuration-employment-et_englandwales_multiple	{same but for a time's text=30}	
+DECISION	wa-task-initiation-employment-et_englandwales_multiple	{same=6}	
+DECISION	wa-task-initiation-employment-et_scotland_multiple	{same=6}	
+DECISION	wa-task-types-employment-et_englandwales_multiple	{same=1}	
+DECISION	wa-task-completion-employment-et_englandwales_multiple	{same=2}	
+DECISION	wa-task-configuration-employment-et_scotland_multiple	{same but for a time's text=30}	
+DECISION	wa-task-completion-employment-et_scotland_multiple	{same=2}	
+DECISION	wa-task-cancellation-employment-et_scotland_multiple	{same=1}	
+DECISION	wa-task-cancellation-employment-et_englandwales_multiple	{same=1}	
+DECISION	wa-task-completion-employment-et_scotland	{same=20}	
+DECISION	wa-task-configuration-employment-et_scotland	{same but for a time's text=134, different=1}	
+DECISION	wa-task-permissions-employment-et_englandwales	{same=33}	
+DECISION	wa-task-initiation-employment-et_englandwales	{same=116}	
+DECISION	wa-task-types-employment-et_scotland	{same=1}	
+DECISION	wa-task-types-employment-et_englandwales	{same=1}	
+DECISION	wa-task-initiation-employment-et_scotland	{same=112}	
+DECISION	wa-task-permissions-employment-et_scotland	{same=33}	
+DECISION	wa-task-completion-employment-et_englandwales	{same=21}	
+DIFFERENT	wa-task-configuration-employment-et_englandwales	input {taskAttributes={taskType=DraftAndSignJudgment}, caseData={hearingDetailsCollection={hearingDetailsCollection=[{hearingDetailsDate=2024-01-01T12:00}]}, claimant=George Jetson}}, Camunda [{canReconfigure=true, name=caseName, value=George Jetson v Unknown}, {canReconfigure=true, name=region, value=1}, {canReconfigure=true, name=location, value=369230}, {canReconfigure=true, name=locationName, value=London Central}, {canReconfigure=false, name=caseManagementCategory, value=Employment}, {canReconfigure=true, name=nextHearingDate, value=}, {canReconfigure=true, name=workType, value=decision_making_work}, {canReconfigure=true, name=roleCategory, value=JUDICIAL}, {canReconfigure=true, name=description, value=[Draft and Sign Judgment/Order](/cases/case-details/${[CASE_REFERENCE]}/trigger/draftAndSignJudgement/draftAndSignJudgement1)}, {canReconfigure=false, name=majorPriority, value=5000}, {canReconfigure=false, name=minorPriority, value=500}, {canReconfigure=false, name=calculatedDates, value=nextHearingDate,dueDate,priorityDate}, {canReconfigure=false, name=dueDateTime, value=16:00}, {canReconfigure=false, name=dueDateOrigin, value=<now>}, {canReconfigure=false, name=dueDateOrigin, value=<now>}, {canReconfigure=false, name=dueDateIntervalDays, value=20}, {canReconfigure=true, name=dueDateSkipNonWorkingDays, value=false}, {canReconfigure=true, name=dueDateNonWorkingDaysOfWeek, value=false}, {canReconfigure=true, name=dueDateNonWorkingCalendar, value=https://www.gov.uk/bank-hol?
+DIFFERENT	wa-task-configuration-employment-et_scotland	input {taskAttributes={taskType=DraftAndSignJudgment}, caseData={hearingDetailsCollection={hearingDetailsCollection=[{hearingDetailsDate=2024-01-01T12:00}]}, claimant=George Jetson}}, Camunda [{canReconfigure=true, name=caseName, value=George Jetson v Unknown}, {canReconfigure=true, name=region, value=11}, {canReconfigure=true, name=location, value=368308}, {canReconfigure=true, name=locationName, value=Edinburgh}, {canReconfigure=false, name=caseManagementCategory, value=Employment}, {canReconfigure=true, name=nextHearingDate, value=}, {canReconfigure=true, name=workType, value=decision_making_work}, {canReconfigure=true, name=roleCategory, value=JUDICIAL}, {canReconfigure=true, name=description, value=[Draft and Sign Judgment/Order](/cases/case-details/${[CASE_REFERENCE]}/trigger/draftAndSignJudgement/draftAndSignJudgement1)}, {canReconfigure=false, name=majorPriority, value=5000}, {canReconfigure=false, name=minorPriority, value=500}, {canReconfigure=false, name=calculatedDates, value=nextHearingDate,dueDate,priorityDate}, {canReconfigure=false, name=dueDateOrigin, value=<now>}, {canReconfigure=false, name=dueDateTime, value=16:00}, {canReconfigure=false, name=dueDateOrigin, value=<now>}, {canReconfigure=false, name=dueDateIntervalDays, value=20}, {canReconfigure=true, name=dueDateSkipNonWorkingDays, value=false}, {canReconfigure=true, name=dueDateNonWorkingDaysOfWeek, value=false}, {canReconfigure=true, name=dueDateNonWorkingCalendar, value=https://www.gov.uk/bank-holiday?
+DECISION	wa-task-permissions-divorce-financialremedymvp2	{same=13}	
+DECISION	wa-task-initiation-divorce-financialremedymvp2	{same=46}	
+DECISION	wa-task-types-divorce-financialremedymvp2	{same=1}	
+DECISION	wa-task-completion-divorce-financialremedymvp2	{same=21}	
+DECISION	wa-task-allowed-days-divorce-financialremedymvp2	{same=1}	
+DECISION	wa-task-cancellation-divorce-financialremedymvp2	{same=2}	
+DECISION	wa-task-configuration-divorce-financialremedymvp2	{same but for a time's text=31}	
+DECISION	wa-task-configuration-publiclaw-care_supervision_epo	{file not evaluated by Praecepta=3}	ERROR decision 'listingActionType': 'if (taskAttributes != null) then replace({ "__prefix": "__processCategory__actionType_", "__attribute_entries": get entries(taskAttributes), "__matching_keys": for __item in __attribute_entries return if starts with(__item.key, __prefix) then substring(__item.key, string length(__prefix) + 1) else null, "__filtered_keys": __matching_keys[ item != null ], "__nullable_action_type": if (is empty(__filtered_keys)) then null else __filtered_keys[1] }.__nullable_action_type, ";", ", ") else null' is not a valid FEEL expression: ')' expected at 'empty(__filtered_keys)) then null else __filtered_keys[1] }.__nullable_action_type, ";", ", ") else null'
+DECISION	wa-task-completion-publiclaw-care_supervision_epo	{same=5}	
+DECISION	wa-task-initiation-publiclaw-care_supervision_epo	{value outside the input values=14}	
+DECISION	wa-task-cancellation-publiclaw-care_supervision_epo	{same=5}	
+DECISION	wa-task-permissions-ia-asylum	{same=142}	
+DECISION	wa-task-cancellation-ia-bail	{same=13}	
+DECISION	wa-task-completion-ia-bail	{same=3}	
+DECISION	wa-task-initiation-ia-asylum	{same=237}	
+DECISION	wa-task-allowed-days-ia-asylum	{same=8}	
+DECISION	wa-task-completion-ia-asylum	{same=38}	
+DECISION	wa-task-initiation-ia-bail	{same=19}	
+DECISION	wa-task-permissions-ia-bail	{same=14}	
+DECISION	wa-task-types-ia-bail	{same=1}	
+DECISION	wa-task-types-ia-asylum	{same=1}	
+DECISION	wa-task-configuration-ia-bail	{same=27}	
+DECISION	wa-task-cancellation-ia-asylum	{same=29}	
+DECISION	wa-task-configuration-ia-asylum	{same=599}	
+DECISION	wa-task-permissions-privatelaw-privatelaw_exceptionrecord	{same=1}	
+DECISION	wa-task-permissions-privatelaw-prlapps	{same=53, different=33}	
+DECISION	wa-task-initiation-privatelaw-privatelaw_exceptionrecord	{same=1}	
+DECISION	wa-task-initiation-privatelaw-prlapps	{same=108, value outside the input values=4}	
+DECISION	wa-task-completion-privatelaw-prlapps	{same=26}	
+DECISION	wa-task-configuration-privatelaw-privatelaw_exceptionrecord	{same=1}	
+DECISION	wa-task-types-privatelaw-privatelaw_exceptionrecord	{same=1}	
+DECISION	wa-task-types-privatelaw-prlapps	{same=1}	
+DECISION	wa-task-cancellation-privatelaw-prlapps	{same=28}	
+DECISION	wa-task-configuration-privatelaw-prlapps	{same=303}	
+DECISION	wa-task-completion-privatelaw-privatelaw_exceptionrecord	{same=1}	
+DIFFERENT	wa-task-permissions-privatelaw-prlapps	input {taskAttributes={taskType=confidentialCheckSOA}, caseData={caseTypeOfApplication=FL401}}, Camunda [{autoAssignable=false, name=task-supervisor, value=Read,Manage,Complete,Cancel,Assign,Unassign}, {authorisations=SKILL:ABA5:ORDERMANAGEMENTFL401, autoAssignable=false, name=hearing-centre-team-leader, roleCategory=ADMIN, value=Read,Own,UnclaimAssign,Claim,Unclaim,UnassignClaim,CompleteOwn}], Praecepta [{autoAssignable=false, name=task-supervisor, value=Read,Manage,Complete,Cancel,Assign,Unassign}]
+DECISION	wa-task-permissions-sscs-benefit	{same=63}	
+DECISION	wa-task-initiation-sscs-benefit	{file not evaluated by Praecepta=116}	ERROR decision 'Task initiation DMN' reads 'if(additionalData != null and additionalData.Data != null) then if(additionalData.Data.issueFinalDecisionDate!=null) then if(additionalData.Data.issueInterlocDecisionDate!=null) then [additionalData.Data.issueFinalDecisionDate, additionalData.Data.issueInterlocDecisionDate] else [additionalData.Data.issueFinalDecisionDate] else if(additionalData.Data.issueInterlocDecisionDate!=null) then [additionalData.Data.issueInterlocDecisionDate] else [] else []', a list<Any>, into its input 'if(additionalData != null and additionalData.Data != null) then if(additionalData.Data.issueFinalDecisionDate!=null) then if(additionalData.Data.issueInterlocDecisionDate!=null) then [additionalData.Data.issueFinalDecisionDate, additionalData.Data.issueInterlocDecisionDate] else [additionalData.Data.issueFinalDecisionDate] else if(additionalData.Data.issueInterlocDecisionDate!=null) then [additionalData.Data.issueInterlocDecisionDate] else [] else []', a string
+DECISION	sscs-task-initiation-date-calculation-defaults	{file not evaluated by Praecepta=3}	ERROR decision 'Task initiation DMN' reads 'if(additionalData != null and additionalData.Data != null) then if(additionalData.Data.issueFinalDecisionDate!=null) then if(additionalData.Data.issueInterlocDecisionDate!=null) then [additionalData.Data.issueFinalDecisionDate, additionalData.Data.issueInterlocDecisionDate] else [additionalData.Data.issueFinalDecisionDate] else if(additionalData.Data.issueInterlocDecisionDate!=null) then [additionalData.Data.issueInterlocDecisionDate] else [] else []', a list<Any>, into its input 'if(additionalData != null and additionalData.Data != null) then if(additionalData.Data.issueFinalDecisionDate!=null) then if(additionalData.Data.issueInterlocDecisionDate!=null) then [additionalData.Data.issueFinalDecisionDate, additionalData.Data.issueInterlocDecisionDate] else [additionalData.Data.issueFinalDecisionDate] else if(additionalData.Data.issueInterlocDecisionDate!=null) then [additionalData.Data.issueInterlocDecisionDate] else [] else []', a string
+DECISION	wa-task-allowed-days-sscs-benefit	{same=1}	
+DECISION	wa-task-completion-sscs-benefit	{same=32}	
+DECISION	wa-task-types-sscs-benefit	{same=1}	
+DECISION	wa-task-cancellation-sscs-benefit	{same=22}	
+DECISION	sscs-task-configuration-non-working-days	{same=4}	
+DECISION	wa-task-configuration-sscs-benefit	{same but for a time's text=64, different=4}	
+DIFFERENT	wa-task-configuration-sscs-benefit	input {taskType=reviewIncompleteAppeal, caseData={caseManagementCategory={value={label=Personal Independence Payment}}, hearings=[{value={hearingId=1234567, hearingDate=2027-01-01}}], caseManagementLocation={region=4}, regionalProcessingCenter={name=BRADFORD, epimsId=123456}, caseNamePublic=Joe Blogs, isScottishCase=No}}, Camunda [{canReconfigure=true, name=caseName, value=Joe Blogs}, {canReconfigure=true, name=caseManagementCategory, value=Personal Independence Payment}, {canReconfigure=true, name=region, value=4}, {canReconfigure=true, name=location, value=123456}, {canReconfigure=true, name=locationName, value=BRADFORD}, {canReconfigure=true, name=workType, value=routine_work}, {canReconfigure=true, name=roleCategory, value=CTSC}, {canReconfigure=true, name=calculatedDates, value=nextHearingDate,hearingDatePreDate,dueDate,priorityDate}, {canReconfigure=true, name=hearingDatePreDateOriginRef, value=nextHearingDate}, {canReconfigure=true, name=hearingDatePreDateIntervalDays, value=-10}, {canReconfigure=true, name=hearingDatePreDateNonWorkingCalendar, value=https://www.gov.uk/bank-holidays/england-and-wales.json}, {canReconfigure=true, name=hearingDatePreDateNonWorkingDaysOfWeek, value=SATURDAY,SUNDAY}, {canReconfigure=true, name=hearingDatePreDateSkipNonWorkingDays, value=true}, {canReconfigure=true, name=hearingDatePreDateMustBeWorkingDay, value=Next}, {canReconfigure=true, name=priorityDateOriginEarliest, value=hearingDatePreDate,dueDate}, {canReconfigure=true, name=minorP?
+DECISION	wa-task-configuration-st_cic-criminalinjuriescompensation	{same=54}	
+DECISION	wa-task-completion-st_cic-criminalinjuriescompensation	{same=15}	
+DECISION	wa-task-types-st_cic-criminalinjuriescompensation	{same=1}	
+DECISION	wa-task-permissions-st_cic-criminalinjuriescompensation	{same=54}	
+DECISION	wa-task-initiation-st_cic-criminalinjuriescompensation	{same=51}	
+DECISION	wa-task-cancellation-st_cic-criminalinjuriescompensation	{same=5}	
+TOTAL	evaluations recorded	5115
+TOTAL	different inputs	4517
+TOTAL	same	3669
+TOTAL	same but for a time's text	587
+TOTAL	different	39
+TOTAL	value outside the input values	100
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0
+TOTAL	file not evaluated by Praecepta	122

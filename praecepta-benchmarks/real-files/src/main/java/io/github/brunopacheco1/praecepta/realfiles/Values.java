@@ -6,6 +6,7 @@
 package io.github.brunopacheco1.praecepta.realfiles;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -61,6 +62,23 @@ final class Values {
             // the time of evaluation, when its fraction of a second is zero and so not written
             default -> comparable.toString().replaceAll("^((?:" + DATE + "T)?\\d\\d:\\d\\d)$", "$1:00")
                     .replaceAll("^" + DATE + "T\\d\\d:\\d\\d:\\d\\d@Etc/UTC$", "<now>");
+        };
+    }
+
+    /**
+     * {@link #withSeconds} values without the times of a day: some tables give the time of evaluation to the minute, which
+     * a recording and its replay do not share.
+     */
+    static Object withoutMinutesOf(LocalDate day, Object comparable) {
+        return switch (withSeconds(comparable)) {
+            case null -> "";
+            case Map<?, ?> context -> {
+                var entries = new TreeMap<String, Object>();
+                context.forEach((name, entry) -> entries.put(String.valueOf(name), withoutMinutesOf(day, entry)));
+                yield entries;
+            }
+            case List<?> list -> list.stream().map(element -> withoutMinutesOf(day, element)).toList();
+            case Object text -> text.toString().replaceAll("^" + day + "T\\d\\d:\\d\\d:\\d\\d$", "<now>");
         };
     }
 }

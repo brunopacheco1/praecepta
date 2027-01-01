@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -31,6 +32,8 @@ import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 /**
  * Gives Praecepta the inputs of HMCTS's own tests, which {@code record-hmcts.sh} recorded with their results on Camunda 7.
  * Praecepta reads each file with the {@link Adaptations} it needs, as in {@link CourtTables}.
+ *
+ * <p>Some results depend on the day ({@code today()}): replay a recording on the day it was made, or set the clock to it.
  */
 public final class CourtRecordings {
 
@@ -90,6 +93,7 @@ public final class CourtRecordings {
 
     private void replay(Map<String, Table> tables, Path recording) throws Exception {
         var json = new ObjectMapper();
+        var recorded = LocalDate.ofInstant(Files.getLastModifiedTime(recording).toInstant(), ZoneId.systemDefault());
         var seen = new HashSet<String>();
         var outcomes = new LinkedHashMap<String, Map<String, Integer>>();
         var differences = new LinkedHashMap<String, String>();
@@ -102,7 +106,7 @@ public final class CourtRecordings {
                     continue;
                 }
                 totals.merge("different inputs", 1, Integer::sum);
-                var outcome = outcome(tables.get(id), evaluation, id, differences);
+                var outcome = outcome(tables.get(id), evaluation, id, recorded, differences);
                 totals.merge(outcome, 1, Integer::sum);
                 outcomes.computeIfAbsent(id, one -> new LinkedHashMap<>()).merge(outcome, 1, Integer::sum);
             }
@@ -114,7 +118,7 @@ public final class CourtRecordings {
         differences.forEach((id, difference) -> System.out.printf("DIFFERENT\t%s\t%s%n", id, difference));
     }
 
-    private static String outcome(Table table, Map<?, ?> evaluation, String id, Map<String, String> differences) {
+    private static String outcome(Table table, Map<?, ?> evaluation, String id, LocalDate recorded, Map<String, String> differences) {
         if (evaluation.containsKey("error")) {
             return "rejected by Camunda";
         }
@@ -127,6 +131,10 @@ public final class CourtRecordings {
         ((Map<?, ?>) evaluation.get("input")).forEach((name, value) -> input.put(String.valueOf(name), value(value)));
         var expected = Values.comparable(value(evaluation.get("result")));
         var comparison = Comparison.of(expected, table.graph(), table.decision().getAttribute("name"), input, outputs);
+        if (comparison.outcome().equals(Comparison.DIFFERENT)
+                && Values.withoutMinutesOf(recorded, expected).equals(Values.withoutMinutesOf(LocalDate.now(), comparison.given()))) {
+            return "same but for a time's text";
+        }
         if (comparison.outcome().equals(Comparison.DIFFERENT)) {
             differences.putIfAbsent(id, CourtTables.oneLine("input %s, Camunda %s, Praecepta %s".formatted(input, expected, comparison.given())));
         }
