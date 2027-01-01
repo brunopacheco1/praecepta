@@ -139,11 +139,12 @@ final class FeelParser {
     private static final Names BUILT_INS = new Names(BuiltInFunctions.NAMES);
     private static final Names BUILT_IN_TYPES = new Names(TYPE_NAMES.keySet());
 
-    /** What parsing gives. */
-    record Parsed(Node root, List<String> names, List<FeelExpression.Unsupported> unsupported, int depth, List<String> uninvocable) {
+    /** What parsing gives; {@code uncallable} are the Java functions it defines that are not on the application's list. */
+    record Parsed(Node root, List<String> names, List<FeelExpression.Unsupported> unsupported, int depth, List<String> uninvocable,
+            List<Node.External.Unlisted> uncallable) {
 
         Parsed(Node root, List<String> names, List<FeelExpression.Unsupported> unsupported, int depth) {
-            this(root, names, unsupported, depth, List.of());
+            this(root, names, unsupported, depth, List.of(), List.of());
         }
     }
 
@@ -208,6 +209,8 @@ final class FeelParser {
     private final Set<FeelExpression.Unsupported> unsupported = new LinkedHashSet<>();
     /** The names it invokes that nothing in scope names, each invocation null with an error. */
     private final Set<String> uninvocable = new LinkedHashSet<>();
+    /** The Java functions it defines that are not on the list: kept beside the tree, which lacks what is in a null definition. */
+    private final Set<Node.External.Unlisted> uncallable = new LinkedHashSet<>();
     private int at;
     /** The parser's calls the nesting at the current token takes ({@link #MAX_CALLS}). */
     private int calls;
@@ -264,7 +267,8 @@ final class FeelParser {
         if (depth > MAX_DEPTH) {
             throw parser.tooDeep();
         }
-        return new Parsed(root, List.copyOf(parser.free), List.copyOf(parser.unsupported), depth, List.copyOf(parser.uninvocable));
+        return new Parsed(root, List.copyOf(parser.free), List.copyOf(parser.unsupported), depth, List.copyOf(parser.uninvocable),
+                List.copyOf(parser.uncallable));
     }
 
     /**
@@ -1221,6 +1225,7 @@ final class FeelParser {
                 var mapping = expression();
                 var java = external(mapping, parameters);
                 if (java != null) {
+                    java.unlisted().ifPresent(uncallable::add);
                     return functionOf(parameters, parameterTypes, java, unknown);
                 }
                 // Praecepta runs no code that the application does not list (docs/DMN-CONFORMANCE.md, known deviations)

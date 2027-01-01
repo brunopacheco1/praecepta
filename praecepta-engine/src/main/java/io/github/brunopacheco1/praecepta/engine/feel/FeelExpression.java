@@ -7,7 +7,6 @@ package io.github.brunopacheco1.praecepta.engine.feel;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -115,6 +114,7 @@ public final class FeelExpression {
     private final List<String> names;
     private final List<Unsupported> unsupported;
     private final List<String> uninvocable;
+    private final List<Node.External.Unlisted> uncallable;
     private final int depth;
 
     /**
@@ -171,6 +171,7 @@ public final class FeelExpression {
         this.names = parsed.names();
         this.unsupported = parsed.unsupported();
         this.uninvocable = parsed.uninvocable();
+        this.uncallable = parsed.uncallable();
     }
 
     /**
@@ -422,17 +423,12 @@ public final class FeelExpression {
      * The Java functions the expression defines that it cannot call, as they are not on the list of its scope
      * ({@link Scope#externalFunctions}), in the order written, each as a message names it: {@code the Java function
      * java.lang.Math.max(int,int) with 2 parameter(s), which the application has not registered}. Invoking one is null, with
-     * an error. The count is the definition's own, which may differ from that of the function listed. Empty where the scope
-     * has no list, and {@link #unsupported()} names such a definition.
+     * an error. The count is the definition's own, which may differ from that of the function listed. One defined twice, of
+     * the same class, method signature and number of parameters, is there once. Empty where the scope has no list, and
+     * {@link #unsupported()} names such a definition.
      */
     public List<String> uncallableFunctions() {
-        var uncallable = new LinkedHashSet<String>();
-        Node.inOrder(List.of(root), node -> {
-            if (node instanceof Node.External external && external.listed() == null) {
-                uncallable.add(external.notRegistered());
-            }
-        });
-        return List.copyOf(uncallable);
+        return uncallable.stream().map(Node.External.Unlisted::toString).toList();
     }
 
     /**

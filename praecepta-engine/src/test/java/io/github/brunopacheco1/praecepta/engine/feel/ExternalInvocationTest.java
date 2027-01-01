@@ -263,6 +263,42 @@ class ExternalInvocationTest {
                 "the Java function a.B.three() with 0 parameter(s)" + NOT_REGISTERED);
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+            // a parameter of a type that is not there makes the definition null, and what it is in
+            "function(n: tNope) external MAPPING",
+            "{f: function(n: tNope) external MAPPING, r: f(1)}.r",
+            "function(x: tNope) function(n) external MAPPING",
+            "function(x: tNope) {g: [function(n) external MAPPING]}",
+            // so does such a type, or an argument named twice, where the function is an operand or an argument
+            "(function(n) external MAPPING) instance of tNope",
+            "count(list: function(n) external MAPPING, list: 1)"})
+    void a_function_that_cannot_be_called_is_named_where_the_definition_is_null_too(String text) {
+        var expression = parse(text.replace("MAPPING", "{java: {class: \"a.B\", method signature: \"nope(int)\"}}"), NONE);
+
+        assertThat(expression.uncallableFunctions()).containsExactly("the Java function a.B.nope(int) with 1 parameter(s)" + NOT_REGISTERED);
+        assertThat(expression.evaluate(name -> null, errors::add)).isNull();
+        assertThat(errors).isNotEmpty();
+    }
+
+    @Test
+    void two_functions_that_differ_late_in_a_long_signature_are_both_named() {
+        var same = "check(" + "java.lang.String,".repeat(4);
+        var text = new ArrayList<String>();
+        for (var signature : List.of(same + "int)", same + "java.util.List)", same + "int)")) {
+            text.add(java("function(a, b, c, d, e)", "com.acme.pricing.internal.rules.of.the.european.market.and.others.Rules", signature));
+        }
+        // the same function with another number of parameters is another definition; other names of its parameters are not
+        text.add(text.getFirst().replace("(a, b, c, d, e)", "(a)"));
+        text.add(text.getFirst().replace("(a, b, c, d, e)", "(v, w, x, y, z)"));
+        var message = "the Java function com.acme.pricing.internal.rules.of.the.european.market.and.others.Rules.%s%s) with %d parameter(s)%s";
+
+        assertThat(parse(text.toString(), NONE).uncallableFunctions()).containsExactly(
+                message.formatted(same, "int", 5, NOT_REGISTERED),
+                message.formatted(same, "java.util.List", 5, NOT_REGISTERED),
+                message.formatted(same, "int", 1, NOT_REGISTERED));
+    }
+
     /** Never on a list, and named by the models below: nothing loads it, which would run its static initializer. */
     private static final class Trap {
         static {
@@ -310,12 +346,12 @@ class ExternalInvocationTest {
         assertThat(errors).containsExactly(
                 "the Java function %s.%s\uD83D\uDE00() with 0 parameter(s)%s: not called".formatted(clean, clean, NOT_REGISTERED));
 
-        var full = "x".repeat(64);
+        var full = "x".repeat(512);
         assertThat(parse(java("function()", full, full + "y"), NONE).uncallableFunctions())
                 .containsExactly("the Java function %s.%s… with 0 parameter(s)%s".formatted(full, full, NOT_REGISTERED));
         // the cut does not halve a character
-        assertThat(FeelValues.printable("x".repeat(63) + "\uD83D\uDE00")).isEqualTo("x".repeat(63) + "…");
-        assertThat(FeelValues.printable("x".repeat(62) + "\uD83D\uDE00y")).isEqualTo("x".repeat(62) + "\uD83D\uDE00…");
+        assertThat(FeelValues.printable("x".repeat(63) + "\uD83D\uDE00", 64)).isEqualTo("x".repeat(63) + "…");
+        assertThat(FeelValues.printable("x".repeat(62) + "\uD83D\uDE00y", 64)).isEqualTo("x".repeat(62) + "\uD83D\uDE00…");
     }
 
     // ---- boxed function definitions ---------------------------------------------------------------------
@@ -467,6 +503,22 @@ class ExternalInvocationTest {
                 "parameter 1 of the Java function a.B.f(java.lang.Object,int) does not take 2027-01-01");
         assertThat(calls).hasValue(0);
         assertThat(call(one, "null, 1")).isEqualTo(number("1"));
+    }
+
+    @Test
+    void a_value_in_a_message_has_no_character_that_cannot_be_seen_and_is_itself_left_as_it_is() {
+        var one = One.of(a -> 1, "int");
+        var forged = "\"a\\nERROR forged\\u2028\\u202E\"";
+
+        for (var value : List.of(forged, "[1, " + forged + "]", "[" + forged + "..\"b\"]")) {
+            errors.clear();
+            assertThat(call(one, value)).isNull();
+            assertThat(evaluate("abs(" + value + ")", null)).isNull();
+            assertThat(errors).hasSize(2).allSatisfy(error -> assertThat(error).contains("\"a\uFFFDERROR forged\uFFFD\uFFFD\"")
+                    .doesNotContain("\n", "\u2028", "\u202E"));
+        }
+        assertThat(evaluate(forged, null)).isEqualTo("a\nERROR forged\u2028\u202E");
+        assertThat(evaluate("string([" + forged + "..\"b\"])", null)).isEqualTo("[\"a\nERROR forged\u2028\u202E\"..\"b\"]");
     }
 
     @Test

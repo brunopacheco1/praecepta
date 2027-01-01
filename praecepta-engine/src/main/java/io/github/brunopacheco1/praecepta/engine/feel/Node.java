@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
@@ -1183,21 +1184,34 @@ sealed interface Node {
             return at >= 0 && values.get(at) instanceof Constant(var value) && value instanceof String text ? text : null;
         }
 
-        /**
-         * That the function is not on the list, as every message says it: the same words for a function that nobody listed,
-         * one that does not exist, another spelling and another number of parameters, so that a model learns nothing of the
-         * application's classes.
-         */
-        String notRegistered() {
-            return "the Java function %s.%s with %d parameter(s), which the application has not registered"
-                    .formatted(FeelValues.printable(className), FeelValues.printable(signature), parameters.size());
+        /** A function that is not on the list, as a model defines it: what tells one from another. */
+        record Unlisted(String className, String signature, int parameters) {
+
+            /** How much of a class name or a signature a message shows: all of any but one made to be long. */
+            private static final int SHOWN = 512;
+
+            /**
+             * That the function is not on the list, as every message says it: the same words for a function that nobody
+             * listed, one that does not exist, another spelling and another number of parameters, so that a model learns
+             * nothing of the application's classes.
+             */
+            @Override
+            public String toString() {
+                return "the Java function %s.%s with %d parameter(s), which the application has not registered"
+                        .formatted(FeelValues.printable(className, SHOWN), FeelValues.printable(signature, SHOWN), parameters);
+            }
+        }
+
+        /** The function, if it is not on the list. */
+        Optional<Unlisted> unlisted() {
+            return listed == null ? Optional.of(new Unlisted(className, signature, parameters.size())) : Optional.empty();
         }
 
         @Override
         public @Nullable Object evaluate(Env env) {
             var function = listed;
             if (function == null) {
-                return env.error(() -> notRegistered() + ": not called");
+                return env.error(() -> new Unlisted(className, signature, parameters.size()) + ": not called");
             }
             var types = function.name().parameterTypes();
             var arguments = new @Nullable Object[types.size()];

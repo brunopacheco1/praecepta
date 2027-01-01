@@ -34,6 +34,7 @@ final class BoxedComposer {
     private final Set<String> free = new LinkedHashSet<>();
     private final Set<FeelExpression.Unsupported> unsupported = new LinkedHashSet<>();
     private final Set<String> uninvocable = new LinkedHashSet<>();
+    private final Set<Node.External.Unlisted> uncallable = new LinkedHashSet<>();
     /** How many parts enclose the part being composed, the root included. */
     private int levels;
 
@@ -57,7 +58,7 @@ final class BoxedComposer {
             throw tooDeep();
         }
         return new FeelParser.Parsed(root, List.copyOf(composer.free), List.copyOf(composer.unsupported), depth,
-                List.copyOf(composer.uninvocable));
+                List.copyOf(composer.uninvocable), List.copyOf(composer.uncallable));
     }
 
     /**
@@ -169,6 +170,7 @@ final class BoxedComposer {
                 unsupported.add(FeelExpression.Unsupported.EXTERNAL_FUNCTION);
                 return new Node.Unsupported(FeelExpression.Unsupported.EXTERNAL_FUNCTION, List.of(bodyNode));
             }
+            external.unlisted().ifPresent(uncallable::add);
             bodyNode = external;
         }
         if (function.type() instanceof FeelType.FunctionOf(var declared, var result) && !(result instanceof FeelType.Any)) {
@@ -255,6 +257,7 @@ final class BoxedComposer {
         free.addAll(parsed.names());
         unsupported.addAll(parsed.unsupported());
         uninvocable.addAll(parsed.uninvocable());
+        uncallable.addAll(parsed.uncallable());
         return parsed.root();
     }
 
