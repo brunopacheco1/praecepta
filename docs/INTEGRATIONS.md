@@ -636,8 +636,12 @@ Declare the types of the file's input data, above all of those that the converte
 The framework modules take values as text, and read them by these types, of which the classes of the build plugins are too. With
 `amount` declared a `number`, and `customer` a structure, the tables that read `amount > 5`, `customer.age > 17` or
 `customer.vip or customer.employee` give Camunda 7's results, in a file of one table as well
-([a table that needs its model](#a-table-that-needs-its-model)). Without a type, `customer.age` is text, and so is an `amount`
-that an entry of a `string` input reads: the rule then does not match, and no issue says so.
+([a table that needs its model](#a-table-that-needs-its-model)). Without a type:
+- A value has the type of the table's columns that read it. Where only other FEEL reads it, it may be text: `amount > 5` in an entry of a
+  `string` input and `customer.age > 17` then never match.
+- The module logs a warning (`NEEDS_MODEL`) that names such input data, but not in every case: not where the file's decisions
+  require one another, and not where two such values meet. `amount > limit` compares them as text, and `amount + limit` joins them.
+
 [`DecisionGraph`](GUIDE.md#decision-requirement-graphs) takes Java values, and needs no types.
 
 The module needs only the engine, and is a JPMS module, `io.github.brunopacheco1.praecepta.camunda7`.

@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import io.github.brunopacheco1.praecepta.engine.ValidationReport;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.github.brunopacheco1.praecepta.integration.TableSource;
@@ -63,10 +64,36 @@ class DecisionsLoadTest {
         var conversion = convert(model(DATA, table(decision, input(read == null ? decision : read, typeRef), output("r", "string"),
                 rule(List.of(entry), "\"yes\""), rule(List.of("-"), "\"no\"")).replace("COLLECT", "FIRST")));
         assertThat(conversion.isComplete()).isTrue();
-        var source = TableSource.of("a.dmn", conversion.dmn().getBytes(StandardCharsets.UTF_8));
-        var decisions = Decisions.load(List.of(source), Severity.ERROR, false);
+        assertThat(load(conversion).evaluate(decision, given(values))).containsExactly(Map.of("r", expected));
+    }
 
-        var given = Arrays.stream(values.split(" ")).map(value -> value.split("=")).collect(Collectors.toMap(value -> value[0], value -> value[1]));
-        assertThat(decisions.evaluate(decision, given)).containsExactly(Map.of("r", expected));
+    /** The converter adds the input data these files read, without a type, as it knows none: loading warns where text needs one. */
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            amount,            integer, > 5,        amount=7,             ,         yes
+            amount * 2,        integer, > 5,        amount=7,             ,         yes
+            customer.age,      integer, > 17,       customer.age=20,      ,         yes
+            vip or employee,   boolean, true,       vip=true,             ,         yes
+            customer.age > 17, boolean, true,       customer.age=20,      customer, no
+            kind,              string,  amount > 5, kind=x amount=7,      amount,   no
+            """)
+    void input_data_that_the_converter_adds_is_warned_of_where_it_needs_a_type(String read, String typeRef, String entry, String values,
+            @Nullable String warned, String expected) {
+        var conversion = convert(model(table("A", input(read, typeRef), output("r", "string"),
+                rule(List.of(entry), "\"yes\""), rule(List.of("-"), "\"no\"")).replace("COLLECT", "FIRST")));
+        var decisions = load(conversion);
+
+        assertThat(decisions.evaluate("A", given(values))).containsExactly(Map.of("r", expected));
+        assertThat(decisions.models().stream().flatMap(model -> model.report().issues().stream())
+                .filter(issue -> issue.kind() == ValidationReport.Kind.NEEDS_MODEL).map(ValidationReport.Issue::detail))
+                .hasSize(warned == null ? 0 : 1).allMatch(detail -> detail.startsWith("input data '" + warned + "' declares no type"));
+    }
+
+    private static Decisions load(Camunda7Converter.Conversion conversion) {
+        return Decisions.load(List.of(TableSource.of("a.dmn", conversion.dmn().getBytes(StandardCharsets.UTF_8))), Severity.ERROR, false);
+    }
+
+    private static Map<String, String> given(String values) {
+        return Arrays.stream(values.split(" ")).map(value -> value.split("=")).collect(Collectors.toMap(value -> value[0], value -> value[1]));
     }
 }

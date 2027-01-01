@@ -552,6 +552,14 @@ class Camunda7ConverterTest {
         assertThat(graph(conversion).evaluate("A", Map.of("kind", "ay"))).isEqualTo(numbers(1));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "integer"})
+    void an_input_may_have_the_name_of_the_variable_it_is_computed_from(String typeRef) {
+        var dmn = model(table("A", input("n", "n * 2", typeRef), output("r", ""), rule(List.of("n > 5"), "1"), rule(List.of("-"), "2")));
+        assertThat(evaluate(dmn, "A", Map.of("n", 4))).isEqualTo(numbers(1, 2));
+        assertThat(evaluate(dmn, "A", Map.of("n", 1))).isEqualTo(numbers(2));
+    }
+
     @Test
     void a_variable_FEEL_cannot_name_is_reported() {
         var conversion = convert(model(table("A", input("case-state", "", "string"), output("r", ""), rule(List.of("\"x\""), "1"))));
