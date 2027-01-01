@@ -300,7 +300,7 @@ public final class Decisions {
             @Nullable Unlisted unlisted, @Nullable DecisionModel library, List<String> problems) {
 
         /** A source that gives nothing, for the one problem given. */
-        static Read failed(TableSource source, String problem) {
+        static Read failed(TableSource source, @Nullable String problem) {
             return new Read(source, List.of(), null, null, null, null, List.of(source.location() + ": " + problem));
         }
     }
