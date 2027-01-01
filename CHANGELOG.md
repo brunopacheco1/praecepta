@@ -67,6 +67,11 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   neither model. A clash within an imported model is now rejected whatever the order of the imports: where the root
   model reached the library first through a named import, the clash went unseen, and a requirement of the library's
   element read the importing model's element of that name instead.
+- **The framework integrations load a model without decisions with the models that import it.** A library of business
+  knowledge models, decision services or types failed `Decisions.load`, and so startup, with `no decision table`, though
+  the documentation says to load a model and its imports together. It is no problem now when a model with decisions
+  among the files imports it, directly or through another. One that no such model imports is still reported, and the
+  message says so.
 
 ## [0.17.0] - 2027-01-01
 

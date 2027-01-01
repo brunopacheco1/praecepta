@@ -340,7 +340,8 @@ decisions.evaluate("Payment", Map.of("Loan.principal", "600000", "Loan.rate", "0
 - A decision table of a graph is still an engine bean, which evaluates that table alone. Other logic has
   no engine bean.
 - Load a model and the models it imports together: the integration finds them by namespace among the
-  files it loads.
+  files it loads. A file without decisions, such as a library of business knowledge models, decision services or
+  types, gives no decision. Loading fails if no file with decisions imports it.
 - A file that defines an external function loads its decision tables alone, and the integration logs one
   INFO line that says so. Without a table, loading fails.
 

@@ -473,6 +473,50 @@ class GraphCompilerTest {
         }
     }
 
+    /**
+     * A library of a decision service and a function that calls it by parameter name, beside the model that invokes both:
+     * the generated classes, which read the two models as Praecepta writes them, give the values the graph gives.
+     */
+    @Test
+    void a_model_that_invokes_an_imported_service_by_its_own_names_gives_the_same_value_in_its_classes() throws Exception {
+        var rules = Files.createDirectories(out.resolve("rules"));
+        Files.writeString(rules.resolve("lib.dmn"), """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="l" name="Lib" namespace="https://example.com/lib">
+                  <inputData id="x" name="x"><variable name="x" typeRef="number"/></inputData>
+                  <decision id="twice" name="twice"><variable name="twice" typeRef="number"/>
+                    <informationRequirement><requiredInput href="#x"/></informationRequirement>
+                    <literalExpression><text>x * 2</text></literalExpression></decision>
+                  <decision id="next" name="next"><variable name="next" typeRef="number"/>
+                    <informationRequirement><requiredInput href="#x"/></informationRequirement>
+                    <literalExpression><text>x + 1</text></literalExpression></decision>
+                  <decisionService id="both" name="Both"><variable name="Both"/>
+                    <outputDecision href="#twice"/><outputDecision href="#next"/><inputData href="#x"/></decisionService>
+                  <businessKnowledgeModel id="via" name="Via"><variable name="Via"/>
+                    <encapsulatedLogic><formalParameter name="p" typeRef="number"/>
+                      <literalExpression><text>Both(x: p).next</text></literalExpression></encapsulatedLogic>
+                    <knowledgeRequirement><requiredKnowledge href="#both"/></knowledgeRequirement></businessKnowledgeModel>
+                </definitions>""");
+        var main = rules.resolve("main.dmn");
+        Files.writeString(main, """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="m" name="M" namespace="https://example.com/m">
+                  <import name="Lib" namespace="https://example.com/lib" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
+                  <inputData id="n" name="n"><variable name="n" typeRef="number"/></inputData>
+                  <decision id="d" name="D"><variable name="D" typeRef="number"/>
+                    <informationRequirement><requiredInput href="#n"/></informationRequirement>
+                    <knowledgeRequirement><requiredKnowledge href="https://example.com/lib#both"/></knowledgeRequirement>
+                    <knowledgeRequirement><requiredKnowledge href="https://example.com/lib#via"/></knowledgeRequirement>
+                    <literalExpression><text>Lib.Both(x: n).twice * 100 + Lib.Via(p: n)</text></literalExpression></decision>
+                </definitions>""");
+
+        var result = compile(TableDefinition.dmn(main), Severity.ERROR);
+
+        try (var loader = compileAndLoad(result)) {
+            var input = loader.loadClass(PACKAGE + ".DInput");
+            var three = input.getDeclaredConstructors()[0].newInstance(new BigDecimal(3));
+            Assertions.assertThat(loader.loadClass(PACKAGE + ".D").getMethod("evaluate", input).invoke(null, three)).isEqualTo(new BigDecimal(604));
+        }
+    }
+
     @Test
     void an_import_whose_location_is_outside_the_models_directory_is_not_followed() throws IOException {
         var rules = Files.createDirectories(out.resolve("rules"));
