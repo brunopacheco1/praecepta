@@ -26,7 +26,8 @@ import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
  * @param settingNames how messages name a setting of the tool's configuration, given the setting's name
  *                     as {@link TableDefinition} and this record spell it ({@code table}, {@code source},
  *                     {@code name}, {@code decision}, {@code hitPolicy}, {@code aggregation}, {@code inputs},
- *                     {@code outputs}, {@code list}, {@code fileHeader}, {@code language}, {@code java}, {@code kotlin});
+ *                     {@code outputs}, {@code list}, {@code fileHeader}, {@code language}, {@code java}, {@code kotlin},
+ *                     {@code externalFunctions});
  *                     {@link #XML_ELEMENTS} for a Maven
  *                     pom, {@link #QUOTED} by default
  * @param log          where the compiler sends a line the build tool should log at its informational level (Maven's
@@ -38,10 +39,13 @@ import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
  *                     Compiling fails if they are set and {@code language} is not {@code JAVA}
  * @param kotlin       the options of Kotlin sources ({@link KotlinOptions}); null when none are set. Compiling fails if they
  *                     are set and {@code language} is not {@code KOTLIN}
+ * @param externalFunctions the Java functions that models may call, which {@link ExternalFunctionSources} writes the calls
+ *                     of; null, the default, for no list. Only the functions on the list can run, an empty list allows
+ *                     none, and there is no wildcard: an entry names one method with its parameter types
  */
 public record CompilerOptions(String packageName, @Nullable Severity failOn, @Nullable String fileHeader, String generator,
         UnaryOperator<String> settingNames, Consumer<String> log, Language language, @Nullable JavaOptions java,
-        @Nullable KotlinOptions kotlin) {
+        @Nullable KotlinOptions kotlin, @Nullable ExternalFunctionList externalFunctions) {
 
     /** The name of the language setting, as messages name it. */
     private static final String LANGUAGE_SETTING = "language";
@@ -68,6 +72,13 @@ public record CompilerOptions(String packageName, @Nullable Severity failOn, @Nu
         Objects.requireNonNull(language, LANGUAGE_SETTING);
     }
 
+    /** Options without a list of Java functions ({@link #withExternalFunctions} sets one). */
+    public CompilerOptions(String packageName, @Nullable Severity failOn, @Nullable String fileHeader, String generator,
+            UnaryOperator<String> settingNames, Consumer<String> log, Language language, @Nullable JavaOptions java,
+            @Nullable KotlinOptions kotlin) {
+        this(packageName, failOn, fileHeader, generator, settingNames, log, language, java, kotlin, null);
+    }
+
     /** Options generating Java sources with the default {@link JavaOptions} ({@link #withLanguage} picks another language). */
     public CompilerOptions(String packageName, @Nullable Severity failOn, @Nullable String fileHeader, String generator,
             UnaryOperator<String> settingNames, Consumer<String> log) {
@@ -92,37 +103,45 @@ public record CompilerOptions(String packageName, @Nullable Severity failOn, @Nu
 
     /** These options with another {@link #failOn()} severity; null never fails on validation. */
     public CompilerOptions withFailOn(@Nullable Severity severity) {
-        return new CompilerOptions(packageName, severity, fileHeader, generator, settingNames, log, language, java, kotlin);
+        return new CompilerOptions(packageName, severity, fileHeader, generator, settingNames, log, language, java, kotlin, externalFunctions);
     }
 
     /** These options with another {@link #fileHeader()}; null for none. */
     public CompilerOptions withFileHeader(@Nullable String header) {
-        return new CompilerOptions(packageName, failOn, header, generator, settingNames, log, language, java, kotlin);
+        return new CompilerOptions(packageName, failOn, header, generator, settingNames, log, language, java, kotlin, externalFunctions);
     }
 
     /** These options with another way of naming settings in messages. */
     public CompilerOptions withSettingNames(UnaryOperator<String> naming) {
-        return new CompilerOptions(packageName, failOn, fileHeader, generator, naming, log, language, java, kotlin);
+        return new CompilerOptions(packageName, failOn, fileHeader, generator, naming, log, language, java, kotlin, externalFunctions);
     }
 
     /** These options sending the compiler's informational lines to {@code lines} ({@link #log()}). */
     public CompilerOptions withLog(Consumer<String> lines) {
-        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, lines, language, java, kotlin);
+        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, lines, language, java, kotlin, externalFunctions);
     }
 
     /** These options generating sources in another {@link #language()}. */
     public CompilerOptions withLanguage(Language target) {
-        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, log, target, java, kotlin);
+        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, log, target, java, kotlin, externalFunctions);
     }
 
     /** These options with the given options of Java sources ({@link #java()}); null for none set. */
     public CompilerOptions withJava(@Nullable JavaOptions options) {
-        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, log, language, options, kotlin);
+        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, log, language, options, kotlin, externalFunctions);
     }
 
     /** These options with the given options of Kotlin sources ({@link #kotlin()}); null for none set. */
     public CompilerOptions withKotlin(@Nullable KotlinOptions options) {
-        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, log, language, java, options);
+        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, log, language, java, options, externalFunctions);
+    }
+
+    /**
+     * These options with a list of the Java functions that models may call ({@link #externalFunctions()}): only those on it
+     * can run, and an empty list allows none. Null for no list.
+     */
+    public CompilerOptions withExternalFunctions(@Nullable ExternalFunctionList functions) {
+        return new CompilerOptions(packageName, failOn, fileHeader, generator, settingNames, log, language, java, kotlin, functions);
     }
 
     /** The options of Java sources: those set, or the defaults. */

@@ -40,8 +40,11 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), as the first step towards DMN's external functions:
   `ExternalFunctions` in the engine holds the functions an application adds in code, each named by class, method and
   parameter types, as in `java.lang.Math.max(double,double)` (`ExternalFunctionName`). Only functions on the list can
-  run, an empty list allows none, and there is no wildcard. **The engine does not call them yet:** a model with a Java
-  function is rejected as before.
+  run, an empty list allows none, and there is no wildcard. In the compiler, `CompilerOptions.externalFunctions` takes
+  the same list from a build's configuration (`ExternalFunctionList`), and `ExternalFunctionSources` writes
+  `PraeceptaFunctions`, a Java class that calls each listed method directly. **The engine does not call them yet:** a
+  model with a Java function is rejected as before, and no build plugin has the setting. **Upgrade note:** the record
+  `CompilerOptions` has a tenth component; its other constructors stay.
 
 ### Fixed
 - **`?` in a comparison or an interval after `in`**, as in a cell `100 in (> ?)` or `5 in [?..10]`, is the value the cell
