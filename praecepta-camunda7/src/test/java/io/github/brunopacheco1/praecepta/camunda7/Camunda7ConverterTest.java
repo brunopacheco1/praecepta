@@ -560,6 +560,14 @@ class Camunda7ConverterTest {
     }
 
     @Test
+    void the_type_of_input_data_counts_where_the_requirement_is_missing_too() {
+        var conversion = convert(model("<inputData id=\"i\" name=\"n\"><variable name=\"n\" typeRef=\"date\" /></inputData>",
+                literal("A", "a", "string", "n")));
+        assertThat(conversion.dmn()).contains("<text>string(n)</text>");
+        assertThat(convert(conversion.dmn()).changes()).isEmpty();
+    }
+
+    @Test
     void new_elements_go_where_the_schema_has_them_with_ids_of_their_own() {
         var conversion = convert(model(
                 decision("inputData_n", "<variable name=\"a\" /><authorityRequirement><requiredAuthority href=\"#k\" /></authorityRequirement>"

@@ -168,8 +168,7 @@ final class TableConverter {
         } else if (type == ColumnType.STRING && (structure || cells.isNoString(source) || !cells.isString(source) && isRead(i, variable))) {
             setText(expression, "string(" + FeelText.embedded(source) + ")");
             changes.changed(where(i), "may give a value that is no string: it is now that value's text, as in Camunda 7, but that DMN writes "
-                    + "a list "
-                    + "as [\"a\", \"b\"] and a structure as {k: \"a\"}, Camunda 7 as [a, b] and {k=a}");
+                    + "a list as [\"a\", \"b\"] and a structure as {k: \"a\"}, Camunda 7 as [a, b] and {k=a}");
             conditions(i, variable);
         } else if (structure && !Types.isConverted(expression.getAttribute(TYPE_REF))) {
             asConditions(i, expression, variable, source);

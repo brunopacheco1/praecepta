@@ -94,13 +94,17 @@ final class Requirements {
         return byId.get(href.substring(href.indexOf('#') + 1));
     }
 
-    /** What reads a decision's input entries: the names of what it requires, with their types. */
+    /** What reads a decision's input entries: the names of what it requires, with their types, and those of the input data. */
     Cells cells(Element decision) {
         var types = new HashMap<String, FeelType>();
+        // a decision may read input data that it does not require yet
+        children(root, "inputData").forEach(input -> types.put(nameOf(input), ModelConverter.declaredType(input)));
+        var names = new LinkedHashSet<String>();
         for (var element : required(decision)) {
+            names.add(nameOf(element));
             types.put(nameOf(element), ModelConverter.declaredType(element));
         }
-        return new Cells(List.copyOf(types.keySet()), types::get);
+        return new Cells(List.copyOf(names), types::get);
     }
 
     /** Gives every decision what it reads: first the outputs of other decisions, then the input data nothing declares. */
