@@ -196,8 +196,9 @@ class Pricing {
 - **Not an engine that runs the Java code a model names.** Only functions on the application's list run, an empty list
   allows none, and there is no wildcard. Without a list, a model that defines a function in Java is rejected, and so are
   functions in PMML, list or not. This is a deliberate exception to DMN 1.5, for security
-  ([known deviations](docs/DMN-CONFORMANCE.md#known-deviations)). The build plugins and the framework integrations have no
-  setting for the list yet.
+  ([known deviations](docs/DMN-CONFORMANCE.md#known-deviations)). Spring Boot and Micronaut take the list
+  [from a setting and a bean](docs/INTEGRATIONS.md#java-functions-in-spring-boot-and-micronaut); the build plugins and
+  Quarkus have no setting for it yet.
 
 If you need one of these, use an engine that has it, such as Camunda or Drools.
 

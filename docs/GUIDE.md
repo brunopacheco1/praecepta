@@ -410,8 +410,9 @@ praecepta {
 - Maven executions that write into one package need the same list. Functions written in
   [Kotlin](INTEGRATIONS.md#kotlin-in-generated-code) in the same Maven module must be compiled first.
 
-The framework integrations have no setting for the list yet, and load such files as
-[before](INTEGRATIONS.md#frameworks).
+**In Spring Boot and Micronaut** the list is
+[a setting, and a bean has the calls](INTEGRATIONS.md#java-functions-in-spring-boot-and-micronaut). The Quarkus extensions
+have no setting for it yet, and load such files as [before](INTEGRATIONS.md#frameworks).
 
 **Writing an entry.** The class with its package, the method and the parameter types in full:
 `com.acme.Fraud$Rules.check(java.util.List,java.lang.Object[])`. A nested class follows a `$`, and a method's variable

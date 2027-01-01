@@ -78,7 +78,7 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
     so, and what to change. No function runs in a build.
   - In `praecepta-integration`, `Decisions.load(sources, failOn, logReports, functions)` and `GraphModel.of` take the list.
     `DecisionsLoader.externalFunctions` takes it from an `external-functions` setting and from what the application
-    provides: a function runs only if both have it. Setting a list, even an empty one, can stop files from loading that load
+    provides: a function runs only if both have it. `externalFunctionsSetIn` says which files set it. Setting a list, even an empty one, can stop files from loading that load
     without one: a file whose tables loaded alone becomes a graph, and a decision of it that needs an unlisted function is an
     ERROR. The problem says so, and that `fail-on` `NONE` loads the other decisions.
   - **In the Maven and Gradle plugins**, `externalFunctions` is the list. They generate `PraeceptaFunctions`, a Java class that
@@ -88,7 +88,15 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
     was removed or moved to another package, two executions with other lists for one package fail the build, and so does an
     empty list that Maven merged with a parent pom's. **Without the setting, the plugins work as before**
     ([guide](docs/GUIDE.md#java-functions-a-model-calls)).
-  - **The framework integrations have no setting for the list yet**, and work as before.
+  - **Spring Boot and Micronaut (4 and 5) have the setting `praecepta.external-functions`**, which is the list; the application's
+    bean of type `ExternalFunctions` has the calls, and only a function in both can run
+    ([how](docs/INTEGRATIONS.md#java-functions-in-spring-boot-and-micronaut)). Without the setting nothing changes, and the bean
+    is not asked for, so a library that brings one allows nothing. An entry that the bean lacks stops the startup, as do two
+    beans and, in Spring Boot, a `@Bean` method that is not static or has parameters, each with a message that says what to do.
+    The application does not start either where a dependency's configuration file sets the list beside the application's: Spring
+    Boot and Micronaut would let it replace the application's list, or add to it. One log line names the functions and where
+    they are listed. Spring AOT is supported.
+  - **The Quarkus extensions have no setting for the list yet**, and work as before.
 
   **Upgrade notes:** the record `DecisionLogic.FunctionDefinition` has a fourth component, its `kind` (FEEL or JAVA), so a
   record pattern must name it; the constructor with three stays, for FEEL. The record `CompilerOptions` has a tenth

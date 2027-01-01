@@ -335,6 +335,7 @@ Settings (Quarkus reads them under `quarkus.praecepta`, at build time):
 | `praecepta.locations` | `classpath*:rules/**/*.dmn` | The DMN files to load: a comma-separated list or a YAML list of patterns. `classpath:` and `classpath*:` search every class path root; `file:` searches the file system. `*` matches within a directory, `**` across directories. A class path pattern must start with a directory. |
 | `praecepta.fail-on` | `ERROR` | The validation severity that stops startup or the build: `ERROR`, `WARNING` or `NONE`. |
 | `praecepta.enabled` | `true` | Spring Boot and Micronaut: `false` turns the integration off. |
+| `praecepta.external-functions` | not set | Spring Boot and Micronaut: the [Java functions that models may call](#java-functions-in-spring-boot-and-micronaut), a comma-separated list or a YAML list. Empty allows none. |
 
 **Decision graphs.** A file whose decisions require one another, or are not decision tables, loads as a
 [decision requirement graph](GUIDE.md#decision-requirement-graphs), and so does one whose tables only a model
@@ -361,11 +362,74 @@ decisions.evaluate("Payment", Map.of("Loan.principal", "600000", "Loan.rate", "0
   files it loads. A file without decisions, such as a library of business knowledge models, decision services or
   types, gives no decision. Loading fails if no file with decisions imports it.
 - A file that defines an external function loads its decision tables alone, and the integration logs one
-  INFO line that says so. Without a table, loading fails.
+  INFO line that says so. Without a table, loading fails. In Spring Boot and Micronaut, a file whose external functions
+  are in Java loads as a graph once [the application lists Java functions](#java-functions-in-spring-boot-and-micronaut).
 
 **Excel and CSV.** The frameworks read DMN only. Compile spreadsheets with a build plugin, and add the
 package of the DMN resources it writes to `praecepta.locations`
 (`classpath*:com/acme/pricing/*.dmn`). The Quarkus extension can also compile them itself.
+
+### Java functions in Spring Boot and Micronaut
+A model may define a [function in Java](GUIDE.md#java-functions-a-model-calls). In a Spring Boot or Micronaut
+application it can call one only if **two things name it**: the setting, which is the list, and the application's bean,
+which has the code of the calls.
+
+```properties
+praecepta.external-functions=java.lang.Math.max(double,double),com.acme.Fraud.score(java.lang.String,int)
+```
+
+```java
+// Spring Boot, in a @Configuration class: static, and without parameters
+@Bean
+static ExternalFunctions externalFunctions() {
+    return ExternalFunctions.builder()
+            .add("java.lang.Math.max(double,double)", a -> Math.max((double) a[0], (double) a[1]))
+            .add("com.acme.Fraud.score(java.lang.String,int)", a -> Fraud.score((String) a[0], (int) a[1]))
+            .build();
+}
+
+// Micronaut, in a @Factory
+@Singleton
+ExternalFunctions externalFunctions() { ... }
+```
+
+| The setting | What models may call |
+|---|---|
+| is not set | Nothing, as before. The bean is not asked for, and a file that defines such a function loads its tables alone. |
+| is empty | Nothing. The bean is not asked for. |
+| lists functions | Those, if the bean provides each of them. If not, the application does not start. What else the bean provides cannot be called. |
+
+- **Why in two places.** A bean alone could come from any library on the class path, so it allows nothing. The setting
+  alone is text, and Praecepta never turns text into a call: it only compares it with what the bean holds. So changing
+  the setting without a build can take functions away, and never adds one that the application does not hold.
+- **Setting a list, even an empty one, can stop an application that starts today.** A file whose tables loaded alone
+  is then checked as a graph, and a decision that needs a function that is not listed is an ERROR. It stops the startup, as
+  every ERROR does, and the other files with it. `praecepta.fail-on=NONE` loads them all; then only the decisions that
+  need the function fail, when they are evaluated.
+- **Every model loaded can call every function listed.** List fast functions without side effects, written for decisions.
+- **The log names the functions** at startup, in one INFO line, and where the setting is set.
+- **A dependency cannot change your list.** Spring Boot and Micronaut read settings from files of any jar on the class
+  path: a library's `config/application.properties` comes before your `application.properties` in Spring Boot, and
+  Micronaut reads `application.yml` of one jar and `application.properties` of another. So the application does not start if
+  two parts of the class path set the list, such as your jar and a library's. Set it in your own files alone, as many as
+  you like (`application-prod.yml`), or outside the class path. Files in directories, as in a build, count as your own. Where only
+  a library sets the list, your application has none to change: the log line names the library's file. In a native
+  executable the check cannot tell one jar from another: Spring AOT makes it when it processes the application, and for
+  Micronaut it is made where the application or its tests run on the JVM. Java functions are not tested in native
+  executables yet.
+- **Two modules with functions each:** declare one bean that adds both, with `ExternalFunctions.builder().addAll(...)`.
+  Two beans stop the startup, unless one is `@Primary`.
+- **Generated code.** Typed decisions that a build plugin compiled call what was compiled with them; the setting does not
+  apply to them. Where `praecepta-compiler` writes the class `PraeceptaFunctions` for a list, the bean is
+  `return PraeceptaFunctions.functions();`.
+
+**Spring Boot.** The tables are read while beans are being registered, before any bean exists. So the `@Bean` method is
+`static` (in Kotlin, in a companion object, with `@JvmStatic`) and has no parameters: otherwise the startup stops and says so.
+A bean registered as an object or through a supplier works too. To replace the functions in a test, declare a static
+`@Primary @Bean`: `@TestBean` and `@MockitoBean` replace the bean after the models were read, which stops the startup. Spring
+AOT checks the models with the setting and the bean, without calling a function, and the application reads both when it starts.
+
+**Micronaut.** In a test, replace the bean with `@Primary` or `@Replaces`.
 
 ### Typed decisions in a framework application
 The framework modules' engines take and return maps of text. For typed inputs and outputs, compile the tables
