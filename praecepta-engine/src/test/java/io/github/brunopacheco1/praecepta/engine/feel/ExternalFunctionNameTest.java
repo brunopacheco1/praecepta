@@ -44,7 +44,7 @@ class ExternalFunctionNameTest {
             "a.B.f(boolean,byte,short,char,int,long,float,double)",
             "a.B.f(java.lang.Boolean,java.lang.Byte,java.lang.Short,java.lang.Character,java.lang.Integer,java.lang.Long)",
             "a.B.f(java.lang.Float,java.lang.Double,java.lang.String,java.lang.Object,java.math.BigDecimal,java.math.BigInteger)",
-            "a.B.f(java.util.List,java.util.Map,javax.xml.datatype.XMLGregorianCalendar,javax.xml.datatype.Duration)",
+            "a.B.f(java.util.List,java.util.Map)",
             "a.B.f(java.util.List[],java.lang.String[])"})
     void an_entry_in_its_canonical_form_reads_as_itself(String entry) {
         assertThat(ExternalFunctionName.parse(entry)).hasToString(entry);
@@ -129,7 +129,16 @@ class ExternalFunctionNameTest {
     void a_wrong_parameter_type_lists_the_types_there_are() {
         assertThatIllegalArgumentException().isThrownBy(() -> ExternalFunctionName.parse("a.B.c(java.util.Date)"))
                 .withMessageContaining("the types are boolean, byte, ").withMessageContaining("java.util.List, java.util.Map, ")
-                .withMessageEndingWith("javax.xml.datatype.Duration, and arrays of them with one dimension");
+                .withMessageEndingWith("java.util.List, java.util.Map, and arrays of them with one dimension");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"javax.xml.datatype.XMLGregorianCalendar", "javax.xml.datatype.Duration", "javax.xml.datatype.Duration[]",
+            "[Ljavax.xml.datatype.XMLGregorianCalendar;"})
+    void dates_times_and_durations_are_not_passed_to_java_yet(String type) {
+        assertThatIllegalArgumentException().isThrownBy(() -> ExternalFunctionName.parse("a.B.c(java.lang.String," + type + ")"))
+                .withMessage("'a.B.c(java.lang.String,%s)' is not a Java function: the parameter type '%s' is not supported yet: "
+                        .formatted(type, type) + "Praecepta does not pass dates, times and durations to Java functions");
     }
 
     @Test
