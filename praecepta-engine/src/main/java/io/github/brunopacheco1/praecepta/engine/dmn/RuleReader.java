@@ -137,15 +137,16 @@ final class RuleReader {
      * A cell with each of the names it compares with that is an expression ({@link Columns#isExpression}) in
      * parentheses, as an input expression has them, so that it is read as FEEL beyond the simple unary tests.
      *
-     * @throws InvalidDecisionTableException if FEEL does not read the cell ({@code = a or b})
+     * @throws InvalidDecisionTableException if FEEL does not read such a name ({@code a or}), or the cell ({@code = a or b})
      */
     private static String withExpressions(String text, UnaryTests cell, Columns columns, String where) {
+        var read = CellWriter.render(cell, name -> columns.isInput(name) ? name : columns.scope().declared().read(name, where + ":"));
         try {
             FeelUnaryTests.parse(text, columns.scope().get());
         } catch (ExpressionSyntaxException e) {
             throw new InvalidDecisionTableException(where + ": " + e.getMessage());
         }
-        return CellWriter.render(cell, name -> columns.isExpression(name) ? columns.scope().declared().read(name) : name);
+        return read;
     }
 
     /** The text of an entry, which is FEEL where it has some ({@link DmnXml#checkFeel}). */

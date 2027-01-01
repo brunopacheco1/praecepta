@@ -15,9 +15,7 @@ import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.textOf;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.variableTypeRef;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -46,22 +44,25 @@ final class ExpressionReader {
     }
 
     /**
-     * Where a part of a boxed expression is read: the model's item definitions and the types of its elements, the names
-     * its enclosing constructs bind, with their declared types (a context's entries, a function's parameters, an
+     * Where a part of a boxed expression is read: the names it may read, those of the decision or business knowledge model
+     * and those its enclosing constructs bind, with their types (a context's entries, a function's parameters, an
      * iterator's variable), which a decision table within reads and types its columns by, and the name such a table takes.
      */
-    record Site(ItemDefinitions types, ModelTypes model, Map<String, FeelType> locals, String name) {
+    record Site(DeclaredNames names, String name) {
 
         /** The site within a construct that binds {@code local}, of {@code type}. */
         Site with(String local, FeelType type) {
-            var inner = new LinkedHashMap<>(locals);
-            inner.put(local, type);
-            return new Site(types, model, inner, name);
+            return new Site(names.with(local, type), name);
         }
 
         /** The site where a table takes {@code tableName}. */
         Site named(String tableName) {
-            return new Site(types, model, locals, tableName);
+            return new Site(names, tableName);
+        }
+
+        /** The model's item definitions. */
+        ItemDefinitions types() {
+            return names.types();
         }
     }
 
@@ -96,8 +97,10 @@ final class ExpressionReader {
                 case "for" -> iteration(element, DecisionLogic.Iteration.Kind.FOR, "return", site, type, where);
                 case "some" -> iteration(element, DecisionLogic.Iteration.Kind.SOME, "satisfies", site, type, where);
                 case "every" -> iteration(element, DecisionLogic.Iteration.Kind.EVERY, "satisfies", site, type, where);
-                case "filter" -> new DecisionLogic.Filter(part(element, "in", site, where),
-                        part(element, "match", site.with("item", FeelType.ANY), where), type);
+                case "filter" -> {
+                    var list = part(element, "in", site, where);
+                    yield new DecisionLogic.Filter(list, part(element, "match", site.with("item", site.names().elementOf(list)), where), type);
+                }
                 default -> throw new InvalidDecisionTableException("%s: <%s> is not an expression".formatted(where, element.getLocalName()));
             };
         } catch (IllegalArgumentException e) {
@@ -119,8 +122,7 @@ final class ExpressionReader {
         if (kind.equals(DECISION_TABLE)) {
             // the table is named after what holds it: a context entry, a business knowledge model, else its decision
             var holder = (Element) element.getParentNode();
-            var table = TableReader.decisionTable(holder, element, site.name(), where, site.types(),
-                    site.model().with(site.locals()), site.locals().keySet());
+            var table = TableReader.decisionTable(holder, element, site.name(), where, site.names());
             return new DecisionLogic.Table(table, type);
         }
         return boxed(element, site, type, where);
@@ -269,11 +271,12 @@ final class ExpressionReader {
         if (variable.isEmpty()) {
             throw new InvalidDecisionTableException(where + ": the iterator has no iteratorVariable");
         }
-        var inner = site.with(variable, FeelType.ANY);
+        var domain = part(iterator, "in", site, where);
+        var inner = site.with(variable, site.names().elementOf(domain));
         if (kind == DecisionLogic.Iteration.Kind.FOR) {
             inner = inner.with("partial", FeelType.ANY);
         }
-        return new DecisionLogic.Iteration(kind, variable, part(iterator, "in", site, where), part(iterator, body, inner, where), type);
+        return new DecisionLogic.Iteration(kind, variable, domain, part(iterator, body, inner, where), type);
     }
 
     /**

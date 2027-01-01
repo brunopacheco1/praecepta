@@ -19,6 +19,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.assertj.core.api.InstanceOfAssertFactories;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -187,11 +189,128 @@ class InputExpressionKeywordsTest {
         assertThat(engine(table).evaluate(Collections.singletonMap(text, "true"))).contains("20");
     }
 
-    /** Where FEEL reads no expression in the text, a name it may be stays one. */
+    /** As the same text in a literal expression is. */
     @ParameterizedTest
-    @ValueSource(strings = {"check in", "check between shops", "check.in progress", "check out in or"})
-    void a_text_that_is_no_expression_stays_a_name(String text) {
-        assertThat(columns(DmnReader.read(dmn(input("check", "") + input("check out", "") + table(text))))).containsExactly(text);
+    @ValueSource(strings = {"check in", "check between shops", "check.in progress", "check out in or", "check.age between 18", "check.a or",
+            "check.a or or check.b", "check.a or check.age between 18 to 30", "true or check.a and"})
+    void a_text_that_feel_cannot_read_is_rejected_where_its_first_name_is_declared(String text) {
+        var inputs = input("check", "") + input("check out", "") + input("flag", "boolean");
+        var column = table(text, "check", "check out");
+        var cell = decision("D", requires("check", "check out", "flag") + logic("flag", "boolean", "false, " + text));
+        var reason = "'" + text + "' is not a valid FEEL expression: ";
+
+        for (var decision : List.of(column, cell, column.replaceAll("<informationRequirement>.*</informationRequirement>", ""))) {
+            var where = decision.equals(cell) ? "Decision 'D', rule 1, column 'flag': '" : "Decision 'D': input expression '";
+            for (ThrowingCallable read : List.<ThrowingCallable>of(() -> graph(inputs + decision), () -> DmnReader.read(dmn(inputs + decision)))) {
+                assertThatThrownBy(read).isInstanceOf(InvalidDecisionTableException.class)
+                        .hasMessageStartingWith(where + text + "' is neither a name nor a FEEL expression: " + reason)
+                        .hasMessageEndingWith("; a component whose name holds 'and', 'or', 'in' or 'between' needs its type declared");
+            }
+        }
+    }
+
+    @Test
+    void a_declared_component_is_read_by_its_name_where_feel_cannot_read_the_text() {
+        var type = """
+                <itemDefinition name="tP"><itemComponent name="check in"><typeRef>number</typeRef></itemComponent></itemDefinition>""";
+        var graph = graph(type + input("period", "tP") + decision("D", requires("period") + logic("period.check in", "number", "2")));
+
+        assertThat(graph.evaluate("D", Map.of("period", Map.of("check in", 2)))).isEqualTo(BigDecimal.valueOf(20));
+    }
+
+    /** The names a decision does not require, its own among them, which hold the whole text. */
+    static Stream<Arguments> names_out_of_reach() {
+        var inputs = input("vip", "boolean") + input("employee", "boolean");
+        var reads = requires("vip", "employee");
+        var column = logic("vip or employee", "boolean", "true");
+        return Stream.of(
+                Arguments.of("vip or employee", inputs + decision("vip or employee", reads + column)),
+                Arguments.of("vip or employee", inputs + decision("vip or employee", reads + logic("vip", "boolean", "true, vip or employee"))),
+                Arguments.of("D", inputs + decision("vip or employee", reads + logic("vip", "boolean", "true")) + decision("D", reads + column)),
+                Arguments.of("D", inputs + input("vip or employee", "boolean") + decision("D", reads + column)),
+                Arguments.of("D", inputs + input("vip or employee", "boolean")
+                        + decision("D", reads + logic("vip", "boolean", "true, vip or employee"))));
+    }
+
+    @ParameterizedTest
+    @MethodSource("names_out_of_reach")
+    void a_name_the_decision_does_not_require_is_no_name_in_it(String decision, String content) {
+        var graph = graph(content);
+        var engine = engine(DmnReader.read(dmn(content), decision));
+
+        assertThat(graph.validationReport().issues()).isEmpty();
+        assertThat(graph.evaluate(decision, Map.of("vip", true, "employee", false))).isEqualTo(BigDecimal.valueOf(20));
+        assertThat(graph.evaluate(decision, Map.of("vip", false, "employee", false)))
+                .isEqualTo(BigDecimal.valueOf(content.contains("true, vip or employee") ? 20 : 0));
+        assertThat(engine.evaluate(Map.of("vip", "true", "employee", "false"))).contains("20");
+    }
+
+    @Test
+    void a_business_knowledge_model_reads_its_parameters_not_the_model_s_elements() {
+        var graph = graph(input("a or b", "boolean") + input("c", "boolean") + """
+                <businessKnowledgeModel id="b" name="B"><variable name="B"/><encapsulatedLogic>
+                  <formalParameter name="a"/><formalParameter name="b"/>%s</encapsulatedLogic></businessKnowledgeModel>"""
+                .formatted(logic("a or b", "boolean", "true"))
+                + decision("D", requires("c", "a or b") + "<knowledgeRequirement><requiredKnowledge href=\"#b\"/></knowledgeRequirement>"
+                        + "<literalExpression><text>B(c, false)</text></literalExpression>"));
+
+        assertThat(graph.evaluate("D", Map.of("c", true, "a or b", false))).isEqualTo(BigDecimal.valueOf(20));
+    }
+
+    @Test
+    void a_decision_it_requires_whose_name_is_the_whole_text_is_read() {
+        var requirement = "<informationRequirement><requiredDecision href=\"#d_vip or employee\"/></informationRequirement>";
+        var content = input("vip", "boolean") + input("employee", "boolean")
+                + decision("vip or employee", requires("vip") + "<literalExpression><text>not(vip)</text></literalExpression>")
+                + decision("D", requirement + requires("vip", "employee") + logic("vip or employee", "boolean", "true"));
+
+        assertThat(columns(DmnReader.read(dmn(content), "D"))).containsExactly("vip or employee");
+        assertThat(graph(content).evaluate("D", Map.of("vip", true, "employee", true))).isEqualTo(BigDecimal.ZERO);
+    }
+
+    /** What a file that states no requirement leaves open: a table read alone may read all its elements. */
+    @Test
+    void a_decision_that_states_no_requirement_may_read_every_element() {
+        var table = DmnReader.read(dmn(input("days", "number") + input("days in weekend", "boolean") + table("days in weekend")));
+
+        assertThat(columns(table)).containsExactly("days in weekend");
+    }
+
+    private static final String PERIODS = """
+            <itemDefinition name="tP"><itemComponent name="days"><typeRef>number</typeRef></itemComponent>
+              <itemComponent name="days in weekend"><typeRef>number</typeRef></itemComponent></itemDefinition>
+            <itemDefinition name="tPs" isCollection="true"><typeRef>tP</typeRef></itemDefinition>
+            <itemDefinition name="tYear"><itemComponent name="periods"><typeRef>tPs</typeRef></itemComponent></itemDefinition>""";
+
+    /** The input expression's type, what a construct runs over, and its type and that of the input data {@code x} it reads. */
+    static Stream<Arguments> domains() {
+        return Stream.of("number", "").flatMap(type -> Stream.of(
+                Arguments.of(type, " typeRef=\"tPs\"", "x", "", false),
+                Arguments.of(type, "", "x", "tPs", false),
+                Arguments.of(type, "", "x.periods", "tYear", true),
+                Arguments.of(type, "", "x.periods[days > 1]", "tYear", true)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("domains")
+    void what_a_boxed_iterator_or_filter_binds_is_of_the_type_of_the_elements(String typeRef, String domainType, String domain, String type,
+            boolean inYear) {
+        var in = "<in><literalExpression%s><text>%s</text></literalExpression></in>".formatted(domainType, domain.replace(">", "&gt;"));
+        var is20 = "<context><contextEntry><variable name=\"r\"/>%s</contextEntry><contextEntry><literalExpression><text>r = 20</text>"
+                + "</literalExpression></contextEntry></context>";
+        var table = logic("q.days in weekend", typeRef, "2");
+        var periods = List.of(Map.of("days", 7, "days in weekend", 2), Map.of("days", 5, "days in weekend", 0));
+        var given = Map.<String, Object>of("x", inYear ? Map.of("periods", periods) : periods);
+
+        var boxed = Map.of(
+                "<for iteratorVariable=\"q\">" + in + "<return>" + table + "</return></for>", List.of(BigDecimal.valueOf(20), BigDecimal.ZERO),
+                "<some iteratorVariable=\"q\">" + in + "<satisfies>" + is20.formatted(table) + "</satisfies></some>", true,
+                "<every iteratorVariable=\"q\">" + in + "<satisfies>" + is20.formatted(table) + "</satisfies></every>", false);
+        boxed.forEach((content, expected) -> assertThat(
+                graph(PERIODS + input("x", type) + decision("D", requires("x") + content)).evaluate("D", given)).as(content).isEqualTo(expected));
+        var filter = graph(PERIODS + input("x", type) + decision("D", requires("x") + "<filter>" + in + "<match>"
+                + is20.formatted(table.replace("q.", "item.")) + "</match></filter>"));
+        assertThat(filter.evaluate("D", given)).asInstanceOf(InstanceOfAssertFactories.LIST).hasSize(1);
     }
 
     @Test

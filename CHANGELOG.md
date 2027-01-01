@@ -37,8 +37,9 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   declared no structure, the input was null, so its rules did not match, and the validation report had no issue; where it
   declared one, the decision was refused (`has no component 'vip or customer'`). So it was for such text in a cell. The
   same text in parentheses or in a literal expression, and input expressions with a comparison (`customer.age > 17`),
-  were read rightly. It is now read as in a literal expression where the file declares the first name, unless an input
-  data, a decision or a declared component has the whole text for its name, such as `days in weekend`. Where the file
+  were read rightly. It is now read as in a literal expression where the file declares the first name, and rejected where
+  FEEL cannot read it (`customer.age between 18`), unless something the decision requires, or a declared component, has the
+  whole text for its name, such as `days in weekend`. Where the file
   declares no such name, as files with a table and no input data, and in tables from Excel, CSV and code, it is a name, as
   before ([case 48](docs/DMN-CONFORMANCE.md#48-a-name-or-an-expression-in-a-table)). **Upgrade notes:** review the results
   of a decision whose table has such an input expression or cell: they change. Its column is named by the expression in
@@ -48,8 +49,14 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   `vip or employee`, where the value was given under the whole text, and expect the generated input classes to change
   alike. They cannot give a table read alone the components of a structured input that an expression reads
   (`customer.vip`), as they could not for `customer.age > 17`: evaluate such a file through its `DecisionGraph`. A component
-  that holds a keyword and that no type declares (`period.days in weekend`, where `period` has no type) was read by its
-  name: declare the type of `period`. A cell such as `= a or b`, which is not FEEL, is now rejected where the file declares `a`.
+  whose name holds a keyword and that no type declares was read by its name; it is now read as the expression, or rejected:
+  declare the type. That is so for an input data without a type (`period.days in weekend`, `customer.check in`), and also
+  for a decision that gives several outputs or a boxed context, and for a boxed context's entry, whose variable needs a
+  `typeRef`. An element whose whole name is the text (`days in weekend`) must be among the decision's information
+  requirements. A cell such as `= a or b`, which is not FEEL, is now rejected where the file declares `a`.
+- **The variable of a boxed `for`, `some` or `every`, and a boxed filter's `item`, have the type of the elements they run
+  over**, for the decision tables within: an input expression or an output that declares no `typeRef`, such as `order.amount`, has
+  the type its component declares, where an input was read as a string.
 - **`?` in a comparison or an interval after `in`**, as in a cell `100 in (> ?)` or `5 in [?..10]`, is the value the cell
   tests. It was the value before `in`, so such a cell never matched. In a boolean expression, `100 in (? > 5)`, it is
   still the value before `in`. In a literal expression, where nothing tests a value, it is now reported as a missing

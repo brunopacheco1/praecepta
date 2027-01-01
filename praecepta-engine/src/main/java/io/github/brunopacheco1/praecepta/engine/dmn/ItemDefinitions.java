@@ -16,9 +16,11 @@ import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.variableTypeRe
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -31,7 +33,6 @@ import org.w3c.dom.Element;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
-import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
 /**
@@ -56,8 +57,9 @@ final class ItemDefinitions {
     private @Nullable Set<String> elementNames;
     /** The names of the model's input data, found with them. */
     private Set<String> inputDataNames = Set.of();
+    /** The names of the model's input data and decisions by their ids, found with them. */
+    private final Map<String, String> namesById = new HashMap<>();
     private @Nullable Set<String> readableNames;
-    private FeelExpression.@Nullable Scope expressionScope;
     private @Nullable ModelTypes modelTypes;
     /** Every type the item definitions define ({@link #all}), read once. */
     private @Nullable Map<String, FeelType> all;
@@ -93,8 +95,30 @@ final class ItemDefinitions {
             var name = element.getAttribute("name").strip();
             if (!name.isEmpty()) {
                 names.add(name);
+                namesById.putIfAbsent(element.getAttribute("id"), name);
             }
         });
+        return names;
+    }
+
+    /**
+     * The names of the input data and decisions of the model that a decision's information requirements refer to, for its table
+     * read alone: a requirement that refers to none, or to an imported model's element, is left out.
+     */
+    Set<String> required(Element decision) {
+        elementNames();
+        var names = new LinkedHashSet<String>();
+        for (var requirement : children(decision, "informationRequirement")) {
+            for (var kind : List.of("requiredInput", "requiredDecision")) {
+                children(requirement, kind).forEach(reference -> {
+                    var href = reference.getAttribute("href").strip();
+                    var name = namesById.get(href.substring(href.indexOf('#') + 1));
+                    if (name != null) {
+                        names.add(name);
+                    }
+                });
+            }
+        }
         return names;
     }
 
@@ -121,18 +145,11 @@ final class ItemDefinitions {
         return importName.isEmpty() ? "" : importName + ".";
     }
 
-    /** Whether a name reads a component that the type of an imported model's element declares ({@link ModelTypes#declaresPath}). */
-    boolean importDeclaresPath(String name) {
-        return imported.entrySet().stream().anyMatch(entry -> name.startsWith(prefix(entry.getKey()))
-                && entry.getValue().modelTypes().declaresPath(name.substring(prefix(entry.getKey()).length())));
-    }
-
-    /** The {@link #readableNames} in scope, for an input expression, indexed once. */
-    FeelExpression.Scope expressionScope() {
-        if (expressionScope == null) {
-            expressionScope = FeelExpression.scope(readableNames(), Map.of());
-        }
-        return expressionScope;
+    /** The declared type of an imported model's element, by its qualified name ({@link #readableNames}); null if there is none. */
+    @Nullable FeelType importedType(String name) {
+        return imported.entrySet().stream().filter(entry -> name.startsWith(prefix(entry.getKey())))
+                .map(entry -> entry.getValue().modelTypes().type(name.substring(prefix(entry.getKey()).length())))
+                .filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     /** The declared types of the model's input data and decisions ({@link ModelTypes#of}), read once. */

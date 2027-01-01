@@ -104,40 +104,40 @@ final class ModelTypes {
      * longest part before a dot, at the path the rest names, when that is a simple type or a list of one.
      */
     Optional<Type> columnType(String column) {
-        return switch (typeAt(column, false)) {
+        var element = DecisionModel.elementOf(column, types::containsKey);
+        var type = element == null ? null : types.get(element);
+        if (element != null && element.length() < column.length()) {
+            type = typeAt(type, column.substring(element.length() + 1), false);
+        }
+        return switch (type) {
             case FeelType.Simple(var simple) -> Optional.of(new Type(simple, null, false));
             case FeelType.ListOf(FeelType.Simple(var simple)) -> Optional.of(new Type(simple, null, true));
             case null, default -> Optional.empty();
         };
     }
 
-    /**
-     * Whether a name reads a component that the type of an input data or a decision declares, all along its path; not one
-     * that a value of any type may have.
-     */
-    boolean declaresPath(String name) {
-        return typeAt(name, true) != null;
+    /** The declared type of an input data, a decision or a name a boxed expression binds; null if none of that name is known. */
+    @Nullable FeelType type(String name) {
+        return types.get(name);
+    }
+
+    /** Whether a path reads components that the type declares, all along it; not some that a value of any type may have. */
+    static boolean declaresPath(@Nullable FeelType type, String path) {
+        return typeAt(type, path, true) != null;
     }
 
     /**
-     * The type of what a name reads: an input data or a decision, or what the path after the longest part of it before a dot
-     * that names one reads in its value; null if nothing is known of it.
+     * The type of what a path reads in a value of the type; null if nothing is known of it.
      *
-     * @param declared whether to take only a path into components that the types declare
+     * @param declared whether to take only components that the types declare
      */
-    private @Nullable FeelType typeAt(String name, boolean declared) {
-        var element = DecisionModel.elementOf(name, types::containsKey);
-        if (element == null) {
-            return null;
+    private static @Nullable FeelType typeAt(@Nullable FeelType type, String path, boolean declared) {
+        var at = type;
+        for (var component : path.split("\\.")) {
+            var holder = at instanceof FeelType.ListOf(var item) ? item : at;
+            at = at == null || declared && !(holder instanceof FeelType.Context) ? null : at.component(component);
         }
-        var type = types.get(element);
-        if (element.length() < name.length()) {
-            for (var component : name.substring(element.length() + 1).split("\\.")) {
-                var holder = type instanceof FeelType.ListOf(var item) ? item : type;
-                type = type == null || declared && !(holder instanceof FeelType.Context) ? null : type.component(component);
-            }
-        }
-        return type;
+        return at;
     }
 
     /**

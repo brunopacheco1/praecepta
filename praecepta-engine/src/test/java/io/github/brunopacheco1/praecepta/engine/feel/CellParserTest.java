@@ -703,11 +703,12 @@ class CellParserTest {
             // the first name is not declared
             "c or a                       | true",
             "true or false                | true",
-            // not FEEL with these names in scope
-            "a or                         | true",
-            "a.in b                       | true",
-            "a between b                  | true",
-            "a b                          | true",
+            // not FEEL with these names in scope, and the first one declared, or not
+            "c or                         | true",
+            "a or                         | false",
+            "a.in b                       | false",
+            "a between b                  | false",
+            "a b                          | false",
             // no name whatever is in scope
             "a * 2                        | false",
     })

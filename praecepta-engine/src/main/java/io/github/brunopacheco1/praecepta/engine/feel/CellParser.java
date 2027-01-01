@@ -125,8 +125,8 @@ public final class CellParser {
      * {@code customer.vip or customer.employee}, where {@code customer} is declared. DMN 1.5 lets a name hold keywords
      * (10.3.1.2) and resolves names by scope (10.3.2.11), so such text is a name, as {@link #isName(String)} has it, unless
      * FEEL reads it, with those names in scope, as more than a name or a path ({@code days in weekend} is one where that
-     * is in scope, or nothing is), and the first name it reads is declared. Text FEEL cannot read stays a name, but where
-     * it only nests too deeply.
+     * is in scope, or nothing is), and the first name it reads is declared. Text that FEEL cannot read is no name either where
+     * the first name in it is declared ({@code customer.vip or}).
      *
      * @param scope    the names in scope, the longest of which wins
      * @param declared whether the model declares a name in scope
@@ -139,7 +139,7 @@ public final class CellParser {
             var expression = FeelExpression.parse(text, scope);
             return expression.isPath() || expression.names().isEmpty() || !declared.test(expression.names().getFirst());
         } catch (ExpressionSyntaxException e) {
-            return !e.isTooDeep();
+            return e.firstName() == null || !declared.test(e.firstName());
         }
     }
 

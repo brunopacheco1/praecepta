@@ -1106,21 +1106,29 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 
 ## 48. A name or an expression in a table
 - **DMN 1.5.** A name may hold keywords (10.3.1.2), and names are resolved by scope, the longest in scope first
-  (10.3.2.11 and 10.3.1.4). So `a or b` is a disjunction where `a` and `b` are in scope, and a name where `a or b` is. What
-  such text is in a table whose file declares none of its names, which a decision's requirements would (7.3.4), is not
-  said.
+  (10.3.2.11 and 10.3.1.4). So `a or b` is a disjunction where `a` and `b` are in scope, and a name where `a or b` is. In
+  scope are what the decision requires (7.3.4) and what the boxed expression around binds. What such text is in a table
+  whose file declares none of its names is not said.
 - **TCK.** The only input expressions or cells of it that hold one of these keywords are names in scope, such as
   `Another Date and Time` (`0036-dt-variable-input`).
 - **Praecepta.** Words with `and`, `or`, `in` or `between` among them, such as `customer.vip or customer.employee`, in a
   table's input expression, or where a cell names an input:
-  - They are an expression, as in a literal expression, where the first name FEEL reads in them is declared: by an input
-    data or a decision of the file (not the table's own decision), by an element of a model it imports, or by the boxed
-    expression or business knowledge model around the table.
-  - They are a name where an element has that whole name (`days in weekend`), or where the type of one declares a
-    component of it: `period.days in weekend`, which a literal expression reads as `(period.days) in weekend`. A
-    component of a value whose type declares none is not known to be there, so the text is then the expression.
-  - They are a name where the file does not declare the first name, as in files of Camunda Modeler without input data, and
-    where FEEL cannot read the text (`check in`). The columns of a table from Excel, CSV or code are always names.
+  - They are a name where something in scope has that whole name (`days in weekend`): an element the decision requires, or
+    what the boxed expression or business knowledge model around the table binds. An element of that name that the decision
+    does not require is not in scope, and nor is the decision itself: a decision named `a or b` that requires `a` and `b`
+    may read `a or b`. A decision that states no information requirement, read as a table alone, may read every element of
+    its file.
+  - They are a name where the declared type of their first name has a component of it: `period.days in weekend`, which a
+    literal expression reads as `(period.days) in weekend`. The variable of a boxed iterator, and a filter's `item`, have
+    the type of the elements of what they run over, as its `typeRef` or the types of what it reads give it. A component
+    that no type declares is not known to be there, so the text is then the expression: one of a value without a type, and
+    also one that only the logic of a decision or of a context entry gives, as an output of a table with several does.
+  - Else they are an expression, as in a literal expression, where the first name FEEL reads in them is declared: by an
+    input data or a decision of the file, required or not, by an element the decision requires of a model the file
+    imports, or by what is around the table. Where FEEL cannot read them (`customer.age between 18`, or `customer.check in`
+    of a `customer` without a type), they are rejected, as they are in a literal expression.
+  - They are a name where the file does not declare the first name, as in files of Camunda Modeler without input data.
+    The columns of a table from Excel, CSV or code are always names.
   - A column that is such an expression is known by it in parentheses, `(customer.vip or customer.employee)`, which has the
     same value: in `DecisionTable.inputs()`, in messages and in a file `DmnWriter` writes, as in
     [case 46](#46-two-inputs-that-read-the-same-value). A cell is kept alike.

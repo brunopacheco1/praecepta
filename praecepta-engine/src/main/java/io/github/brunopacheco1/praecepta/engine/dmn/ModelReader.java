@@ -274,8 +274,9 @@ final class ModelReader {
             }
         }
         var logic = logicElement(decision);
+        var required = Stream.of(requiredDecisions, requiredInputs, requiredKnowledge).flatMap(List::stream).toList();
         return new DecisionModel.Decision(name, requiredDecisions, requiredInputs, requiredKnowledge,
-                logic(decision, logic, types, model, where),
+                logic(decision, logic, DeclaredNames.of(types, model, name, required), where),
                 // a decision table's is on the table, whose own report has it
                 logic == null || logic.getLocalName().equals(DECISION_TABLE) ? null : types.typeRefConflict(decision, logic, where));
     }
@@ -310,7 +311,9 @@ final class ModelReader {
         if (logic == null) {
             throw new InvalidDecisionTableException(where + " has no encapsulated logic");
         }
-        var site = new Site(types, model, Map.of(), name);
+        var names = new ArrayList<>(required);
+        names.add(name);
+        var site = new Site(DeclaredNames.of(types, model, "", names), name);
         var type = ExpressionReader.typeOf(variableTypeRef(knowledgeModel), logic, types, where);
         var function = (DecisionLogic.FunctionDefinition) ExpressionReader.functionDefinition(logic, site, type, where);
         return new DecisionModel.BusinessKnowledgeModel(name, required, function);
@@ -385,14 +388,15 @@ final class ModelReader {
     }
 
     /** A decision's logic: its decision table, its literal expression, or its boxed expression ({@link #logicElement}). */
-    private static DecisionLogic logic(Element decision, @Nullable Element element, ItemDefinitions types, ModelTypes model, String where) {
+    private static DecisionLogic logic(Element decision, @Nullable Element element, DeclaredNames names, String where) {
+        var types = names.types();
         if (element == null) {
             // a decision a person makes, whose value is given (DMN 1.5, 6.3.7; the DMN TCK's 0087 and 0088)
             return new DecisionLogic.NoLogic(types.declaredTableType(decision, where));
         }
         var kind = element.getLocalName();
         if (kind.equals(DECISION_TABLE)) {
-            return new DecisionLogic.Table(TableReader.decisionTable(decision, types, model), types.declaredTableType(decision, where));
+            return new DecisionLogic.Table(TableReader.decisionTable(decision, names), types.declaredTableType(decision, where));
         }
         if (kind.equals(LITERAL_EXPRESSION)) {
             return ExpressionReader.literalExpression(decision, element, types, where);
@@ -400,7 +404,7 @@ final class ModelReader {
         // the value is bound to the decision's variable (DMN 1.5, 10.3.2.9.4), whose typeRef 7.3.1 requires the
         // expression's to equal (typeRefConflict reports one that does not); the expression's own is read only where the
         // variable has none
-        var site = new Site(types, model, Map.of(), nameOr(decision, "id"));
+        var site = new Site(names, nameOr(decision, "id"));
         var type = ExpressionReader.typeOf(variableTypeRef(decision), element, types, where);
         return ExpressionReader.boxed(element, site, type, where);
     }
@@ -452,7 +456,7 @@ final class ModelReader {
     }
 
     /** A decision table within a boxed expression, as {@link #checkExpressions} sees it: checked as it was read. */
-    private static final FeelExpression.Embedded NO_TABLE = new FeelExpression.Embedded() {
+    static final FeelExpression.Embedded NO_TABLE = new FeelExpression.Embedded() {
         @Override
         public List<String> names() {
             return List.of();

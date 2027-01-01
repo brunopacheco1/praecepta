@@ -409,15 +409,12 @@ final class FeelParser {
     }
 
     private ExpressionSyntaxException tooDeep() {
-        return new ExpressionSyntaxException(invalid(NESTS_MORE_THAN + MAX_DEPTH + LEVELS), true);
+        return error(NESTS_MORE_THAN + MAX_DEPTH + LEVELS);
     }
 
     ExpressionSyntaxException error(String problem) {
-        return new ExpressionSyntaxException(invalid(problem));
-    }
-
-    private String invalid(String problem) {
-        return "'%s' is not a valid FEEL expression: %s".formatted(text, problem);
+        return new ExpressionSyntaxException("'%s' is not a valid FEEL expression: %s".formatted(text, problem),
+                free.isEmpty() ? null : free.iterator().next());
     }
 
     // ---- operators ---------------------------------------------------------------------------------
