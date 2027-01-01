@@ -36,6 +36,8 @@ final class BoxedComposer {
     private final Set<String> uninvocable = new LinkedHashSet<>();
     /** How many parts enclose the part being composed, the root included. */
     private int levels;
+    /** The context entries whose values are being composed: in scope only for the functions those define (10.3.2.6). */
+    private final List<String> entries = new ArrayList<>();
 
     private BoxedComposer(FeelExpression.Scope scope, @Nullable Function<FeelExpression.TableSite, FeelExpression.Embedded> tables) {
         this.scope = scope;
@@ -115,19 +117,21 @@ final class BoxedComposer {
         };
     }
 
-    /** A context: each entry in the scope of those before it and of itself, its final result, if any, in the scope of them all. */
+    /** A context: each entry in the scope of those before it (10.3.2.6), its final result, if any, in the scope of them all. */
     private Node context(DecisionLogic.Context context, List<String> locals, String where) {
         var inner = new ArrayList<>(locals);
         var keys = new ArrayList<String>();
         var values = new ArrayList<Node>();
         for (var entry : context.entries()) {
             if (!inner.contains(entry.name()) && scope.given.contains(entry.name())) {
-                // evaluated before it is bound, its value reads the name it hides; a function it defines, itself
+                // a function in its value reads the name it hides where it is invoked before the entry is bound
                 free.add(entry.name());
             }
-            inner.add(entry.name()); // in the scope of itself, so that a function it defines may invoke itself
             keys.add(entry.name());
+            entries.add(entry.name());
             values.add(node(entry.value(), List.copyOf(inner), false, where + " in context entry '" + entry.name() + "'"));
+            entries.removeLast();
+            inner.add(entry.name());
         }
         var result = context.result();
         if (result == null) {
@@ -150,9 +154,10 @@ final class BoxedComposer {
         return new Node.Invocation(callee, arguments, names);
     }
 
-    /** A function definition: its body in the scope of its parameters. */
+    /** A function definition: its body in the scope of its parameters, and of the context entries that define it. */
     private Node function(DecisionLogic.FunctionDefinition function, List<String> locals, String where) {
         var inner = new ArrayList<>(locals);
+        inner.addAll(entries);
         var names = new ArrayList<String>();
         var types = new ArrayList<FeelType>();
         for (var parameter : function.parameters()) {
@@ -229,7 +234,7 @@ final class BoxedComposer {
     private Node literal(String text, List<String> locals, boolean filter, String where) {
         FeelParser.Parsed parsed;
         try {
-            parsed = FeelParser.parse(text, scope.names(), scope.types, locals, filter);
+            parsed = FeelParser.parse(text, scope.names(), scope.types, locals, entries, filter);
         } catch (ExpressionSyntaxException e) {
             throw new ExpressionSyntaxException(where.isEmpty() ? String.valueOf(e.getMessage()) : where.substring(1) + ": " + e.getMessage());
         }

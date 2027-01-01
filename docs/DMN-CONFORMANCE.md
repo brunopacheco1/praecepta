@@ -1131,17 +1131,24 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   - They are a name where something in scope has that whole name (`days in weekend`): an element the decision requires, or
     what the boxed expression or business knowledge model around the table binds. An element of that name that the decision
     does not require is not in scope, and nor is the decision itself: a decision named `a or b` that requires `a` and `b`
-    may read `a or b`. A decision that states no information requirement, read as a table alone, may read every element of
+    may read `a or b`. So may an entry `a or b` of a context, boxed or in FEEL, whose value may not reference its own key
+    (10.3.2.6). Only a function defined in the value may, to invoke itself. A decision that states no information requirement, read as a table alone, may read every element of
     its file.
   - They are a name where the declared type of their first name has a component of it: `period.days in weekend`, which a
     literal expression reads as `(period.days) in weekend`. The variable of a boxed iterator, and a filter's `item`, have
-    the type of the elements of what they run over, as its `typeRef` or the types of what it reads give it. A component
+    the type of the elements of what they run over, as its `typeRef` or the types of what it reads give it. The iterator's
+    `<in>` has a `typeRef` for it (Table 91), which comes first; in a filter, it is on the expression within. A list that a
+    function or a conditional gives, such as `reverse(periods)`, needs one. A component
     that no type declares is not known to be there, so the text is then the expression: one of a value without a type, and
     also one that only the logic of a decision or of a context entry gives, as an output of a table with several does.
   - Else they are an expression, as in a literal expression, where the first name FEEL reads in them is declared: by an
     input data or a decision of the file, required or not, by an element the decision requires of a model the file
     imports, or by what is around the table. Where FEEL cannot read them (`customer.age between 18`, or `customer.check in`
     of a `customer` without a type), they are rejected, as they are in a literal expression.
+  - For a table read alone (`DmnReader.read` and `readAll`), they are an expression only where the file declares every name
+    FEEL reads in them. Otherwise they are the name of one input: `customer in debt` where `customer` is declared and `debt`
+    is not, `terms and conditions or flag`, which its engine would read as three names, and text FEEL cannot read. Where
+    the model has an answer for such a table, it needs its model ([case 25](#25-names-a-table-read-alone-does-not-have)).
   - They are a name where the file does not declare the first name, as in files of Camunda Modeler without input data.
     The columns of a table from Excel, CSV or code are always names.
   - A column that is such an expression is known by it in parentheses, `(customer.vip or customer.employee)`, which has the

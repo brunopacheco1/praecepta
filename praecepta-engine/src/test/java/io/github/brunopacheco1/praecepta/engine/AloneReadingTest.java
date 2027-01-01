@@ -156,10 +156,31 @@ class AloneReadingTest {
             age;label | age                 | string  | ? = "a" and limit > 5
             age;flag  | age                 | string  | ? = "a" and flag
             age;label | label               | string  | > age
+            customer  | customer.vip or gold | boolean | true
+            age;flag  | age in debt         | boolean | true
+            age;flag  | flag                | string  | flag or gold
             label     | label.length        | number  | 3
             """)
     void a_table_its_model_does_not_evaluate_does_not_need_it(String required, String column, String type, String cell) {
         assertThat(read(DATA + decision(required, column, type, cell, "number", "1")).needsModel()).isFalse();
+    }
+
+    /** A table read alone does not know the names of an imported model, which an import without a name gives as they are. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            vip or staff | true
+            vip and flag | true
+            flag or vip  | true
+            flag         | vip or staff
+            """)
+    void a_table_that_reads_imported_names_with_a_keyword_needs_its_model(String column, String cell) {
+        var library = "<definitions xmlns=\"https://www.omg.org/spec/DMN/20230324/MODEL/\" id=\"l\" name=\"L\" namespace=\"urn:l\">"
+                + inputData("vip:boolean") + inputData("staff:boolean") + "</definitions>";
+        var decision = decision("flag;vip;staff", column, "boolean", cell, "number", "1").replaceAll("#i(vip|staff)", "urn:l#i$1");
+        var model = DmnReader.readModel(dmn("<import name=\"\" namespace=\"urn:l\" importType=\"https://www.omg.org/spec/DMN/20230324/MODEL/\"/>"
+                + inputData("flag:boolean") + decision), (namespace, location) -> new ByteArrayInputStream(library.getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(model.needsGraph()).isTrue();
     }
 
     @Test

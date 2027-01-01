@@ -628,7 +628,7 @@ sealed interface Node {
 
     /**
      * A boxed context with a final result (DMN 1.5, 10.2.1): its entries are evaluated in order, each in the scope of
-     * those before it and of itself, as a context literal's are, and its value is the result's, evaluated in the scope
+     * those before it, as a context literal's are, and its value is the result's, evaluated in the scope
      * of them all.
      */
     record ContextResult(List<String> keys, List<Node> values, Node result) implements Node {

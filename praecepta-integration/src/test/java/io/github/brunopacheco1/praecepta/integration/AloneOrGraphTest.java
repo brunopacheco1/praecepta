@@ -17,6 +17,7 @@ import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
@@ -103,6 +104,17 @@ class AloneOrGraphTest {
         assertThat(decisions.get("D").describe()).containsEntry("inputData", List.of("terms and conditions", "flag"));
     }
 
+    /** A word such as {@code in} does not change a file whose table worked by a name that the file does not declare. */
+    @ParameterizedTest
+    @ValueSource(strings = {"customer in debt", "customer in", "customer.vip or gold"})
+    void a_name_that_the_file_does_not_declare_stays_the_input_it_was(String column) {
+        var decisions = load(CUSTOMER + decision("D", requires("customer"), column, "boolean", "true"));
+
+        assertThat(decisions.models()).isEmpty();
+        assertThat(decisions.evaluate("D", Map.of(column, "true"))).containsExactly(YES);
+        assertThat(decisions.evaluate("D", Map.of(column, "false"))).containsExactly(NO);
+    }
+
     /** Input data of an imported model, which a table alone knows as little of. */
     @Test
     void a_table_that_reads_imported_input_data_is_evaluated_through_its_model() {
@@ -114,6 +126,19 @@ class AloneOrGraphTest {
         var decisions = Decisions.load(List.of(library, main), Severity.ERROR, false);
 
         assertThat(decisions.evaluate("D", Map.of("lib.customer.age", "20"))).containsExactly(YES);
+    }
+
+    /** An import without a name gives the names of its model as they are, which the table alone takes for one. */
+    @Test
+    void a_table_that_reads_input_data_imported_without_a_name_is_evaluated_through_its_model() {
+        var library = file("lib", input("vip", "boolean") + input("employee", "boolean"));
+        var main = file("main", "<import name=\"\" namespace=\"urn:lib\" importType=\"https://www.omg.org/spec/DMN/20230324/MODEL/\"/>"
+                + decision("D", requires("vip") + requires("employee"), "vip or employee", "boolean", "true").replace("#", "urn:lib#"));
+
+        var decisions = Decisions.load(List.of(library, main), Severity.ERROR, false);
+
+        assertThat(decisions.evaluate("D", Map.of("vip", "true", "employee", "false"))).containsExactly(YES);
+        assertThat(decisions.evaluate("D", Map.of("vip", "false", "employee", "false"))).containsExactly(NO);
     }
 
     /** A table's engine, which applications inject, is given the names and types of the input data, where they are simple values. */

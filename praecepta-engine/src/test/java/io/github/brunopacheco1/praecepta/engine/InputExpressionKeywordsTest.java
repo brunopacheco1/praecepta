@@ -20,7 +20,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.assertj.core.api.InstanceOfAssertFactories;
-import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -189,7 +188,7 @@ class InputExpressionKeywordsTest {
         assertThat(engine(table).evaluate(Collections.singletonMap(text, "true"))).contains("20");
     }
 
-    /** As the same text in a literal expression is. */
+    /** As the same text in a literal expression is, in a model; a table read alone keeps it as a name. */
     @ParameterizedTest
     @ValueSource(strings = {"check in", "check between shops", "check.in progress", "check out in or", "check.age between 18", "check.a or",
             "check.a or or check.b", "check.a or check.age between 18 to 30", "true or check.a and"})
@@ -201,12 +200,45 @@ class InputExpressionKeywordsTest {
 
         for (var decision : List.of(column, cell, column.replaceAll("<informationRequirement>.*</informationRequirement>", ""))) {
             var where = decision.equals(cell) ? "Decision 'D', rule 1, column 'flag': '" : "Decision 'D': input expression '";
-            for (ThrowingCallable read : List.<ThrowingCallable>of(() -> graph(inputs + decision), () -> DmnReader.read(dmn(inputs + decision)))) {
-                assertThatThrownBy(read).isInstanceOf(InvalidDecisionTableException.class)
-                        .hasMessageStartingWith(where + text + "' is neither a name nor a FEEL expression: " + reason)
-                        .hasMessageEndingWith("; a component whose name holds 'and', 'or', 'in' or 'between' needs its type declared");
+            var rejected = assertThatThrownBy(() -> graph(inputs + decision)).isInstanceOf(InvalidDecisionTableException.class)
+                    .hasMessageStartingWith(where + text + "' is neither a name nor a FEEL expression: " + reason);
+            var hint = "; a component whose name holds 'and', 'or', 'in' or 'between' needs its type declared";
+            if (text.contains(".")) {
+                rejected.hasMessageEndingWith(hint);
+            } else {
+                rejected.hasMessageNotContaining(hint); // it reads no component
             }
+            var alone = DmnReader.read(dmn(inputs + decision));
+            assertThat(decision.equals(cell) ? alone.namedInputs().keySet() : columns(alone)).containsExactly(text);
         }
+    }
+
+    /** A name that the file does not declare makes the text one input of a table read alone, as it was: {@code customer} is declared. */
+    @ParameterizedTest
+    @ValueSource(strings = {"customer in debt", "customer in good standing", "customer and partner", "customer.vip or gold",
+            "customer.age between 18 and limit", "terms and conditions or customer"})
+    void a_table_read_alone_reads_an_expression_only_of_names_its_file_declares(String text) {
+        var inputs = input("customer", "") + input("terms and conditions", "boolean") + input("flag", "boolean");
+        var label = "<input label=\"" + text + "\"><inputExpression typeRef=\"boolean\"><text/></inputExpression></input>";
+        for (var column : List.of(table(text, "customer", "terms and conditions"), table(text),
+                table("x", "customer").replaceFirst("<input>.*</input>", label))) {
+            var table = DmnReader.read(dmn(inputs + column));
+
+            assertThat(columns(table)).containsExactly(text);
+            assertThat(engine(table).evaluate(Map.of(text, "true"))).contains("20");
+        }
+        var cell = DmnReader.read(dmn(inputs + decision("D", requires("customer", "flag") + logic("flag", "boolean", text))));
+
+        assertThat(cell.namedInputs()).containsExactly(Map.entry(text, ColumnType.BOOLEAN));
+        assertThat(engine(cell).evaluate(Map.of("flag", "true", text, "true"))).contains("20");
+    }
+
+    /** An input data that has the whole text for its name, though the decision does not require it, is still that one input. */
+    @Test
+    void a_table_read_alone_keeps_the_name_of_an_input_data_it_does_not_require() {
+        var inputs = input("customer", "string") + input("customer in debt", "boolean");
+
+        assertThat(columns(DmnReader.read(dmn(inputs + table("customer in debt", "customer"))))).containsExactly("customer in debt");
     }
 
     @Test
@@ -282,20 +314,27 @@ class InputExpressionKeywordsTest {
             <itemDefinition name="tPs" isCollection="true"><typeRef>tP</typeRef></itemDefinition>
             <itemDefinition name="tYear"><itemComponent name="periods"><typeRef>tPs</typeRef></itemComponent></itemDefinition>""";
 
-    /** The input expression's type, what a construct runs over, and its type and that of the input data {@code x} it reads. */
+    /**
+     * The input expression's type, that of the iterator's {@code in} (DMN 1.5, Table 91), what a construct runs over, its type
+     * and that of the input data {@code x} it reads. A filter's {@code in} declares no type.
+     */
     static Stream<Arguments> domains() {
         return Stream.of("number", "").flatMap(type -> Stream.of(
-                Arguments.of(type, " typeRef=\"tPs\"", "x", "", false),
-                Arguments.of(type, "", "x", "tPs", false),
-                Arguments.of(type, "", "x.periods", "tYear", true),
-                Arguments.of(type, "", "x.periods[days > 1]", "tYear", true)));
+                Arguments.of(type, "", " typeRef=\"tPs\"", "x", "", false),
+                Arguments.of(type, "", "", "x", "tPs", false),
+                Arguments.of(type, "", "", "x.periods", "tYear", true),
+                Arguments.of(type, "", "", "x.periods[days > 1]", "tYear", true),
+                Arguments.of(type, " typeRef=\"tPs\"", "", "x", "", false),
+                Arguments.of(type, " typeRef=\"tPs\"", " typeRef=\"Any\"", "x", "", false),
+                Arguments.of(type, " typeRef=\"tPs\"", "", "reverse(reverse(x))", "tPs", false),
+                Arguments.of(type, " typeRef=\"tPs\"", "", "if x = null then [] else x", "tPs", false)));
     }
 
     @ParameterizedTest
     @MethodSource("domains")
-    void what_a_boxed_iterator_or_filter_binds_is_of_the_type_of_the_elements(String typeRef, String domainType, String domain, String type,
-            boolean inYear) {
-        var in = "<in><literalExpression%s><text>%s</text></literalExpression></in>".formatted(domainType, domain.replace(">", "&gt;"));
+    void what_a_boxed_iterator_or_filter_binds_is_of_the_type_of_the_elements(String typeRef, String inType, String domainType, String domain,
+            String type, boolean inYear) {
+        var in = "<in%s><literalExpression%s><text>%s</text></literalExpression></in>".formatted(inType, domainType, domain.replace(">", "&gt;"));
         var is20 = "<context><contextEntry><variable name=\"r\"/>%s</contextEntry><contextEntry><literalExpression><text>r = 20</text>"
                 + "</literalExpression></contextEntry></context>";
         var table = logic("q.days in weekend", typeRef, "2");
@@ -308,9 +347,22 @@ class InputExpressionKeywordsTest {
                 "<every iteratorVariable=\"q\">" + in + "<satisfies>" + is20.formatted(table) + "</satisfies></every>", false);
         boxed.forEach((content, expected) -> assertThat(
                 graph(PERIODS + input("x", type) + decision("D", requires("x") + content)).evaluate("D", given)).as(content).isEqualTo(expected));
+        if (!inType.isEmpty()) {
+            return;
+        }
         var filter = graph(PERIODS + input("x", type) + decision("D", requires("x") + "<filter>" + in + "<match>"
                 + is20.formatted(table.replace("q.", "item.")) + "</match></filter>"));
         assertThat(filter.evaluate("D", given)).asInstanceOf(InstanceOfAssertFactories.LIST).hasSize(1);
+    }
+
+    @Test
+    void the_type_of_an_iterator_s_in_is_written_and_read_back() {
+        var model = DmnReader.readModel(dmn(PERIODS + input("x", "") + decision("D", requires("x") + "<for iteratorVariable=\"q\">"
+                + "<in typeRef=\"tPs\"><literalExpression><text>reverse(x)</text></literalExpression></in><return>"
+                + logic("q.days in weekend", "number", "2") + "</return></for>")));
+
+        assertThat(DmnReader.readModel(new ByteArrayInputStream(DmnWriter.write(model).getBytes(StandardCharsets.UTF_8))).decisions())
+                .isEqualTo(model.decisions());
     }
 
     @Test
@@ -331,7 +383,7 @@ class InputExpressionKeywordsTest {
     /** An input data and the decision that reads it may have one name in a file read as a table, but no decision reads itself. */
     @Test
     void the_decision_s_own_name_is_declared_only_by_an_input_data() {
-        var own = decision("order", logic("order in progress", "boolean", "true"));
+        var own = input("progress", "") + decision("order", logic("order in progress", "boolean", "true"));
 
         assertThat(columns(DmnReader.read(dmn(own)))).containsExactly("order in progress");
         assertThat(columns(DmnReader.read(dmn(input("order", "") + own)))).containsExactly("(order in progress)");
@@ -376,6 +428,63 @@ class InputExpressionKeywordsTest {
 
         assertThat(graph.evaluate("D", Map.of("age", 30))).isEqualTo(BigDecimal.valueOf(20));
         assertThat(graph.evaluate("D", Map.of("age", 66))).isEqualTo(BigDecimal.ZERO);
+    }
+
+    /** An entry may not reference its own key (DMN 1.5, 10.3.2.6): the text reads the input data, in every kind of value. */
+    @ParameterizedTest
+    @ValueSource(strings = {"vip or employee", "vip and not(employee)", "level between 1 and 5", "level in levels"})
+    void an_entry_of_a_context_is_not_in_the_scope_of_its_own_value(String text) {
+        var content = input("vip", "boolean") + input("employee", "boolean") + input("level", "number") + input("levels", "");
+        var given = Map.<String, Object>of("vip", true, "employee", false, "level", 3, "levels", List.of(3, 4));
+        var requires = requires("vip", "employee", "level", "levels");
+        var literal = "<literalExpression><text>if " + text + " then 20 else 0</text></literalExpression>";
+        var entry = "<context><contextEntry><variable name=\"%s\"/>%s</contextEntry></context>";
+
+        for (var value : List.of(logic(text, "boolean", "true"), logic("vip", "boolean", text), literal, entry.formatted("x", literal))) {
+            var graph = graph(content + decision("D", requires + entry.formatted(text, value)));
+
+            assertThat(graph.evaluate("D", given)).as(value).isEqualTo(
+                    Map.of(text, value.startsWith("<context>") ? Map.of("x", BigDecimal.valueOf(20)) : BigDecimal.valueOf(20)));
+            assertThat(graph.validationReport().issues()).isEmpty();
+        }
+        var feel = "<literalExpression><text>{\"" + text + "\": " + text + "}</text></literalExpression>";
+        assertThat(graph(content + decision("D", requires + feel))
+                .evaluate("D", given)).isEqualTo(Map.of(text, true));
+    }
+
+    @Test
+    void an_entry_of_a_context_is_in_the_scope_of_the_entries_after_it() {
+        var graph = graph(input("vip", "boolean") + input("employee", "boolean") + decision("D", requires("vip", "employee") + """
+                <context><contextEntry><variable name="vip or employee"/><literalExpression><text>not(vip)</text></literalExpression></contextEntry>
+                  <contextEntry>%s</contextEntry></context>""".formatted(logic("vip or employee", "boolean", "true"))));
+
+        assertThat(graph.evaluate("D", Map.of("vip", true, "employee", true))).isEqualTo(BigDecimal.ZERO);
+    }
+
+    /** A function that an entry defines may invoke itself by the entry's name, wherever in the value it is defined. */
+    @Test
+    void a_function_in_an_entry_of_a_context_is_in_its_own_scope() {
+        var body = "if n &lt;= 1 then 1 else n * count and up(n - 1)";
+        var literal = "<literalExpression><text>" + body + "</text></literalExpression>";
+        var table = """
+                <decisionTable hitPolicy="FIRST"><input><inputExpression typeRef="number"><text>n</text></inputExpression></input>
+                <output name="o" typeRef="number"/><rule><inputEntry><text>&lt;= 1</text></inputEntry><outputEntry><text>1</text></outputEntry></rule>
+                <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>n * count and up(n - 1)</text></outputEntry></rule>
+                </decisionTable>""";
+        var function = "<functionDefinition><formalParameter name=\"n\" typeRef=\"number\"/>%s</functionDefinition>";
+        var feel = "<literalExpression><text>function(n) " + body + "</text></literalExpression>";
+        var either = "<conditional><if><literalExpression><text>true</text></literalExpression></if><then>%s</then>"
+                + "<else><literalExpression><text>null</text></literalExpression></else></conditional>";
+
+        for (var value : List.of(function.formatted(literal), function.formatted(table), feel, either.formatted(function.formatted(table)))) {
+            var graph = graph(decision("D", "<context><contextEntry><variable name=\"count and up\"/>" + value + "</contextEntry><contextEntry>"
+                    + "<literalExpression><text>count and up(5)</text></literalExpression></contextEntry></context>"));
+
+            assertThat(graph.evaluate("D", Map.of())).as(value).isEqualTo(BigDecimal.valueOf(120));
+            assertThat(graph.validationReport().issues()).isEmpty();
+        }
+        assertThat(graph(decision("D", "<literalExpression><text>{\"count and up\": function(n) " + body + ", r: count and up(5)}.r</text>"
+                + "</literalExpression>")).evaluate("D", Map.of())).isEqualTo(BigDecimal.valueOf(120));
     }
 
     @Test

@@ -70,8 +70,8 @@ final class AloneReading {
     static boolean differs(Element decision, DecisionTable inModel, DeclaredNames names, Collection<String> required) {
         var reading = new AloneReading(inModel, names, required);
         // simple tests of columns that declare their types read the same alone
-        boolean alike = !names.readByFeel() && children(child(decision, DECISION_TABLE), "input").stream().noneMatch(input ->
-                TableReader.typeRef(input).isBlank());
+        var table = Objects.requireNonNull(child(decision, DECISION_TABLE), "a decision read as a table has one");
+        boolean alike = !names.readByFeel() && children(table, "input").stream().noneMatch(input -> TableReader.typeRef(input).isBlank());
         try {
             inModel.inputs().stream().filter(column -> CellParser.isName(column.name()))
                     .forEach(column -> reading.compareRead(column.name(), column.type(), inModel.listInputs().contains(column.name())));
@@ -130,16 +130,24 @@ final class AloneReading {
         var modelScope = new TableScope(inModel.inputs(), names).get();
 
         var feel = new ArrayList<Feel>(); // in the order an engine reads it
-        alone.inputs().stream().filter(input -> !CellParser.isName(input.name()))
-                .forEach(input -> feel.add(feel(input.name(), input.type(), ownScope, modelScope)));
         for (int c = 0; c < alone.inputs().size(); c++) {
             var column = alone.inputs().get(c);
-            var inModelType = inModel.inputs().get(c).type();
+            var read = inModel.inputs().get(c).name(); // an expression where the same text may be a name alone
+            if (!CellParser.isName(column.name()) || !CellParser.isName(read)) {
+                feel.add(feel(column.name(), read, column.type(), ownScope, modelScope));
+            }
+        }
+        for (int c = 0; c < alone.inputs().size(); c++) {
+            var column = alone.inputs().get(c);
+            var inModelColumn = inModel.inputs().get(c);
+            var inModelType = inModelColumn.type();
             var type = typeOf(alone, column.name(), column.type());
             var texts = new HashSet<@Nullable String>();
-            for (var rule : alone.rules()) {
+            for (int r = 0; r < alone.rules().size(); r++) {
+                var rule = alone.rules().get(r);
                 var text = rule.input().values().get(column.name());
-                if (text == null || !texts.add(text)) {
+                var inModelText = inModel.rules().get(r).input().values().get(inModelColumn.name());
+                if (text == null || inModelText == null || !texts.add(text)) {
                     continue;
                 }
                 try {
@@ -147,13 +155,17 @@ final class AloneReading {
                     if (cell instanceof UnaryTests.Any) {
                         continue; // it does not read its column
                     }
+                    if (!text.equals(inModelText)) { // a name alone that is an expression in the model
+                        feel.add(new Feel(UnaryTests.names(cell), FeelUnaryTests.parse(inModelText, modelScope).names(), type, given -> List.of()));
+                        continue;
+                    }
                     UnaryTests.names(cell).stream().filter(name -> column(name) == null).forEach(name -> {
                         compareRead(name, inModelType, true);
                         typed.put(name, typeOf(alone, name, column.type()));
                     });
                 } catch (CellSyntaxException beyondSimpleTests) {
                     var tests = FeelUnaryTests.parse(text, ownScope);
-                    feel.add(new Feel(tests.names(), FeelUnaryTests.parse(text, modelScope).names(), FeelType.of(column.type()),
+                    feel.add(new Feel(tests.names(), FeelUnaryTests.parse(inModelText, modelScope).names(), FeelType.of(column.type()),
                             given -> tests.nullParts(type, given)));
                 }
                 differs |= !type.equals(typeOf(inModel, column.name(), inModelType));
@@ -162,7 +174,7 @@ final class AloneReading {
         var outputTypes = new LinkedHashMap<String, ColumnType>();
         alone.outputs().forEach(output -> outputTypes.put(output.name(), output.type()));
         alone.rules().forEach(rule -> rule.output().expressions(outputTypes.keySet()).forEach((output, text) ->
-                feel.add(feel(text, Objects.requireNonNull(outputTypes.get(output), "an entry is of an output"), ownScope, modelScope))));
+                feel.add(feel(text, text, Objects.requireNonNull(outputTypes.get(output), "an entry is of an output"), ownScope, modelScope))));
 
         // the other names have the type of what reads them first: in an engine's order, and in that of the table's named inputs,
         // by which classes are generated
@@ -176,9 +188,9 @@ final class AloneReading {
         });
     }
 
-    private static Feel feel(String text, ColumnType reader, FeelExpression.Scope ownScope, FeelExpression.Scope modelScope) {
+    private static Feel feel(String text, String inModelText, ColumnType reader, FeelExpression.Scope ownScope, FeelExpression.Scope modelScope) {
         var expression = FeelExpression.parse(text, ownScope);
-        return new Feel(expression.names(), FeelExpression.parse(text, modelScope).names(), FeelType.of(reader), expression::nullParts);
+        return new Feel(expression.names(), FeelExpression.parse(inModelText, modelScope).names(), FeelType.of(reader), expression::nullParts);
     }
 
     /**

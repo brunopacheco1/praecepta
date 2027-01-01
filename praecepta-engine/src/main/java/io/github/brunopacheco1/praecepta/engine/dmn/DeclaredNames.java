@@ -10,6 +10,7 @@ import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.nameOr;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -100,7 +101,7 @@ final class DeclaredNames {
     Set<String> names() {
         if (names == null) {
             names = new LinkedHashSet<>();
-            (required.isEmpty() ? types.readableNames() : required).forEach(name -> names.add(name.strip()));
+            (required.isEmpty() ? declared() : required).forEach(name -> names.add(name.strip()));
             if (!types.isInputData(own)) {
                 names.remove(own);
             }
@@ -136,7 +137,8 @@ final class DeclaredNames {
         try {
             FeelExpression.parse(text, scope());
         } catch (ExpressionSyntaxException e) {
-            throw notFeel(text, where, e.getMessage() + "; a component whose name holds 'and', 'or', 'in' or 'between' needs its type declared");
+            var hint = text.contains(".") ? "; a component whose name holds 'and', 'or', 'in' or 'between' needs its type declared" : "";
+            throw notFeel(text, where, e.getMessage() + hint);
         }
         return "(" + text + ")";
     }
@@ -149,14 +151,31 @@ final class DeclaredNames {
     /**
      * Whether words that could be a name are an expression: where the first name FEEL reads in them is declared, by the model
      * or by what is around, and neither a name in scope nor a component of that first name's type has the whole for its name.
+     * For a table read alone, all that FEEL reads in them must be declared by the file: its engine asks for each of those names,
+     * and a file whose table works by such a text as one input must go on doing so.
      */
     boolean isExpression(String text) {
         return CellParser.isName(text) && OPERATOR.matcher(text).find()
-                && !CellParser.isName(text, scope(), first -> isDeclared(first) && !isComponent(first, text));
+                && !CellParser.isName(text, scope(), first -> isDeclared(first) && !isComponent(first, text))
+                && (elements != null || readsDeclared(text, scope()) && readsDeclared(text, FeelExpression.namesScope(List.of())));
+    }
+
+    /** Whether a text is FEEL that reads only names the file declares; a table's engine reads it with no names in scope. */
+    private boolean readsDeclared(String text, FeelExpression.Scope names) {
+        try {
+            return FeelExpression.parse(text, names).names().stream().allMatch(this::isDeclared);
+        } catch (ExpressionSyntaxException e) {
+            return false;
+        }
+    }
+
+    /** The names declared, of an imported model too, but for a table read alone, which knows its file only. */
+    private Set<String> declared() {
+        return elements == null ? types.elementNames() : types.readableNames();
     }
 
     private boolean isDeclared(String name) {
-        return locals.containsKey(name) || types.readableNames().contains(name) && (!name.equals(own) || types.isInputData(name));
+        return locals.containsKey(name) || declared().contains(name) && (!name.equals(own) || types.isInputData(name));
     }
 
     /** Whether the text is a path into {@code name}'s value that its type declares, as {@code period.days in weekend} may be. */

@@ -202,6 +202,8 @@ final class FeelParser {
     /** The names of {@link #types}, indexed when a type is first read. */
     private @Nullable Names typeNames;
     private final Deque<Names> locals = new ArrayDeque<>();
+    /** The keys of the context entries whose values are being read: in scope only for the functions those define (10.3.2.6). */
+    private final List<String> entries = new ArrayList<>();
     private final Set<String> free = new LinkedHashSet<>();
     private final Set<FeelExpression.Unsupported> unsupported = new LinkedHashSet<>();
     /** The names it invokes that nothing in scope names, each invocation null with an error. */
@@ -234,7 +236,7 @@ final class FeelParser {
      *                                   {@link #MAX_CALLS})
      */
     static Parsed parse(String text, Names names, @Nullable Map<String, FeelType> types) {
-        return parse(text, names, types, List.of(), false);
+        return parse(text, names, types, List.of(), List.of(), false);
     }
 
     /**
@@ -242,12 +244,15 @@ final class FeelParser {
      * their own: the entries of a context, a function's parameters, an iterator's variable, a filter's {@code item}.
      * Those are in scope as names the expression binds, so they are not among its free names.
      *
-     * @param locals the names the enclosing constructs bind, innermost last
-     * @param filter whether it is a filter's match, where a name in no scope may name an entry of the element tested
+     * @param locals  the names the enclosing constructs bind, innermost last
+     * @param entries the context entries whose values it is part of, which only a function it defines may name
+     * @param filter  whether it is a filter's match, where a name in no scope may name an entry of the element tested
      * @throws ExpressionSyntaxException if it is not a FEEL expression, or nests too deeply
      */
-    static Parsed parse(String text, Names names, @Nullable Map<String, FeelType> types, List<String> locals, boolean filter) {
+    static Parsed parse(String text, Names names, @Nullable Map<String, FeelType> types, List<String> locals, List<String> entries,
+            boolean filter) {
         var parser = new FeelParser(text, names, types);
+        parser.entries.addAll(entries);
         if (!locals.isEmpty()) {
             parser.locals.push(new Names(locals));
         }
@@ -885,9 +890,11 @@ final class FeelParser {
                 }
                 var key = contextKey();
                 expect(COLON);
-                locals.peek().add(key);
                 keys.add(key);
+                entries.add(key);
                 values.add(expression());
+                entries.removeLast();
+                locals.peek().add(key);
             } while (peek().is(COMMA));
             expect("}");
             var unique = new HashSet<String>();
@@ -1219,7 +1226,9 @@ final class FeelParser {
                 unsupported.add(what);
                 return new Node.Unsupported(what, List.of(mapping));
             }
-            locals.push(new Names(parameters));
+            var scope = new Names(entries); // a function may invoke itself by the key of the entry that defines it
+            parameters.forEach(scope::add);
+            locals.push(scope);
             try {
                 var body = expression();
                 return unknown != null ? new Node.Invalid(notAType(unknown))

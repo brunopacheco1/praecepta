@@ -39,10 +39,12 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   same text in parentheses or in a literal expression, and input expressions with a comparison (`customer.age > 17`),
   were read rightly. It is now read as in a literal expression where the file declares the first name, and rejected where
   FEEL cannot read it (`customer.age between 18`), unless something the decision requires, or a declared component, has the
-  whole text for its name, such as `days in weekend`. Where the file
-  declares no such name, as files with a table and no input data, and in tables from Excel, CSV and code, it is a name, as
-  before ([case 48](docs/DMN-CONFORMANCE.md#48-a-name-or-an-expression-in-a-table)). **Upgrade notes:** review the results
-  of a decision whose table has such an input expression or cell: they change. Its column is named by the expression in
+  whole text for its name, such as `days in weekend`. A table read alone reads it so only where the file declares every name
+  in it, such as `vip or employee` with both declared. Otherwise it is one input of that name, as before: `customer in debt`
+  where only `customer` is declared, or text FEEL cannot read. So it is in files with a table and no input data, and in
+  tables from Excel, CSV and code. The label that an input without an expression is read by follows the same rules
+  ([case 48](docs/DMN-CONFORMANCE.md#48-a-name-or-an-expression-in-a-table)). **Upgrade notes:** review the results
+  of a decision whose table has such an input expression, label or cell: they change. Its column is named by the expression in
   parentheses, `(customer.vip or customer.employee)`, in messages, in `DecisionTable.inputs()` and in the management
   endpoints. Where such a table is read alone, as the framework integrations and build plugins read a file whose
   tables take the inputs its model declares, its inputs are now those the expression reads: give `vip` and `employee` for
@@ -98,6 +100,14 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 - **The variable of a boxed `for`, `some` or `every`, and a boxed filter's `item`, have the type of the elements they run
   over**, for the decision tables within: an input expression or an output that declares no `typeRef`, such as `order.amount`, has
   the type its component declares, where an input was read as a string.
+- **The `typeRef` of an iterator's `<in>` is read** (DMN 1.5, Table 91), where it was ignored: it is the type of the list, before
+  the one its expression declares. **Upgrade note:** the list is now of that type, as the value of any expression with a
+  `typeRef` is. One that does not fit it is null, with an error, and a `typeRef` that names no type of the model is rejected.
+- **An entry of a context is no longer in the scope of its own value** (DMN 1.5, 10.3.2.6), in boxed contexts and in FEEL:
+  `{"vip or employee": vip or employee}` is the disjunction, and `{price: price * 2}` reads the input data `price`; both gave
+  null. Likewise the input expression `vip or employee` of a table in such an entry, whose rules did not match. A function
+  in an entry still invokes itself by the entry's name. **Upgrade note:** an entry that reads its own name, which nothing else in
+  scope has, is now reported as a `MISSING_REQUIREMENT`, as any unknown name is, where it was null.
 - **`?` in a comparison or an interval after `in`**, as in a cell `100 in (> ?)` or `5 in [?..10]`, is the value the cell
   tests. It was the value before `in`, so such a cell never matched. In a boolean expression, `100 in (? > 5)`, it is
   still the value before `in`. In a literal expression, where nothing tests a value, it is now reported as a missing
