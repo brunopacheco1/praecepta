@@ -25,6 +25,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
 import net.jqwik.api.Combinators;
+import net.jqwik.api.Example;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
@@ -195,18 +196,41 @@ class FeelCellsPropertiesTest {
      * A table whose cells are simple evaluates as the same table where some of them are FEEL beyond the simple unary tests,
      * and where some columns are computed by an input expression ({@code [x][1]}), and the analysis of the
      * second finds no issue the first does not: it leaves out the rules with FEEL cells, or with cells on computed columns,
-     * rather than guess.
+     * rather than guess. One rule may have another issue in each: a rule whose simple cell matches nothing is an
+     * {@code UNMATCHABLE_CELL}, and no {@code UNREACHABLE_RULE} beside it, but of a FEEL cell the index sees only {@code -}, so
+     * where other rules hide it the rule is an {@code UNREACHABLE_RULE}. Both are right.
      */
     @Property(tries = 500)
     void a_table_mixing_simple_and_feel_cells_evaluates_and_is_analysed_as_feel_alone(@ForAll("mixedTables") Scenario scenario) {
+        assertAgree(scenario);
+    }
+
+    /** A rule that rules before it hide, and whose cell matches nothing: as FEEL, the index sees only that it is hidden. */
+    @Example
+    void a_hidden_rule_whose_cell_matches_nothing_has_an_issue_either_way() {
+        var any = new Cell(List.of(), false, false);
+        var nothing = new Cell(List.of("< \"b\"", "> \"a\""), true, true);
+        var scenario = new Scenario(HitPolicy.FIRST, List.of(KINDS.get(1), KINDS.get(1)), List.of(false, false),
+                List.of(List.of(any, any), List.of(nothing, any)), List.of("p", "q"), List.of(Map.of("x", "a", "y", "b")));
+        assertThat(issues(engine(scenario, false))).containsExactly("UNMATCHABLE_CELL [2]");
+        assertThat(issues(engine(scenario, true))).containsExactly("UNREACHABLE_RULE [2]");
+        assertAgree(scenario);
+    }
+
+    private static void assertAgree(Scenario scenario) {
         var simple = engine(scenario, false);
         var mixed = engine(scenario, true);
         for (var input : scenario.inputs()) {
             assertThat(outcome(mixed, input)).as("%s with %s", scenario, input).isEqualTo(outcome(simple, input));
         }
-        var simpleIssues = simple.validationReport().issues().stream().map(issue -> issue.kind() + " " + issue.ruleIds()).toList();
-        var mixedIssues = mixed.validationReport().issues().stream().map(issue -> issue.kind() + " " + issue.ruleIds()).toList();
-        assertThat(simpleIssues).as("%s", scenario).containsAll(mixedIssues);
+        var simpleIssues = issues(simple);
+        assertThat(issues(mixed)).as("%s", scenario).allSatisfy(issue -> assertThat(simpleIssues)
+                .containsAnyOf(issue, issue.replace("UNREACHABLE_RULE", "UNMATCHABLE_CELL")));
+    }
+
+    /** The issues of an engine's validation report: their kinds and rules. */
+    private static List<String> issues(PraeceptaEngine<?, ?> engine) {
+        return engine.validationReport().issues().stream().map(issue -> issue.kind() + " " + issue.ruleIds()).toList();
     }
 
     /** The outputs an engine gives the input, or the rules a hit policy violation names. */
