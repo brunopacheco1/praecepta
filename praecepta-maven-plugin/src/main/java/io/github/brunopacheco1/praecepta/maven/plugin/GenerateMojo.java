@@ -226,7 +226,8 @@ public class GenerateMojo extends AbstractMojo {
         try {
             return ExternalFunctionList.of(externalFunctions);
         } catch (IllegalArgumentException e) {
-            throw new MojoFailureException(e.getMessage().lines().map(line -> "<externalFunctions>: " + line).collect(Collectors.joining("\n")), e);
+            // without the cause, as Maven would add its message, which says the same
+            throw new MojoFailureException(e.getMessage().lines().map(line -> "<externalFunctions>: " + line).collect(Collectors.joining("\n")));
         }
     }
 
@@ -242,14 +243,17 @@ public class GenerateMojo extends AbstractMojo {
                     + "praecepta-maven-plugin, without another <phase> than process-classes, its default");
         }
         var classes = new FunctionsClasses(getPluginContext());
-        for (var deleted : classes.deleteOld(outputDirectory.toPath(), project)) {
+        var old = classes.deleteOld(outputDirectory.toPath(), project);
+        var className = list == null ? null : classes.write(outputDirectory.toPath(), options, execution.getExecutionId());
+        // the class of this build's list is deleted and written again in every build
+        old.remove(className);
+        for (var deleted : old) {
             getLog().info("Deleted %s, which an earlier build wrote from another <externalFunctions>. What that build generated to use it does not "
                     .formatted(deleted) + "compile any more: if the compiler reports it, run mvn clean");
         }
         if (list == null) {
             return;
         }
-        var className = classes.write(outputDirectory.toPath(), options, execution.getExecutionId());
         getLog().info(list.functions().isEmpty() ? "Models may call no Java function: <externalFunctions> is empty"
                 : "Models may call the Java functions of %s: %s".formatted(className,
                         list.functions().stream().map(Object::toString).collect(Collectors.joining(", "))));

@@ -104,7 +104,9 @@ class GenerateMojoFunctionsTest {
                 .isThrownBy(() -> generate("default", "com.acme", "java.lang.Math.*", MAX, "${my.function}"))
                 .satisfies(failure -> assertThat(failure.getMessage().lines())
                         .satisfiesExactly(line -> assertThat(line).startsWith("<externalFunctions>: 'java.lang.Math.*' is not a Java function: "),
-                                line -> assertThat(line).startsWith("<externalFunctions>: '${my.function}' is not a Java function: ")));
+                                line -> assertThat(line).startsWith("<externalFunctions>: '${my.function}' is not a Java function: ")))
+                // Maven prints the message of a cause too
+                .withNoCause();
         assertThat(basedir.resolve("target")).doesNotExist();
     }
 
@@ -226,6 +228,20 @@ class GenerateMojoFunctionsTest {
         assertThat(infos).filteredOn(line -> line.startsWith("Deleted")).hasSize(1);
         assertThat(sources.resolve("com/acme/PraeceptaFunctions.java")).doesNotExist();
         assertThat(sources.resolve("com/acme/pricing/PraeceptaFunctions.java")).exists();
+    }
+
+    /** With the same list or another, the class is written again: nothing that uses it stops compiling. */
+    @Test
+    void a_class_that_is_written_again_is_not_reported_as_deleted() throws Exception {
+        generate("default", "com.acme", MAX);
+        nextBuild();
+        generate("default", "com.acme", MAX);
+        nextBuild();
+        generate("default", "com.acme", MAX, SQRT);
+
+        assertThat(infos).hasSize(3)
+                .allSatisfy(line -> assertThat(line).startsWith("Models may call the Java functions of com.acme.PraeceptaFunctions: "));
+        assertThat(sources.resolve("com/acme/PraeceptaFunctions.java")).content().contains(MAX, SQRT);
     }
 
     @Test
