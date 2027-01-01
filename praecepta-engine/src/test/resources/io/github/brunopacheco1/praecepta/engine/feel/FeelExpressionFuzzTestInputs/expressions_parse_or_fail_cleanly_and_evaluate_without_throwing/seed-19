@@ -1,0 +1,1 @@
+{f: function(a, b, c) external {java: {class: "a.B", method signature: "f(int,java.lang.String,java.util.List)"}}, r: f(x, "s", [1, {k: x}])}.r

@@ -1,0 +1,1 @@
+(function(a) external {java: {class: "a\n.B", method signature: "g( int)"}})(x)

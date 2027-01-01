@@ -1,0 +1,1 @@
+(function(a) external {pmml: {document: "d", model: "m"}})(x)
