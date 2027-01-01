@@ -21,6 +21,10 @@
         application, as CDI beans: the application's Decisions and one map-based engine per decision,
         injectable by the decision's name.
     </description>
+    <properties>
+        <!-- the rules on what the code may use (the parent POM, CodeRulesTest) -->
+        <praecepta.code-rules.phase>test</praecepta.code-rules.phase>
+    </properties>
     <dependencyManagement>
         <dependencies>
             <!-- imported here, not in the parent, so no other module resolves Quarkus' versions -->

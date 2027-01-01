@@ -79,8 +79,12 @@
              generated classes, to check that Kotlin reads their nullness annotations (#104); and kotlin-maven-plugin and
              kotlin-stdlib, which compile and run the Kotlin DSL, praecepta-kotlin (#106) -->
         <kotlin.version>2.5.0</kotlin.version>
-        <!-- the engine's package layering test (LayeringTest) -->
+        <!-- the engine's package layering test (LayeringTest), and the rules on what the modules' code may use
+             (CodeRulesTest) -->
         <archunit.version>1.5.1</archunit.version>
+        <!-- when a module's build checks the module against the engine's CodeRulesTest (#258): never, unless the
+             module's POM sets this to "test", as the modules that run in an application do -->
+        <praecepta.code-rules.phase>none</praecepta.code-rules.phase>
         <!-- mutation testing of the engine, only with -P mutation (CONTRIBUTING.md, "Mutation testing") -->
         <pitest-maven.version>1.31.1</pitest-maven.version>
         <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
@@ -351,6 +355,8 @@
                             <java.util.logging.config.file>${maven.multiModuleProjectDirectory}/test-logging.properties</java.util.logging.config.file>
                             <!-- Apache POI, Camunda and Drools log through the Log4j API; without a provider it prints an error -->
                             <log4j.provider>org.apache.logging.log4j.simple.internal.SimpleProvider</log4j.provider>
+                            <!-- ArchUnit logs through SLF4J, which says on stderr when it has no provider -->
+                            <slf4j.internal.verbosity>ERROR</slf4j.internal.verbosity>
                         </systemPropertyVariables>
                     </configuration>
                 </plugin>
@@ -383,6 +389,36 @@
             </plugins>
         </pluginManagement>
         <plugins>
+            <plugin>
+                <!-- what the code of a module that runs in an application must not use, no reflection, network, file or
+                     process access (#258): the engine's CodeRulesTest, run on this module's target/classes. The rules and
+                     their exceptions are in that one class, so this runs the engine's compiled test class rather than a
+                     copy in each module. It runs with -Dtest too, which names tests of the module itself. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>code-rules</id>
+                        <phase>${praecepta.code-rules.phase}</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <testClassesDirectory>${maven.multiModuleProjectDirectory}/praecepta-engine/target/test-classes</testClassesDirectory>
+                            <test>CodeRulesTest</test>
+                            <!-- fails, rather than passes unseen, when the engine's tests are not compiled -->
+                            <failIfNoTests>true</failIfNoTests>
+                            <additionalClasspathDependencies>
+                                <additionalClasspathDependency>
+                                    <groupId>com.tngtech.archunit</groupId>
+                                    <artifactId>archunit</artifactId>
+                                    <version>${archunit.version}</version>
+                                </additionalClasspathDependency>
+                            </additionalClasspathDependencies>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>

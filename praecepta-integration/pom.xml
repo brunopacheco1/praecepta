@@ -21,6 +21,10 @@
         DMN files by location pattern, building a map-based engine per decision with its validation report,
         and failing on invalid tables.
     </description>
+    <properties>
+        <!-- the rules on what the code may use (the parent POM, CodeRulesTest) -->
+        <praecepta.code-rules.phase>test</praecepta.code-rules.phase>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>io.github.brunopacheco1</groupId>

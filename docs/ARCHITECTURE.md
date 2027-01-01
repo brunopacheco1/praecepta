@@ -502,6 +502,9 @@ What keeps the architecture honest:
 - **Mutation testing** of the engine with PIT, on demand ([CONTRIBUTING.md](../CONTRIBUTING.md#mutation-testing)).
 - **A layering test** (`LayeringTest`, with ArchUnit) fails when `feel`, `beans` or `dmn` starts to depend on the
   root package.
+- **Code rules** (`CodeRulesTest`, with ArchUnit) fail the build of every module that runs in an application, and of
+  the compiler, when its code uses reflection, a class found by its name, the network, files or processes
+  ([#258](https://github.com/brunopacheco1/praecepta/issues/258)). The few exceptions are in the test, with their reasons.
 - **Native images**: CI builds and runs a native application of each kind.
 - **Benchmarks** against Camunda and Drools, and of Praecepta's three modes
   ([praecepta-benchmarks](../praecepta-benchmarks/README.md)).

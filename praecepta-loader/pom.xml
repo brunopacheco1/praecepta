@@ -18,6 +18,8 @@
     <name>praecepta-loader</name>
     <description>Loads Praecepta decision-table rules from Excel (Apache POI) and CSV files.</description>
     <properties>
+        <!-- the rules on what the code may use (the parent POM, CodeRulesTest) -->
+        <praecepta.code-rules.phase>test</praecepta.code-rules.phase>
         <poi.version>6.0.1</poi.version>
     </properties>
     <dependencies>

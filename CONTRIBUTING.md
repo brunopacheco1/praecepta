@@ -114,6 +114,10 @@ them fails before the tests run:
   reports, or dismiss the alert with the reason.
 - **Package layers** of the engine: `LayeringTest` fails if `feel`, `beans` or `dmn` use the engine's
   root package, or if `feel` or `beans` use `dmn` or `exceptions`.
+- **No reflection, network, file or process access** in what runs in an application: `CodeRulesTest`, in the
+  engine's tests, fails the build of the module whose code has any. The parent POM's `code-rules` execution runs it
+  on each module whose POM sets `praecepta.code-rules.phase` to `test`; a new module that runs in an application
+  sets it too. A class that cannot do without is an exception in the test, with its reason.
 
 Run `mvn validate` to check the style alone.
 

@@ -30,6 +30,12 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   `UNREACHABLE_RULE`, which means only that other rules match all its inputs. A `switch` over
   `ValidationReport.Kind` without a `default` must handle the new kind.
 - **`DmnReader.importedNamespaces`** gives the namespaces a DMN file imports, also where the model cannot be read.
+- **The build enforces "no reflection, network, file or process access"**
+  ([#258](https://github.com/brunopacheco1/praecepta/issues/258)), which the
+  [security assurance case](docs/SECURITY-ASSURANCE.md) promises. Architecture tests (`CodeRulesTest`) fail the build of
+  the engine, the loader, the compiler, each framework module or the Kotlin DSL when its code uses reflection, loads a
+  class by name, or reaches the network, files or processes. The exceptions, such as the reader of the files an
+  application's settings name, are listed in the test with their reasons. No published code changed.
 
 ### Fixed
 - **`?` in a comparison or an interval after `in`**, as in a cell `100 in (> ?)` or `5 in [?..10]`, is the value the cell

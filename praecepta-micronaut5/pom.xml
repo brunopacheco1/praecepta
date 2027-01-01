@@ -21,6 +21,8 @@
         named engine bean, with the validation reports on a management endpoint.
     </description>
     <properties>
+        <!-- the rules on what the code may use (the parent POM, CodeRulesTest) -->
+        <praecepta.code-rules.phase>test</praecepta.code-rules.phase>
         <!-- Micronaut 5 needs Java 25, above the project's baseline: this module alone requires it (GOVERNANCE.md,
              "What is supported"), and the parent builds it on JDK 25 and later only (the java25 profile) -->
         <maven.compiler.release>25</maven.compiler.release>
