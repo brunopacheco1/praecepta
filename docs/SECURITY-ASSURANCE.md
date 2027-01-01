@@ -138,11 +138,11 @@ The issues above follow these rules, and so should any later feature:
    or by an application that asks for it; no other module calls it. It parses with the same settings as `DmnReader`,
    evaluates no decision, and opens nothing the file names. It writes valid XML whatever the
    file's names hold. It is made to run when an application is built, on files of its own. A limit of 50,000,000 bounds the characters it
-   writes into a file, counted before they are written, together with the steps of the work that a small file could ask
-   much of; a file that needs more is rejected (`HostileFilesTest`). That bounds the result's length, not the time: the work on a
-   large file, and the engine's when it reads the result, have no limit of their own. A service that converts files of strangers
-   has to limit their size, and the time and memory of a conversion, itself. Its command writes only the file it is told to, and
-   replaces one only with `--overwrite`, by a complete one with the same permissions.
+   writes into a file, counted before they are written, five for an `&amp;`, together with the steps of the work that a small
+   file could ask much of; a file that needs more is rejected (`HostileFilesTest`). That bounds the result's length, not the
+   time: the work on a large file, and the engine's when it reads the result, have no limit of their own. A service that converts
+   files of strangers has to limit their size, and the time and memory of a conversion, itself. Its command writes only the file
+   it is told to, and replaces one only with `--overwrite`, by a complete one with the same permissions.
    Its change lines quote the file's names and expressions: each is cut to a length and kept to one line of
    printable text, so that a name cannot forge a line in a log or send a terminal a command.
 

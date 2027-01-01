@@ -45,6 +45,13 @@ final class XmlWriter {
         return writer.xml.toString();
     }
 
+    /** The characters a text takes in the file, where some are references ({@code &amp;}). */
+    static int length(String text, boolean attribute) {
+        var writer = new XmlWriter();
+        writer.escape(text, attribute);
+        return writer.xml.length();
+    }
+
     private void writeTree(Node top) {
         var node = top;
         while (true) {

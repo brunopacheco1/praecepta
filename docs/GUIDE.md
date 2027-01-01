@@ -343,8 +343,9 @@ What differs all the same, and no line says, since it depends on the values you 
   where Camunda 7 does only for the types it converts to. Give a `java.util.Date` as a `LocalDateTime`; a date and time with a
   zone keeps it, where Camunda 7 turns one of type `date` into the server's local time. Input data of type `date` that no
   input, output or literal expression of that type reads, but `due.year`, say, still takes a date without a time alone.
-- **Blank text is a missing value.** An input given as `""` matches `null` and not `not(null)`, and an output that passes it
-  on is null; in Camunda 7 it is text ([case 12](DMN-CONFORMANCE.md#12-blank-text-as-a-missing-value)). Leave the value out, or
+- **Blank text is a missing value.** An input given as `""`, or for which the file computes `""`, as `string join(l, ",")` does
+  for an empty list, matches `null` and not `not(null)`, unless the column has an entry `""`. An output that passes it on is
+  null. In Camunda 7 it is text ([case 12](DMN-CONFORMANCE.md#12-blank-text-as-a-missing-value)). Leave the value out, or
   give another text for it.
 - **A caller's variable with the name of a decision's output** is read by Camunda 7 when that decision matches no rule.
   The converted file gives null. So does a `COUNT` of no rule, which is 0 when Camunda 7 is asked for that table itself.
@@ -355,8 +356,8 @@ What differs all the same, and no line says, since it depends on the values you 
   `PT26H`, the number `1.50` as `1.5` and a whole number of type `double` as `5.0`; DMN writes `["a", "b"]`, `{k: "a"}`,
   `16:00:00`, `P1DT2H`, `1.50` and `5`.
 - **Values Camunda 7 rejects.** Where it ends with an error, the converted file goes on: with null for the text `x` in an
-  integer output, and with a value where DMN's wider type has one. An `integer` or `long` may be `5.5`, or a number above
-  2,147,483,647, and the text `"1e3"` is 1000; a date given for a `date` is midnight of that day.
+  integer output, and with a value where DMN's wider type has one. An `integer` or `long` may be `5.5`, an `integer` also a number
+  above 2,147,483,647, and the text `"1e3"` is 1000; a date given for a `date` is midnight of that day.
 - **FEEL's rules.** `date("2020-01-31") + duration("P1M")` is null, as there is no 31 February, where Camunda 7 gives the
   month's last day. A single value is taken for a list of one, and the other way round (`count("x")` is 1), where Camunda 7
   gives null. A list is in another only as one of its elements: `[1, 2] in ([1, 2])` is true in Camunda 7 alone. A date and
@@ -366,9 +367,9 @@ What differs all the same, and no line says, since it depends on the values you 
   `double`, where DMN's have 34 (`1 / 3`). And it evaluates no business knowledge model.
 
 The converter is made for your own files, when you build. One conversion takes at most 50,000,000 steps, among which are all the
-characters it writes into the file, and rejects a file that needs more, so that a small file does not make a huge one. A file
-made to be slow can still take minutes, here or in the engine, which reads the result. A service that converts the files of
-strangers should set its own limits on size, time and memory.
+characters it writes into the file, five for an `&amp;`, and rejects a file that needs more, so that a small file does not make
+a huge one. A file made to be slow can still take minutes, here or in the engine, which reads the result. A service that converts
+the files of strangers should set its own limits on size, time and memory.
 
 Read the lines before you commit the file. A name that a line declares as input data may be a misspelt one, which Camunda 7
 read as null. What stays compatible between versions is the method and the command, not the DMN they write or the

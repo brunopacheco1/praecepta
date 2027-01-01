@@ -124,7 +124,7 @@ final class DmnXml {
 
     /** Replaces an element's text, in a CDATA section if it was in one; the comments beside it stay, after it. */
     static void setText(Element element, String value) {
-        spend(element, value.length());
+        spend(element, XmlWriter.length(value, false));
         var text = child(element, "text");
         if (text == null) {
             text = create(element, "text");
@@ -158,12 +158,12 @@ final class DmnXml {
     }
 
     static void setAttribute(Element element, String name, String value) {
-        spend(element, value.length());
+        spend(element, XmlWriter.length(value, true));
         element.setAttribute(name, value);
     }
 
     private static void insertSpace(Element parent, String space, @Nullable Node next) {
-        spend(parent, space.length());
+        spend(parent, XmlWriter.length(space, false));
         parent.insertBefore(parent.getOwnerDocument().createTextNode(space), next);
     }
 

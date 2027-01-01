@@ -167,6 +167,16 @@ class HostileFilesTest {
         isRejectedInTime(model(table("A", input("a".repeat(50_000), "", ""), output("r", ""), rule(List.of("? > 1"), "1").repeat(2_000))));
     }
 
+    /** A character that the file has as a reference counts as the whole of it, as it is in the file. */
+    @Test
+    void characters_written_as_references_count_as_those() {
+        var text = "x".repeat(20_000);
+        var table = model(table("A", input(source(text.length()), ""), output("r", ""), rule(List.of("1"), "1").repeat(1_000)));
+        assertThat(convertInTime(table).dmn()).hasSizeBetween(20_000_000, 30_000_000);
+        isRejectedInTime(table.replace(text, "&amp;".repeat(text.length())));
+        isRejectedInTime(table.replace(text, "\u2028".repeat(text.length())));
+    }
+
     /** A name or a path is not repeated by every test, nor by every one of an entry's. */
     @Test
     void a_long_name_that_every_test_would_repeat_does_not_either() {

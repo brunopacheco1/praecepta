@@ -69,7 +69,7 @@ public final class Camunda7Converter {
     }
 
     /**
-     * Converts a file. Converting the result again changes nothing.
+     * Converts a file. Do so once: converting the result again mostly changes nothing, but may write an input in another way.
      *
      * @param dmn the file, which the caller closes
      * @throws InvalidDecisionTableException if it is not a DMN model, if it has a DTD, which is never read, or if converting it
