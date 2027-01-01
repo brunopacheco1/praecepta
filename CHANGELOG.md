@@ -11,6 +11,17 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+### Changed
+- **`TypedDecisions.load` says that it takes a null class loader** (`@Nullable`), for the system class loader, as
+  `ServiceLoader.load` does and as it already did. Code that calls it is not affected.
+- **The Micronaut 4 module is built and tested with Reactor 3.8.10**, in place of the 3.7.12 that Micronaut 4.10 manages.
+  Reactor 3.7 has no fix for two denial-of-service vulnerabilities in `Flux.bufferTimeout` and `Flux.windowTimeout` with
+  fair backpressure (GHSA-5jp2-w3vg-5w3x, GHSA-p9xf-3946-vr35). Praecepta uses neither and does not publish a dependency
+  on Reactor: an application gets the one of its own Micronaut, and one that uses these operators should set
+  `reactor-core` to 3.8.7 or later itself.
+- **Build and CI updated:** the Maven plugin is tested with Maven 3.10.3, the latest, instead of 3.10.0; the
+  ClusterFuzzLite image uses a newer `base-builder-jvm`.
+
 ## [0.17.0] - 2027-01-01
 
 A release of dependency updates: `praecepta-loader` depends on Apache POI 6.0.1, and the framework modules are built and
