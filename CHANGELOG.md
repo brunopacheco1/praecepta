@@ -93,8 +93,9 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   names it. `DmnReader.readModel` threw an `IllegalArgumentException`.
 - **The build plugins reject a `packageName` that is not a package name.** One such as `../../evil` had them write the
   generated files outside the output directory. It may be empty, or Java identifiers between dots; `CompilerOptions`
-  checks it, for tables, graphs and the class of Java functions, in Java and in Kotlin. Every name that is a package of
-  either language is still taken.
+  checks it, for tables, graphs and the class of Java functions, in Java and in Kotlin. Every
+  name of such identifiers is still taken, one with a keyword (`com.acme.class`) among them. One in Kotlin's backticks is
+  not: its generated class did not find its DMN file when it ran.
 - **The least duration no longer throws out of an evaluation.** -9223372036854775808 seconds or months, which
   arithmetic can reach (`duration("-PT9223372036854775807S") - duration("PT1S")`), have no opposite: `-d` and `abs(d)` threw
   an `ArithmeticException`, and `string(d)` did too or gave `-P-8M`, as did an error that names the duration. The first
