@@ -100,10 +100,18 @@ final class NumericFunctions {
     private static Object abs(Object value) {
         return switch (Arguments.single(value)) {
             case BigDecimal number -> number.abs();
-            case Duration duration -> duration.abs();
-            case YearsAndMonths(var months) -> new YearsAndMonths(Math.abs(months));
+            case Duration duration -> duration.isNegative() ? opposite(duration) : duration;
+            case YearsAndMonths duration -> duration.months() < 0 ? opposite(duration) : duration;
             case null, default -> throw Arguments.invalid("a number or a duration", value, N);
         };
+    }
+
+    private static Object opposite(Object duration) {
+        var opposite = FeelArithmetic.negate(duration);
+        if (opposite == null) {
+            throw invalid("takes a duration that has an opposite, not " + FeelValues.text(duration));
+        }
+        return opposite;
     }
 
     /**

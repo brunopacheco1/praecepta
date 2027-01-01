@@ -28,6 +28,8 @@ import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
  */
 public final class FeelLiterals {
 
+    private static final int SECONDS_PER_DAY = 86_400;
+
     private FeelLiterals() {
     }
 
@@ -147,13 +149,14 @@ public final class FeelLiterals {
         if (duration.isZero()) {
             return "PT0S";
         }
-        var length = duration.abs();
+        // the days first, rounded toward zero, and then without the sign: the least duration has no absolute value
+        long whole = duration.isNegative() && duration.getNano() != 0 ? duration.getSeconds() + 1 : duration.getSeconds();
+        long days = whole / SECONDS_PER_DAY;
+        var time = duration.minusDays(days).abs();
         var text = new StringBuilder(duration.isNegative() ? "-P" : "P");
-        long days = length.toDays();
         if (days != 0) {
-            text.append(days).append('D');
+            text.append(Math.abs(days)).append('D');
         }
-        var time = length.minusDays(days);
         if (!time.isZero()) {
             text.append('T');
             if (time.toHoursPart() != 0) {

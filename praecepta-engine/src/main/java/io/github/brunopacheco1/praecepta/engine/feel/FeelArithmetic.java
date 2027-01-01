@@ -148,14 +148,21 @@ final class FeelArithmetic {
         }
     }
 
-    /** {@code -a}: a number or a duration times -1 (Table 62). */
+    /**
+     * {@code -a}: a number or a duration times -1 (Table 62); null for the one duration of each kind that has no opposite,
+     * {@link Long#MIN_VALUE} seconds or months, as for any result beyond the range of its type.
+     */
     static @Nullable Object negate(Object a) {
-        return switch (a) {
-            case BigDecimal number -> FeelNumbers.negate(number);
-            case Duration duration -> duration.negated();
-            case YearsAndMonths(var months) -> new YearsAndMonths(Math.negateExact(months));
-            default -> null;
-        };
+        try {
+            return switch (a) {
+                case BigDecimal number -> FeelNumbers.negate(number);
+                case Duration duration -> duration.negated();
+                case YearsAndMonths(var months) -> new YearsAndMonths(Math.negateExact(months));
+                default -> null;
+            };
+        } catch (ArithmeticException e) {
+            return null;
+        }
     }
 
     private static @Nullable Object add(Object a, Object b) {

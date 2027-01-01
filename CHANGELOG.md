@@ -95,6 +95,10 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   generated files outside the output directory. It may be empty, or Java identifiers between dots; `CompilerOptions`
   checks it, for tables, graphs and the class of Java functions, in Java and in Kotlin. Every name that is a package of
   either language is still taken.
+- **The least duration no longer throws out of an evaluation.** -9223372036854775808 seconds or months, which
+  arithmetic can reach (`duration("-PT9223372036854775807S") - duration("PT1S")`), have no opposite: `-d` and `abs(d)` threw
+  an `ArithmeticException`, and `string(d)` did too or gave `-P-8M`, as did an error that names the duration. The first
+  two now give null, with an error, and the text is right.
 - **`?` in a comparison or an interval after `in`**, as in a cell `100 in (> ?)` or `5 in [?..10]`, is the value the cell
   tests. It was the value before `in`, so such a cell never matched. In a boolean expression, `100 in (? > 5)`, it is
   still the value before `in`. In a literal expression, where nothing tests a value, it is now reported as a missing

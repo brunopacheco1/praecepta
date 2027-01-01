@@ -231,7 +231,8 @@ sealed interface Node {
                 return env.error(() -> "-%s: FEEL negates numbers and durations, not a %s"
                         .formatted(FeelValues.text(value), FeelValues.typeName(value)));
             }
-            return FeelArithmetic.negate(value);
+            var negated = FeelArithmetic.negate(value);
+            return negated != null ? negated : env.error(() -> "-(%s) has no value in FEEL".formatted(FeelValues.text(value)));
         }
 
         @Override
