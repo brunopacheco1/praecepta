@@ -588,7 +588,7 @@ SPDX-License-Identifier: Apache-2.0</inlineHeader>
             NullAway (#104): the code of the @NullMarked packages (JSpecify) must say where null flows. Error Prone
             runs NullAway alone, as an error, on the main sources' compilation; code that is not null-marked is not
             checked. CI's Java 25 job compiles the published modules with it:
-            mvn -P nullaway -pl praecepta-engine,praecepta-loader,praecepta-compiler,praecepta-integration,praecepta-tck -am compile
+            mvn -P nullaway -pl praecepta-engine,praecepta-loader,praecepta-compiler,praecepta-integration,praecepta-camunda7,praecepta-tck -am compile
         -->
         <profile>
             <id>nullaway</id>
