@@ -607,8 +607,10 @@ framework modules then read it as any other. They have no setting that converts 
 Camunda 7 wrote, since most such files do not say so.
 
 ```
-java -jar praecepta-camunda7-VERSION.jar src/camunda/fee.dmn src/main/resources/rules/fee.dmn
+java -p lib -m io.github.brunopacheco1.praecepta.camunda7 src/camunda/fee.dmn src/main/resources/rules/fee.dmn
 ```
+
+`lib` is a directory with the jars of `praecepta-camunda7` and `praecepta-engine`.
 
 To convert at run time instead, add the module to the application and pass the converted bytes to
 [`praecepta-integration`](#without-a-framework):

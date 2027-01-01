@@ -271,16 +271,17 @@ from outside the model ([known deviations](DMN-CONFORMANCE.md#known-deviations))
 
 ## Files from Camunda 7
 Camunda 7 evaluates files that DMN does not allow, or that mean something else in DMN. Praecepta's reader is
-strict: it rejects such a file, or evaluates it as DMN has it. `praecepta-camunda7` converts the file once,
+strict: it rejects most such files, or evaluates them as DMN has it. `praecepta-camunda7` converts a file once,
 into DMN 1.3 that Praecepta reads and that gives the results Camunda 7.24 gives, and lists every change.
 Commit the converted file, and use it as any other.
 
+Put `praecepta-camunda7-VERSION.jar` and `praecepta-engine-VERSION.jar`, both on Maven Central, in a directory (`lib` here):
+
 ```
-java -jar praecepta-camunda7-VERSION.jar fee.dmn converted/fee.dmn
+java -p lib -m io.github.brunopacheco1.praecepta.camunda7 fee.dmn converted/fee.dmn
 ```
 
-The command needs `praecepta-engine-VERSION.jar` beside its own jar; both are on Maven Central. Without a second file, it
-writes to standard output. It prints the changes on standard error, a line each:
+Without a second file, it writes to standard output. It prints the changes on standard error, a line each:
 
 ```
 decision 'Fee', input 1 'Case state': has no expression: it now reads 'state', the variable Camunda 7 reads
@@ -289,8 +290,14 @@ decision 'Fee': reads 'amount', which the file does not declare: it is now input
 NOT CONVERTED: decision 'Dates': calls 'is empty', no function of DMN, which gives null or an error here: ...
 ```
 
-Its exit code is 0 if it converted everything, 1 if it wrote the file but a line says `NOT CONVERTED`, and 2
-if it wrote nothing. It replaces an existing file only with `--overwrite`. In code:
+| Exit code | Meaning |
+|---|---|
+| 0 | The file was written, and everything in it converted. |
+| 2 | Nothing was written, and a file that was there is as it was. |
+| 3 | The file was written, but a line says `NOT CONVERTED`. |
+
+Any other code is Java's own: it did not run the command, and nothing was written. The command makes the directories of the
+second file, and replaces an existing file only with `--overwrite`. In code:
 
 ```java
 Camunda7Converter.Conversion conversion;
@@ -307,28 +314,48 @@ What it changes, and what Camunda 7 does:
 | In the file | Converted | Because Camunda 7 |
 |---|---|---|
 | A line break within a string | `\n` | accepts it |
-| A type the file does not define (`json`), or that the input's entries contradict | No type, or the type of the entries | ignores any type but `string`, `boolean`, `integer`, `long`, `double` and `date`, and every type of an input without an expression |
-| `date` where the entries are dates and times | `dateTime` | has a date and time there |
-| `"true"` in a boolean output, `"12"` in an integer one | `true`, `12` | converts it |
-| An input without an expression | The variable `camunda:inputVariable` names. `null` where no entry tests it | reads that variable |
+| A type `date` | `dateTime`, in the input data it is computed from too. A date written without a time there is reported | has a date and time there, and takes no date |
+| A value the file computes for a literal expression, an input or an output of type `string`, `boolean`, `integer`, `long`, `double` or `date`, where the file does not show that it has the type | Converted: `string(...)`, `number(string(...))`; the string `"true"` in a boolean output is `true` | converts it |
+| Any other type of a literal expression or an output (`number`, `json`), or of a decision table's variable | Removed, where the file does not show that every value has it | ignores it |
+| An input without an expression | The variable `camunda:inputVariable` names, of the type its entries test. `null` where no entry tests it | reads that variable, and ignores the input's type |
+| An input whose value may be a list or a structure, or whose type nothing in the file tells | `true`, and each entry reads the value itself: `amount in (> limit)` | tests a value of any type |
 | Input values, default outputs, the allowed values of a type | Removed | ignores them |
 | An entry that is a condition on other data (`amount > 5`) | `list contains([true, ?], amount > 5)` | has it satisfied when it is true, or equals the input |
 | An entry that calls its input by `camunda:inputVariable` | `{name: ?, test: ...}.test` | binds that name to the input's value |
-| A list or a structure in an input of type `string` | `string(...)` | writes it as text |
-| A list or a structure in an input without a type | `true`, and each entry reads the value itself | tests it as it is |
 | A required decision read by the name of an output, or of its variable | A decision of that name, added, which gives that output | gives the value under that name |
 | Data the file does not declare | Input data | reads any variable it is given |
 
-What it does not do:
-- **It does not rewrite FEEL otherwise.** Where Camunda's FEEL differs from DMN's, the results may: a function of its
-  own (`is empty`, `trim`), or the text of a time (`16:00`, which DMN writes `16:00:00`) and of a number (`1.5` for `1.50`).
-  It reports the functions. Where a function needs a list, DMN takes a single value for a list of one, and the other way
-  round (`count("x")` is 1). Camunda 7 gives null there.
-- **It does not convert the values you evaluate with.** Camunda 7 turns the number 5 into `"5"` for an input of type
-  `string`, and `"5"` into 5 for an `integer`. Praecepta rejects a value of another type.
-- **It cannot give two values one name.** Where a caller's variable and a decision's output share a name, Camunda 7 reads the
-  output once the decision has one, and the variable otherwise. The converted file reads the output, or the converter reports it.
-- It reports a file in JUEL, Groovy or JavaScript, and does not translate it.
+It reports as `NOT CONVERTED` what it finds it cannot write in DMN with the same meaning:
+- a name that is an output of another decision in Camunda 7, and something else in DMN: the input data or the decision of
+  that name, or an output that depends on which decision is asked for;
+- a list of a required table's outputs some of whose entries are blank, which Camunda 7 leaves out of it;
+- a function that DMN does not have. The result may still agree: one that Camunda 7 does not have either, such as `month`, is
+  null in both;
+- expressions in JUEL, Groovy or JavaScript, and what Praecepta does not read.
+
+What differs all the same, and no line says, since it depends on the values you evaluate with or on FEEL itself:
+- **The caller's own values are not converted.** Camunda 7 turns the number 5 into `"5"` for an input of type `string`.
+  Praecepta rejects a value of another type, for an input whose type the converter took from its entries as well. And it
+  takes the text `"5"` for a number wherever the input is one ([case 16](DMN-CONFORMANCE.md#16-input-data-whose-values-are-not-of-its-type-or-allowed-values)),
+  where Camunda 7 does only for the types it converts to. Give a `java.util.Date` as a `LocalDateTime`; a date and time with a
+  zone keeps it, where Camunda 7 turns one of type `date` into the server's local time.
+- **Blank text is a missing value.** An input given as `""` matches `null` and not `not(null)`, and an output that passes it
+  on is null; in Camunda 7 it is text ([case 12](DMN-CONFORMANCE.md#12-blank-text-as-a-missing-value)). Leave the value out, or
+  give another text for it.
+- **A caller's variable with the name of a decision's output** is read by Camunda 7 when that decision matches no rule.
+  The converted file gives null.
+- **Text of values.** Camunda 7 writes a list as `[a, b]`, a structure as `{k=a}`, a time as `16:00`, a duration of 26 hours as
+  `PT26H` and the number `1.50` as `1.5`; DMN writes `["a", "b"]`, `{k: "a"}`, `16:00:00`, `P1DT2H` and `1.50`.
+- **Values Camunda 7 rejects.** Where it ends with an error, as for the text `x` in an integer output, the value is null.
+- **FEEL's rules.** `date("2020-01-31") + duration("P1M")` is null, as there is no 31 February, where Camunda 7 gives the
+  month's last day. A single value is taken for a list of one, and the other way round (`count("x")` is 1), where Camunda 7
+  gives null. A date and time that has no time zone is compared with `now()`, which has one; in Camunda 7 no such comparison
+  holds, and none of `5 in [?..10]`. Camunda 7 does not read `\u00e9` in a string as a character. And it evaluates no
+  business knowledge model.
+
+One conversion takes at most 50,000,000 steps, which are the decisions it evaluates in Camunda 7's order, the characters it
+writes more than once, and 500 for each element it adds: a few seconds, and a thousand times what the largest public
+files take. A file that needs more is rejected.
 
 Read the lines before you commit the file. A name that a line declares as input data may be a misspelt one, which Camunda 7
 read as null. What stays compatible between versions is the method and the command, not the DMN they write or the
