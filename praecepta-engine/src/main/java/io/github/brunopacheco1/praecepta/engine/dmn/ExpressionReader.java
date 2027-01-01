@@ -214,8 +214,10 @@ final class ExpressionReader {
                     + "by design, unless the application lists it: the application has listed no Java functions").formatted(where));
         }
         if (!java && !kind.isEmpty() && !kind.equals("FEEL")) {
-            throw new UnsupportedFeatureException("%s defines a function in %s, an external function, which Praecepta does not evaluate, by design"
-                    .formatted(where, kind));
+            // a control character would start a line of its own in a log
+            throw new UnsupportedFeatureException("%s defines a function in %s, an external function, which Praecepta does not evaluate, by design%s"
+                    .formatted(where, kind.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cs}]", "\uFFFD"),
+                            site.javaFunctions() ? "" : ": it runs no code from outside the model"));
         }
         var parameters = new ArrayList<DecisionLogic.Parameter>();
         for (var parameter : children(function, "formalParameter")) {

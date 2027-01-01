@@ -206,10 +206,19 @@ class JavaFunctionsDmnTest {
 
         for (var functions : new ExternalFunctions[] {null, EMPTY, MAX}) {
             assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> read(xml, functions))
-                    .withMessage("Decision 'D' defines a function in %s, an external function, which Praecepta does not evaluate, by design", kind);
+                    .withMessage("Decision 'D' defines a function in %s, an external function, which Praecepta does not evaluate, by design%s", kind,
+                            functions == null ? ": it runs no code from outside the model" : "");
         }
         assertThatExceptionOfType(UnsupportedFeatureException.class)
                 .isThrownBy(() -> read(decision(literal("function(x) external {pmml: {document: \"d\", model: \"m\"}}")), MAX));
+    }
+
+    @Test
+    void the_kind_of_a_rejected_function_does_not_break_a_line_of_the_message() {
+        var xml = decision("<functionDefinition kind=\"PMML&#10;ERROR&#x2028;forged\"/>");
+
+        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> read(xml, null))
+                .withMessageStartingWith("Decision 'D' defines a function in PMML\uFFFDERROR\uFFFDforged, an external function, ");
     }
 
     @ParameterizedTest
