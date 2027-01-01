@@ -273,4 +273,31 @@ class FeelExpressionStackTest {
         var tests = "{f: function(n) if n = 0 then true else n in (" + "(".repeat(100) + "f(n - 1)" + ")".repeat(100) + "), r: f(100)}.r";
         assertThat(onSmallStack(tests)).startsWith("null: functions invoke one another");
     }
+
+    /** What an expression gives on a small stack, as {@link #onSmallStack} does, that calls a Java function which evaluates it again. */
+    private static String evaluatingItself(String expression, long stack) throws Exception {
+        var itself = new AtomicReference<FeelExpression>();
+        var errors = new ArrayList<String>();
+        var functions = ExternalFunctions.builder().add("a.B.again(java.lang.Object)", a -> itself.get().evaluate(name -> null, errors::add)).build();
+        var again = "{f: function(x) external {java: {class: \"a.B\", method signature: \"again(java.lang.Object)\"}}, r: %s}.r";
+        itself.set(FeelExpression.parse(again.formatted(expression), FeelExpression.scope(List.of(), Map.of()).externalFunctions(functions)));
+        return onStack(stack, () -> {
+            try {
+                var value = itself.get().evaluate(name -> null, errors::add);
+                return (value == null ? "null" : "value") + ": " + errors.getFirst();
+            } catch (StackOverflowError e) {
+                return "stack overflow";
+            }
+        });
+    }
+
+    @Test
+    void a_java_function_that_evaluates_what_calls_it_gives_null_with_an_error() throws Exception {
+        assertThat(evaluatingItself("f(1)", STACK / 2)).startsWith("null: functions invoke one another");
+        assertThat(evaluatingItself("1 + (".repeat(140) + "f(1)" + ")".repeat(140), STACK)).startsWith("null: functions invoke one another");
+        assertThat(evaluatingItself("for x in [1] return ".repeat(60) + "f(1)", STACK)).startsWith("value: functions invoke one another");
+        // what it is given and what it returns are converted on the same stack, as deep as they may be
+        assertThat(evaluatingItself("[".repeat(60) + "f(" + "[".repeat(60) + "]".repeat(60) + ")" + "]".repeat(60), STACK))
+                .startsWith("value: functions invoke one another");
+    }
 }

@@ -44,8 +44,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>The limits of {@link FeelExpression} apply to each application of the tests, which is an evaluation of its own:
  * the tests nest as deeply as an expression may, and one application takes at most a million steps; beyond them, the
- * tests are not satisfied. The tests may invoke FEEL's built-in functions; Praecepta does not evaluate external
- * functions, by design: {@link #unsupported()} names one a test defines. Immutable and thread-safe.
+ * tests are not satisfied. The tests may invoke FEEL's built-in functions and the functions among the values they are
+ * given; Praecepta does not evaluate an external function that a test defines itself, by design, whatever Java functions
+ * the scope has: {@link #unsupported()} names it. Immutable and thread-safe.
  */
 public final class FeelUnaryTests {
 

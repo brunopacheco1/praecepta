@@ -1,0 +1,614 @@
+/*
+ * SPDX-FileCopyrightText: Bruno Pacheco
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.brunopacheco1.praecepta.engine.feel;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+
+import java.math.BigDecimal;
+import java.util.AbstractList;
+import java.util.AbstractMap;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+
+import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions.Call;
+
+/** FEEL that defines functions in Java: which of them it calls, with what, and what it gives when one cannot be called or fails. */
+@Timeout(60)
+class ExternalInvocationTest {
+
+    private static final ExternalFunctions JAVA_LANG = ExternalFunctions.builder()
+            .add("java.lang.Math.cos(double)", a -> Math.cos((double) a[0]))
+            .add("java.lang.Math.max(double,double)", a -> Math.max((double) a[0], (double) a[1]))
+            .add("java.lang.Math.max(int,int)", a -> Math.max((int) a[0], (int) a[1]))
+            .add("java.lang.Math.max(long,long)", a -> Math.max((long) a[0], (long) a[1]))
+            .add("java.lang.Math.max(float,float)", a -> Math.max((float) a[0], (float) a[1]))
+            .add("java.lang.Short.valueOf(short)", a -> Short.valueOf((short) a[0]))
+            .add("java.lang.Byte.valueOf(byte)", a -> Byte.valueOf((byte) a[0]))
+            .add("java.lang.String.valueOf(char)", a -> String.valueOf((char) a[0]))
+            .add("java.lang.Integer.valueOf(java.lang.String)", a -> Integer.valueOf((String) a[0]))
+            .add("java.lang.String.format(java.lang.String,java.lang.Object[])", a -> String.format((String) a[0], (Object[]) a[1]))
+            .build();
+    private static final ExternalFunctions NONE = ExternalFunctions.builder().build();
+
+    private static final String MAX = "function(a, b) external {java: {class: \"java.lang.Math\", method signature: \"max(double,double)\"}}";
+    private static final String NOT_REGISTERED = ", which the application has not registered";
+
+    private final List<String> errors = new ArrayList<>();
+
+    /** A list with one function, {@code a.B.f} and its parameters' types, and the text that defines it in FEEL as {@code function(p0, p1...)}. */
+    private record One(ExternalFunctions functions, String definition) {
+        static One of(Call call, String... types) {
+            var names = new ArrayList<String>();
+            for (int i = 0; i < types.length; i++) {
+                names.add("p" + i);
+            }
+            var signature = "f(" + String.join(",", types) + ")";
+            return new One(ExternalFunctions.builder().add("a.B." + signature, call).build(), java("function(" + String.join(", ", names) + ")",
+                    "a.B", signature));
+        }
+    }
+
+    private static String java(String function, String className, String signature) {
+        return "%s external {java: {class: \"%s\", method signature: \"%s\"}}".formatted(function, className, signature);
+    }
+
+    private static FeelExpression parse(String text, ExternalFunctions functions, String... names) {
+        return FeelExpression.parse(text, FeelExpression.scope(List.of(names), Map.of()).externalFunctions(functions));
+    }
+
+    private Object evaluate(String text, ExternalFunctions functions) {
+        return parse(text, functions).evaluate(name -> null, errors::add);
+    }
+
+    /** What calling the one function with these arguments gives. */
+    private Object call(One one, String arguments) {
+        return evaluate("(%s)(%s)".formatted(one.definition(), arguments), one.functions());
+    }
+
+    private static BigDecimal number(String text) {
+        return new BigDecimal(text);
+    }
+
+    // ---- calling a function on the list ---------------------------------------------------------------
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+            "n1     | java.lang.Math    | cos(double)               | 123             | -0.8879689066918555",
+            "n1, n2 | java.lang.Math    | max(double,double)        | 123.45, 456.78  | 456.78",
+            "n1, n2 | java.lang.Math    | max(double, double)       | 123, 456        | 456",
+            "n1, n2 | java.lang.Math    | max(int,int)              | 123, 456        | 456",
+            "n1, n2 | java.lang.Math    | max(long,long)            | 123, 456        | 456",
+            "n1, n2 | java.lang.Math    | max(float,float)          | 123.46, 456.78  | 456.78",
+            "n1     | java.lang.Short   | valueOf(short)            | 123             | 123",
+            "n1     | java.lang.Byte    | valueOf(byte)             | 3               | 3",
+            "n1     | java.lang.String  | valueOf(char)             | \"a\"           | \"a\"",
+            "n1     | java.lang.Integer | valueOf(java.lang.String) | \"123\"         | 123",
+            "s, n   | java.lang.String  | format(java.lang.String, [Ljava.lang.Object;) | \"foo %s\", \"bar\"        | \"foo bar\"",
+            "s, n   | java.lang.String  | format(java.lang.String, [Ljava.lang.Object;) | \"%s-%s\", [\"a\", \"b\"]  | \"a-b\""})
+    void the_functions_of_the_tck_are_called(String parameters, String className, String signature, String arguments, String expected) {
+        // the definitions of the DMN TCK's 0076-feel-external-java
+        var definition = java("function(" + parameters + ")", className, signature);
+        assertThat(evaluate("{f: %s, r: f(%s), same: r = %s}.same".formatted(definition, arguments, expected), JAVA_LANG)).isEqualTo(true);
+        assertThat(errors).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+            "(MAX)(1, 2)                                                            | 2",
+            "(MAX)(b: 1, a: 2)                                                      | 2",
+            "[MAX][1](1, 2)                                                         | 2",
+            "{a: {max: MAX}, r: a.max(1, 2)}.r                                      | 2",
+            "(function(g) g(1, 2))(MAX)                                             | 2",
+            "(function(g: function<number, number>->Any) g(1, 2))(MAX)              | 2",
+            "(function(x) {max: MAX, r: max(x, 2)}.r)(5)                            | 5",
+            "{max: MAX, r: sum(for i in 1..3 return max(i, 2))}.r                   | 7",
+            "{max: MAX, r: count([1, 2, 3][max(item, 2) > 2])}.r                    | 1",
+            "{max: MAX, r: if max(1, 2) = 2 then 3 else 4}.r                        | 3",
+            "{descending: MAX, r: sort([1, 3, 2], function(x, y) descending(x, y) = x)[1]}.r    | 3",
+            "{over: function(x, y) external {java: {class: \"java.lang.Math\", method signature: \"max(int,int)\"}}, "
+                    + "r: list replace([1, 2], function(item, n) over(item, 1) = 2, 9)[2]}.r          | 9"})
+    void a_java_function_is_a_function_like_any_other(String text, String expected) {
+        assertThat((BigDecimal) evaluate(text.replace("MAX", MAX), JAVA_LANG)).isEqualByComparingTo(expected);
+        assertThat(errors).isEmpty();
+    }
+
+    @Test
+    void a_parameter_of_a_declared_type_is_bound_as_any_functions_is() {
+        var seen = new ArrayList<Object>();
+        var one = One.of(a -> seen.add(a[0]), "java.lang.Object");
+        var listed = one.definition().replace("p0", "p0: list<number>");
+
+        assertThat(evaluate("(" + listed + ")(7)", one.functions())).isEqualTo(true);
+        assertThat(seen).containsExactly(List.of(number("7")));
+        assertThat(evaluate("(" + listed + ")(\"x\")", one.functions())).isNull();
+        assertThat(errors).containsExactly("argument \"x\" is not a list<number>");
+        assertThat(evaluate("(" + listed + ")(1, 2)", one.functions())).isNull();
+        assertThat(seen).hasSize(1);
+        // a type the model does not define makes the definition null, as any function's
+        assertThat(evaluate("(" + one.definition().replace("p0", "p0: tPrice") + ")(1)", one.functions())).isNull();
+        assertThat(seen).hasSize(1);
+    }
+
+    @Test
+    void a_function_without_parameters_is_called_and_null_is_a_result() {
+        assertThat(call(One.of(a -> a.length), "")).isEqualTo(number("0"));
+        assertThat(call(One.of(a -> null), "")).isNull();
+        assertThat(errors).isEmpty();
+    }
+
+    @Test
+    void the_type_of_its_result_is_known_only_once_it_is_called() {
+        // as for a function of FEEL whose body tells no type: a parameter that wants a function to a number does not take it
+        for (var function : List.of(MAX, "function(a, b) a")) {
+            errors.clear();
+            assertThat(evaluate("(function(g: function<number, number>->number) g(1, 2))(%s)".formatted(function), JAVA_LANG)).isNull();
+            assertThat(errors).containsExactly("argument a function is not a function<number, number>->number");
+        }
+    }
+
+    @Test
+    void its_value_may_be_invoked_from_java() {
+        var max = (FeelFunction) evaluate(MAX, JAVA_LANG);
+
+        assertThat(max.invoke(List.of(1, 2.5), errors::add)).isEqualTo(number("2.5"));
+        assertThat(max.parameters()).containsExactly("a", "b");
+        assertThat(max.type()).isEqualTo(new FeelType.FunctionOf(List.of(FeelType.ANY, FeelType.ANY), FeelType.ANY));
+        assertThat(max.invoke(List.of("x", 1), errors::add)).isNull();
+        assertThat(errors).hasSize(1);
+    }
+
+    @Test
+    void two_definitions_are_equal_when_they_name_the_same_function_with_the_same_text() {
+        var other = java("function(a, b)", "java.lang.Math", "max(int,int)");
+        var unlisted = java("function(a, b)", "x".repeat(70) + "1", "f()");
+
+        assertThat(evaluate("{f: %s, g: %s, r: f = g}.r".formatted(MAX, MAX), JAVA_LANG)).isEqualTo(true);
+        assertThat(evaluate("{f: %s, g: %s, r: f = g}.r".formatted(MAX, other), JAVA_LANG)).isEqualTo(false);
+        assertThat(evaluate("{f: %s, g: %s, r: f = g}.r".formatted(MAX, MAX.replace("a, b", "b, a")), JAVA_LANG)).isEqualTo(false);
+        // the messages show the first 64 characters alone, which these two share
+        assertThat(evaluate("{f: %s, g: %s, r: f = g}.r".formatted(unlisted, unlisted), JAVA_LANG)).isEqualTo(true);
+        assertThat(evaluate("{f: %s, g: %s, r: f = g}.r".formatted(unlisted, unlisted.replace("x1", "x2")), JAVA_LANG)).isEqualTo(false);
+    }
+
+    @Test
+    void parsing_typing_and_composing_call_no_function() {
+        var calls = new AtomicInteger();
+        var one = One.of(a -> calls.incrementAndGet());
+        var text = "{f: %s, r: f()}.r".formatted(one.definition());
+        var scope = FeelExpression.closedScope(List.of(), Map.of()).externalFunctions(one.functions());
+        var boxed = new DecisionLogic.Context(List.of(new DecisionLogic.ContextEntry("f", new DecisionLogic.LiteralExpression(one.definition())),
+                new DecisionLogic.ContextEntry("r", new DecisionLogic.LiteralExpression("f()"))), null, FeelType.ANY);
+
+        var parsed = FeelExpression.parse(text, scope);
+        var composed = FeelExpression.compose(boxed, scope);
+        for (var expression : List.of(parsed, composed)) {
+            expression.type(name -> null);
+            assertThat(expression.literals()).as("the names in the definition are no literals of the expression").isEmpty();
+            assertThat(expression.names()).isEmpty();
+            assertThat(expression.unsupported()).isEmpty();
+            assertThat(expression.uncallableFunctions()).isEmpty();
+        }
+        assertThat(calls).hasValue(0);
+
+        assertThat(parsed.evaluate(name -> null)).isEqualTo(number("1"));
+        assertThat(composed.evaluate(name -> null)).extracting("r").isEqualTo(number("2"));
+    }
+
+    // ---- what is not on the list ------------------------------------------------------------------------
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+            // a method the class does not have, a class that does not exist, other parameter types, one that is there but not listed
+            "java.lang.Math    | foo(double,double)",
+            "java.lang.Foo     | max(double,double)",
+            "java.lang.Math    | max(java.lang.String, java.lang.String)",
+            "java.lang.Math    | min(double,double)",
+            "java.lang.System  | exit(int)",
+            // another spelling
+            "java.lang.Math    | max(double,  double)",
+            "java/lang/Math    | max(double,double)",
+            "java.lang.Math    | *",
+            // another number of parameters than the definition's
+            "java.lang.Math    | cos(double)",
+            "java.lang.Integer | valueOf(java.lang.String)"})
+    void a_function_not_on_the_list_gives_null_with_one_and_the_same_message(String className, String signature) {
+        var definition = java("function(a, b)", className, signature);
+        var message = "the Java function %s.%s with 2 parameter(s)".formatted(className, signature) + NOT_REGISTERED;
+
+        for (var functions : List.of(JAVA_LANG, NONE)) {
+            errors.clear();
+            var expression = parse("{f: %s, g: %s, r: f(1, 2)}.r".formatted(definition, definition), functions);
+            assertThat(expression.uncallableFunctions()).containsExactly(message);
+            assertThat(expression.unsupported()).isEmpty();
+            assertThat(expression.evaluate(name -> null, errors::add)).isNull();
+            assertThat(errors).containsExactly(message + ": not called");
+        }
+    }
+
+    @Test
+    void the_functions_that_cannot_be_called_are_named_in_the_order_written_wherever_they_are() {
+        var expression = parse("{a: [%s], b: %s, c: for x in [1] return (%s)(x), d: if true then 1 else (%s)(1)}".formatted(
+                java("function(x)", "a.B", "one(int)"), MAX, java("function(x)", "a.B", "two(int)"), java("function()", "a.B", "three()")),
+                JAVA_LANG);
+
+        assertThat(expression.uncallableFunctions()).containsExactly(
+                "the Java function a.B.one(int) with 1 parameter(s)" + NOT_REGISTERED,
+                "the Java function a.B.two(int) with 1 parameter(s)" + NOT_REGISTERED,
+                "the Java function a.B.three() with 0 parameter(s)" + NOT_REGISTERED);
+    }
+
+    /** Never on a list, and named by the models below: nothing loads it, which would run its static initializer. */
+    private static final class Trap {
+        static {
+            Trace.LOADED.set(true);
+        }
+
+        public static boolean run() {
+            return true;
+        }
+    }
+
+    private static final class Trace {
+        static final AtomicBoolean LOADED = new AtomicBoolean();
+    }
+
+    @Test
+    void a_class_that_a_model_names_is_never_loaded() {
+        var text = "(%s)()".formatted(java("function()", ExternalInvocationTest.class.getName() + "$Trap", "run()"));
+
+        assertThat(evaluate(text, null)).isNull();
+        assertThat(evaluate(text, NONE)).isNull();
+        assertThat(evaluate(text, JAVA_LANG)).isNull();
+        assertThat(errors).filteredOn(error -> error.endsWith(": not called")).hasSize(2);
+        assertThat(Trace.LOADED).isFalse();
+        assertThat(Trap.run()).isTrue();
+        assertThat(Trace.LOADED).as("the class leaves its trace when something does load it").isTrue();
+    }
+
+    @Test
+    void one_place_alone_looks_up_what_a_model_names() {
+        var engine = new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                .importPackages("io.github.brunopacheco1.praecepta.engine");
+
+        assertThat(engine.get(ExternalFunctions.class).getMethodCallsToSelf()).filteredOn(call -> call.getName().equals("find"))
+                .singleElement().extracting(call -> call.getOriginOwner().getName()).isEqualTo(Node.External.class.getName());
+    }
+
+    @Test
+    void characters_that_cannot_be_seen_do_not_reach_a_message_and_long_names_are_cut() {
+        var hidden = "a\\n1\\u00852\\u20283\\u20294\\u202E5\\u200B6\\uD8007\\uDC008\\u0000";
+        var text = "(%s)()".formatted(java("function()", hidden, hidden + "\\U01F600()"));
+        var clean = "a\uFFFD1\uFFFD2\uFFFD3\uFFFD4\uFFFD5\uFFFD6\uFFFD7\uFFFD8\uFFFD";
+
+        assertThat(evaluate(text, NONE)).isNull();
+        assertThat(errors).containsExactly(
+                "the Java function %s.%s\uD83D\uDE00() with 0 parameter(s)%s: not called".formatted(clean, clean, NOT_REGISTERED));
+
+        var full = "x".repeat(64);
+        assertThat(parse(java("function()", full, full + "y"), NONE).uncallableFunctions())
+                .containsExactly("the Java function %s.%s… with 0 parameter(s)%s".formatted(full, full, NOT_REGISTERED));
+        // the cut does not halve a character
+        assertThat(FeelValues.printable("x".repeat(63) + "\uD83D\uDE00")).isEqualTo("x".repeat(63) + "…");
+        assertThat(FeelValues.printable("x".repeat(62) + "\uD83D\uDE00y")).isEqualTo("x".repeat(62) + "\uD83D\uDE00…");
+    }
+
+    // ---- what stays rejected ----------------------------------------------------------------------------
+
+    private static final FeelExpression.Unsupported UNSUPPORTED = new FeelExpression.Unsupported("an external function (Java or PMML)");
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{pmml: {document: \"d.pmml\", model: \"m\"}}",
+            "{java: {class: \"java.lang.Math\", method signature: \"max(double,double)\"}, pmml: {document: \"d\", model: \"m\"}}",
+            "{Java: {class: \"java.lang.Math\", method signature: \"max(double,double)\"}}",
+            "{class: \"java.lang.Math\", method signature: \"max(double,double)\"}",
+            "{java: {class: \"java.lang.Math\"}}",
+            "{java: {method signature: \"max(double,double)\"}}",
+            "{java: {class: \"java.lang.Math\", method: \"max(double,double)\"}}",
+            "{java: {class: \"java.lang.Math\", method signature: \"max(double,double)\", more: 1}}",
+            "{java: {class: \"java.lang.\" + \"Math\", method signature: \"max(double,double)\"}}",
+            "{java: {class: C, method signature: \"max(double,double)\"}}",
+            "{java: {class: \"java.lang.Math\", method signature: null}}",
+            "{java: {class: \"java.lang.Math\", method signature: 1}}",
+            "{java: if true then {class: \"java.lang.Math\", method signature: \"max(double,double)\"} else null}",
+            "{java: \"java.lang.Math.max(double,double)\"}",
+            "\"java.lang.Math.max(double,double)\"",
+            "M",
+            "{}"})
+    void anything_but_two_literal_names_stays_unsupported_with_a_list_too(String mapping) {
+        var expression = parse("(function(a, b) external %s)(1, 2)".formatted(mapping), JAVA_LANG, "C", "M");
+
+        assertThat(expression.unsupported()).containsExactly(UNSUPPORTED);
+        assertThat(expression.uncallableFunctions()).isEmpty();
+        assertThat(expression.evaluate(Map.of("C", "java.lang.Math")::get, errors::add)).isNull();
+        assertThat(errors).first().isEqualTo("an external function (Java or PMML), which Praecepta does not evaluate, by design: not evaluated");
+    }
+
+    @Test
+    void without_a_list_every_definition_in_java_stays_unsupported() {
+        var names = List.of("x");
+        for (var scope : List.of(FeelExpression.scope(names, Map.of()), FeelExpression.closedScope(names, Map.of()), FeelExpression.namesScope(names),
+                FeelExpression.scope(names, Map.of()).externalFunctions(JAVA_LANG).externalFunctions(null))) {
+            var expression = FeelExpression.parse("(" + MAX + ")(1, 2)", scope);
+            assertThat(expression.unsupported()).containsExactly(UNSUPPORTED);
+            assertThat(expression.uncallableFunctions()).isEmpty();
+            assertThat(expression.evaluate(name -> null)).isNull();
+        }
+    }
+
+    @Test
+    void a_scope_given_a_list_is_another_scope_with_the_same_names_and_types() {
+        var scope = FeelExpression.scope(List.of("the price"), Map.of("tPrice", FeelType.of(ColumnType.NUMBER)));
+        var listed = scope.externalFunctions(JAVA_LANG);
+        var text = "if the price instance of tPrice then (%s)(the price, 2) else 0".formatted(MAX);
+
+        assertThat((BigDecimal) FeelExpression.parse(text, listed).evaluate(name -> number("5"))).isEqualByComparingTo("5");
+        assertThat(FeelExpression.parse(text, scope).unsupported()).containsExactly(UNSUPPORTED);
+    }
+
+    @Test
+    void a_cell_has_no_list_but_may_invoke_a_function_it_is_given() {
+        var scope = FeelExpression.scope(List.of("max"), Map.of()).externalFunctions(JAVA_LANG);
+        var max = evaluate(MAX, JAVA_LANG);
+
+        assertThat(FeelUnaryTests.parse("> (" + MAX + ")(1, 2)", scope).unsupported()).containsExactly(UNSUPPORTED);
+        assertThat(FeelUnaryTests.parse("not(> (" + MAX + ")(1, 2))", scope).unsupported()).containsExactly(UNSUPPORTED);
+        var cell = FeelUnaryTests.parse("> max(1, 2)", scope);
+        assertThat(cell.unsupported()).isEmpty();
+        assertThat(cell.matches(3, name -> max, null)).isTrue();
+        assertThat(cell.matches(2, name -> max, null)).isFalse();
+    }
+
+    // ---- what fails -------------------------------------------------------------------------------------
+
+    @Test
+    void a_function_is_not_called_with_an_argument_that_does_not_convert() {
+        var calls = new AtomicInteger();
+        var one = One.of(a -> calls.incrementAndGet(), "java.lang.Object", "int");
+
+        for (var argument : List.of("\"x\"", "1.5", "null", "3000000000")) {
+            assertThat(call(one, "1, " + argument)).isNull();
+        }
+        assertThat(call(one, "@\"2027-01-01\", 1")).isNull();
+        assertThat(errors).containsExactly(
+                "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take \"x\"",
+                "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take 1.5",
+                "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take null",
+                "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take 3000000000",
+                "parameter 1 of the Java function a.B.f(java.lang.Object,int) does not take 2027-01-01");
+        assertThat(calls).hasValue(0);
+        assertThat(call(one, "null, 1")).isEqualTo(number("1"));
+    }
+
+    @Test
+    void a_result_feel_has_no_type_for_gives_null_with_an_error() {
+        for (var result : List.of(Optional.of(1), Double.NaN, new int[] {1}, List.of(Optional.empty()))) {
+            errors.clear();
+            assertThat(call(One.of(a -> result), "")).isNull();
+            assertThat(errors).containsExactly("the Java function a.B.f() gave a value FEEL has no type for");
+        }
+    }
+
+    /** Throws any exception, declared or not. */
+    @SuppressWarnings("unchecked")
+    private static <E extends Throwable> Object sneakily(Throwable thrown) throws E {
+        throw (E) thrown;
+    }
+
+    private static List<Throwable> whatGivesNull() {
+        return List.of(new IllegalStateException("secret"), new java.io.IOException("secret"), new Throwable("secret"),
+                new NoSuchMethodError("secret"), new ExceptionInInitializerError("secret"));
+    }
+
+    @Test
+    void a_function_that_throws_gives_null_with_an_error_that_names_the_exception_and_not_its_message() {
+        for (var thrown : whatGivesNull()) {
+            errors.clear();
+            assertThat(call(One.of(a -> ExternalInvocationTest.<RuntimeException>sneakily(thrown)), "")).isNull();
+            assertThat(errors).containsExactly("the Java function a.B.f() threw " + thrown.getClass().getName());
+        }
+    }
+
+    @Test
+    void a_returned_list_or_map_that_throws_gives_null_with_an_error_too() {
+        var list = new AbstractList<Object>() {
+            @Override
+            public Object get(int index) {
+                throw new IllegalStateException("secret");
+            }
+
+            @Override
+            public int size() {
+                return 1;
+            }
+        };
+        var map = new AbstractMap<String, Object>() {
+            @Override
+            public Set<Entry<String, Object>> entrySet() {
+                throw new IllegalStateException("secret");
+            }
+        };
+        for (var result : List.of(list, map, List.of(list), Map.of("a", map))) {
+            errors.clear();
+            assertThat(call(One.of(a -> result), "")).isNull();
+            assertThat(errors).containsExactly("the Java function a.B.f() threw java.lang.IllegalStateException");
+        }
+    }
+
+    @Test
+    void an_interrupted_function_leaves_its_thread_interrupted() {
+        assertThat(call(One.of(a -> {
+            throw new InterruptedException("secret");
+        }), "")).isNull();
+        assertThat(Thread.interrupted()).isTrue();
+        assertThat(errors).containsExactly("the Java function a.B.f() threw java.lang.InterruptedException");
+    }
+
+    @Test
+    void an_error_of_the_jvm_reaches_the_caller_and_leaves_the_next_evaluation_as_it_was() {
+        var one = One.of(a -> {
+            throw new OutOfMemoryError("test");
+        });
+        for (int i = 0; i < 100; i++) {
+            assertThatExceptionOfType(OutOfMemoryError.class).isThrownBy(() -> call(one, "")).withMessage("test");
+        }
+        // were the nesting of each, or its steps, not given back, this would fail
+        assertThat(evaluate("{f: function(n) if n = 0 then 0 else 1 + f(n - 1), r: f(100)}.r", NONE)).isEqualTo(number("100"));
+        assertThat(errors).isEmpty();
+    }
+
+    // ---- the log ----------------------------------------------------------------------------------------
+
+    /** What is logged at DEBUG while the task runs, by the JDK's own logging, which backs System.Logger. */
+    private static List<LogRecord> logged(Runnable task) {
+        var records = new ArrayList<LogRecord>();
+        var handler = new Handler() {
+            @Override
+            public void publish(LogRecord logRecord) {
+                records.add(logRecord);
+            }
+
+            @Override
+            public void flush() {
+                // nothing buffered
+            }
+
+            @Override
+            public void close() {
+                // nothing to release
+            }
+        };
+        var logger = Logger.getLogger(ExternalFunctions.class.getName());
+        var level = logger.getLevel();
+        logger.setLevel(Level.ALL);
+        logger.addHandler(handler);
+        try {
+            task.run();
+        } finally {
+            logger.removeHandler(handler);
+            logger.setLevel(level);
+        }
+        return records;
+    }
+
+    @Test
+    void an_exception_is_logged_with_its_frames_and_without_its_message_where_the_error_is_reported() {
+        var one = One.of(a -> {
+            throw new IllegalStateException("secret\nforged line");
+        });
+        var failing = parse("for i in 1..1000 return (%s)()".formatted(one.definition()), one.functions());
+
+        assertThat(logged(() -> failing.evaluate(name -> null))).as("nobody listens to the errors").isEmpty();
+        var records = logged(() -> failing.evaluate(name -> null, errors::add));
+
+        assertThat(errors).hasSize(Env.MAX_ERRORS + 1);
+        assertThat(records).hasSize(Env.MAX_ERRORS).allSatisfy(logged -> {
+            assertThat(logged.getLevel()).isEqualTo(Level.FINE);
+            assertThat(logged.getThrown()).isNull();
+            assertThat(logged.getMessage()).startsWith("the Java function a.B.f() threw java.lang.IllegalStateException\n\tat ")
+                    .contains(ExternalInvocationTest.class.getName()).doesNotContain("secret", "forged");
+        });
+    }
+
+    // ---- limits -----------------------------------------------------------------------------------------
+
+    private static final String TOO_MANY_STEPS = "the evaluation takes more than 1000000 steps";
+
+    @Test
+    void the_strings_a_function_returns_count_against_the_limit_of_characters() {
+        var text = "x".repeat(9_000_000);
+        var one = One.of(a -> text);
+
+        assertThat(evaluate("string length((%s)())".formatted(one.definition()), one.functions())).isEqualTo(number("9000000"));
+        assertThat(evaluate("{f: %s, r: count(for i in 1..30 return f())}.r".formatted(one.definition()), one.functions())).isNull();
+        assertThat(errors).containsExactly("the strings + makes would hold more than 10000000 characters");
+    }
+
+    @Test
+    void a_returned_list_that_never_ends_stops_the_evaluation() {
+        var endless = new AbstractList<Object>() {
+            @Override
+            public Object get(int index) {
+                return 1;
+            }
+
+            @Override
+            public int size() {
+                return Integer.MAX_VALUE;
+            }
+        };
+        assertThat(call(One.of(a -> endless), "")).isNull();
+        assertThat(errors).containsExactly(TOO_MANY_STEPS);
+    }
+
+    @Test
+    void an_argument_of_many_elements_counts_a_step_for_each() {
+        var one = One.of(a -> ((List<?>) a[0]).size(), "java.util.List");
+        var text = "{l: for i in 1..200000 return i, f: %s, r: for k in 1..%d return f(l)}.r";
+
+        assertThat(evaluate(text.formatted(one.definition(), 1), one.functions())).isEqualTo(List.of(number("200000")));
+        assertThat(evaluate(text.formatted(one.definition(), 12), one.functions())).isNull();
+        assertThat(errors).containsExactly(TOO_MANY_STEPS);
+    }
+
+    @Test
+    void an_evaluation_that_a_function_starts_shares_the_limits_on_its_thread_and_has_its_own_on_another() {
+        // about 600,000 steps: one is within the limit, two together are not
+        var work = FeelExpression.parse("count(for i in 1..300000 return i)");
+        var here = One.of(a -> work.evaluate(name -> null));
+        var elsewhere = One.of(a -> CompletableFuture.supplyAsync(() -> work.evaluate(name -> null)).get());
+        var twice = "{f: %s, r: [f(), f()]}.r";
+
+        assertThat(evaluate(twice.formatted(elsewhere.definition()), elsewhere.functions())).isEqualTo(List.of(number("300000"), number("300000")));
+        assertThat(errors).isEmpty();
+        assertThat(evaluate(twice.formatted(here.definition()), here.functions())).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {512, 256})
+    void a_function_that_evaluates_what_calls_it_stops_at_the_limit_of_nesting(int stack) throws InterruptedException {
+        var calls = new AtomicInteger();
+        var itself = new AtomicReference<FeelExpression>();
+        var one = One.of(a -> {
+            calls.incrementAndGet();
+            return itself.get().evaluate(name -> null, errors::add);
+        });
+        itself.set(parse("(%s)()".formatted(one.definition()), one.functions()));
+        var thrown = new AtomicReference<Throwable>();
+
+        var thread = new Thread(null, () -> itself.get().evaluate(name -> null, errors::add), "small stack", stack * 1024L);
+        thread.setUncaughtExceptionHandler((any, e) -> thrown.set(e));
+        thread.start();
+        thread.join();
+
+        assertThat(thrown).hasNullValue();
+        assertThat(errors).containsExactly("functions invoke one another more deeply than Praecepta evaluates (800 levels)");
+        assertThat(calls).hasValueBetween(30, 50);
+    }
+}

@@ -7,6 +7,7 @@ package io.github.brunopacheco1.praecepta.engine.feel;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -44,8 +45,13 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
  * ({@code a.b.c}, over lists as projections, and the properties of dates, times, durations and ranges), filters
  * ({@code xs[item > 3]}, {@code xs[1]}, {@code xs[-1]}), function definitions ({@code function(a, b) a + b}, which close
  * over their scope) and their invocation with positional or named arguments, FEEL's built-in functions (10.3.4), and
- * comments. Praecepta does not evaluate external functions (Java or PMML), by design, as it runs no code from outside
- * the model: an expression that defines one parses, and {@link #unsupported()} names it.
+ * comments.
+ *
+ * <p><b>External functions.</b> A function defined in Java ({@code function(a, b) external {java: {class:
+ * "java.lang.Math", method signature: "max(double,double)"}}}) calls only what the application lists
+ * ({@link ExternalFunctions}), for the expressions it parses with that list ({@link Scope#externalFunctions}). Without a
+ * list, Praecepta does not evaluate it, by design, as it runs no code from outside the model, and it never evaluates a
+ * function defined in PMML: an expression that defines one parses, and {@link #unsupported()} names it.
  *
  * <p><b>Values given.</b> A name's value is a FEEL value, null for a name with none; a {@link Number} that is not a
  * {@code BigDecimal} ({@code Integer}, {@code Long}, {@code Double}...) is taken as the {@code BigDecimal} of its
@@ -71,14 +77,15 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
  * invocations, the elements its filters test, its paths project and its {@code in} looks through, and the values its
  * equalities and {@code instance of} look at), nests at most 800 levels (its own depth and that of the function bodies
  * it invokes, each within the other), and makes strings of at most 10,000,000 characters in all with {@code +}; beyond
- * any of these, its value is null, with an error. It reports at most 100 errors, and then one that counts the others.
+ * any of these, its value is null, with an error. What a Java function returns counts too, each element of a list a step,
+ * and so does an evaluation that it starts on the same thread. It reports at most 100 errors, and then one that counts the others.
  * An expression is immutable and thread-safe.
  */
 public final class FeelExpression {
 
     /**
      * What DMN 1.5 defines but Praecepta does not evaluate ({@link #unsupported()}): an external function, by design, as
-     * Praecepta runs no code from outside the model.
+     * Praecepta runs no code from outside the model, but for the Java functions that an application lists.
      *
      * @param feature what it is: {@code an external function (Java or PMML)}
      */
@@ -187,7 +194,7 @@ public final class FeelExpression {
     }
 
     /** No names, indexed when first parsed against, so that loading this class does not load the parser. */
-    private static final Scope NO_NAMES = new Scope(List.of(), Map.of(), false);
+    private static final Scope NO_NAMES = new Scope(List.of(), Map.of(), false, null, new AtomicReference<>());
 
     /**
      * Parses an expression with names in scope: those its values will be given for (DMN 1.5, 10.3.2.11).
@@ -217,7 +224,7 @@ public final class FeelExpression {
      */
     public static FeelExpression parse(String text, Scope scope) {
         Objects.requireNonNull(text, "text");
-        return new FeelExpression(text, FeelParser.parse(text, scope.names(), scope.types));
+        return new FeelExpression(text, FeelParser.parse(text, scope.names(), scope.types, List.of(), false, scope.functions));
     }
 
     /**
@@ -302,7 +309,7 @@ public final class FeelExpression {
      * @param types the types the model defines, by name
      */
     public static Scope scope(Collection<String> names, Map<String, FeelType> types) {
-        return new Scope(List.copyOf(names), Map.copyOf(types), false);
+        return new Scope(List.copyOf(names), Map.copyOf(types), false, null, new AtomicReference<>());
     }
 
     /**
@@ -312,7 +319,7 @@ public final class FeelExpression {
      * scope, as a table read alone has, whose columns may be named {@code date} or {@code count}.
      */
     public static Scope closedScope(Collection<String> names, Map<String, FeelType> types) {
-        return new Scope(List.copyOf(names), Map.copyOf(types), true);
+        return new Scope(List.copyOf(names), Map.copyOf(types), true, null, new AtomicReference<>());
     }
 
     /**
@@ -320,7 +327,7 @@ public final class FeelExpression {
      * no scope, a type name that is not FEEL's makes its construct null with an error.
      */
     public static Scope namesScope(Collection<String> names) {
-        return new Scope(List.copyOf(names), null, false);
+        return new Scope(List.copyOf(names), null, false, null, new AtomicReference<>());
     }
 
     /** Names, and the types a model defines, in scope for parsing expressions; immutable and thread-safe. */
@@ -328,13 +335,28 @@ public final class FeelExpression {
         final List<String> given;
         final @Nullable Map<String, FeelType> types;
         final boolean closed;
+        final @Nullable ExternalFunctions functions;
         /** The names, indexed when the first expression is parsed, so a scope no expression is parsed in costs nothing. */
-        private final AtomicReference<FeelParser.@Nullable Names> names = new AtomicReference<>();
+        private final AtomicReference<FeelParser.@Nullable Names> names;
 
-        private Scope(List<String> given, @Nullable Map<String, FeelType> types, boolean closed) {
+        private Scope(List<String> given, @Nullable Map<String, FeelType> types, boolean closed, @Nullable ExternalFunctions functions,
+                AtomicReference<FeelParser.@Nullable Names> names) {
             this.given = given;
             this.types = types;
             this.closed = closed;
+            this.functions = functions;
+            this.names = names;
+        }
+
+        /**
+         * This scope with the list of Java functions that the expressions parsed in it may call. Without a list, or with
+         * null, an expression that defines a function in Java uses what Praecepta does not evaluate
+         * ({@link FeelExpression#unsupported()}). With one, even an empty one, the definition is a function: it calls the
+         * Java function if that is on the list, and is null, with an error, if it is not
+         * ({@link FeelExpression#uncallableFunctions()}). Unary tests, which a decision table's cells are, have no list.
+         */
+        public Scope externalFunctions(@Nullable ExternalFunctions functions) {
+            return new Scope(given, types, closed, functions, names);
         }
 
         /** The names, indexed once; two threads may both index them, which gives equal indexes. */
@@ -384,11 +406,29 @@ public final class FeelExpression {
 
     /**
      * What the expression uses that DMN 1.5 defines but Praecepta does not evaluate: an external function
-     * ({@code an external function (Java or PMML)}). Empty if it uses none; where it uses one, its value there is null,
+     * ({@code an external function (Java or PMML)}), but for one defined in Java where the scope has a list of Java
+     * functions. Empty if it uses none; where it uses one, its value there is null,
      * with an error.
      */
     public List<Unsupported> unsupported() {
         return unsupported;
+    }
+
+    /**
+     * The Java functions the expression defines that it cannot call, as they are not on the list of its scope
+     * ({@link Scope#externalFunctions}), in the order written, each as a message names it: {@code the Java function
+     * java.lang.Math.max(int,int) with 2 parameter(s), which the application has not registered}. Invoking one is null, with
+     * an error. The count is the definition's own, which may differ from that of the function listed. Empty where the scope
+     * has no list, and {@link #unsupported()} names such a definition.
+     */
+    public List<String> uncallableFunctions() {
+        var uncallable = new LinkedHashSet<String>();
+        Node.inOrder(List.of(root), node -> {
+            if (node instanceof Node.External external && external.listed() == null) {
+                uncallable.add(external.notRegistered());
+            }
+        });
+        return List.copyOf(uncallable);
     }
 
     /**

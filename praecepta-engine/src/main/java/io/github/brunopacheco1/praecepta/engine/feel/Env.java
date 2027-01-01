@@ -31,7 +31,7 @@ final class Env implements FeelValues.Budget {
     /**
      * At most this many characters in all the strings {@code +} makes in one evaluation: a context whose entries each
      * join the one before with itself would otherwise double its length entry after entry, and a loop would make many
-     * such strings.
+     * such strings. The strings a Java function returns count too.
      */
     static final int MAX_CHARACTERS = 10_000_000;
     /**
@@ -43,7 +43,8 @@ final class Env implements FeelValues.Budget {
     /**
      * The nesting an embedded expression takes ({@link #embedding}): a decision table evaluated by its engine takes many
      * more of the thread's stack frames than a level of FEEL's tree, so that a business knowledge model whose table
-     * invokes it again stops within {@link #MAX_NESTING} with room on a 512 KiB stack, whatever the JDK's frame sizes.
+     * invokes it again stops within {@link #MAX_NESTING} with room on a 512 KiB stack, whatever the JDK's frame sizes. A
+     * call of a Java function takes as much, since the function may evaluate what calls it again.
      */
     static final int EMBEDDED_WEIGHT = 16;
     /** At most this many errors one evaluation reports; those beyond are counted, and reported as one more at its end. */
@@ -236,8 +237,8 @@ final class Env implements FeelValues.Budget {
     }
 
     /**
-     * Evaluates an embedded expression ({@link FeelExpression.Embedded}, a decision table within a boxed expression) in
-     * this evaluation: the evaluations it starts on this thread count against this one's limits.
+     * Evaluates an embedded expression ({@link FeelExpression.Embedded}, a decision table within a boxed expression), or
+     * calls a Java function, in this evaluation: the evaluations it starts on this thread count against this one's limits.
      */
     @Nullable Object embedding(Supplier<@Nullable Object> evaluation) {
         if (!enter(EMBEDDED_WEIGHT)) {

@@ -475,6 +475,19 @@ final class FeelValues {
         };
     }
 
+    /**
+     * A name that a model gives, as messages show it: its first 64 characters, and an ellipsis if it is longer, each
+     * character that a reader would not see, or that would start a line of its own in a log, as U+FFFD: control and format
+     * characters, line and paragraph separators, and half of a surrogate pair.
+     */
+    static String printable(String name) {
+        var seen = name.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cs}]", "\uFFFD");
+        if (seen.length() <= MAX_QUOTED) {
+            return seen;
+        }
+        return seen.substring(0, Character.isHighSurrogate(seen.charAt(MAX_QUOTED - 1)) ? MAX_QUOTED - 1 : MAX_QUOTED) + "…";
+    }
+
     /** The name of a value's type, as messages give it: {@code number}, {@code list}, {@code null}. */
     static String typeName(@Nullable Object value) {
         return switch (value) {

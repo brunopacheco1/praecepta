@@ -229,7 +229,7 @@ final class BoxedComposer {
     private Node literal(String text, List<String> locals, boolean filter, String where) {
         FeelParser.Parsed parsed;
         try {
-            parsed = FeelParser.parse(text, scope.names(), scope.types, locals, filter);
+            parsed = FeelParser.parse(text, scope.names(), scope.types, locals, filter, scope.functions);
         } catch (ExpressionSyntaxException e) {
             throw new ExpressionSyntaxException(where.isEmpty() ? String.valueOf(e.getMessage()) : where.substring(1) + ": " + e.getMessage());
         }

@@ -53,26 +53,33 @@ sealed interface Node {
     }
 
     /**
-     * The values of the constants in trees, in the order written, but null, found with a stack of their own: a
-     * constant of a function value (a built-in function) is no literal and is left out.
+     * The values of the constants in trees, in the order written, but null: a constant of a function value (a built-in
+     * function) is no literal and is left out.
      */
     static List<Object> literals(List<Node> roots) {
         var literals = new ArrayList<>();
+        inOrder(roots, node -> {
+            if (node instanceof Constant(var value) && value != null && !(value instanceof FeelFunction)) {
+                literals.add(value);
+            }
+        });
+        return List.copyOf(literals);
+    }
+
+    /** Visits every node of trees, in the order written, with a stack of its own. */
+    static void inOrder(List<Node> roots, Consumer<Node> visitor) {
         var pending = new java.util.ArrayDeque<Node>();
         for (int i = roots.size() - 1; i >= 0; i--) {
             pending.push(roots.get(i));
         }
         while (!pending.isEmpty()) {
             var node = pending.pop();
-            if (node instanceof Constant(var value) && value != null && !(value instanceof FeelFunction)) {
-                literals.add(value);
-            }
+            visitor.accept(node);
             var children = node.children();
             for (int i = children.size() - 1; i >= 0; i--) {
                 pending.push(children.get(i));
             }
         }
-        return List.copyOf(literals);
     }
 
     /**
@@ -109,6 +116,9 @@ sealed interface Node {
             case Constant(var value) -> java.util.Objects.equals(value, ((Constant) b).value());
             case Invalid(var message) -> message.equals(((Invalid) b).message());
             case Unsupported(var what, var arguments) -> what.equals(((Unsupported) b).what());
+            case External(var className, var signature, var parameters, var listed) -> className.equals(((External) b).className())
+                    && signature.equals(((External) b).signature()) && parameters.equals(((External) b).parameters())
+                    && java.util.Objects.equals(listed, ((External) b).listed());
             case Name(var name) -> name.equals(((Name) b).name());
             case Arithmetic(var operator, var left, var right) -> operator == ((Arithmetic) b).operator();
             case Comparison(var operator, var left, var right) -> operator.equals(((Comparison) b).operator());
@@ -172,7 +182,8 @@ sealed interface Node {
     }
 
     /**
-     * What DMN 1.5 defines but Praecepta does not evaluate, such as an external function, which it rejects by design: its
+     * What DMN 1.5 defines but Praecepta does not evaluate, such as a function defined in PMML, or in Java where the
+     * application gives no list of Java functions, which it rejects by design: its
      * value is null, with an error; {@link FeelExpression#unsupported()} names it, so a decision that uses it is reported.
      *
      * @param what what it is
@@ -1132,6 +1143,121 @@ sealed interface Node {
             children.add(callee);
             children.addAll(arguments);
             return children;
+        }
+    }
+
+    /**
+     * The body of a function that a model defines in Java (DMN 1.5, 10.3.2.13.3): invoking it calls the function of that
+     * name on the application's list, with the parameters' values. The names are the model's own text, which is only
+     * compared with the list, in {@link #of} and nowhere else; no class or method is ever looked up by them.
+     *
+     * @param className the class the model names
+     * @param signature the method signature the model gives
+     * @param listed    the function on the list; null where the list has none that the definition fits, and the value is
+     *                  null, with an error
+     */
+    record External(String className, String signature, List<String> parameters, ExternalFunctions.@Nullable Listed listed) implements Node {
+
+        private static final System.Logger LOG = System.getLogger(ExternalFunctions.class.getName());
+
+        /**
+         * The body of a function with these parameters whose Java function {@code mapping} names: a context literal with the
+         * entries {@code class} and {@code method signature}, each a string literal, and no other; null for anything else. A
+         * signature with another number of parameters than the definition's is a function that is not on the list.
+         */
+        static @Nullable External of(Node mapping, List<String> parameters, ExternalFunctions functions) {
+            if (!(mapping instanceof ContextLiteral(var keys, var values)) || keys.size() != 2) {
+                return null;
+            }
+            var className = text(keys.indexOf("class"), values);
+            var signature = text(keys.indexOf("method signature"), values);
+            if (className == null || signature == null) {
+                return null;
+            }
+            var listed = functions.find(className, signature);
+            boolean fits = listed != null && listed.name().parameterTypes().size() == parameters.size();
+            return new External(className, signature, List.copyOf(parameters), fits ? listed : null);
+        }
+
+        private static @Nullable String text(int at, List<Node> values) {
+            return at >= 0 && values.get(at) instanceof Constant(var value) && value instanceof String text ? text : null;
+        }
+
+        /**
+         * That the function is not on the list, as every message says it: the same words for a function that nobody listed,
+         * one that does not exist, another spelling and another number of parameters, so that a model learns nothing of the
+         * application's classes.
+         */
+        String notRegistered() {
+            return "the Java function %s.%s with %d parameter(s), which the application has not registered"
+                    .formatted(FeelValues.printable(className), FeelValues.printable(signature), parameters.size());
+        }
+
+        @Override
+        public @Nullable Object evaluate(Env env) {
+            var function = listed;
+            if (function == null) {
+                return env.error(() -> notRegistered() + ": not called");
+            }
+            var types = function.name().parameterTypes();
+            var arguments = new @Nullable Object[types.size()];
+            for (int i = 0; i < arguments.length; i++) {
+                var value = env.lookup(parameters.get(i));
+                arguments[i] = ExternalValues.toJava(value, types.get(i), env);
+                if (arguments[i] == ExternalValues.NOT_CONVERTED) {
+                    int position = i + 1;
+                    return env.stopped() ? null : env.error(() -> "parameter %d of the Java function %s does not take %s"
+                            .formatted(position, function.name(), FeelValues.text(value)));
+                }
+            }
+            // an evaluation that the function starts counts against the limits of this one
+            return env.embedding(() -> call(function, arguments, env));
+        }
+
+        /**
+         * Calls the function and converts its result, as a list or map it returns is its own code too. What either throws
+         * gives null with an error that names the exception's class, and not its message, which may hold data. Only an error
+         * of the JVM, such as running out of memory, reaches the caller, but for one of linking the function's class.
+         */
+        @SuppressWarnings("java:S1181") // a function may throw a Throwable it does not declare, which must not leave the evaluation
+        private static @Nullable Object call(ExternalFunctions.Listed function, @Nullable Object[] arguments, Env env) {
+            try {
+                var value = ExternalValues.toFeel(function.call().invoke(arguments), env);
+                if (value != ExternalValues.NOT_CONVERTED) {
+                    return value;
+                }
+            } catch (Throwable e) {
+                if (e instanceof Error error && !(e instanceof LinkageError)) {
+                    throw error;
+                }
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                return env.error(() -> {
+                    var message = "the Java function %s threw %s".formatted(function.name(), e.getClass().getName());
+                    LOG.log(System.Logger.Level.DEBUG, () -> message + frames(e));
+                    return message;
+                });
+            }
+            return env.stopped() ? null : env.error(() -> "the Java function %s gave a value FEEL has no type for".formatted(function.name()));
+        }
+
+        private static String frames(Throwable thrown) {
+            var frames = new StringBuilder();
+            for (var frame : thrown.getStackTrace()) {
+                frames.append("\n\tat ").append(frame);
+            }
+            return frames.toString();
+        }
+
+        @Override
+        public FeelType type(TypeEnv env) {
+            return FeelType.ANY;
+        }
+
+        @Override
+        public int weight() {
+            return 2;
         }
     }
 

@@ -45,9 +45,13 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   the same list from a build's configuration (`ExternalFunctionList`), and `ExternalFunctionSources` writes
   `PraeceptaFunctions`, a Java class that calls each listed method directly; `ExternalFunctionCheck` checks that the
   compiled class calls the methods listed, each a static one, as Java would call another overload, or a method of an
-  object such as a Kotlin companion, for one that does not exist. **The engine
-  does not call them yet:** a model with a Java function is rejected as before, and no build plugin has the setting.
-  **Upgrade note:** the record `CompilerOptions` has a tenth component; its other constructors stay.
+  object such as a Kotlin companion, for one that does not exist. FEEL calls the functions listed when the scope it is
+  parsed in has the list (`FeelExpression.Scope.externalFunctions`): a function that is not on it, one that throws and an
+  argument or result that does not convert give null with an error, and `FeelExpression.uncallableFunctions` names
+  the functions that are not on the list. What a function returns, and an evaluation that it starts, count against the
+  limits of the evaluation that calls it. Dates, times and durations are not passed to Java functions yet.
+  **Decision models do not use the list yet:** a model with a Java function is rejected as before, and no build plugin
+  has the setting. **Upgrade note:** the record `CompilerOptions` has a tenth component; its other constructors stay.
 
 ### Fixed
 - **`?` in a comparison or an interval after `in`**, as in a cell `100 in (> ?)` or `5 in [?..10]`, is the value the cell

@@ -197,6 +197,8 @@ final class FeelParser {
     private final String text;
     private final List<Token> tokens;
     private final Names given;
+    /** The application's list of Java functions; null if it gives none, and a function defined in Java is not evaluated. */
+    private final @Nullable ExternalFunctions functions;
     /** The types the model names (its item definitions). */
     private final Map<String, FeelType> types;
     /** The names of {@link #types}, indexed when a type is first read. */
@@ -218,10 +220,11 @@ final class FeelParser {
     /** The first type name read that is neither FEEL's nor one the model defines; null if none was. */
     private @Nullable String unknownType;
 
-    private FeelParser(String text, Names names, @Nullable Map<String, FeelType> types) {
+    private FeelParser(String text, Names names, @Nullable Map<String, FeelType> types, @Nullable ExternalFunctions functions) {
         this.text = text;
         this.tokens = FeelLexer.tokens(text);
         this.given = names;
+        this.functions = functions;
         this.types = types == null ? Map.of() : types;
     }
 
@@ -234,7 +237,7 @@ final class FeelParser {
      *                                   {@link #MAX_CALLS})
      */
     static Parsed parse(String text, Names names, @Nullable Map<String, FeelType> types) {
-        return parse(text, names, types, List.of(), false);
+        return parse(text, names, types, List.of(), false, null);
     }
 
     /**
@@ -244,10 +247,12 @@ final class FeelParser {
      *
      * @param locals the names the enclosing constructs bind, innermost last
      * @param filter whether it is a filter's match, where a name in no scope may name an entry of the element tested
+     * @param functions the application's list of Java functions; null for none, as of the text of a decision table
      * @throws ExpressionSyntaxException if it is not a FEEL expression, or nests too deeply
      */
-    static Parsed parse(String text, Names names, @Nullable Map<String, FeelType> types, List<String> locals, boolean filter) {
-        var parser = new FeelParser(text, names, types);
+    static Parsed parse(String text, Names names, @Nullable Map<String, FeelType> types, List<String> locals, boolean filter,
+            @Nullable ExternalFunctions functions) {
+        var parser = new FeelParser(text, names, types, functions);
         if (!locals.isEmpty()) {
             parser.locals.push(new Names(locals));
         }
@@ -266,12 +271,13 @@ final class FeelParser {
      * Parses unary tests (DMN 1.5, grammar rules 13 to 17), as a decision table's input entry holds them: {@code -}; or
      * positive unary tests, each an expression (rule 13), separated by commas; or those inside {@code not(...)}, which
      * must then be the whole text. A test written {@code = e} or {@code != e} is the comparison {@code ? = e} or
-     * {@code ? != e} of the value tested, so that {@code = null} holds for a missing value as {@code null} does.
+     * {@code ? != e} of the value tested, so that {@code = null} holds for a missing value as {@code null} does. They have
+     * no Java functions: a definition of one in a cell is not evaluated, whatever the application lists.
      *
      * @throws ExpressionSyntaxException if it is not unary tests, or nests too deeply
      */
     static ParsedTests parseUnaryTests(String text, Names names, @Nullable Map<String, FeelType> types) {
-        var negation = new FeelParser(text, names, types);
+        var negation = new FeelParser(text, names, types, null);
         if (negation.peek().isWord("not") && negation.peek(1).is("(")) {
             try {
                 return negation.unaryTests(true);
@@ -279,7 +285,7 @@ final class FeelParser {
                 // not(...) is not the whole text: the text is an expression that invokes the function not()
             }
         }
-        return new FeelParser(text, names, types).unaryTests(false);
+        return new FeelParser(text, names, types, null).unaryTests(false);
     }
 
     private ParsedTests unaryTests(boolean negated) {
@@ -1184,9 +1190,9 @@ final class FeelParser {
     }
 
     /**
-     * {@code function(a, b: number) body}; an external function (grammar rule 57) is not evaluated. A parameter of a
-     * type that is neither FEEL's nor the model's makes the definition null, with an error, as {@code instance of} such a
-     * type is (Table 61).
+     * {@code function(a, b: number) body}, or {@code external} and its mapping (grammar rule 57). A parameter of a type that
+     * is neither FEEL's nor the model's makes the definition null, with an error, as {@code instance of} such a type is
+     * (Table 61).
      */
     private Node functionDefinition() {
         enter(KEYWORD);
@@ -1213,22 +1219,38 @@ final class FeelParser {
             if (peek().isWord("external")) {
                 next();
                 var mapping = expression();
-                // Praecepta runs no code from outside the model, by design (docs/DMN-CONFORMANCE.md, known deviations)
+                var java = external(mapping, parameters);
+                if (java != null) {
+                    return functionOf(parameters, parameterTypes, java, unknown);
+                }
+                // Praecepta runs no code that the application does not list (docs/DMN-CONFORMANCE.md, known deviations)
                 var what = new FeelExpression.Unsupported("an external function (Java or PMML)");
                 unsupported.add(what);
                 return new Node.Unsupported(what, List.of(mapping));
             }
             locals.push(new Names(parameters));
             try {
-                var body = expression();
-                return unknown != null ? new Node.Invalid(notAType(unknown))
-                        : new Node.FunctionDefinition(parameters, parameterTypes, body, depthOf(body));
+                return functionOf(parameters, parameterTypes, expression(), unknown);
             } finally {
                 locals.pop();
             }
         } finally {
             leave(KEYWORD);
         }
+    }
+
+    /** A function of parameters whose types are known, but for {@code unknown}, which makes it null if it is there. */
+    private static Node functionOf(List<String> parameters, List<FeelType> types, Node body, @Nullable String unknown) {
+        return unknown != null ? new Node.Invalid(notAType(unknown)) : new Node.FunctionDefinition(parameters, types, body, depthOf(body));
+    }
+
+    /**
+     * The body of a function whose mapping is {@code {java: {class: "...", method signature: "..."}}}; null for any other
+     * mapping, and where the application gives no list of Java functions.
+     */
+    private Node.@Nullable External external(Node mapping, List<String> parameters) {
+        return functions != null && mapping instanceof Node.ContextLiteral(var keys, var values) && keys.equals(List.of("java"))
+                ? Node.External.of(values.getFirst(), parameters, functions) : null;
     }
 
     /** {@code value instance of type}; null, with an error, for a type that is neither FEEL's nor the model's (Table 61). */
