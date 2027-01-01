@@ -110,13 +110,14 @@ class JavaFunctionsTest {
     void an_empty_setting_allows_no_function_and_asks_for_no_bean(Object empty) {
         for (var functions : List.of("none", "never")) {
             assertThat(problems(functions, Map.of(SETTING, empty))).singleElement().asString()
-                    .contains("defines the Java function java.lang.Math.max(double, double)", "which the application has not registered",
-                            "To let models call a Java function, add it to praecepta.external-functions", "praecepta.fail-on NONE");
+                    .contains("defines the Java function java.lang.Math.max(double, double)", "which the application has not listed",
+                            "To let models call a Java function, add it to praecepta.external-functions, and to externalFunctions of the Maven or "
+                                    + "Gradle plugin, which writes its call.", "praecepta.fail-on NONE");
             try (var context = run(functions, Map.of(SETTING, empty, "praecepta.fail-on", "NONE"))) {
                 var decisions = context.getBean(Decisions.class);
                 assertThat(decisions.names()).containsExactly("Tier", "Total");
                 assertThat(decisions.evaluate("Tier", Map.of("Amount", "42"))).containsExactly(Map.of("tier", "small"));
-                assertThat(catchThrowable(() -> total(context))).hasMessageContaining("which the application has not registered");
+                assertThat(catchThrowable(() -> total(context))).hasMessageContaining("which the application has not listed");
             }
         }
         assertThat(messages()).contains("Models may call no Java function: praecepta.external-functions is empty (set in context)");
@@ -163,17 +164,18 @@ class JavaFunctionsTest {
     @Test
     void a_function_of_the_bean_that_is_not_listed_cannot_be_called() {
         assertThat(problems("one", Map.of(SETTING, PraeceptaFunctions.MIN))).singleElement().asString()
-                .contains("defines the Java function java.lang.Math.max(double, double)", "which the application has not registered");
+                .contains("defines the Java function java.lang.Math.max(double, double)", "which the application has not listed");
     }
 
     @Test
     void an_entry_that_no_bean_provides_or_that_is_malformed_stops_the_startup_with_every_other_problem() {
-        var advice = ". List it in externalFunctions of the Maven or Gradle plugin too, and declare a bean that returns "
-                + "PraeceptaFunctions.functions()";
+        var advice = ". List it in externalFunctions of the Maven or Gradle plugin too, ";
         assertThat(problems("none", Map.of(SETTING, PraeceptaFunctions.MAX))).containsExactly(
-                "praecepta.external-functions lists what no bean of type ExternalFunctions provides: " + PraeceptaFunctions.MAX + advice);
+                "praecepta.external-functions lists what no bean of type ExternalFunctions provides: " + PraeceptaFunctions.MAX + advice
+                        + "and declare a bean that returns PraeceptaFunctions.functions()");
         assertThat(problems("one", Map.of(SETTING, PraeceptaFunctions.MAX + ",a.B.c()"))).containsExactly(
-                "praecepta.external-functions lists what the application's ExternalFunctions bean does not provide: a.B.c()" + advice);
+                "praecepta.external-functions lists what the application's ExternalFunctions bean does not provide: a.B.c()" + advice
+                        + "if the bean returns PraeceptaFunctions.functions(), or add it to the bean");
         assertThat(problems("one", Map.of(SETTING, "java.lang.Math.*", "praecepta.fail-on", "never"))).hasSize(2)
                 .first().asString().startsWith("praecepta.fail-on must be ");
     }

@@ -151,9 +151,9 @@ class JavaFunctionsTest {
     private static final String ABS_ENTRY = "java.lang.Math.abs(double)";
 
     private static final String UNLISTED_RATE = "ERROR decision 'Rate' defines the Java function java.lang.Math.abs(double) with 1 parameter(s), "
-            + "which the application has not registered";
+            + "which the application has not listed";
     private static final String UNUSED_ABS = "WARNING business knowledge model 'Abs' defines the Java function java.lang.Math.abs(double) with "
-            + "1 parameter(s), which the application has not registered; no decision needs it";
+            + "1 parameter(s), which the application has not listed; no decision needs it";
 
     private static final ExternalFunctions NONE = ExternalFunctions.builder().build();
 
@@ -217,7 +217,7 @@ class JavaFunctionsTest {
         assertThat(decisions.evaluate("Good", Map.of("Age", "3"))).containsExactly(Map.of("out", "any"));
         assertThat(decisions.evaluate("Tier", Map.of("Age", "3"))).containsExactly(Map.of("out", "any"));
         assertThatExceptionOfType(InvalidDecisionTableException.class).isThrownBy(() -> decisions.evaluate("Rate", Map.of("Age", "3")))
-                .withMessageContaining("the Java function java.lang.Math.abs(double) with 1 parameter(s), which the application has not registered");
+                .withMessageContaining("the Java function java.lang.Math.abs(double) with 1 parameter(s), which the application has not listed");
     }
 
     @Test
@@ -403,15 +403,27 @@ class JavaFunctionsTest {
     void an_entry_that_the_application_does_not_provide_is_a_problem_beside_the_others() {
         var files = new TableSource[] {file("rated", RATE, table("Tier")), file("wrong", WRONG)};
         var setting = List.of(ABS_ENTRY, "java.lang.Math.max(double,double)", "java.lang.Math.sqrt(double)");
-        var advice = ". List it in externalFunctions of the Maven or Gradle plugin too, and declare a bean that returns "
-                + "PraeceptaFunctions.functions()";
         assertThat(problems(() -> load(loader("ERROR", files).externalFunctions(setting, () -> null)))).containsExactly(
                 "praecepta.external-functions lists what no bean of type ExternalFunctions provides: java.lang.Math.abs(double), "
-                        + "java.lang.Math.max(double,double), java.lang.Math.sqrt(double)" + advice,
+                        + "java.lang.Math.max(double,double), java.lang.Math.sqrt(double). List it in externalFunctions of the Maven or Gradle "
+                        + "plugin too, and declare a bean that returns PraeceptaFunctions.functions()",
                 failing("wrong", "wrong", "ERROR", WRONG_ISSUE));
         assertThat(problems(() -> load(loader("NONE", files).externalFunctions(setting, this::abs)))).containsExactly(
                 "praecepta.external-functions lists what the application's ExternalFunctions bean does not provide: "
-                        + "java.lang.Math.max(double,double), java.lang.Math.sqrt(double)" + advice);
+                        + "java.lang.Math.max(double,double), java.lang.Math.sqrt(double). List it in externalFunctions of the Maven or Gradle "
+                        + "plugin too, if the bean returns PraeceptaFunctions.functions(), or add it to the bean");
+    }
+
+    /** Where a bean has the calls, a function is added in two places: the message names both. */
+    @Test
+    void an_unlisted_function_fails_with_both_places_to_add_it_to() {
+        var loader = loader("ERROR", file("rated", RATE, table("Tier"))).externalFunctions(List.of(), NOT_ASKED);
+        var both = "praecepta.external-functions, and to externalFunctions of the Maven or Gradle plugin, which writes its call";
+        assertThat(problems(() -> load(loader))).containsExactly(failing("rated", "rated", "ERROR", UNLISTED_RATE) + add(both)
+                + asGraph("praecepta.external-functions", "praecepta.fail-on NONE"));
+        // a list that is ready names one place
+        assertThat(problems(() -> load(loader.externalFunctions(NONE)))).containsExactly(failing("rated", "rated", "ERROR", UNLISTED_RATE)
+                + add("praecepta.external-functions") + asGraph("praecepta.external-functions", "praecepta.fail-on NONE"));
     }
 
     @Test

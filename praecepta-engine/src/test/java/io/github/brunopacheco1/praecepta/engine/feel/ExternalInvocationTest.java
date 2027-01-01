@@ -61,7 +61,7 @@ class ExternalInvocationTest {
     private static final ExternalFunctions NONE = ExternalFunctions.builder().build();
 
     private static final String MAX = "function(a, b) external {java: {class: \"java.lang.Math\", method signature: \"max(double,double)\"}}";
-    private static final String NOT_REGISTERED = ", which the application has not registered";
+    private static final String NOT_LISTED = ", which the application has not listed";
 
     private final List<String> errors = new ArrayList<>();
 
@@ -282,7 +282,7 @@ class ExternalInvocationTest {
             "java.lang.Integer | valueOf(java.lang.String)"})
     void a_function_not_on_the_list_gives_null_with_one_and_the_same_message(String className, String signature) {
         var definition = java("function(a, b)", className, signature);
-        var message = "the Java function %s.%s with 2 parameter(s)".formatted(className, signature) + NOT_REGISTERED;
+        var message = "the Java function %s.%s with 2 parameter(s)".formatted(className, signature) + NOT_LISTED;
 
         for (var functions : List.of(JAVA_LANG, NONE)) {
             errors.clear();
@@ -301,9 +301,9 @@ class ExternalInvocationTest {
                 JAVA_LANG);
 
         assertThat(expression.uncallableFunctions()).containsExactly(
-                "the Java function a.B.one(int) with 1 parameter(s)" + NOT_REGISTERED,
-                "the Java function a.B.two(int) with 1 parameter(s)" + NOT_REGISTERED,
-                "the Java function a.B.three() with 0 parameter(s)" + NOT_REGISTERED);
+                "the Java function a.B.one(int) with 1 parameter(s)" + NOT_LISTED,
+                "the Java function a.B.two(int) with 1 parameter(s)" + NOT_LISTED,
+                "the Java function a.B.three() with 0 parameter(s)" + NOT_LISTED);
     }
 
     @ParameterizedTest
@@ -319,7 +319,7 @@ class ExternalInvocationTest {
     void a_function_that_cannot_be_called_is_named_where_the_definition_is_null_too(String text) {
         var expression = parse(text.replace("MAPPING", "{java: {class: \"a.B\", method signature: \"nope(int)\"}}"), NONE);
 
-        assertThat(expression.uncallableFunctions()).containsExactly("the Java function a.B.nope(int) with 1 parameter(s)" + NOT_REGISTERED);
+        assertThat(expression.uncallableFunctions()).containsExactly("the Java function a.B.nope(int) with 1 parameter(s)" + NOT_LISTED);
         assertThat(expression.evaluate(name -> null, errors::add)).isNull();
         assertThat(errors).isNotEmpty();
     }
@@ -337,9 +337,9 @@ class ExternalInvocationTest {
         var message = "the Java function com.acme.pricing.internal.rules.of.the.european.market.and.others.Rules.%s%s) with %d parameter(s)%s";
 
         assertThat(parse(text.toString(), NONE).uncallableFunctions()).containsExactly(
-                message.formatted(same, "int", 5, NOT_REGISTERED),
-                message.formatted(same, "java.util.List", 5, NOT_REGISTERED),
-                message.formatted(same, "int", 1, NOT_REGISTERED));
+                message.formatted(same, "int", 5, NOT_LISTED),
+                message.formatted(same, "java.util.List", 5, NOT_LISTED),
+                message.formatted(same, "int", 1, NOT_LISTED));
     }
 
     /** Never on a list, and named by the models below: nothing loads it, which would run its static initializer. */
@@ -387,11 +387,11 @@ class ExternalInvocationTest {
 
         assertThat(evaluate(text, NONE)).isNull();
         assertThat(errors).containsExactly(
-                "the Java function %s.%s\uD83D\uDE00() with 0 parameter(s)%s: not called".formatted(clean, clean, NOT_REGISTERED));
+                "the Java function %s.%s\uD83D\uDE00() with 0 parameter(s)%s: not called".formatted(clean, clean, NOT_LISTED));
 
         var full = "x".repeat(512);
         assertThat(parse(java("function()", full, full + "y"), NONE).uncallableFunctions())
-                .containsExactly("the Java function %s.%s… with 0 parameter(s)%s".formatted(full, full, NOT_REGISTERED));
+                .containsExactly("the Java function %s.%s… with 0 parameter(s)%s".formatted(full, full, NOT_LISTED));
         // the cut does not halve a character
         assertThat(FeelValues.printable("x".repeat(63) + "\uD83D\uDE00", 64)).isEqualTo("x".repeat(63) + "…");
         assertThat(FeelValues.printable("x".repeat(62) + "\uD83D\uDE00y", 64)).isEqualTo("x".repeat(62) + "\uD83D\uDE00…");
@@ -446,7 +446,7 @@ class ExternalInvocationTest {
     @Test
     void a_boxed_java_function_that_is_not_on_the_list_cannot_be_called_and_without_a_list_is_not_evaluated() {
         var function = boxed(FeelType.ANY, FeelType.ANY, FeelType.ANY, "a.B", "f(int,int)");
-        var message = "the Java function a.B.f(int,int) with 2 parameter(s)" + NOT_REGISTERED;
+        var message = "the Java function a.B.f(int,int) with 2 parameter(s)" + NOT_LISTED;
 
         var listed = invoking(function, "f(1, 2)", JAVA_LANG);
         assertThat(listed.uncallableFunctions()).containsExactly(message);

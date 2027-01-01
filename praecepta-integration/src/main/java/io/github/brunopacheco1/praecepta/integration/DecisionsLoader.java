@@ -91,6 +91,7 @@ public final class DecisionsLoader {
     private final List<TableSource> declared = new ArrayList<>();
     private final List<String> declaredProblems = new ArrayList<>();
     private @Nullable ExternalFunctions functions;
+    private boolean functionsOfBean;
     private List<String> functionProblems = List.of();
     private List<String> functionFiles = List.of();
     private List<String> functionPlaces = List.of();
@@ -125,6 +126,7 @@ public final class DecisionsLoader {
      */
     public DecisionsLoader externalFunctions(@Nullable ExternalFunctions listed) {
         functions = listed;
+        functionsOfBean = false;
         functionProblems = List.of();
         return this;
     }
@@ -152,6 +154,7 @@ public final class DecisionsLoader {
         }
         var problems = new ArrayList<String>();
         functions = listed(setting, provided, problems);
+        functionsOfBean = true;
         functionProblems = problems;
         return this;
     }
@@ -213,10 +216,12 @@ public final class DecisionsLoader {
             return calls.only(names);
         }
         if (problems.isEmpty()) {
-            problems.add(("%s lists what %s: %s. List it in externalFunctions of the Maven or Gradle plugin too, and declare a bean that returns "
-                    + "PraeceptaFunctions.functions()").formatted(functionsSetting(), provides == null
-                            ? "no bean of type ExternalFunctions provides" : "the application's ExternalFunctions bean does not provide",
-                            String.join(", ", missing)));
+            problems.add((provides == null
+                    ? "%s lists what no bean of type ExternalFunctions provides: %s. List it in externalFunctions of the Maven or Gradle "
+                            + "plugin too, and declare a bean that returns PraeceptaFunctions.functions()"
+                    : "%s lists what the application's ExternalFunctions bean does not provide: %s. List it in externalFunctions of the Maven "
+                            + "or Gradle plugin too, if the bean returns PraeceptaFunctions.functions(), or add it to the bean")
+                    .formatted(functionsSetting(), String.join(", ", missing)));
         }
         // loading fails for it: it is on the list all the same, so that no model is a problem for calling it
         var listed = ExternalFunctions.builder().addAll(calls.only(names.stream().filter(calls.names()::contains).toList()));
@@ -228,6 +233,12 @@ public final class DecisionsLoader {
 
     private String functionsSetting() {
         return prefix + ".external-functions";
+    }
+
+    /** What to add a function to, for the models to call it: also to what the application's bean has, if it has the calls. */
+    private String whereToAdd() {
+        return functionsOfBean ? functionsSetting() + ", and to externalFunctions of the Maven or Gradle plugin, which writes its call"
+                : functionsSetting();
     }
 
     /** The location patterns the settings name, in order: the default one when {@code locations} is not set. */
@@ -259,7 +270,7 @@ public final class DecisionsLoader {
         try {
             // the issues are logged below, through the framework's logger, once each: not by the engines too
             decisions = Decisions.load(sources.values(), severity, functions,
-                    new Decisions.Reporting(false, fallbacks::add, warnings::add, functionsSetting(), prefix + ".fail-on NONE"));
+                    new Decisions.Reporting(false, fallbacks::add, warnings::add, functionsSetting(), whereToAdd(), prefix + ".fail-on NONE"));
         } catch (DecisionsException e) {
             problems.addAll(e.problems());
         }

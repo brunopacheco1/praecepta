@@ -138,7 +138,8 @@ public final class Decisions {
             // the caller does not log
         };
         return load(sources, failOn, functions, new Reporting(logReports, logReports ? message -> LOG.log(Level.INFO, message) : silent,
-                logReports ? message -> LOG.log(Level.WARNING, message) : silent, "the list of Java functions", "a null failOn"));
+                logReports ? message -> LOG.log(Level.WARNING, message) : silent,
+                "the list of Java functions", "the list of Java functions", "a null failOn"));
     }
 
     /**
@@ -149,9 +150,10 @@ public final class Decisions {
      *                  whose graph cannot be checked for Java functions, whether or not loading then fails
      * @param warning   takes the line to log of each issue below {@code failOn} that no decision's or model's report has
      * @param functions the setting of the list of Java functions
+     * @param add       what to add a Java function to, for models to call it
      * @param noFailure the setting with which no validation issue fails loading
      */
-    record Reporting(boolean engines, Consumer<String> info, Consumer<String> warning, String functions, String noFailure) {
+    record Reporting(boolean engines, Consumer<String> info, Consumer<String> warning, String functions, String add, String noFailure) {
     }
 
     static Decisions load(Collection<TableSource> sources, @Nullable Severity failOn, @Nullable ExternalFunctions functions,
@@ -249,7 +251,7 @@ public final class Decisions {
             if (functions == null) {
                 return "";
             }
-            var allow = unlisted ? "%n  To let models call a Java function, add it to %s.".formatted(reporting.functions()) : "";
+            var allow = unlisted ? "%n  To let models call a Java function, add it to %s.".formatted(reporting.add()) : "";
             return !isTablesWithoutList(source) ? allow : allow + ("%n  The file is checked as a decision requirements graph, and not only as "
                     + "its decision tables, because of %s; with %s, what can be evaluated is loaded.")
                             .formatted(reporting.functions(), reporting.noFailure());

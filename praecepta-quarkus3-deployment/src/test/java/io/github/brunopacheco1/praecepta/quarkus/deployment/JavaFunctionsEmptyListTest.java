@@ -34,7 +34,7 @@ class JavaFunctionsEmptyListTest {
                     .anySatisfy(line -> Assertions.assertThat(line)
                             .startsWith("INFO Models may call no Java function: quarkus.praecepta.external-functions is empty (set in file:/"))
                     .anySatisfy(line -> Assertions.assertThat(line).startsWith("WARN Decision model Quote: ERROR ")
-                            .contains("defines the Java function java.lang.Math.max(double, double)", "which the application has not registered")));
+                            .contains("defines the Java function java.lang.Math.max(double, double)", "which the application has not listed")));
 
     @Inject
     Decisions decisions;
@@ -44,6 +44,6 @@ class JavaFunctionsEmptyListTest {
         var input = Map.of("Amount", "42");
         Assertions.assertThat(decisions.names()).containsExactly("Tier", "Total");
         Assertions.assertThat(decisions.evaluate("Tier", input)).containsExactly(Map.of("tier", "small"));
-        Assertions.assertThatThrownBy(() -> decisions.evaluate("Total", input)).hasMessageContaining("which the application has not registered");
+        Assertions.assertThatThrownBy(() -> decisions.evaluate("Total", input)).hasMessageContaining("which the application has not listed");
     }
 }

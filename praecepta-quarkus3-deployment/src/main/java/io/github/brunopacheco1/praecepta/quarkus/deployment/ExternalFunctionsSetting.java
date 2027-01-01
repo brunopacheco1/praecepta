@@ -23,7 +23,7 @@ import io.smallrye.config.SmallRyeConfig;
  * @param entries  the list, as Quarkus splits it: at every comma, those between an entry's parameters too; empty for a list
  *                 that allows no function
  * @param sources  the places that set it
- * @param problems why the build must not take the list
+ * @param problems why the build must not take the list, and what is wrong with its entries
  */
 record ExternalFunctionsSetting(List<String> entries, List<String> sources, List<String> problems) {
 
@@ -57,6 +57,7 @@ record ExternalFunctionsSetting(List<String> entries, List<String> sources, List
         texts.forEach((source, functions) -> problem(source, String.join(",", functions), own).ifPresent(problems::add));
         // Quarkus takes an empty text for no value: here it is the list that allows none
         var entries = problems.isEmpty() ? config.getOptionalValues(NAME, String.class).orElse(List.of()) : List.<String>of();
+        problems.addAll(malformed(entries));
         return Optional.of(new ExternalFunctionsSetting(entries, texts.keySet().stream().map(OwnConfiguration::describe).toList(), problems));
     }
 
@@ -72,9 +73,19 @@ record ExternalFunctionsSetting(List<String> entries, List<String> sources, List
                         .formatted(NAME, functions));
     }
 
+    /** What is wrong with the entries that do not follow the grammar, each with the setting's name. */
+    private static List<String> malformed(List<String> entries) {
+        try {
+            ExternalFunctionName.parseAll(entries);
+            return List.of();
+        } catch (IllegalArgumentException e) {
+            return String.valueOf(e.getMessage()).lines().map(problem -> NAME + ": " + problem).toList();
+        }
+    }
+
     /**
-     * The entries that follow the grammar. {@code DecisionsLoader} lists the others as problems, which fail the build: then
-     * the models are checked with the rest of the list, so that what is wrong with them is listed too.
+     * The entries that follow the grammar. The others are among the {@link #problems()}, which fail the build: then the models
+     * are checked with the rest of the list, so that what is wrong with them is listed too.
      */
     List<ExternalFunctionName> wellFormed() {
         var names = new ArrayList<ExternalFunctionName>();
@@ -82,7 +93,7 @@ record ExternalFunctionsSetting(List<String> entries, List<String> sources, List
             try {
                 names.addAll(ExternalFunctionName.parseAll(List.of(entry)));
             } catch (IllegalArgumentException e) {
-                // DecisionsLoader lists it
+                // malformed() lists it
             }
         }
         return names;

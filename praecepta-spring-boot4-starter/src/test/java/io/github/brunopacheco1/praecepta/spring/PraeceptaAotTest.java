@@ -176,7 +176,7 @@ class PraeceptaAotTest {
                             + PraeceptaFunctions.MIN);
             Assertions.assertThatThrownBy(() -> start(compiled.getInstance(ApplicationContextInitializer.class, initializer.toString()),
                     withFunctions("")))
-                    .rootCause().isInstanceOf(DecisionsException.class).hasMessageContaining("which the application has not registered");
+                    .rootCause().isInstanceOf(DecisionsException.class).hasMessageContaining("which the application has not listed");
         });
     }
 
@@ -186,7 +186,7 @@ class PraeceptaAotTest {
         var context = context(withFunctions(""));
         var generationContext = new TestGenerationContext();
         Assertions.assertThatThrownBy(() -> new ApplicationContextAotGenerator().processAheadOfTime(context, generationContext))
-                .isInstanceOf(DecisionsException.class).hasMessageContaining("which the application has not registered");
+                .isInstanceOf(DecisionsException.class).hasMessageContaining("which the application has not listed");
     }
 
     private static GenericApplicationContext context(MockEnvironment environment) {

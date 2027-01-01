@@ -422,7 +422,7 @@ public final class FeelExpression {
     /**
      * The Java functions the expression defines that it cannot call, as they are not on the list of its scope
      * ({@link Scope#externalFunctions}), in the order written, each as a message names it: {@code the Java function
-     * java.lang.Math.max(int,int) with 2 parameter(s), which the application has not registered}. Invoking one is null, with
+     * java.lang.Math.max(int,int) with 2 parameter(s), which the application has not listed}. Invoking one is null, with
      * an error. The count is the definition's own, which may differ from that of the function listed. One defined twice, of
      * the same class, method signature and number of parameters, is there once. Empty where the scope has no list, and
      * {@link #unsupported()} names such a definition.

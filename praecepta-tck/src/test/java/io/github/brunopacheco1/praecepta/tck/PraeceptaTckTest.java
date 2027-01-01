@@ -66,7 +66,7 @@ class PraeceptaTckTest {
         assertThat(results).filteredOn(result -> result.verdict() == Verdict.SUCCESS).extracting(TestCaseResult::id)
                 .containsExactly("incorrect_001", "incorrect_002", "incorrect_003", "literal_007_a");
         assertThat(results).filteredOn(result -> result.verdict() != Verdict.SUCCESS).hasSize(14)
-                .allSatisfy(result -> assertThat(result.message()).contains("which the application has not registered"));
+                .allSatisfy(result -> assertThat(result.message()).contains("which the application has not listed"));
     }
 
     /** Without a list, the results of every other model of the kit are the same, and 3,518 result nodes pass, as before. */

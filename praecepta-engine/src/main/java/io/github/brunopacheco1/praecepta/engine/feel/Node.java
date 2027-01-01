@@ -1198,7 +1198,7 @@ sealed interface Node {
              */
             @Override
             public String toString() {
-                return "the Java function %s.%s with %d parameter(s), which the application has not registered"
+                return "the Java function %s.%s with %d parameter(s), which the application has not listed"
                         .formatted(FeelValues.printable(className, SHOWN), FeelValues.printable(signature, SHOWN), parameters);
             }
         }

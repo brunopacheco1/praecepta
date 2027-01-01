@@ -146,9 +146,9 @@ class JavaFunctionModelsTest {
     private static final String LISTED = "java.lang.Math.abs(double)";
 
     private static final String UNLISTED_RATE = "ERROR decision 'Rate' defines the Java function java.lang.Math.abs(double) with 1 parameter(s), "
-            + "which the application has not registered";
+            + "which the application has not listed";
     private static final String UNUSED_ABS = "WARNING business knowledge model 'Abs' defines the Java function java.lang.Math.abs(double) with "
-            + "1 parameter(s), which the application has not registered; no decision needs it";
+            + "1 parameter(s), which the application has not listed; no decision needs it";
 
     private CompilerOptions listing(String... functions) {
         return options().withExternalFunctions(ExternalFunctionList.of(List.of(functions)));

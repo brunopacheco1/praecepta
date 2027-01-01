@@ -44,8 +44,8 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 class JavaFunctionsGraphTest {
 
     private static final ExternalFunctions EMPTY = ExternalFunctions.builder().build();
-    private static final String NOT_REGISTERED = ", which the application has not registered";
-    private static final String UNLISTED = "a.B.nope(int) with 1 parameter(s)" + NOT_REGISTERED;
+    private static final String NOT_LISTED = ", which the application has not listed";
+    private static final String UNLISTED = "a.B.nope(int) with 1 parameter(s)" + NOT_LISTED;
 
     private final AtomicInteger calls = new AtomicInteger();
     /** One function, which adds 1 and counts its calls. */
@@ -344,7 +344,7 @@ class JavaFunctionsGraphTest {
                 + "</encapsulatedLogic></businessKnowledgeModel>", functions);
 
         assertThat(lines(graph)).containsExactly("ERROR business knowledge model 'f' defines the Java function a.B.%s with %d parameter(s)%s"
-                .formatted(signature, parameters, NOT_REGISTERED));
+                .formatted(signature, parameters, NOT_LISTED));
         assertThat(graph.canEvaluate("D")).isFalse();
         assertThat(graph.canEvaluate("Fine")).isTrue();
     }
@@ -438,6 +438,6 @@ class JavaFunctionsGraphTest {
         var graph = graph(decision("D", literal(hidden)), EMPTY);
 
         assertThat(lines(graph)).containsExactly("ERROR decision 'D' defines the Java function a\uFFFDERROR b\uFFFD.f() with 1 parameter(s)"
-                + NOT_REGISTERED);
+                + NOT_LISTED);
     }
 }

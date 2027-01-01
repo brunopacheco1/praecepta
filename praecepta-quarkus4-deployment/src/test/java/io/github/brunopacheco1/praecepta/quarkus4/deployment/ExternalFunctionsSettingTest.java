@@ -71,8 +71,11 @@ class ExternalFunctionsSettingTest {
 
     @Test
     void an_entry_that_is_malformed_leaves_the_others() {
-        Assertions.assertThat(read(Map.of(NAME, "java.lang.Math.*," + MAX + ",a.B.c(int,dubble)," + MIN)).list().functions())
-                .hasToString("[" + MAX + ", " + MIN + "]");
+        var setting = read(Map.of(NAME, "java.lang.Math.*," + MAX + ",a.B.c(int,dubble)," + MIN));
+        Assertions.assertThat(setting.list().functions()).hasToString("[" + MAX + ", " + MIN + "]");
+        Assertions.assertThat(setting.problems()).hasSize(2).satisfiesExactly(
+                first -> Assertions.assertThat(first).startsWith(NAME + ": 'java.lang.Math.*' is not a Java function: "),
+                second -> Assertions.assertThat(second).startsWith(NAME + ": 'a.B.c(int,dubble)' is not a Java function: "));
     }
 
     /** By the text, by an entry of its own beside the application's, in a profile, before or after the application: whatever counts is refused. */

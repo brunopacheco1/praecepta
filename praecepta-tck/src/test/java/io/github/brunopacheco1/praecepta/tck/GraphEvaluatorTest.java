@@ -91,7 +91,7 @@ class GraphEvaluatorTest {
         assertThat(empty.run(check(EXTERNAL, "Label", score, "Band A"))).isEqualTo(Outcome.PASSED);
         var max = empty.run(check(EXTERNAL, "Max", score, "A"));
         assertThat(max.status()).as("the kit expects a value").isEqualTo(Status.FAILED);
-        assertThat(max.detail()).contains("java.lang.Math.max(double,double)", "which the application has not registered");
+        assertThat(max.detail()).contains("java.lang.Math.max(double,double)", "which the application has not listed");
         assertThat(empty.run(expectsError("Max", score))).as("the kit expects an error").isEqualTo(Outcome.PASSED);
         assertThat(empty.run(expectsError("Band", score)).status()).as("an unlisted function elsewhere in the model").isEqualTo(Status.FAILED);
         assertThat(runner.run(expectsError("Max", score)).status()).as("the function is on the kit's list").isEqualTo(Status.FAILED);

@@ -155,7 +155,7 @@ public class PraeceptaProcessor {
         } catch (DecisionsException e) {
             problems.addAll(e.problems());
         }
-        loader.externalFunctions(listed.entries(), () -> listed.list().uncalled()).externalFunctionsSetIn(List.of(), listed.sources());
+        loader.externalFunctions(listed.list().uncalled()).externalFunctionsSetIn(List.of(), listed.sources());
     }
 
     /**
