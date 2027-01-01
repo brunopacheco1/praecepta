@@ -336,7 +336,7 @@ Settings (Quarkus reads them under `quarkus.praecepta`, at build time):
 | `praecepta.locations` | `classpath*:rules/**/*.dmn` | The DMN files to load: a comma-separated list or a YAML list of patterns. `classpath:` and `classpath*:` search every class path root; `file:` searches the file system. `*` matches within a directory, `**` across directories. A class path pattern must start with a directory. |
 | `praecepta.fail-on` | `ERROR` | The validation severity that stops startup or the build: `ERROR`, `WARNING` or `NONE`. |
 | `praecepta.enabled` | `true` | Spring Boot and Micronaut: `false` turns the integration off. |
-| `praecepta.external-functions` | not set | The [Java functions that models may call](#java-functions-in-a-framework-application): a comma-separated list or a YAML list. Empty allows none. |
+| `praecepta.external-functions` | not set | The [Java functions that models may call](#java-functions-in-a-framework-application): a comma-separated list or a YAML list, in Micronaut not by index. Empty allows none. |
 
 **Decision graphs.** A file whose decisions require one another, or are not decision tables, loads as a
 [decision requirement graph](GUIDE.md#decision-requirement-graphs), and so does one whose tables only a model
@@ -390,10 +390,10 @@ praecepta.external-functions=java.lang.Math.max(double,double),com.acme.Fraud.sc
   decisions that need the function fail, when they are evaluated.
 - **Every model loaded can call every function listed**, so
   [choose them for that](GUIDE.md#java-functions-a-model-calls): fast, without side effects, and written for decisions.
-- **The log names the functions** and the place that sets the list, in one INFO line.
+- **The log names the functions**, in one INFO line, and the place that sets the list, but not in Micronaut.
 - **What the list is for:** a model must not choose which code runs. It is no defence against a dependency, which is on the
-  class path and runs code of its own anyway. What is said below of a list that a dependency sets is there so that none
-  changes yours by accident and unseen.
+  class path and runs code of its own anyway. What Spring Boot and Quarkus applications do about a list that a dependency
+  sets is there so that none changes yours by accident and unseen.
 - **Typed decisions** that a build plugin compiled call the functions of the plugin's own list. This setting does not apply to
   them.
 - **Native executables** call the functions listed and refuse the others, as on the JVM, with nothing to register for
@@ -440,41 +440,19 @@ calls it, and in the setting, which allows it. Only a function in both can run.
   bean holds. A bean alone could come from any library on the class path, so it allows nothing: without the setting, or with an
   empty one, it is not asked for. So changing the setting without a build can take functions away, and never adds one that the
   application does not hold.
-- **If the bean lacks a function that the setting lists**, the application does not start, and the message names it and the
-  places that set the list. What else the bean provides cannot be called.
+- **If the bean lacks a function that the setting lists**, the application does not start, and the message names it. What else
+  the bean provides cannot be called.
 - **Without a build plugin**, write the calls yourself, with [`ExternalFunctions.builder()`](GUIDE.md#java-functions-a-model-calls).
 - **Two modules with functions each:** declare one bean that adds both, with `ExternalFunctions.builder().addAll(...)`.
   Two beans stop the startup, unless one is `@Primary`.
-- **The whole list comes from one place**, the one that your framework gives precedence, whether it sets a text or entries by
-  index. Lists are never merged: a shorter list in `application-prod.yml` shortens the list. The log names the place, a file by
-  its URL. Micronaut itself merges entries by index. Of its list only the functions count that the one place has too, and a line
-  in the log names those left out.
-- **A list in a dependency does not replace yours unseen.** Spring Boot and Micronaut read settings from files of any jar on
-  the class path: a library's `config/application.properties` comes before your `application.properties` in Spring Boot, and
-  Micronaut reads `application.yml` of one jar and `application.properties` of another. So the application does not start, and
-  names the places:
-  - if two parts of the class path set the list, such as your jar and a library's. Set it in your own files alone, as many as
-    you like (`application-prod.yml`). Files in directories, as in a build, count as your own;
-  - or if the list comes from a file in a jar and is set in any other place too, which the jar's file hides, such as
-    `@PropertySource` or the default properties of Spring Boot.
-- **Your own jar** is known in Spring Boot: the one with your `@SpringBootApplication` class. So a module that only tests the
-  application may set a list in its `application-test.yml`, also where its class path has the application as a jar. Micronaut does
-  not tell which jar is yours. There such a test sets the list as a property of its own, as with
-  `@Property(name = "praecepta.external-functions", value = "")`. And a list in the `application-prod.yml` of your jar stops the
-  startup if `config/application.yml` sets one that it hides.
-- **What you set outside the class path** before such a file is your choice, and is taken: an environment variable, a system
-  property, the command line, an external file.
-- **In Micronaut, `config/` of the working directory counts less than the class path's files of the same name.** A list in
-  `config/application-prod.yml` takes the place of the one in `application.yml`, but not of one in the class path's
-  `application-prod.yml`. An environment variable takes the place of them all. A nested map given in code is no place that is
-  seen: it can only take functions off the list, and the log names a file.
-- **What this does not see:** a library that is the only one to set the list, or whose file has the name of yours and comes
-  first on the class path. Its list counts then, still only for functions that your bean provides, and the log names its file.
-  In a native executable no jar can be told from another: Spring AOT makes the check when it processes the application,
-  and for Micronaut it is made where the application or its tests run on the JVM.
+- **The whole list comes from one place**, the one that your framework gives precedence. Lists are never merged: a shorter
+  list in `application-prod.yml` shortens the list, and an empty one allows no function.
+- **What a settings file cannot do is add code.** Settings come from many places, a library's file included, and one may list
+  more than you meant. But the calls are in the application's own `ExternalFunctions` bean, which you wrote or your build plugin
+  generated from its list, and a function that the bean lacks stops the startup. So the most that any setting allows is what
+  the bean holds: keep in it only what some model may call. If you declare no bean, a library's may be the one that counts.
 - **A placeholder** in the list, such as `${fraud.functions}`, works as in any setting. What it stands for may come from
-  another place, a library's file included, and the log names the place of the list, not of that value. Write the functions
-  out where that matters.
+  another place, a library's file included. Write the functions out where that matters.
 
 **Spring Boot.** The tables are read while beans are being registered, before any bean exists. So the `@Bean` method is
 `static` (in Kotlin, in a companion object, with `@JvmStatic`) and has no parameters: otherwise the startup stops and says so.
@@ -482,9 +460,41 @@ A bean registered as an object or through a supplier works too. To replace the f
 `@Primary @Bean`: `@TestBean` and `@MockitoBean` replace the bean after the models were read, which stops the startup. Spring
 AOT checks the models with the setting and the bean, without calling a function, and the application reads both when it starts.
 
-**Micronaut.** In a test, replace the bean with `@Primary` or `@Replaces`. As an environment variable the setting is
-`PRAECEPTA_EXTERNAL_FUNCTIONS`, in Spring Boot too. Micronaut does not read Spring Boot's other spelling,
-`PRAECEPTA_EXTERNALFUNCTIONS`: the log warns of it, and it is no list.
+- **The list** may be a text or entries by index, and still comes whole from one place. The log names it, a file by its URL.
+- **A list in a dependency does not replace yours unseen.** Spring Boot reads settings from files of any jar on the class
+  path: a library's `config/application.properties` comes before your `application.properties`. So the application does not
+  start, and names the places:
+  - if two parts of the class path set the list, such as your jar and a library's. Set it in your own files alone, as many as
+    you like (`application-prod.yml`). Files in directories, as in a build, count as your own;
+  - or if the list comes from a file in a jar and is set in any other place too, which the jar's file hides, such as
+    `@PropertySource` or the default properties.
+- **Your own jar** is the one with your `@SpringBootApplication` class. So a module that only tests the application may set a
+  list in its `application-test.yml`, also where its class path has the application as a jar.
+- **What you set outside the class path** before such a file is your choice, and is taken: an environment variable, a system
+  property, the command line, an external file.
+- **What this does not see:** a library that is the only one to set the list, or whose file has the name of yours and comes
+  first on the class path. Its list counts then, still only for functions that your bean provides, and the log names its file.
+  In a native executable no jar can be told from another: Spring AOT makes the check when it processes the application.
+
+**Micronaut.** The list is the value that Micronaut gives for the setting, and nothing else is looked at. In a test, replace the
+bean with `@Primary` or `@Replaces`.
+
+- **Write the list whole**, as one text or as a YAML list, and not by index (`praecepta.external-functions[0]`,
+  `PRAECEPTA_EXTERNAL_FUNCTIONS_0`). Micronaut takes a whole list from the one place it gives precedence, but puts entries by
+  index together from all places, so none could shorten the list. So an entry by index stops the startup, wherever it is and
+  also where a whole list takes precedence over it, and the message names the key. An index is missed only under a key that
+  does not begin with a lower-case `praecepta.`, in a file that Micronaut does not show: one of two files with the same name, or
+  a configuration import. To find the keys, Micronaut also resolves the placeholders of all settings under `praecepta.`, so with
+  a list each of them must have a value.
+- **Where several places set the list, Micronaut decides by its own order**, a library's file included: one in a library takes
+  the place of yours if Micronaut gives it precedence, as it does to an `application-prod.yml` before your `application.yml`, or
+  if it has the same name and comes first on the class path. The application starts, and the log names the functions allowed, but
+  not the place, as Micronaut does not tell it for certain. Compare that line with the list you wrote.
+- **`config/` of the working directory counts less than the class path's files of the same name.** A list in
+  `config/application-prod.yml` takes the place of the one in `application.yml`, but not of one in the class path's
+  `application-prod.yml`. An environment variable takes the place of them all.
+- **As an environment variable** the setting is `PRAECEPTA_EXTERNAL_FUNCTIONS`, in Spring Boot too. Micronaut does not read
+  Spring Boot's other spelling, `PRAECEPTA_EXTERNALFUNCTIONS`: the log warns of it, and it is no list.
 
 #### Java functions in Quarkus
 In Quarkus the setting is all it takes, in the application's `application.properties`. It also applies to the DMN files under

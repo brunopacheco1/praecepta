@@ -82,7 +82,8 @@ public class PraeceptaConfiguration implements Toggleable {
 
     /**
      * The Java functions that models may call ({@code praecepta.external-functions}), each of which the application's bean of
-     * type {@link io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions} must provide. The entries may be split at
+     * type {@link io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions} must provide. It is written whole: entries by
+     * index, as {@code praecepta.external-functions[0]}, stop the startup. The entries may be split at
      * the commas between an entry's parameters. An empty list allows none. Null when not set: a model that defines a Java
      * function is then not evaluated.
      */

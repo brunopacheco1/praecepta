@@ -79,10 +79,15 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
     application's bean of type `ExternalFunctions` has the calls, such as those the build plugin wrote, and only a function in
     both can run ([how](docs/INTEGRATIONS.md#java-functions-in-spring-boot-and-micronaut)). Without the setting the bean is not
     asked for, so a library that brings one allows nothing. An entry that the bean lacks stops the startup, as do two beans
-    and, in Spring Boot, a `@Bean` method that is not static or has parameters. The whole list comes from the one place that
-    counts, which the log names, and is never merged with another. A dependency's configuration file that sets the list
-    beside the application's, or takes the place of a list set elsewhere, stops the startup. Each message says what to do.
-    Spring AOT is supported.
+    and, in Spring Boot, a `@Bean` method that is not static or has parameters. So neither a model nor a settings file can add
+    code: a wider setting allows at most what the application's bean holds. The whole list comes from the one place that the
+    framework gives precedence, and is never merged with another. Each message says what to do.
+    - **Spring Boot:** the log names that place. A dependency's configuration file that sets the list beside the
+      application's, or takes the place of a list set elsewhere, stops the startup. Spring AOT is supported.
+    - **Micronaut:** the list is the value that Micronaut gives for the setting, also where a dependency's file sets it, and
+      the log names the functions allowed. It is written whole, as one text or a YAML list. Entries by index
+      (`praecepta.external-functions[0]`, `PRAECEPTA_EXTERNAL_FUNCTIONS_0`), which Micronaut would put together from all
+      places, stop the startup.
   - **Quarkus (3 and 4) has the setting `quarkus.praecepta.external-functions`**, read when the application is built
     ([how](docs/INTEGRATIONS.md#java-functions-in-quarkus)). The build finds each method in its class file, writes a direct
     call to it into the application, and fails if there is no such public static method or the application cannot use its
