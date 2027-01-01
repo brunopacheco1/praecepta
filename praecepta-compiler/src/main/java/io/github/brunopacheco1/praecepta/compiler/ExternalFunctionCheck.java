@@ -74,9 +74,18 @@ public final class ExternalFunctionCheck {
     public static List<String> problems(Path classFile, ExternalFunctionList functions) throws IOException {
         var called = read(classFile).staticCalls();
         return functions.functions().stream().filter(function -> !called.contains(Method.of(function)))
-                .map(function -> "%s: %s has no static method %s with exactly these parameter types, so Java would call another method"
-                        .formatted(function, function.className(), function.method()))
-                .toList();
+                .map(function -> problem(function, called)).toList();
+    }
+
+    /** What is wrong with a function that is not called: also how to write it, if its nested class is after a dot, as in Java source. */
+    private static String problem(ExternalFunctionName function, Set<Method> called) {
+        var listed = Method.of(function);
+        return called.stream().filter(method -> method.name().equals(listed.name()) && method.parameters().equals(listed.parameters())
+                        && method.className().replace('$', '/').equals(listed.className())).findFirst()
+                .map(method -> "%s: write %s%s, as the name of a nested class follows a $".formatted(function,
+                        method.className().replace('/', '.'), function.toString().substring(function.className().length())))
+                .orElseGet(() -> "%s: %s has no static method %s with exactly these parameter types, so Java would call another method"
+                        .formatted(function, function.className(), function.method()));
     }
 
     /** Every method a class refers to, called or not. */

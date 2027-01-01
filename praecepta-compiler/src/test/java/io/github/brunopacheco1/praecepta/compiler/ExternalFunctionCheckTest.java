@@ -66,6 +66,15 @@ class ExternalFunctionCheckTest {
                                 + "so Java would call another method");
     }
 
+    /** Java source has a dot before a nested class, and so the generated class compiles. */
+    @Test
+    void a_nested_class_after_a_dot_is_told_how_to_be_written() throws IOException {
+        assertThat(problems("app.Fees.Rules.twice(int)", "app.Fees.Rules.twice(short)")).containsExactly(
+                "app.Fees.Rules.twice(int): write app.Fees$Rules.twice(int), as the name of a nested class follows a $",
+                "app.Fees.Rules.twice(short): app.Fees.Rules has no static method twice with exactly these parameter types, "
+                        + "so Java would call another method");
+    }
+
     /** The class {@code app.Score.Companion} and the field of that name are written alike, and Java takes the field. */
     @Test
     void a_method_of_an_object_such_as_a_companion_is_found() throws IOException {
