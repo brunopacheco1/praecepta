@@ -5,12 +5,10 @@
  */
 package io.github.brunopacheco1.praecepta.engine;
 
-import static com.tngtech.archunit.base.DescribedPredicate.describe;
-import static com.tngtech.archunit.base.DescribedPredicate.not;
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
-import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static java.util.stream.Collectors.toSet;
+import static java.util.stream.Collectors.toUnmodifiableSet;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -20,174 +18,267 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.ObjectInputStream;
+import java.io.PrintStream;
+import java.io.PrintWriter;
 import java.io.RandomAccessFile;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.module.ModuleFinder;
 import java.lang.reflect.Method;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Type;
 import java.net.URI;
+import java.nio.channels.SocketChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Formatter;
 import java.util.List;
+import java.util.Map;
+import java.util.ResourceBundle;
+import java.util.Scanner;
 import java.util.ServiceLoader;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.jar.JarFile;
+import java.util.logging.FileHandler;
 import java.util.stream.Stream;
+import java.util.zip.ZipFile;
+
+import javax.net.ssl.SSLSocketFactory;
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.lang.ArchRule;
 
 /**
- * What the code that runs in an application must not use (#258): code named by a string, reflection, the network, files
- * and processes, which docs/SECURITY-ASSURANCE.md promises. The rules name packages, so that a way in that nobody
- * thought of is closed too, and read the compiled classes of the module in whose build they run, in
- * {@code target/classes}: the engine, and every module that sets {@code praecepta.code-rules.phase} (the parent POM's
- * {@code code-rules} execution): those that run in an application, and the compiler. A class that must use something all
- * the same is {@link Allowed} by its rule, with the reason.
+ * What the code that runs in an application may use of the JDK (#258), so that this code has no reflection, finds no code
+ * by its name, and reaches no network, file or process, as docs/SECURITY-ASSURANCE.md says. The lists name what is
+ * allowed, by package, type or member, so what nobody thought of is not allowed. Only within an allowed package, such as
+ * {@code java.lang} and {@code java.util}, is it the other way around: there the types that are not allowed are named. A
+ * class that must use something more has an {@link Exemption}, for that and nothing else, with the reason.
+ *
+ * <p>The test reads the compiled classes of the module in whose build it runs, in {@code target/classes}: the engine, and
+ * every module that sets {@code praecepta.code-rules.phase} (the parent POM's {@code code-rules} execution), which are
+ * those that run in an application, and the compiler.
+ *
+ * <p><b>What it does not check:</b>
+ * <ul>
+ * <li>libraries: which ones a class uses, such as Spring, Apache POI or Kotlin's, and what they do for it;
+ * <li>the sources that the compiler generates;
+ * <li>what an allowed type of the JDK does itself, such as looking up the provider of {@code System.getLogger};
+ * <li>a type that only the signature of a called method names;
+ * <li>threads, and the memory and time the code takes.
+ * </ul>
  */
 class CodeRulesTest {
 
     private static final String PRAECEPTA = "io.github.brunopacheco1.praecepta.";
 
-    /** A class that one rule lets through, by a pattern of its full name (its nested classes included), and why. */
-    private record Allowed(String className, String reason) {
+    /** Packages of the JDK whose types may be used, each without the packages within it. */
+    private static final Set<String> PACKAGES = Set.of("java.lang", "java.lang.annotation", "java.math", "java.nio.charset", "java.time",
+            "java.time.chrono", "java.time.format", "java.time.temporal", "java.time.zone", "java.util", "java.util.concurrent",
+            "java.util.concurrent.atomic", "java.util.function", "java.util.regex", "java.util.stream");
+
+    /** The types of these packages that may not be used all the same: they reach processes, modules, files, or classes by name. */
+    private static final Set<String> NOT_OF_THE_PACKAGES = Set.of("java.lang.Process", "java.lang.ProcessBuilder", "java.lang.ProcessHandle",
+            "java.lang.Runtime", "java.lang.Module", "java.lang.ModuleLayer", "java.lang.StackWalker", "java.lang.SecurityManager",
+            "java.util.ServiceLoader", "java.util.ResourceBundle", "java.util.ListResourceBundle", "java.util.PropertyResourceBundle",
+            "java.util.Formatter", "java.util.Scanner");
+
+    /** Single types of other packages: streams and buffers that read what they are given, generic types, and the DOM that a model is read into. */
+    private static final Set<String> TYPES = Set.of("java.io.InputStream", "java.io.BufferedInputStream", "java.io.ByteArrayInputStream",
+            "java.io.DataInputStream", "java.io.Reader", "java.io.BufferedReader", "java.io.InputStreamReader", "java.io.IOException",
+            "java.io.EOFException", "java.io.FileNotFoundException", "java.io.UncheckedIOException", "java.io.UTFDataFormatException",
+            "java.nio.ByteBuffer", "java.nio.BufferUnderflowException",
+            "java.lang.reflect.Type", "java.lang.reflect.ParameterizedType", "java.lang.reflect.TypeVariable",
+            "javax.xml.XMLConstants", "javax.xml.parsers.ParserConfigurationException", "org.xml.sax.SAXException",
+            "org.w3c.dom.Document", "org.w3c.dom.Element", "org.w3c.dom.Node", "org.w3c.dom.NodeList");
+
+    /** Types of which only these members may be used: others of theirs find a class or member by its name, open a URL, or end the JVM. */
+    private static final Map<Class<?>, Set<String>> MEMBERS = Map.of(
+            Class.class, Set.of("cast", "getClassLoader", "getDeclaringClass", "getEnumConstants", "getName", "getResourceAsStream",
+                    "getSimpleName", "getTypeName", "getTypeParameters", "isInstance"),
+            ClassLoader.class, Set.of("getResource", "getResources", "getResourceAsStream"),
+            System.class, Set.of("arraycopy", "getLogger", "identityHashCode"),
+            DocumentBuilderFactory.class, Set.of("newDefaultInstance", "newDocumentBuilder", "setAttribute", "setExpandEntityReferences",
+                    "setFeature", "setNamespaceAware", "setXIncludeAware"),
+            DocumentBuilder.class, Set.of("parse(java.io.InputStream)"));
+
+    /**
+     * A class that may use more, by a pattern of its name (the classes nested in it included).
+     *
+     * @param uses packages, types, or members of the {@link #MEMBERS}
+     */
+    private record Exemption(String className, Set<String> uses, String reason) {
 
         boolean covers(JavaClass type) {
             return type.getName().matches(PRAECEPTA.replace(".", "\\.") + className + "(\\$.*)?");
         }
     }
 
-    /** A rule, its exceptions, and classes that break it, each in another way. */
-    private record Rule(String name, ArchRule rule, List<Allowed> exceptions, List<Class<?>> offenders) {
+    private static final List<Exemption> EXEMPTIONS = List.of(
+            new Exemption("engine\\.TypedDecisions", Set.of("java.util.ServiceLoader"),
+                    "finds the typed decisions the build plugins generated, and no function (#191)"),
+            new Exemption("integration\\.TableLocations", Set.of("java.net", "java.nio.file", "java.nio.file.spi", "java.util.jar"),
+                    "finds the files and resources of the locations the application's settings name"),
+            new Exemption("integration\\.TableSource", Set.of("java.net", "java.nio.file"), "reads a file or resource that TableLocations found"),
+            new Exemption("spring\\.DecisionsRegistrar", Set.of("java.net.URL"),
+                    "opens the resources Spring found for the locations the application's settings name, by their URL"),
+            new Exemption("micronaut5?\\..*\\$Exec", Set.of("java.lang.reflect.Method"),
+                    "generated by Micronaut's annotation processor, for a bean's methods"),
+            new Exemption("compiler\\..*", Set.of("java.nio.file"), "runs in a build, which names the files"));
+
+    /** A type or member of the JDK that a class uses without being allowed to, and where. */
+    private record Use(String packageName, String type, String name, String where) {
+
+        boolean allowedBy(Exemption exemption) {
+            return Stream.of(packageName, type, name).anyMatch(exemption.uses()::contains);
+        }
 
         @Override
         public String toString() {
-            return name;
+            return name + ": " + where;
         }
     }
 
-    private static final Allowed LOCATIONS = new Allowed("integration\\.TableLocations",
-            "finds the files and resources of the locations the application's settings name");
-    private static final Allowed SOURCE = new Allowed("integration\\.TableSource", "reads a file or resource that TableLocations found");
-    private static final Allowed SPRING_RESOURCE = new Allowed("spring\\.DecisionsRegistrar",
-            "opens the resources Spring found for the locations the application's settings name, by their URL");
+    private static final Set<String> JDK = ModuleFinder.ofSystem().findAll().stream()
+            .flatMap(module -> module.descriptor().packages().stream()).collect(toUnmodifiableSet());
 
-    static List<Rule> rules() {
-        return List.of(
-                new Rule("no method handles, bean introspection or scripts", noClasses().should()
-                        .dependOnClassesThat(resideInAnyPackage("java.lang.invoke..", "java.beans..", "javax.script..")),
-                        List.of(), List.of(FindsAMethodHandle.class)),
-                new Rule("no reflection but generic types", noClasses().should()
-                        .dependOnClassesThat(resideInAnyPackage("java.lang.reflect..").and(not(oneOf(Type.class, ParameterizedType.class)))),
-                        List.of(new Allowed("micronaut5?\\..*\\$Exec", "generated by Micronaut's annotation processor, for a bean's methods")),
-                        List.of(InvokesAMethod.class, MakesAProxy.class)),
-                new Rule("no class or member by its name", noClasses().should().accessTargetWhere(classOrMemberByName()),
-                        List.of(), List.of(LoadsAClass.class, LoadsAClassByAMethodReference.class, LoadsAClassFromALoader.class,
-                                DefinesAClass.class, FindsAConstructor.class)),
-                new Rule("no network", noClasses().should().dependOnClassesThat(resideInAnyPackage("java.net..")),
-                        List.of(LOCATIONS, SOURCE, SPRING_RESOURCE), List.of(OpensAConnection.class)),
-                new Rule("no files", noClasses().should().dependOnClassesThat(resideInAnyPackage("java.nio.file..")
-                        .or(oneOf(File.class, FileInputStream.class, FileOutputStream.class, FileReader.class, FileWriter.class,
-                                RandomAccessFile.class))),
-                        List.of(LOCATIONS, SOURCE, new Allowed("compiler\\..*", "runs in a build, which names the files")),
-                        List.of(ReadsAPath.class, ReadsAFile.class)),
-                new Rule("no processes, deserialization or services", noClasses().should()
-                        .dependOnClassesThat(oneOf(ProcessBuilder.class, Process.class, Runtime.class, ObjectInputStream.class, ServiceLoader.class)),
-                        List.of(new Allowed("engine\\.TypedDecisions",
-                                "finds the typed decisions the build plugins generated, and no function (#191)")),
-                        List.of(StartsAProcess.class, RunsACommand.class, ReadsAnObject.class, FindsAService.class)),
-                new Rule("no end of the JVM", noClasses().should().accessTargetWhere(describe("System.exit",
-                        access -> access.getTargetOwner().isEquivalentTo(System.class) && access.getName().equals("exit"))),
-                        List.of(), List.of(EndsTheJvm.class)));
+    /** Everything of the JDK that a class uses beyond the lists. */
+    private static List<Use> uses(JavaClass user) {
+        var uses = new ArrayList<Use>();
+        for (var dependency : user.getDirectDependenciesFromSelf()) {
+            var type = dependency.getTargetClass().getBaseComponentType();
+            if (JDK.contains(type.getPackageName()) && !allowed(type)) {
+                uses.add(new Use(type.getPackageName(), type.getName(), type.getName(), dependency.getDescription()));
+            }
+        }
+        for (var access : user.getAccessesFromSelf()) {
+            MEMBERS.forEach((type, members) -> {
+                if (access.getTargetOwner().isAssignableTo(type) && !members.contains(access.getName()) && !members.contains(signature(access))) {
+                    uses.add(new Use(type.getPackageName(), type.getName(), type.getName() + "." + access.getName(), access.getDescription()));
+                }
+            });
+        }
+        return uses;
     }
 
-    /** Calls and method references to what finds or makes a class, or a member of one, by a name. */
-    private static DescribedPredicate<JavaAccess<?>> classOrMemberByName() {
-        var members = Set.of("forName", "newInstance", "getMethod", "getMethods", "getDeclaredMethod", "getDeclaredMethods", "getConstructor",
-                "getConstructors", "getDeclaredConstructor", "getDeclaredConstructors", "getField", "getFields", "getDeclaredField",
-                "getDeclaredFields");
-        var loading = Set.of("loadClass", "defineClass", "findClass", "findSystemClass");
-        return describe("a class or member by its name", access -> access.getTargetOwner().isEquivalentTo(Class.class)
-                ? members.contains(access.getName())
-                : access.getTargetOwner().isAssignableTo(ClassLoader.class) && loading.contains(access.getName()));
+    private static boolean allowed(JavaClass type) {
+        var topLevel = type.getName().replaceAll("\\$.*", "");
+        return PACKAGES.contains(type.getPackageName()) && !NOT_OF_THE_PACKAGES.contains(topLevel) || TYPES.contains(type.getName())
+                || MEMBERS.keySet().stream().anyMatch(type::isEquivalentTo);
     }
 
-    /** These types, and arrays of them. */
-    private static DescribedPredicate<JavaClass> oneOf(Class<?>... types) {
-        return describe(Stream.of(types).map(Class::getName).toList().toString(),
-                type -> Stream.of(types).anyMatch(type.getBaseComponentType()::isEquivalentTo));
+    /** A member as {@code parse(java.io.InputStream)}. */
+    private static String signature(JavaAccess<?> access) {
+        return access.getTarget().getFullName().substring(access.getTargetOwner().getName().length() + 1);
     }
 
     private static JavaClasses module;
-    private static JavaClasses offenders;
 
     @BeforeAll
     static void readTheCompiledClassesOfTheModule() {
         module = new ClassFileImporter().importPath(Path.of(System.getProperty("basedir", ""), "target", "classes"));
         assertFalse(module.isEmpty(), "the module has no compiled classes in target/classes");
-        offenders = new ClassFileImporter().importClasses(rules().stream().flatMap(rule -> rule.offenders().stream()).toList());
     }
 
-    @ParameterizedTest
-    @MethodSource("rules")
-    void the_module_keeps_the_rule(Rule rule) {
-        // every class may be excepted, as the build-time compiler is from "no files": that the module has classes is checked above
-        var checked = module.that(describe("not excepted", type -> rule.exceptions().stream().noneMatch(exception -> exception.covers(type))));
-        rule.rule().allowEmptyShould(true).check(checked);
+    @Test
+    void the_module_uses_only_what_is_allowed() {
+        var beyond = module.stream().flatMap(type -> uses(type).stream()
+                .filter(use -> EXEMPTIONS.stream().noneMatch(exemption -> exemption.covers(type) && use.allowedBy(exemption))))
+                .map(Use::toString).sorted().toList();
+
+        assertEquals("", String.join("\n", beyond));
     }
 
-    @ParameterizedTest
-    @MethodSource("rules")
-    void an_exception_that_is_no_longer_needed_goes(Rule rule) {
-        for (var exception : rule.exceptions()) {
-            var classes = module.that(describe("the exception", exception::covers));
-            assertTrue(classes.isEmpty() || rule.rule().evaluate(classes).hasViolation(),
-                    () -> exception.className() + " (" + exception.reason() + ") keeps the rule: " + rule);
+    @Test
+    void an_exemption_that_is_no_longer_needed_goes() {
+        for (var exemption : EXEMPTIONS) {
+            var classes = module.stream().filter(exemption::covers).toList();
+            var used = classes.stream().flatMap(type -> uses(type).stream()).flatMap(use -> Stream.of(use.packageName(), use.type(), use.name()))
+                    .collect(toSet());
+            used.retainAll(exemption.uses());
+            assertEquals(classes.isEmpty() ? Set.of() : exemption.uses(), used, exemption.className());
         }
     }
 
-    /** A rule that passes has seen nothing, which a rule that sees nothing does too: this shows what each one sees. */
+    /** A test that passes has seen nothing, which one that sees nothing does too: this shows what it sees. */
     @ParameterizedTest
-    @MethodSource("rules")
-    void each_way_to_break_the_rule_is_found(Rule rule) {
-        assertFalse(rule.offenders().isEmpty());
-        for (var offender : rule.offenders()) {
-            assertTrue(rule.rule().evaluate(offenders.that(oneOf(offender))).hasViolation(), offender::getSimpleName);
-        }
+    @MethodSource
+    void each_way_around_the_rules_is_found(Class<?> offender, Set<String> uses) {
+        assertEquals(uses, uses(new ClassFileImporter().importClass(offender)).stream().map(Use::name).collect(toSet()));
+    }
+
+    static List<Arguments> each_way_around_the_rules_is_found() {
+        return List.of(
+                Arguments.of(Reflection.class, Set.of("java.lang.Class.getDeclaredConstructor", "java.lang.invoke.MethodHandles",
+                        "java.lang.invoke.MethodHandles$Lookup", "java.lang.invoke.MethodHandle", "java.lang.invoke.MethodType",
+                        "java.lang.reflect.Constructor", "java.lang.reflect.Method", "java.lang.reflect.Proxy")),
+                Arguments.of(CodeByName.class, Set.of("java.lang.Class.forName", "java.lang.ClassLoader.loadClass", "java.util.ResourceBundle",
+                        "java.util.ServiceLoader", "javax.xml.parsers.DocumentBuilderFactory.newInstance", "java.lang.System.load")),
+                Arguments.of(CodeByAMethodReference.class, Set.of("java.lang.Class.forName")),
+                Arguments.of(DefinesAClass.class, Set.of("java.lang.ClassLoader.<init>", "java.lang.ClassLoader.defineClass")),
+                Arguments.of(Network.class, Set.of("java.net.URI", "java.net.URL", "java.nio.channels.SocketChannel",
+                        "javax.net.SocketFactory", "javax.net.ssl.SSLSocketFactory", "javax.xml.parsers.DocumentBuilder.parse")),
+                Arguments.of(FilesByName.class, Set.of("java.io.File", "java.io.FileInputStream", "java.io.FileOutputStream", "java.io.FileReader",
+                        "java.io.FileWriter", "java.io.PrintStream", "java.io.PrintWriter", "java.io.RandomAccessFile", "java.nio.file.Files",
+                        "java.nio.file.Path", "java.util.Formatter", "java.util.Scanner", "java.util.jar.JarFile", "java.util.logging.FileHandler",
+                        "java.util.zip.ZipFile")),
+                Arguments.of(Processes.class, Set.of("java.lang.ProcessBuilder", "java.lang.ProcessHandle", "java.lang.Runtime",
+                        "java.lang.System.exit")),
+                Arguments.of(Deserialization.class, Set.of("java.io.ObjectInputStream")));
     }
 
     // ---- classes that break the rules: read, never run ----------------------------------------------
 
-    private static final class FindsAMethodHandle {
-        static Object run(Class<?> type) throws Throwable {
+    private static final class Reflection {
+        static Object handle(Class<?> type) throws Throwable {
             return MethodHandles.lookup().findStatic(type, "run", MethodType.methodType(void.class)).invoke();
         }
-    }
 
-    private static final class InvokesAMethod {
-        static Object run(Method method) throws ReflectiveOperationException {
+        static Object method(Method method) throws ReflectiveOperationException {
             return method.invoke(null);
         }
-    }
 
-    private static final class MakesAProxy {
-        static Object run(ClassLoader loader) {
+        static Object proxy(ClassLoader loader) {
             return java.lang.reflect.Proxy.newProxyInstance(loader, new Class<?>[] {Runnable.class}, (proxy, method, arguments) -> null);
+        }
+
+        static Object constructor(Class<?> type) throws ReflectiveOperationException {
+            return type.getDeclaredConstructor().newInstance();
         }
     }
 
-    private static final class LoadsAClass {
-        static Object run(String name) throws ClassNotFoundException {
+    private static final class CodeByName {
+        static Object ofAClass(String name) throws ClassNotFoundException {
             return Class.forName(name);
+        }
+
+        static Object ofALoader(String name) throws ClassNotFoundException {
+            return Thread.currentThread().getContextClassLoader().loadClass(name);
+        }
+
+        static Object ofAService(Class<?> type) {
+            return ServiceLoader.load(type).findFirst();
+        }
+
+        static Object ofABundle(String name) {
+            return ResourceBundle.getBundle(name);
+        }
+
+        static Object ofAParser(String name) {
+            return DocumentBuilderFactory.newInstance(name, null);
+        }
+
+        static void ofALibrary(String file) {
+            System.load(file);
         }
     }
 
@@ -195,15 +286,9 @@ class CodeRulesTest {
         Class<?> load(String name) throws ClassNotFoundException;
     }
 
-    private static final class LoadsAClassByAMethodReference {
+    private static final class CodeByAMethodReference {
         static Loading run() {
             return Class::forName;
-        }
-    }
-
-    private static final class LoadsAClassFromALoader {
-        static Object run(String name) throws ClassNotFoundException {
-            return Thread.currentThread().getContextClassLoader().loadClass(name);
         }
     }
 
@@ -213,60 +298,62 @@ class CodeRulesTest {
         }
     }
 
-    private static final class FindsAConstructor {
-        static Object run(Class<?> type) throws ReflectiveOperationException {
-            return type.getDeclaredConstructor();
-        }
-    }
-
-    private static final class OpensAConnection {
-        static InputStream run(String address) throws IOException {
+    private static final class Network {
+        static InputStream url(String address) throws IOException {
             return URI.create(address).toURL().openStream();
         }
+
+        static Object channel() throws IOException {
+            return SocketChannel.open();
+        }
+
+        static Object socket(String host) throws IOException {
+            return SSLSocketFactory.getDefault().createSocket(host, 443);
+        }
+
+        static Object document(DocumentBuilder parser, String uri) throws IOException, org.xml.sax.SAXException {
+            return parser.parse(uri);
+        }
     }
 
-    private static final class ReadsAPath {
-        static String run(String file) throws IOException {
+    private static final class FilesByName {
+        static String path(String file) throws IOException {
             return Files.readString(Path.of(file));
         }
-    }
 
-    private static final class ReadsAFile {
-        static InputStream run(String file) throws IOException {
-            return new FileInputStream(file);
+        static boolean file(String file) {
+            return new File(file).delete();
+        }
+
+        static List<Object> opened(String file) throws IOException {
+            return List.of(new FileInputStream(file), new FileOutputStream(file), new FileReader(file), new FileWriter(file),
+                    new RandomAccessFile(file, "r"), new PrintWriter(file), new PrintStream(file), new Formatter(file), new Scanner(file),
+                    new ZipFile(file), new JarFile(file), new FileHandler(file));
         }
     }
 
-    private static final class StartsAProcess {
-        static Object run(String command) throws IOException {
+    private static final class Processes {
+        static Object started(String command) throws IOException {
             return new ProcessBuilder(command).start();
         }
-    }
 
-    private static final class RunsACommand {
         static Object run(String[] command) throws IOException {
             return Runtime.getRuntime().exec(command);
         }
+
+        static boolean ended(long pid) {
+            return ProcessHandle.of(pid).map(ProcessHandle::destroyForcibly).orElse(false);
+        }
+
+        /** In a lambda, as its code is a method of its own. */
+        static Runnable exit() {
+            return () -> System.exit(1);
+        }
     }
 
-    private static final class ReadsAnObject {
+    private static final class Deserialization {
         static Object run(InputStream in) throws IOException, ClassNotFoundException {
             return new ObjectInputStream(in).readObject();
-        }
-    }
-
-    private static final class FindsAService {
-        static Object run(Class<?> type) {
-            return ServiceLoader.load(type).findFirst();
-        }
-    }
-
-    private static final class EndsTheJvm {
-        static Function<Integer, Object> run() {
-            return status -> {
-                System.exit(status);
-                return status;
-            };
         }
     }
 }

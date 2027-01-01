@@ -115,9 +115,11 @@ them fails before the tests run:
 - **Package layers** of the engine: `LayeringTest` fails if `feel`, `beans` or `dmn` use the engine's
   root package, or if `feel` or `beans` use `dmn` or `exceptions`.
 - **No reflection, network, file or process access** in what runs in an application: `CodeRulesTest`, in the
-  engine's tests, fails the build of the module whose code has any. The parent POM's `code-rules` execution runs it
-  on each module whose POM sets `praecepta.code-rules.phase` to `test`; a new module that runs in an application
-  sets it too. A class that cannot do without is an exception in the test, with its reason.
+  engine's tests, has lists of what the code may use of the JDK, and fails the build of the module whose code uses
+  anything else. Where that is harmless, such as another stream that reads what it is given, add it to the lists.
+  A class that cannot do without something more gets an exemption in the test for just that, with its reason. The
+  parent POM's `code-rules` execution runs the test on each module whose POM sets `praecepta.code-rules.phase` to
+  `test`; a new module that runs in an application sets it too.
 
 Run `mvn validate` to check the style alone.
 

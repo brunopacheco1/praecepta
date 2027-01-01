@@ -32,10 +32,11 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 - **`DmnReader.importedNamespaces`** gives the namespaces a DMN file imports, also where the model cannot be read.
 - **The build enforces "no reflection, network, file or process access"**
   ([#258](https://github.com/brunopacheco1/praecepta/issues/258)), which the
-  [security assurance case](docs/SECURITY-ASSURANCE.md) promises. Architecture tests (`CodeRulesTest`) fail the build of
-  the engine, the loader, the compiler, each framework module or the Kotlin DSL when its code uses reflection, loads a
-  class by name, or reaches the network, files or processes. The exceptions, such as the reader of the files an
-  application's settings name, are listed in the test with their reasons. No published code changed.
+  [security assurance case](docs/SECURITY-ASSURANCE.md) promises. An architecture test (`CodeRulesTest`) lists what
+  the code may use of the JDK, and fails the build of the engine, the loader, the compiler, each framework module or the
+  Kotlin DSL when its code uses anything else. Reflection, finding a class by its name, the network, files and processes
+  are not on the lists. The exceptions, such as the reader of the files an application's settings name, are in the test
+  with their reasons. What libraries do for this code is not checked. No published code changed.
 - **The list of Java functions an application lets its models call**
   ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), as the first step towards DMN's external functions:
   `ExternalFunctions` in the engine holds the functions an application adds in code, each named by class, method and
