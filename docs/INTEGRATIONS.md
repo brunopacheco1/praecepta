@@ -443,8 +443,9 @@ calls it, and in the setting, which allows it. Only a function in both can run.
   path: a library's `config/application.properties` comes before your `application.properties` in Spring Boot, and
   Micronaut reads `application.yml` of one jar and `application.properties` of another. So the application does not start if
   two parts of the class path set the list, such as your jar and a library's. Set it in your own files alone, as many as
-  you like (`application-prod.yml`), or outside the class path. Files in directories, as in a build, count as your own. Where
-  only a library sets the list, your application has none to change: the log line names the library's file. In a native
+  you like (`application-prod.yml`), or outside the class path. Files in directories, as in a build, count as your own. The
+  check cannot see your list where you set none, or where a library's file of the same name comes first on the class path:
+  then the library's list counts, still only for functions that your bean provides, and the log line names its file. In a native
   executable the check cannot tell one jar from another: Spring AOT makes it when it processes the application, and for
   Micronaut it is made where the application or its tests run on the JVM.
 
