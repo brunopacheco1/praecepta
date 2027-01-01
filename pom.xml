@@ -161,6 +161,7 @@
         <module>praecepta-quarkus4</module>
         <module>praecepta-quarkus4-deployment</module>
         <module>praecepta-kotlin</module>
+        <module>praecepta-camunda7</module>
         <module>praecepta-benchmarks</module>
         <module>praecepta-tck</module>
     </modules>

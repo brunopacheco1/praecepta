@@ -1,0 +1,51 @@
+<!--
+
+    SPDX-FileCopyrightText: Bruno Pacheco
+
+    SPDX-License-Identifier: Apache-2.0
+
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>io.github.brunopacheco1</groupId>
+        <artifactId>praecepta</artifactId>
+        <version>0.18.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>praecepta-camunda7</artifactId>
+    <packaging>jar</packaging>
+    <name>praecepta-camunda7</name>
+    <description>
+        Converts a DMN file written for Camunda 7 into DMN that Praecepta reads and that gives Camunda 7's results, and lists
+        every change. Depends on the engine alone; a JPMS module
+        (io.github.brunopacheco1.praecepta.camunda7).
+    </description>
+    <properties>
+        <!-- the API check starts with the first release that has the module (CONTRIBUTING.md, "Adding a module") -->
+        <japicmp.skip>true</japicmp.skip>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>io.github.brunopacheco1</groupId>
+            <artifactId>praecepta-engine</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <!-- JSpecify's nullness annotations on the API (#104): optional, as in the engine -->
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>
