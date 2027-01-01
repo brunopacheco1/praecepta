@@ -55,9 +55,15 @@ final class ExternalValues {
         // one value as the array of it: the one variable argument of a call
         var values = value instanceof List<?> list ? list : List.of(value);
         var elementType = type.substring(0, type.length() - ExternalFunctionName.ARRAY.length());
-        var array = array(elementType, values.size());
-        for (int i = 0; i < values.size(); i++) {
-            var converted = env.step() ? element(values.get(i), elementType, env) : NOT_CONVERTED;
+        int size = values.size();
+        // counted whole before the array is made: one whose first element does not convert would else cost a single step
+        if (!env.step(size)) {
+            return NOT_CONVERTED;
+        }
+        var array = array(elementType, size);
+        var elements = values.iterator();
+        for (int i = 0; i < size; i++) {
+            var converted = element(elements.next(), elementType, env);
             if (converted == NOT_CONVERTED) {
                 return NOT_CONVERTED;
             }

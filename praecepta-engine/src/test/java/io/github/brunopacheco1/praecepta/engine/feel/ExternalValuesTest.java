@@ -357,6 +357,40 @@ class ExternalValuesTest {
     }
 
     @Test
+    void the_elements_of_an_array_are_counted_before_it_is_made() {
+        var read = new AtomicInteger();
+        var strings = new AbstractList<Object>() {
+            @Override
+            public Object get(int index) {
+                read.incrementAndGet();
+                return "x";
+            }
+
+            @Override
+            public int size() {
+                return 300_000;
+            }
+        };
+        // the first element does not convert, and each call costs what the whole list does
+        for (int i = 0; i < 3; i++) {
+            assertThat(toJava(strings, "long[]")).isSameAs(NONE);
+        }
+        assertThat(errors).isEmpty();
+        assertThat(read).hasValue(3);
+
+        assertThat(toJava(strings, "long[]")).isSameAs(NONE);
+        assertThat(read).as("the evaluation has stopped").hasValue(3);
+        assertThat(errors).containsExactly("the evaluation takes more than 1000000 steps");
+    }
+
+    @Test
+    void no_array_is_made_for_a_list_beyond_the_limit_of_steps() {
+        // an array of 2147483647 elements would not fit in the memory
+        assertThat(toJava(endless(ONE), "long[]")).isSameAs(NONE);
+        assertThat(errors).containsExactly("the evaluation takes more than 1000000 steps");
+    }
+
+    @Test
     void what_a_returned_list_throws_is_left_to_the_caller() {
         var failing = new AbstractList<Object>() {
             @Override
