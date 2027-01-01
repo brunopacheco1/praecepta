@@ -1,0 +1,192 @@
+FILE	court_location_for_tasks.dmn	280 rules, 0 fired	420 cases: {same=420}	needs [an input named only by camunda:inputVariable, input data the file does not declare, typeRef="json"]
+FILE	wa-task-cancellation-civil-civil.dmn	102 rules, 102 fired	153 cases: {same=153}	needs [input data the file does not declare]
+FILE	wa-task-cancellation-civil-generalapplication.dmn	14 rules, 14 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-completion-civil-civil.dmn	81 rules, 81 fired	121 cases: {same=121}	needs [input data the file does not declare]
+FILE	wa-task-completion-civil-generalapplication.dmn	28 rules, 28 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-configuration-civil-civil.dmn	187 rules, 187 fired	280 cases: {same but for a time's text=274, other rejected input=6}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-configuration-civil-generalapplication.dmn	56 rules, 56 fired	84 cases: {same but for a time's text=84}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-initiation-civil-civil.dmn	272 rules, 184 fired	408 cases: {same=43, value outside the input values=365}	needs [an input named only by camunda:inputVariable, input data the file does not declare, typeRef="json"]
+FILE	wa-task-initiation-civil-generalapplication.dmn	196 rules, 41 fired	294 cases: {same=294}	needs [an input named only by camunda:inputVariable, input data the file does not declare, typeRef="json"]
+FILE	wa-task-permissions-civil-civil.dmn	100 rules, 100 fired	150 cases: {same=150}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-permissions-civil-generalapplication.dmn	22 rules, 22 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-types-civil-civil.dmn	104 rules, 104 fired	156 cases: {same=156}	needs [an empty input expression]
+TOTAL	files	12
+TOTAL	files read as tables, as published	9
+TOTAL	files read as a graph, as published	0
+TOTAL	files evaluated, adapted	12
+TOTAL	rules	1442
+TOTAL	rules that fired	919
+TOTAL	cases	2246
+TOTAL	same	1517
+TOTAL	same but for a time's text	358
+TOTAL	different	0
+TOTAL	value outside the input values	365
+TOTAL	other rejected input	6
+TOTAL	rejected by Camunda	0
+FILE	wa-task-cancellation-employment-et_englandwales.dmn	17 rules, 17 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-cancellation-employment-et_englandwales_multiple.dmn	2 rules, 2 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-cancellation-employment-et_scotland.dmn	17 rules, 17 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-cancellation-employment-et_scotland_multiple.dmn	2 rules, 2 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-completion-employment-et_englandwales.dmn	30 rules, 30 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-completion-employment-et_englandwales_multiple.dmn	7 rules, 7 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-completion-employment-et_scotland.dmn	30 rules, 30 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-completion-employment-et_scotland_multiple.dmn	7 rules, 7 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-configuration-employment-et_englandwales.dmn	86 rules, 86 fired	129 cases: {same but for a time's text=129}	needs [a line break in a string, an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-configuration-employment-et_englandwales_multiple.dmn	28 rules, 28 fired	60 cases: {same but for a time's text=60}	needs [a line break in a string, an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-configuration-employment-et_scotland.dmn	86 rules, 86 fired	129 cases: {same but for a time's text=129}	needs [a line break in a string, an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-configuration-employment-et_scotland_multiple.dmn	28 rules, 28 fired	60 cases: {same but for a time's text=60}	needs [a line break in a string, an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-initiation-employment-et_englandwales.dmn	59 rules, 18 fired	88 cases: {same=70, rejected by Camunda=18}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-initiation-employment-et_englandwales_multiple.dmn	6 rules, 0 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-initiation-employment-et_scotland.dmn	59 rules, 18 fired	88 cases: {same=64, rejected by Camunda=24}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-initiation-employment-et_scotland_multiple.dmn	6 rules, 0 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-permissions-employment-et_englandwales.dmn	21 rules, 21 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-permissions-employment-et_englandwales_multiple.dmn	14 rules, 14 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-permissions-employment-et_scotland.dmn	21 rules, 21 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-permissions-employment-et_scotland_multiple.dmn	14 rules, 14 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-types-employment-et_englandwales.dmn	37 rules, 37 fired	60 cases: {same=60}	needs [an empty input expression]
+FILE	wa-task-types-employment-et_englandwales_multiple.dmn	6 rules, 6 fired	60 cases: {same=60}	needs [an empty input expression]
+FILE	wa-task-types-employment-et_scotland.dmn	37 rules, 37 fired	60 cases: {same=60}	needs [an empty input expression]
+FILE	wa-task-types-employment-et_scotland_multiple.dmn	6 rules, 6 fired	60 cases: {same=60}	needs [an empty input expression]
+TOTAL	files	24
+TOTAL	files read as tables, as published	16
+TOTAL	files read as a graph, as published	0
+TOTAL	files evaluated, adapted	24
+TOTAL	rules	626
+TOTAL	rules that fired	532
+TOTAL	cases	1634
+TOTAL	same	1214
+TOTAL	same but for a time's text	378
+TOTAL	different	0
+TOTAL	value outside the input values	0
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	42
+FILE	wa-task-allowed-days-divorce-financialremedymvp2.dmn	0 rules, 0 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable]
+FILE	wa-task-cancellation-divorce-financialremedymvp2.dmn	1 rules, 1 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-completion-divorce-financialremedymvp2.dmn	16 rules, 16 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-configuration-divorce-financialremedymvp2.dmn	47 rules, 47 fired	70 cases: {same but for a time's text=70}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-initiation-divorce-financialremedymvp2.dmn	8 rules, 8 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare, typeRef="json"]
+FILE	wa-task-permissions-divorce-financialremedymvp2.dmn	21 rules, 21 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-types-divorce-financialremedymvp2.dmn	8 rules, 8 fired	60 cases: {same=60}	needs [an empty input expression]
+TOTAL	files	7
+TOTAL	files read as tables, as published	5
+TOTAL	files read as a graph, as published	0
+TOTAL	files evaluated, adapted	7
+TOTAL	rules	101
+TOTAL	rules that fired	101
+TOTAL	cases	430
+TOTAL	same	360
+TOTAL	same but for a time's text	70
+TOTAL	different	0
+TOTAL	value outside the input values	0
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0
+FILE	wa-task-cancellation-publiclaw-care_supervision_epo.dmn	5 rules, 5 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-completion-publiclaw-care_supervision_epo.dmn	25 rules, 25 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-configuration-publiclaw-care_supervision_epo.dmn	not evaluated	needs [an input named only by camunda:inputVariable, input data the file does not declare]	ERROR decision 'Listing Action Type': 'if (taskAttributes != null) then replace({ "__prefix": "__processCategory__actionType_", "__attribute_entries": get entries(taskAttributes), "__matching_keys": for __item in __attribute_entries return if starts with(__item.key, __prefix) then substring(__item.key, string length(__prefix) + 1) else null, "__filtered_keys": __matching_keys[ item != null ], "__nullable_action_type": if (is empty(__filtered_keys)) then null else __filtered_keys[1] }.__nullable_action_type, ";", ", ") else null' is not a valid FEEL expression: ')' expected at 'empty(__filtered_keys)) then null else __filtered_keys[1] }.__nullable_action_type, ";", ", ") else null'
+FILE	wa-task-initiation-publiclaw-care_supervision_epo.dmn	32 rules, 27 fired	60 cases: {value outside the input values=59, same=1}	needs [an input named only by camunda:inputVariable, input data the file does not declare, typeRef="json"]
+FILE	wa-task-permissions-publiclaw-care_supervision_epo.dmn	36 rules, 36 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-types-publiclaw-care_supervision_epo.dmn	34 rules, 34 fired	60 cases: {same=60}	needs [an empty input expression]
+TOTAL	files	6
+TOTAL	files read as tables, as published	4
+TOTAL	files read as a graph, as published	0
+TOTAL	files evaluated, adapted	5
+TOTAL	rules	132
+TOTAL	rules that fired	127
+TOTAL	cases	300
+TOTAL	same	241
+TOTAL	same but for a time's text	0
+TOTAL	different	0
+TOTAL	value outside the input values	59
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0
+FILE	wa-task-allowed-days-ia-asylum.dmn	7 rules, 7 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-cancellation-ia-asylum.dmn	32 rules, 32 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-cancellation-ia-bail.dmn	11 rules, 11 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-completion-ia-asylum.dmn	97 rules, 97 fired	145 cases: {same=145}	needs [input data the file does not declare]
+FILE	wa-task-completion-ia-bail.dmn	3 rules, 3 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-configuration-ia-asylum.dmn	37 rules, 37 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-configuration-ia-bail.dmn	17 rules, 17 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-initiation-ia-asylum.dmn	205 rules, 205 fired	307 cases: {same=307}	needs [an input named only by camunda:inputVariable, input data the file does not declare, typeRef="json"]
+FILE	wa-task-initiation-ia-bail.dmn	10 rules, 10 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare, typeRef="json"]
+FILE	wa-task-permissions-ia-asylum.dmn	18 rules, 18 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-permissions-ia-bail.dmn	2 rules, 2 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-types-ia-asylum.dmn	142 rules, 142 fired	213 cases: {same=213}	needs [an empty input expression]
+FILE	wa-task-types-ia-bail.dmn	9 rules, 9 fired	60 cases: {same=60}	needs [an empty input expression]
+TOTAL	files	13
+TOTAL	files read as tables, as published	9
+TOTAL	files read as a graph, as published	0
+TOTAL	files evaluated, adapted	13
+TOTAL	rules	590
+TOTAL	rules that fired	590
+TOTAL	cases	1265
+TOTAL	same	1265
+TOTAL	same but for a time's text	0
+TOTAL	different	0
+TOTAL	value outside the input values	0
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0
+FILE	wa-task-cancellation-privatelaw-privatelaw_exceptionrecord.dmn	0 rules, 0 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-cancellation-privatelaw-prlapps.dmn	28 rules, 25 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-completion-privatelaw-privatelaw_exceptionrecord.dmn	1 rules, 1 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-completion-privatelaw-prlapps.dmn	82 rules, 82 fired	123 cases: {same=123}	needs [an empty input expression, input data the file does not declare]
+FILE	wa-task-configuration-privatelaw-privatelaw_exceptionrecord.dmn	6 rules, 6 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-configuration-privatelaw-prlapps.dmn	119 rules, 108 fired	178 cases: {same=178}	needs [a boolean output written as a string, an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-initiation-privatelaw-privatelaw_exceptionrecord.dmn	1 rules, 1 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-initiation-privatelaw-prlapps.dmn	125 rules, 115 fired	187 cases: {same=62, value outside the input values=125}	needs [an input named only by camunda:inputVariable, input data the file does not declare, typeRef="json"]
+FILE	wa-task-permissions-privatelaw-privatelaw_exceptionrecord.dmn	2 rules, 2 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-permissions-privatelaw-prlapps.dmn	61 rules, 57 fired	91 cases: {same=79, different=12}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+DIFFERENT	wa-task-permissions-privatelaw-prlapps.dmn	input {taskAttributes={taskType=gateKeepingResubmitted}, caseData={gatekeepingTaskType=JUDGE, caseTypeOfApplication=C100}}, Camunda [{autoAssignable=false, name=task-supervisor, value=Read,Manage,Complete,Cancel,Assign,Unassign}, {authorisations=315, autoAssignable=false, name=judge, roleCategory=JUDICIAL, value=Read,Own,UnclaimAssign,Claim,Unclaim,UnassignClaim,CompleteOwn}, {authorisations=294, autoAssignable=false, name=fl401-judge, roleCategory=JUDICIAL, value=Read,Own,UnclaimAssign,Claim,Unclaim,UnassignClaim,CompleteOwn}], Praecepta [{autoAssignable=false, name=task-supervisor, value=Read,Manage,Complete,Cancel,Assign,Unassign}]
+FILE	wa-task-types-privatelaw-privatelaw_exceptionrecord.dmn	1 rules, 1 fired	60 cases: {same=60}	needs [an empty input expression]
+FILE	wa-task-types-privatelaw-prlapps.dmn	69 rules, 69 fired	103 cases: {same=103}	needs [an empty input expression]
+TOTAL	files	12
+TOTAL	files read as tables, as published	7
+TOTAL	files read as a graph, as published	0
+TOTAL	files evaluated, adapted	12
+TOTAL	rules	495
+TOTAL	rules that fired	467
+TOTAL	cases	1102
+TOTAL	same	965
+TOTAL	same but for a time's text	0
+TOTAL	different	12
+TOTAL	value outside the input values	125
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0
+FILE	wa-task-allowed-days-sscs-benefit.dmn	1 rules, 1 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-cancellation-sscs-benefit.dmn	43 rules, 43 fired	64 cases: {same=64}	needs [input data the file does not declare]
+FILE	wa-task-completion-sscs-benefit.dmn	44 rules, 44 fired	66 cases: {same=66}	needs [input data the file does not declare]
+FILE	wa-task-configuration-sscs-benefit.dmn	80 rules, 80 fired	120 cases: {same=120}	needs [a required decision read by its output's name, an empty typeRef, an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-initiation-sscs-benefit.dmn	not evaluated	needs [a required decision read by its output's name, an empty input expression, an empty typeRef, an input named only by camunda:inputVariable, input data the file does not declare]	ERROR decision 'Task initiation DMN' reads 'if(additionalData != null and additionalData.Data != null) then if(additionalData.Data.issueFinalDecisionDate!=null) then if(additionalData.Data.issueInterlocDecisionDate!=null) then [additionalData.Data.issueFinalDecisionDate, additionalData.Data.issueInterlocDecisionDate] else [additionalData.Data.issueFinalDecisionDate] else if(additionalData.Data.issueInterlocDecisionDate!=null) then [additionalData.Data.issueInterlocDecisionDate] else [] else []', a list<Any>, into its input 'if(additionalData != null and additionalData.Data != null) then if(additionalData.Data.issueFinalDecisionDate!=null) then if(additionalData.Data.issueInterlocDecisionDate!=null) then [additionalData.Data.issueFinalDecisionDate, additionalData.Data.issueInterlocDecisionDate] else [additionalData.Data.issueFinalDecisionDate] else if(additionalData.Data.issueInterlocDecisionDate!=null) then [additionalData.Data.issueInterlocDecisionDate] else [] else []', a string
+FILE	wa-task-permissions-sscs-benefit.dmn	102 rules, 102 fired	153 cases: {same=153}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-types-sscs-benefit.dmn	58 rules, 58 fired	87 cases: {same=87}	needs [an empty input expression]
+TOTAL	files	7
+TOTAL	files read as tables, as published	5
+TOTAL	files read as a graph, as published	0
+TOTAL	files evaluated, adapted	6
+TOTAL	rules	328
+TOTAL	rules that fired	328
+TOTAL	cases	550
+TOTAL	same	550
+TOTAL	same but for a time's text	0
+TOTAL	different	0
+TOTAL	value outside the input values	0
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0
+FILE	wa-task-cancellation-st_cic-criminalinjuriescompensation.dmn	4 rules, 4 fired	60 cases: {same=60}	needs [input data the file does not declare]
+FILE	wa-task-completion-st_cic-criminalinjuriescompensation.dmn	50 rules, 50 fired	75 cases: {same=75}	needs [input data the file does not declare]
+FILE	wa-task-configuration-st_cic-criminalinjuriescompensation.dmn	40 rules, 40 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-initiation-st_cic-criminalinjuriescompensation.dmn	50 rules, 50 fired	75 cases: {same=75}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-permissions-st_cic-criminalinjuriescompensation.dmn	10 rules, 10 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, input data the file does not declare]
+FILE	wa-task-types-st_cic-criminalinjuriescompensation.dmn	50 rules, 50 fired	75 cases: {same=75}	needs [an empty input expression]
+TOTAL	files	6
+TOTAL	files read as tables, as published	5
+TOTAL	files read as a graph, as published	0
+TOTAL	files evaluated, adapted	6
+TOTAL	rules	204
+TOTAL	rules that fired	204
+TOTAL	cases	405
+TOTAL	same	405
+TOTAL	same but for a time's text	0
+TOTAL	different	0
+TOTAL	value outside the input values	0
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0

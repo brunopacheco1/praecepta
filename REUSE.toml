@@ -22,6 +22,8 @@ path = [
     "praecepta-spring-boot4-starter/src/main/resources/META-INF/additional-spring-configuration-metadata.json",
     # benchmark results: JMH output, logs and generated summaries
     "praecepta-benchmarks/results/**",
+    # results on real DMN files: generated output
+    "praecepta-benchmarks/real-files/results/**",
     # the social image, rendered from site/brand/social.svg
     "site/brand/social.png",
     # last known badge values for the website (JSON has no comments)

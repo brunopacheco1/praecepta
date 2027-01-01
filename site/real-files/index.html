@@ -1,0 +1,180 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: Bruno Pacheco
+
+SPDX-License-Identifier: Apache-2.0
+
+The numbers are those of praecepta-benchmarks/real-files/results/2027-01-01-praecepta-0.17.0: change both together.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Praecepta on real DMN files: courts and city benefits</title>
+  <meta name="description" content="Praecepta run on the decision tables of England and Wales' courts and Philadelphia's benefits screener, compared with Camunda 7 and Drools: what worked and what did not.">
+  <meta property="og:title" content="Praecepta on real DMN files">
+  <meta property="og:description" content="The decision tables of courts and a city's benefits screener, on Praecepta, Camunda 7 and Drools: what worked and what did not.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://bruno.pacheco.lu/praecepta/brand/social.png">
+  <meta property="og:image:alt" content="Praecepta: DMN decision tables for Java">
+  <meta name="theme-color" content="#f4eee3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16120f" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="../" aria-label="Praecepta home">
+        <img src="../brand/mark.svg" alt="" width="56" height="32">
+        <span aria-hidden="true">Præcepta</span>
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="#courts">Courts</a></li>
+          <li><a href="#benefits">Benefits</a></li>
+          <li><a href="#limits">Limits</a></li>
+          <li><a href="#reproduce">Reproduce</a></li>
+          <li><a href="../">Home</a></li>
+          <li><a href="https://github.com/brunopacheco1/praecepta">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap">
+        <p class="eyebrow">Real files · Praecepta 0.17.0 · January 2027</p>
+        <h1>Praecepta on decision tables that others rely on.</h1>
+        <p class="lede">
+          Praecepta passes the DMN conformance kit, but real files are not written for a kit. We ran it on 127 that a
+          courts service and a city benefits project publish. <em>Most do not load as they are.</em> Once what stops
+          them is changed, Praecepta gives <em>the same answers as Camunda 7 on nearly every court case</em>, and the
+          benefits models showed a defect in Praecepta.
+        </p>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="headline-title">
+      <div class="wrap">
+        <h2 id="headline-title" class="visually-hidden">Headline numbers</h2>
+        <ul class="stats">
+          <li><strong>0 of 87</strong><span>court files load unchanged as a decision graph; 60 load as separate tables</span></li>
+          <li><strong>7,323 of 7,890</strong><span>court cases answered as Camunda 7 answers them, once adapted</span></li>
+          <li><strong>6 of 40</strong><span>benefits models load unchanged, and 39 once adapted</span></li>
+          <li><strong>151 of 237</strong><span>expected benefits results met once adapted; 234 with the defect fixed</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="courts" class="wrap section prose" aria-labelledby="courts-title">
+      <h2 id="courts-title">Courts and tribunals of England and Wales</h2>
+      <p>
+        HMCTS decides with DMN which tasks court staff get, when they are due and who may do them, from immigration
+        appeals to family and employment cases. It publishes the tables in
+        <a href="https://github.com/hmcts/civil-wa-task-configuration">eight repositories</a>, written with Camunda
+        Modeler for Camunda 7. We read 87 files, the largest with 280 rules, on Camunda 7.24.0 and on Praecepta.
+      </p>
+      <h3>What stops them from loading</h3>
+      <p>
+        Camunda 7 is more lenient than DMN 1.5, and Camunda Modeler writes what Camunda 7 accepts.
+      </p>
+      <div class="settings-wrap"><table class="settings data-table"><caption>What the files needed changed, of the 87</caption>
+        <thead><tr><th scope="col">In the file</th><th scope="col">Files</th><th scope="col">What Camunda 7 does</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Input data the file does not declare</th><td>73</td><td>Reads any variable it is given</td></tr>
+          <tr><th scope="row">A column named only by <code>camunda:inputVariable</code></th><td>46</td><td>Reads that variable</td></tr>
+          <tr><th scope="row">A column with neither an expression nor a variable</th><td>15</td><td>Takes it as null</td></tr>
+          <tr><th scope="row"><code>typeRef="json"</code></th><td>8</td><td>Takes it as no type</td></tr>
+          <tr><th scope="row">A line break within a string</th><td>4</td><td>Accepts it</td></tr>
+          <tr><th scope="row">A required table read by its output's name</th><td>2</td><td>Names its value so</td></tr>
+          <tr><th scope="row">An empty <code>typeRef</code></th><td>2</td><td>Takes it as no type</td></tr>
+          <tr><th scope="row">A boolean output written <code>"true"</code></th><td>1</td><td>Converts it</td></tr>
+        </tbody></table></div>
+      <p>
+        With those changed in memory, Praecepta evaluates 85 of the 87. One of the other two calls <code>is empty</code>,
+        a function of Camunda's that DMN does not have; the other gives a list to a column of strings.
+      </p>
+      <h3>Do the answers agree?</h3>
+      <p>
+        We made 7,932 inputs from the tables' own expressions and cells. Together they fire 3,268 of the 3,918 rules.
+        Camunda rejects 42 of them. Of the other 7,890:
+      </p>
+      <ul class="plain">
+        <li><strong>7,323 have the same answer.</strong> In 806 of them Camunda writes a time as <code>16:00</code>
+          and Praecepta as FEEL does, <code>16:00:00</code>.</li>
+        <li><strong>549 Praecepta rejects, for a value outside the column's declared input values.</strong> DMN has
+          such a list say which values a column takes. Camunda ignores it, so nobody notices when it falls behind:
+          8 of the 32 court columns that have one test for a value it leaves out, such as <code>MULTI_CLAIM</code>.</li>
+        <li><strong>12 have a different answer, all in one table.</strong> Its cells hold conditions on another
+          variable, <code>caseData.caseTypeOfApplication = "FL401"</code>. Camunda applies the rule when the condition is
+          true. DMN 1.5 compares its value with the column's, so Praecepta does not match the rule, and neither does
+          Drools. Praecepta gives no warning, and it should: a team would lose a permission in silence.</li>
+        <li><strong>6 Praecepta rejects</strong> for a value of another type than its column's.</li>
+      </ul>
+    </section>
+
+    <section id="benefits" class="wrap section prose" aria-labelledby="benefits-title">
+      <h2 id="benefits-title">Philadelphia's benefits</h2>
+      <p>
+        Code for Philly's <a href="https://github.com/CodeForPhilly/benefit-decision-toolkit">Benefit Decision Toolkit</a>
+        holds the eligibility rules behind a <a href="https://phillypropertytaxrelief.org/">property tax relief
+        screener</a>: 40 models that import one another and call one another's decision services, written for Drools. Its
+        API tests come with 237 expected results, and Drools meets them all.
+      </p>
+      <ul class="plain">
+        <li><strong>34 models do not load</strong> because a model they import defines a function in Java, which
+          Praecepta rejects by design. None of the benefits calls it. The seven benefits also use
+          <code>typeRef="context"</code>, which Praecepta does not know.</li>
+        <li><strong>A defect in Praecepta.</strong> Calling an imported decision service by its parameters' names, as
+          every benefit does, gives null. Calling it by position works, and so the conformance kit did not show it.</li>
+        <li><strong>A request that leaves an entry out.</strong> Real requests do. <code>evaluate</code> takes the entry as
+          null; <code>evaluateService</code> rejects the whole argument.</li>
+      </ul>
+      <p>
+        With the Java function and that type removed, and missing entries given as null, Praecepta meets 151 of the 237.
+        With the defect fixed in a copy of the engine, it meets <strong>234</strong>. The last three come from two models that declare a
+        wrong type, such as a list of ages as a <code>boolean</code>. Praecepta holds them to it, as DMN 1.5 says; Drools does not.
+      </p>
+    </section>
+
+    <section id="limits" class="wrap section prose" aria-labelledby="limits-title">
+      <h2 id="limits-title">What this does not show</h2>
+      <ul class="plain">
+        <li>The court inputs are generated, not real cases, and 650 of the rules never fired.</li>
+        <li>Two sources are not a sample of all DMN. We chose them because they are public, in use and written for
+          different engines.</li>
+        <li>Neither organisation uses Praecepta, or took part in this. Nothing here is a fault in their services: the files work
+          on the engines they were written for.</li>
+      </ul>
+    </section>
+
+    <section id="reproduce" class="wrap section prose" aria-labelledby="reproduce-title">
+      <h2 id="reproduce-title">Reproduce it</h2>
+      <p>The script downloads the files at fixed commits and runs all three engines, in about a minute.</p>
+      <figure class="code"><figcaption>Shell</figcaption><pre><code>praecepta-benchmarks/real-files/run.sh</code></pre></figure>
+      <ul class="plain">
+        <li><a href="https://github.com/brunopacheco1/praecepta/tree/main/praecepta-benchmarks/real-files"><code>praecepta-benchmarks/real-files</code></a>, how it compares them</li>
+        <li><a href="https://github.com/brunopacheco1/praecepta/tree/main/praecepta-benchmarks/real-files/results/2027-01-01-praecepta-0.17.0"><code>results/2027-01-01-praecepta-0.17.0</code></a>, the outcome of each file</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <p>© Bruno Pacheco · Apache-2.0</p>
+      <ul>
+        <li><a href="../">Praecepta</a></li>
+        <li><a href="https://github.com/brunopacheco1/praecepta/blob/main/CHANGELOG.md">Changelog</a></li>
+        <li><a href="../api/engine/">API</a></li>
+        <li><a href="https://github.com/brunopacheco1/praecepta">GitHub</a></li>
+      </ul>
+    </div>
+  </footer>
+  <script src="../copy.js" defer></script>
+</body>
+</html>
