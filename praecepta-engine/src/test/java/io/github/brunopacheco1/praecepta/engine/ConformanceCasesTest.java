@@ -27,6 +27,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaInput;
 import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
@@ -34,6 +36,7 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableE
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
 /**
  * Pins Praecepta's choice in each case of docs/DMN-CONFORMANCE.md that DMN 1.5 and the TCK leave open (#214),
@@ -490,6 +493,29 @@ class ConformanceCasesTest {
     })
     void case_33_real_numbers_have_34_digits(String text, String expected) {
         assertThat(value(text)).isEqualTo(new BigDecimal(expected));
+    }
+
+    /**
+     * Case 37: a decision service of an imported model takes its parameters, and gives its outputs, by the names its own
+     * model has for them, from a decision and from outside the model.
+     */
+    @Test
+    void case_37_an_imported_service_keeps_its_own_models_names() {
+        var x = new DecisionModel.InputData("x", FeelType.of(ColumnType.NUMBER));
+        var twice = new DecisionModel.Decision("twice", List.of(), List.of("x"), new DecisionLogic.LiteralExpression("x * 2"));
+        var half = new DecisionModel.Decision("half", List.of(), List.of("x"), new DecisionLogic.LiteralExpression("x / 2"));
+        var both = new DecisionModel.DecisionService("Both", List.of("twice", "half"), List.of(), List.of(), List.of("x"), FeelType.ANY);
+        var lib = new DecisionModel("Lib", List.of(x), List.of(twice, half), List.of(), List.of(both), Map.of(), "https://example.com/lib",
+                List.of());
+        var named = new DecisionModel.Decision("Named", List.of(), List.of(), List.of("Lib.Both"),
+                new DecisionLogic.LiteralExpression("Lib.Both(x: 3).twice"));
+        var graph = DecisionGraph.builder().model(new DecisionModel("M", List.of(), List.of(named), List.of(), List.of(), Map.of(),
+                "https://example.com/m", List.of(new DecisionModel.Import("Lib", lib)))).logValidationReport(false).build();
+
+        assertThat(graph.validationReport().issues()).isEmpty();
+        assertThat(graph.evaluate("Named", Map.of())).isEqualTo(BigDecimal.valueOf(6));
+        assertThat(graph.evaluateService("Lib.Both", Map.of("x", 3)).value())
+                .isEqualTo(Map.of("twice", BigDecimal.valueOf(6), "half", new BigDecimal("1.5")));
     }
 
     /**

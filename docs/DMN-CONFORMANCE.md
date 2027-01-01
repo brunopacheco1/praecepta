@@ -872,6 +872,13 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   service does not take could only read null. Praecepta reports it (`MISSING_REQUIREMENT`), and evaluates neither
   the service nor what invokes it. Arguments are bound to their parameters' types as a function's are
   (10.3.2.9.4), and the service's value to the output type of the function type its variable declares, if any.
+- **Over imports.** DMN 1.5 (6.3.3) says how an importing model names the elements of the model it imports, not how it
+  names their parameters. Praecepta names a service's parameters and its outputs as the service's own model names them,
+  whatever name the import has: `Lib.Twice(x: 3)`, `Lib.Multi(3, 1).twice`, and the same names in
+  `DecisionGraph.evaluateService`. Where the service takes or gives an element that its own model imports, the name is
+  the one that model reads it by (`modelA.DecisionA`), as the TCK's `0085-decision-services` (test 016) names its
+  result. Drools gives the same values, but names such an output without the prefix (`DecisionA`).
+- **Pinned by** `ConformanceCasesTest.case_37_an_imported_service_keeps_its_own_models_names`, `ImportedServicesTest`.
 
 ## 38. Invoking a function nothing names
 - **DMN 1.5.** A decision reads only what its requirements provide (7.3.4), and invoking what is not a function is

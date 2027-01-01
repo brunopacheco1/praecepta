@@ -151,6 +151,12 @@ final class GraphRequirements {
         }
         var outputs = decisionsAmong(service.outputDecisions());
         graph.serviceOutputs[k] = GraphAnalysis.ints(outputs);
+        var ownNames = graph.ownServices.get(k).outputDecisions();
+        for (int i = 0; i < ownNames.size(); i++) {
+            if (slots.isDecision(slots.of(service.outputDecisions().get(i)))) {
+                graph.serviceOutputNames.get(k).add(ownNames.get(i));
+            }
+        }
         graph.serviceDecisions[k] = evaluated(service, invocable, where, outputs);
     }
 

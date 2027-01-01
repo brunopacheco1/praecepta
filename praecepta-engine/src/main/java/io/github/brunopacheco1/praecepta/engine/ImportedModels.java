@@ -24,19 +24,24 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
  * their own names, an imported model's under the names the path of imports that first reaches it gives them
  * ({@code Model B.modelA.Person name}). Each element keeps the names its own model reads, in FEEL and in its requirements:
  * its model's own elements by their names, and those of the models it imports by the names each import gives them
- * ({@code modelA.Greet the Person}), which {@link Flat#aliases} maps to the elements' names in the graph.
+ * ({@code modelA.Greet the Person}), which {@link Flat#aliases} maps to the elements' names in the graph. A decision
+ * service's parameters and outputs keep their names in its own model too, which whatever invokes it gives and reads them
+ * by: {@link Flat#ownServices}.
  */
 final class ImportedModels {
 
     /**
      * The model as one.
      *
-     * @param model   every element of every model, under its name in the graph, requirements by those names too
-     * @param aliases by element (its name in the graph), the names its own model reads, each to its element's name in the
-     *                graph; none for an element of the root model of a model that imports none
-     * @param byModel by imported model's namespace, the prefix of its elements' names in the graph
+     * @param model       every element of every model, under its name in the graph, requirements by those names too
+     * @param aliases     by element (its name in the graph), the names its own model reads, each to its element's name in
+     *                    the graph; none for an element of the root model of a model that imports none
+     * @param byModel     by imported model's namespace, the prefix of its elements' names in the graph
+     * @param ownServices each of {@code model}'s decision services, in their order, as its own model has it: itself, its
+     *                    parameters and its outputs by the names that model reads them by
      */
-    record Flat(DecisionModel model, Map<String, Map<String, String>> aliases, Map<String, String> byModel) {
+    record Flat(DecisionModel model, Map<String, Map<String, String>> aliases, Map<String, String> byModel,
+            List<DecisionModel.DecisionService> ownServices) {
     }
 
     /** Each model's prefix: what precedes its elements' names in the graph; empty for the root model. */
@@ -52,6 +57,7 @@ final class ImportedModels {
     private final List<DecisionModel.Decision> decisions = new ArrayList<>();
     private final List<DecisionModel.BusinessKnowledgeModel> knowledgeModels = new ArrayList<>();
     private final List<DecisionModel.DecisionService> services = new ArrayList<>();
+    private final List<DecisionModel.DecisionService> ownServices = new ArrayList<>();
     private final Map<String, FeelType> types = new LinkedHashMap<>();
     private final Map<String, Map<String, String>> aliases = new LinkedHashMap<>();
     private final Map<String, String> byModel = new LinkedHashMap<>();
@@ -64,14 +70,14 @@ final class ImportedModels {
     /** The model and those it imports, as one; the model itself where it imports none. */
     static Flat flatten(DecisionModel root) {
         if (root.imports().isEmpty()) {
-            return new Flat(root, Map.of(), Map.of());
+            return new Flat(root, Map.of(), Map.of(), root.decisionServices());
         }
         var models = new ImportedModels(root);
         models.reach();
         models.order.forEach(models::add);
         var flat = new DecisionModel(root.name(), models.inputData, models.decisions, models.knowledgeModels, models.services, models.types,
                 root.namespace(), List.of());
-        return new Flat(flat, models.aliases, models.byModel);
+        return new Flat(flat, models.aliases, models.byModel, models.ownServices);
     }
 
     /** Finds every model the root imports, directly or not, each once, and gives each its prefix; with a queue of its own. */
@@ -123,6 +129,7 @@ final class ImportedModels {
             services.add(new DecisionModel.DecisionService(name, global(service.outputDecisions(), local),
                     global(service.encapsulatedDecisions(), local), global(service.inputDecisions(), local),
                     global(service.inputData(), local), service.type()));
+            ownServices.add(service);
             aliases.put(name, local);
         }
     }

@@ -42,6 +42,17 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   `Age`; and one with a dot was rejected by `FeelExpression`. `DmnReader` still rejects a model whose FEEL names a type
   with a dot.
 
+### Fixed
+- **A decision service of an imported model can be invoked by parameter name**, in FEEL (`Lib.Twice(x: 3)`) and in a
+  boxed invocation, and a path reads its outputs (`Lib.Multi(3, 1).twice`). Praecepta named the parameters and outputs
+  of such a service as its graph names them (`Lib.x`), so these invocations were null, with an error, and so was a call
+  by name inside the library itself. They now have the names the service's own model gives them
+  ([conformance case 37](docs/DMN-CONFORMANCE.md#37-what-a-decision-service-evaluates-and-in-what-order-it-takes-its-arguments)).
+  Positional invocations, and services of the model itself, are unchanged. **Upgrade note:** `evaluateService` on an
+  imported service now takes and gives those names too, as its Javadoc says. Code that gives `Lib.x`, or reads
+  `Lib.twice` from the outcome, must drop the import's name: an argument under the old name is ignored, and its
+  parameter is null.
+
 ## [0.17.0] - 2027-01-01
 
 A release of dependency updates: `praecepta-loader` depends on Apache POI 6.0.1, and the framework modules are built and

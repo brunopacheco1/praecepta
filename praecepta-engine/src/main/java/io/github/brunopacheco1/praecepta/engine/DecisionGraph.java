@@ -175,7 +175,7 @@ public final class DecisionGraph {
         var flat = ImportedModels.flatten(original);
         this.model = flat.model();
         this.importedPrefixes = flat.byModel();
-        var analysis = new GraphAnalysis(model, log, flat.aliases());
+        var analysis = new GraphAnalysis(flat, log);
         var slots = analysis.slots;
         slotCount = slots.count();
         blocked = analysis.blocked;
@@ -278,11 +278,11 @@ public final class DecisionGraph {
         };
     }
 
-    /** A decision service of the model, as its analysis works it out. */
+    /** A decision service of the model, as its analysis works it out, its parameters and outputs named as its own model names them. */
     private Service service(GraphAnalysis analysis, int k) {
         var service = model.decisionServices().get(k);
         var parameterSlots = analysis.serviceParameters[k];
-        var names = service.parameters();
+        var names = analysis.ownServices.get(k).parameters();
         var declared = new ArrayList<DecisionLogic.Parameter>();
         for (int i = 0; i < names.size(); i++) {
             int slot = parameterSlots[i];
@@ -293,7 +293,8 @@ public final class DecisionGraph {
         var type = analysis.types[analysis.slots.ofService(k)];
         var result = type instanceof FeelType.FunctionOf(var parameters, var output) ? output : FeelType.ANY;
         var declaredResult = service.type() instanceof FeelType.FunctionOf(var parameters, var output) ? output : FeelType.ANY;
-        return new Service(service.name(), parameterSlots, List.copyOf(declared), decisions, analysis.serviceOutputs[k], result, declaredResult,
+        return new Service(service.name(), parameterSlots, List.copyOf(declared), decisions, analysis.serviceOutputs[k],
+                List.copyOf(analysis.serviceOutputNames.get(k)), result, declaredResult,
                 analysis.knowledgeBlocked[analysis.slots.knowledgeCount + k]);
     }
 
@@ -494,7 +495,9 @@ public final class DecisionGraph {
     /**
      * Invokes a decision service (DMN 1.5, 6.3.9) from outside the model, as a decision that requires it invokes it:
      * evaluates its output decisions, and the decisions they require, from the values of its parameters, its input data
-     * and input decisions, by name; a parameter the map does not hold is null. The values are FEEL's ({@link FeelType}),
+     * and input decisions, by name; a parameter the map does not hold is null. A service of an imported model is named as
+     * the graph names it ({@link #decisionServices}), and its parameters and outputs as the service's own model names them:
+     * {@code evaluateService("Lib.Twice", Map.of("x", 3))} gives {@code {twice=6}}. The values are FEEL's ({@link FeelType}),
      * a {@link Number} taken as the {@code BigDecimal} of its value, each bound to its parameter's type as an invocation
      * binds it (10.3.2.9.4): a single value to a list of one, a list of one to its element; one that does not conform
      * makes every output null, with an error. The input decisions are not evaluated, and the model's other decisions
@@ -523,8 +526,7 @@ public final class DecisionGraph {
                 "a decision service that is not blocked has its function");
         var value = function.invoke(values, messages::add);
         var outputs = new LinkedHashMap<String, Object>();
-        for (int d : target.outputs()) {
-            var name = model.decisions().get(d).name();
+        for (var name : target.outputNames()) {
             outputs.put(name, target.outputs().length == 1 ? value : component(value, name));
         }
         return new Outcome(Collections.unmodifiableMap(outputs), messages.isEmpty() ? Map.of() : Map.of(service, messages));
@@ -775,30 +777,32 @@ public final class DecisionGraph {
      *
      * @param parameters     the slots of its parameters, its input data then its input decisions; -1 for one the model
      *                       does not have
-     * @param declared       its parameters' names and types
+     * @param declared       its parameters' names, as its own model names them, and types
      * @param decisions      the indexes of the decisions it evaluates, each after those it requires
      * @param outputs        the indexes of its output decisions
+     * @param outputNames    the output decisions' names, as its own model names them
      * @param result         the type of its value, as the analysis works it out
      * @param declaredResult the type its variable declares for its value, to which the value is bound; any type for none
      * @param blocked        why it cannot be evaluated, or null if it can
      */
     record Service(String name, int[] parameters, List<DecisionLogic.Parameter> declared, int[] decisions, int[] outputs,
-            FeelType result, FeelType declaredResult, @Nullable String blocked) {
+            List<String> outputNames, FeelType result, FeelType declaredResult, @Nullable String blocked) {
 
         @Override
         public boolean equals(Object other) {
             return other instanceof Service(var otherName, var otherParameters, var otherDeclared, var otherDecisions, var otherOutputs,
-                    var otherResult, var otherDeclaredResult, var otherBlocked)
+                    var otherOutputNames, var otherResult, var otherDeclaredResult, var otherBlocked)
                     && name.equals(otherName) && Arrays.equals(parameters, otherParameters) && declared.equals(otherDeclared)
                     && Arrays.equals(decisions, otherDecisions) && Arrays.equals(outputs, otherOutputs)
+                    && outputNames.equals(otherOutputNames)
                     && Objects.equals(result, otherResult) && Objects.equals(declaredResult, otherDeclaredResult)
                     && Objects.equals(blocked, otherBlocked);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(name, Arrays.hashCode(parameters), declared, Arrays.hashCode(decisions), Arrays.hashCode(outputs), result,
-                    declaredResult, blocked);
+            return Objects.hash(name, Arrays.hashCode(parameters), declared, Arrays.hashCode(decisions), Arrays.hashCode(outputs),
+                    outputNames, result, declaredResult, blocked);
         }
 
         @Override
@@ -859,15 +863,15 @@ public final class DecisionGraph {
             }
         }
 
-        /** A decision service's value: its one output decision's, or a context of its output decisions' by name. */
+        /** A decision service's value: its one output decision's, or a context of its output decisions' by their names in its own model. */
         private @Nullable Object result(@Nullable Object[] values) {
             Object value;
             if (service.outputs().length == 1) {
                 value = values[inputNames.length + service.outputs()[0]];
             } else {
                 var context = new LinkedHashMap<String, Object>();
-                for (int d : service.outputs()) {
-                    context.put(model.decisions().get(d).name(), values[inputNames.length + d]);
+                for (int i = 0; i < service.outputs().length; i++) {
+                    context.put(service.outputNames().get(i), values[inputNames.length + service.outputs()[i]]);
                 }
                 value = Collections.unmodifiableMap(context);
             }

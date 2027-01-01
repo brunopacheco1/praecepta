@@ -478,8 +478,9 @@ final class GraphTypes {
 
     /**
      * Types a decision service as a function of its parameters' types, giving its one output decision's type, or a
-     * context of its output decisions' types, once those are typed; one whose variable declares a function type has that
-     * type. A decision that invokes it, typed before, reads it as its declared type.
+     * context of its output decisions' types, by the names its own model gives them, once those are typed; one whose
+     * variable declares a function type has that type. A decision that invokes it, typed before, reads it as its declared
+     * type.
      */
     private void typeService(int k) {
         var service = model.decisionServices().get(k);
@@ -503,8 +504,8 @@ final class GraphTypes {
             result = types[slots.ofDecision(outputs[0])];
         } else {
             var components = new LinkedHashMap<String, FeelType>();
-            for (int d : outputs) {
-                components.put(model.decisions().get(d).name(), types[slots.ofDecision(d)]);
+            for (int i = 0; i < outputs.length; i++) {
+                components.put(graph.serviceOutputNames.get(k).get(i), types[slots.ofDecision(outputs[i])]);
             }
             result = new FeelType.Context(components);
         }
