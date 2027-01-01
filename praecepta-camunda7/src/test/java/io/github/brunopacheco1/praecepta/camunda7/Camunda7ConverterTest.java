@@ -293,6 +293,24 @@ class Camunda7ConverterTest {
     }
 
     @Test
+    void a_variable_read_as_a_structure_is_one_whatever_else_the_entries_test() {
+        var dmn = model(table("A", input("kind", "", "string"), output("r", ""), rule(List.of("kind.code = \"x\""), "1"),
+                rule(List.of("\"x\""), "2")));
+        assertThat(evaluate(dmn, "A", Map.of("kind", Map.of("code", "x")))).isEqualTo(numbers(1));
+        assertThat(evaluate(dmn, "A", Map.of("kind", "x"))).isEqualTo(numbers(2));
+    }
+
+    @Test
+    void its_type_goes_where_an_entry_reads_the_value_in_an_expression() {
+        var conversion = convert(model(table("A", input("kind", "", "string"), output("r", ""), rule(List.of("\"x\", ends with(kind, "
+                + "\"y\")"), "1"))));
+        assertThat(conversion.changes()).contains("decision 'A', input 1 'kind': removed its type 'string', which Camunda 7 ignores here: its "
+                + "entries read the value as it is");
+        assertThat(convert(conversion.dmn()).changes()).isEmpty();
+        assertThat(graph(conversion).evaluate("A", Map.of("kind", "ay"))).isEqualTo(numbers(1));
+    }
+
+    @Test
     void a_variable_FEEL_cannot_name_is_reported() {
         var conversion = convert(model(table("A", input("case-state", "", "string"), output("r", ""), rule(List.of("\"x\""), "1"))));
         assertThat(conversion.changes()).contains("NOT CONVERTED: decision 'A', input 1 'case-state': reads the variable 'case-state', which "

@@ -201,9 +201,13 @@ final class TableConverter {
             changes.changed(where, "has no expression, and no rule tests it: it is now null");
         } else if (!FeelText.isName(variable)) {
             changes.notConverted(where, "reads the variable " + quoted(variable) + ", which FEEL cannot name: give the input an expression");
-        } else if (entries(i).anyMatch(cells::testsValue)) {
+        } else if (entries(i).anyMatch(cells::testsValue) && !mayGiveStructure(variable)) {
             setText(expression, variable);
             changes.changed(where, "has no expression: it now reads " + quoted(variable) + ", the variable Camunda 7 reads");
+            if (Types.builtIn(expression.getAttribute(TYPE_REF)) == ColumnType.STRING && isRead(i, variable)) {
+                expression.removeAttribute(TYPE_REF);
+                changes.changed(where, "removed its type 'string', which Camunda 7 ignores here: its entries read the value as it is");
+            }
             conditions(i, null);
             inferType(i, expression, true);
         } else {
