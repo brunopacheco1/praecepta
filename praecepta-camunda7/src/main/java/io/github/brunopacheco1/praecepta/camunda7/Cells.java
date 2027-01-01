@@ -96,11 +96,11 @@ record Cells(List<String> names, FeelExpression.Scope scope, FeelExpression.Scop
     }
 
     /**
-     * Whether one of several tests, or of those within {@code not(...)}, is {@code true}: Camunda 7 compares the input with it
-     * only where it is the whole entry, and takes it there for a condition that holds whatever the input.
+     * Whether one of several tests, or of those within {@code not(...)}, is {@code true}, which Camunda 7 takes for a condition
+     * that holds whatever the input. It compares the input with one that is the whole entry, or the last test of it.
      */
     private static boolean holdsTrue(FeelText.Tests tests) {
-        return (tests.negated() || tests.tests().size() > 1) && tests.tests().contains("true");
+        return tests.tests().subList(0, tests.tests().size() - (tests.negated() ? 0 : 1)).contains("true");
     }
 
     /**

@@ -21,10 +21,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -584,6 +586,105 @@ class Camunda7ConverterTest {
         assertThat(evaluate(date, "A", Map.of("caseData", Map.of("day", LocalDate.of(2021, 1, 1))))).isEqualTo(numbers(1));
     }
 
+    private static final String CUSTOMER = """
+            <itemDefinition name="Customer">
+              <itemComponent name="vip"><typeRef>boolean</typeRef></itemComponent>
+              <itemComponent name="employee"><typeRef>boolean</typeRef></itemComponent>
+              <itemComponent name="age"><typeRef>number</typeRef></itemComponent>
+              <itemComponent name="least"><typeRef>number</typeRef></itemComponent>
+              <itemComponent name="most"><typeRef>number</typeRef></itemComponent>
+              <itemComponent name="tier"><typeRef>string</typeRef></itemComponent>
+              <itemComponent name="tiers" isCollection="true"><typeRef>string</typeRef></itemComponent>
+            </itemDefinition>
+            <inputData id="customer" name="customer"><variable name="customer" typeRef="Customer" /></inputData>
+            """;
+
+    /** Three customers, each given as a structure and as variables of their own; the last one's vip and age are missing. */
+    private static List<Map<String, Object>> customers() {
+        var tiers = List.of("gold", "silver");
+        return Stream.<Map<String, Object>>of(
+                Map.of("vip", true, "employee", false, "age", 18, "least", 1, "most", 10, "tier", "gold", "tiers", tiers),
+                Map.of("vip", false, "employee", false, "age", 5, "least", 1, "most", 10, "tier", "none", "tiers", tiers),
+                Map.of("employee", true, "least", 1, "most", 10, "tier", "gold", "tiers", List.of()))
+                .map(customer -> {
+                    var variables = new HashMap<>(customer);
+                    variables.put("customer", customer);
+                    return Map.copyOf(variables);
+                }).toList();
+    }
+
+    /** Words that could be one name in DMN, which Camunda 7 always reads as an expression. */
+    @ParameterizedTest
+    @CsvSource({
+            "vip or employee,                          true,  false, true",
+            "vip and employee,                         false, false, null",
+            "age between 18 and 65,                    true,  false, null",
+            "age between least and most,               false, true,  null",
+            "tier in tiers,                            true,  false, false",
+            "customer.vip or customer.employee,        true,  false, true",
+            "customer.vip and employee,                false, false, null",
+            "customer.age between 18 and 65,           true,  false, null",
+            "customer.age between customer.least and customer.most, false, true, null",
+            "customer.tier in customer.tiers,          true,  false, false",
+            "customer.vip or customer.age between 1 and 9 and tier in customer.tiers, true, false, null"})
+    void an_expression_of_words_alone_is_no_name(String expression, String first, String second, String third) {
+        var expected = List.of(first, second, third);
+        for (var typeRef : List.of("", "boolean")) {
+            for (var declared : List.of("", CUSTOMER)) {
+                var conversion = convert(model(declared, table("A", input(expression, typeRef), output("r", "string"),
+                        rule(List.of("true"), "\"true\""), rule(List.of("false"), "\"false\""), rule(List.of("null"), "\"null\""),
+                        rule(List.of("? = true"), "\"true\""))));
+                assertThat(conversion.isComplete()).isTrue();
+                assertThat(conversion.dmn()).contains("<text>" + expression + "</text>");
+                for (int i = 0; i < expected.size(); i++) {
+                    var results = expected.get(i).equals("true") ? List.of("true", "true") : List.of(expected.get(i));
+                    assertThat(graph(conversion).evaluate("A", customers().get(i))).isEqualTo(results);
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "vip or employee,                      true,  true",
+            "customer.vip and customer.employee,   true,  false",
+            "customer.age between 18 and 65,       true,  false",
+            "customer.tier in customer.tiers,      true,  true",
+            "not(customer.vip or employee),        false, false"})
+    void nor_is_an_entry_of_words_alone(String entry, boolean first, boolean third) {
+        var graph = graph(convert(model(table("A", input("x", "boolean"), output("r", ""), rule(List.of(entry), "1")))));
+        var results = new ArrayList<Object>();
+        for (var customer : List.of(customers().getFirst(), customers().getLast())) {
+            var input = new HashMap<>(customer);
+            input.put("x", false);
+            results.add(graph.evaluate("A", input));
+        }
+        assertThat(results).isEqualTo(Arrays.asList(first ? numbers(1) : null, third ? numbers(1) : null));
+    }
+
+    /** Camunda 7 takes {@code tiers or vip} for the list, so that it gives what {@code vip} is. */
+    @Test
+    void more_after_in_and_a_list_is_reported_unless_it_is_told_apart() {
+        var conversion = convert(model(literal("A", "a", "", "tier in tiers or vip")));
+        assertThat(conversion.changes()).contains("NOT CONVERTED: decision 'A': 'tier in tiers or vip' has more after 'in' and a list, which "
+                + "Camunda 7 reads as part of that list: put the test in parentheses, as '(a in list) or b', if it is not");
+        var table = table("A", input("vip", "boolean"), output("r", ""), rule(List.of("customer.tier in tiers and vip"), "1"));
+        assertThat(convert(model(table)).changes()).anyMatch(line -> line.startsWith("NOT CONVERTED: decision 'A', rule 1, input 1 'vip': "));
+        var apart = model(table("A", input("(tier in tiers) or vip", "boolean"), output("r", ""), rule(List.of("true"), "1")));
+        assertThat(convert(apart).isComplete()).isTrue();
+        assertThat(evaluate(apart, "A", Map.of("tier", "gold", "tiers", List.of("gold"), "vip", false))).isEqualTo(numbers(1));
+    }
+
+    @Test
+    void such_an_expression_reads_the_outputs_of_other_decisions() {
+        var dmn = model(table("Kinds", input("kind", "string"), output("vip", "boolean"), output("employee", "boolean"),
+                rule(List.of("\"v\""), "true", "false"), rule(List.of("not(\"v\")"), "false", "false")).replace("COLLECT", "FIRST"),
+                requiring(table("A", input("vip or employee", ""), output("r", ""), rule(List.of("true"), "1"), rule(List.of("false"), "2")),
+                        "Kinds"));
+        assertThat(evaluate(dmn, "A", Map.of("kind", "v"))).isEqualTo(numbers(1));
+        assertThat(evaluate(dmn, "A", Map.of("kind", "w"))).isEqualTo(numbers(2));
+    }
+
     @Test
     void a_list_that_no_column_holds_is_read_by_the_entries() {
         var dmn = model(table("A", input("dates", "if first = null then [] else [first, second]", ""), output("r", ""),
@@ -653,6 +754,8 @@ class Camunda7ConverterTest {
             boolean | not(false)               | 111111 ------ 111111
             boolean | iv or w > 1              | 111111 -11--- 111111
             boolean | true, w > 1              | 111111 111111 111111
+            boolean | w > 1, true              | 111111 -11--- 11-111
+            boolean | false, true              | 111111 111111 ------
             none    | w > 1                    | -1---- -1---- 11-111
             none    | w > 1 and w < 9          | -1---- -1---- 11-111
             none    | w > 1, "x"               | 111111 -1---- 11-111

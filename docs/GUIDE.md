@@ -334,6 +334,8 @@ It reports as `NOT CONVERTED` what it finds it cannot write in DMN with the same
 - a function that DMN does not have. The result may still agree: one that Camunda 7 does not have either, such as `month`, is
   null in both;
 - an entry that reads `?` within `some` or `every` (`some i in list satisfies i = ?`), whose list may be empty or missing;
+- `kind in list or vip`, which Camunda 7 reads as `kind in (list or vip)`, as it does `and` and comparisons there. Write
+  `(kind in list) or vip` if that is what it should say: both engines read it so;
 - expressions in JUEL, Groovy or JavaScript, and what Praecepta does not read or evaluate.
 
 What differs all the same, and no line says, since it depends on the values you evaluate with or on FEEL itself:

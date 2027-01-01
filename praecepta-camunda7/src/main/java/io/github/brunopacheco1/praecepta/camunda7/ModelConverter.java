@@ -91,6 +91,10 @@ final class ModelConverter {
                     changes.notConverted(place.where(), quoted(text) + " reads the input only if the list has an element: where it has none, "
                             + "Camunda 7 compares the value of the entry with the input");
                 }
+                if (FeelText.readsOnAfterIn(text)) {
+                    changes.notConverted(place.where(), quoted(text) + " has more after 'in' and a list, which Camunda 7 reads as part of that "
+                            + "list: put the test in parentheses, as '(a in list) or b', if it is not");
+                }
             });
             var table = child(decision, DECISION_TABLE);
             if (table != null) {

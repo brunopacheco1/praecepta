@@ -68,6 +68,38 @@ class FeelTextTest {
         assertThat(FeelText.results(text)).containsExactly(results == null ? new String[0] : results.split(" "));
     }
 
+    /** Where Camunda 7.24 reads on, it gives another value than DMN, and else the same; it does not read {@code in =3}. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            a in l or b                        | true
+            a in l and b                       | true
+            a in l = b                         | true
+            a in o.l != b                      | true
+            a in [1, 2] or b                   | true
+            a in l[item > 1] or b              | true
+            a in append(l, 1) or b             | true
+            [a in "x" or b][1]                 | true
+            if a in l or b then 1 else 2       | true
+            b or a in l                        | false
+            (a in l) or b                      | false
+            a in (l) or b                      | false
+            a in (l, k) and b                  | false
+            a in [1..5] or b                   | false
+            a in ]1..5] or b                   | false
+            a in > 3 and b                     | false
+            a in =3 and b                      | false
+            a in !=3 and b                     | false
+            a between 1 and 5 or b             | false
+            if a in l then b or c else b and c | false
+            some a in l satisfies a = b or c   | false
+            count(for a in l return a = b)     | false
+            f(a in l, b or c)                  | false
+            `"a in l" = b or c`                | false
+            """)
+    void more_after_in_and_a_list(String text, boolean readsOn) {
+        assertThat(FeelText.readsOnAfterIn(text)).isEqualTo(readsOn);
+    }
+
     @Test
     void words_are_those_outside_strings_and_comments() {
         assertThat(FeelText.holdsWord("\"?\" /* ? */ // ?\n a", "?")).isFalse();

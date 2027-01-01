@@ -7,7 +7,9 @@ package io.github.brunopacheco1.praecepta.camunda7;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 
@@ -151,6 +153,39 @@ final class FeelText {
     /** Whether the text holds {@code ?} after {@code satisfies}, where FEEL evaluates it only for a list with an element. */
     static boolean readsInputWithinQuantifier(String text) {
         return text.contains("satisfies") && tokens(text).stream().dropWhile(token -> !token.is("satisfies")).anyMatch(token -> token.is("?"));
+    }
+
+    /**
+     * Whether {@code and}, {@code or} or a comparison follows a list after {@code in}, as in {@code a in list or b}: Camunda 7
+     * reads it as part of what {@code in} tests, unless that is in brackets of its own or an interval.
+     */
+    static boolean readsOnAfterIn(String text) {
+        var code = code(text);
+        var afterIn = new BitSet(); // whether what is read at each depth of brackets comes after "in"
+        int depth = 0;
+        for (int i = 0; i < code.size(); i++) {
+            var next = i + 1 < code.size() ? code.get(i + 1).text() : "";
+            switch (code.get(i).text()) {
+                case "in" -> afterIn.set(depth, !Set.of("(", "]", "<", ">", "=", "!").contains(next));
+                case ",", "then", "else", "satisfies", "return" -> afterIn.clear(depth);
+                case "(", "[", "{" -> afterIn.clear(++depth);
+                case ")", "]", "}" -> depth = Math.max(0, depth - 1);
+                case "." -> {
+                    if (next.equals(".")) {
+                        afterIn.clear(Math.max(0, depth - 1)); // the brackets are an interval's
+                    }
+                }
+                case "and", "or", "=", "!", "<", ">" -> {
+                    if (afterIn.get(depth)) {
+                        return true;
+                    }
+                }
+                default -> {
+                    // an operand
+                }
+            }
+        }
+        return false;
     }
 
     /** The text with every occurrence of a word, outside strings and comments, replaced. */
