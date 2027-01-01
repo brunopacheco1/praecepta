@@ -18,6 +18,7 @@ final class Changes {
     static final String NOT_CONVERTED = "NOT CONVERTED: ";
 
     private static final int LONGEST_QUOTE = 120;
+    private static final int LONGEST_LINE = 2_000;
 
     private final List<String> lines = new ArrayList<>();
 
@@ -43,16 +44,16 @@ final class Changes {
 
     /** A name or an expression of the file, in quotes, cut if it is long. */
     static String quoted(String text) {
-        var shown = text.strip();
-        if (shown.codePointCount(0, shown.length()) > LONGEST_QUOTE) {
-            shown = shown.substring(0, shown.offsetByCodePoints(0, LONGEST_QUOTE)) + "...";
-        }
-        return "'" + shown + "'";
+        return "'" + cut(text.strip(), LONGEST_QUOTE) + "'";
+    }
+
+    private static String cut(String text, int longest) {
+        return text.codePointCount(0, text.length()) <= longest ? text : text.substring(0, text.offsetByCodePoints(0, longest)) + "...";
     }
 
     static String printable(String text) {
-        var line = new StringBuilder(text.length());
-        text.codePoints().forEach(c -> {
+        var line = new StringBuilder();
+        cut(text, LONGEST_LINE).codePoints().forEach(c -> {
             if (c == '\n' || c == '\t') {
                 line.append(' ');
             } else if (isPrintable(c)) {

@@ -138,7 +138,8 @@ final class FeelText {
     /** The text to put within another, each comment to the end of its line closed. */
     static String embedded(String text) {
         return mapped(text, token -> token.kind() == Kind.COMMENT && token.text().startsWith("//")
-                ? "/*" + token.text().substring(2).stripTrailing().replace("*/", "* /") + " */" : token.text()).strip();
+                ? "/*" + token.text().substring(2).stripTrailing().replace("*/", "* /") + " */"
+                + (token.text().endsWith("\n") ? "\n" : "") : token.text()).strip();
     }
 
     /** Whether the text holds a word, outside strings and comments. */
@@ -163,12 +164,17 @@ final class FeelText {
         var code = code(text);
         var paths = new ArrayList<String>();
         for (int i = 0; i < code.size(); i++) {
-            var path = i > 0 && code.get(i - 1).is(".") ? "" : pathAt(code, i);
+            var path = isPart(code, i) ? "" : pathAt(code, i);
             if (path.contains(".")) {
                 paths.add(path);
             }
         }
         return paths;
+    }
+
+    /** Whether a token is a part of a path after its dot, not the end of an interval after its two. */
+    private static boolean isPart(List<Token> code, int i) {
+        return i > 0 && code.get(i - 1).is(".") && !(i > 1 && code.get(i - 2).is("."));
     }
 
     /** The path of names that starts at a token, of one name or more; empty if none does. */
@@ -213,8 +219,7 @@ final class FeelText {
         var names = new ArrayList<String>();
         for (int i = 0; i < code.size(); i++) {
             var next = i + 1 < code.size() ? code.get(i + 1).text() : "";
-            boolean part = i > 0 && code.get(i - 1).is(".");
-            if (!part && !next.equals("(") && !next.equals(":") && isName(code.get(i).text())) {
+            if (!isPart(code, i) && !next.equals("(") && !next.equals(":") && isName(code.get(i).text())) {
                 names.add(code.get(i).text());
             }
         }

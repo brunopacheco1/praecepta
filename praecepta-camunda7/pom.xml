@@ -18,7 +18,7 @@
     <name>praecepta-camunda7</name>
     <description>
         Converts a DMN file written for Camunda 7 into DMN that Praecepta reads and that gives Camunda 7's results, and lists
-        every change. Depends on the engine alone; a JPMS module
+        every change: a method and a command. Depends on the engine alone; a JPMS module
         (io.github.brunopacheco1.praecepta.camunda7).
     </description>
     <properties>
@@ -48,4 +48,21 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <!-- java -jar praecepta-camunda7-VERSION.jar, with the engine's jar beside it -->
+                            <mainClass>io.github.brunopacheco1.praecepta.camunda7.Main</mainClass>
+                            <addClasspath>true</addClasspath>
+                        </manifest>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>

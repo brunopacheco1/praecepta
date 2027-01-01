@@ -135,7 +135,8 @@ final class Requirements {
                     }
                 }
             } catch (ExpressionSyntaxException e) {
-                changes.notConverted(place.where(), String.valueOf(e.getMessage()));
+                // the message quotes the expression, however long
+                changes.notConverted(place.where(), String.valueOf(e.getMessage()).replace("'" + text + "'", quoted(text)));
             }
         }
         return unknown;
