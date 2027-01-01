@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
@@ -174,10 +175,11 @@ final class GraphAnalysis {
     final Set<String> conflicting = new HashSet<>();
 
     /**
-     * @param flat the model as one with the models it imports, and the names each element's own model reads
-     * @param log  whether the engines of the decision tables within boxed expressions log their validation reports
+     * @param flat      the model as one with the models it imports, and the names each element's own model reads
+     * @param log       whether the engines of the decision tables within boxed expressions log their validation reports
+     * @param functions the Java functions the model's logic may call; null for no list
      */
-    GraphAnalysis(ImportedModels.Flat flat, boolean log) {
+    GraphAnalysis(ImportedModels.Flat flat, boolean log, @Nullable ExternalFunctions functions) {
         model = flat.model();
         ownServices = flat.ownServices();
         slots = new GraphSlots(model);
@@ -204,7 +206,7 @@ final class GraphAnalysis {
 
         // 1. what the business knowledge models and decision services require, read and evaluate; a decision's issue
         // says why an invocable it requires cannot be evaluated, so those are known before the decisions are checked
-        var requirements = new GraphRequirements(this, log, flat.aliases());
+        var requirements = new GraphRequirements(this, log, flat.aliases(), functions);
         requirements.checkInvocables();
         var blocking = new GraphBlocking(this);
         blocking.blockKnowledge();
@@ -270,8 +272,13 @@ final class GraphAnalysis {
     /** Reports an issue of an invocable, which then cannot be evaluated, nor what requires it. */
     void reportKnowledge(int invocable, Kind kind, String detail) {
         issue(kind, detail);
+        blockKnowledge(invocable, detail);
+    }
+
+    /** Notes why an invocable cannot be evaluated, unless a reason is noted already. */
+    void blockKnowledge(int invocable, String reason) {
         if (knowledgeBlocked[invocable] == null) {
-            knowledgeBlocked[invocable] = detail;
+            knowledgeBlocked[invocable] = reason;
         }
     }
 

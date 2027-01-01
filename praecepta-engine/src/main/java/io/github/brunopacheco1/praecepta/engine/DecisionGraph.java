@@ -42,6 +42,7 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationExc
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelFunction;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
@@ -85,7 +86,8 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
  * a string into a number column ({@link ValidationReport.Kind#TYPE_MISMATCH}), and a business knowledge model that reads
  * a name that is neither its parameter nor one it requires, are ERRORs of
  * {@link #validationReport()}, and so is logic Praecepta does not evaluate
- * ({@link ValidationReport.Kind#UNSUPPORTED_FEATURE}). Such a decision, and every decision that requires it, cannot be
+ * ({@link ValidationReport.Kind#UNSUPPORTED_FEATURE}) and a Java function that is not on the application's list
+ * ({@link ValidationReport.Kind#EXTERNAL_FUNCTION}). Such a decision, and every decision that requires it, cannot be
  * evaluated; the others can. A decision whose value DMN 1.5 defines as null whatever its inputs (operands FEEL's
  * arithmetic does not combine, a value that does not conform to the declared type) is a WARNING
  * ({@link ValidationReport.Kind#ALWAYS_NULL}), and is evaluated. Each decision table keeps its own analysis
@@ -104,9 +106,19 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
  * from outside). A graph is immutable and thread-safe.
  *
  * <p>A model that imports others is read with them ({@link DmnReader#readModel(InputStream, DmnReader.ImportResolver)})
- * and evaluated as one graph; {@link #read} reads a model alone, and rejects one that imports another. Praecepta does
- * not evaluate external functions (Java or PMML), by design, as it runs no code from outside the model: a model that
- * defines one is rejected when it is read.
+ * and evaluated as one graph; {@link #read} reads a model alone, and rejects one that imports another.
+ *
+ * <p><b>External functions.</b> A model may define a function in Java, which an application lets it call by listing it
+ * ({@link ExternalFunctions}) for the reader and the graph. Only the functions on the list run; nothing is found by the
+ * names a model gives. An application that gives no list runs no code from outside the model: a model that defines a
+ * function in Java is rejected when it is read, as is, with a list too, one that defines a function in PMML.
+ *
+ * <pre>{@code
+ * var functions = ExternalFunctions.builder()
+ *         .add("java.lang.Math.max(double,double)", a -> Math.max((double) a[0], (double) a[1]))
+ *         .build();
+ * var graph = DecisionGraph.read(dmn, functions);
+ * }</pre>
  */
 public final class DecisionGraph {
 
@@ -169,13 +181,13 @@ public final class DecisionGraph {
     /** The validation report of the decision tables within each business knowledge model's logic, by its name. */
     private final Map<String, ValidationReport> knowledgeReports;
 
-    private DecisionGraph(DecisionModel original, @Nullable Severity failOn, boolean log) {
+    private DecisionGraph(DecisionModel original, @Nullable Severity failOn, boolean log, @Nullable ExternalFunctions functions) {
         // 1. the model as one with the models it imports, and its analysis: slots, resolved names, types and issues
         this.original = original;
         var flat = ImportedModels.flatten(original);
         this.model = flat.model();
         this.importedPrefixes = flat.byModel();
-        var analysis = new GraphAnalysis(flat, log);
+        var analysis = new GraphAnalysis(flat, log, functions);
         var slots = analysis.slots;
         slotCount = slots.count();
         blocked = analysis.blocked;
@@ -357,7 +369,21 @@ public final class DecisionGraph {
      *                                       has a decision table that cannot be built into an engine
      */
     public static DecisionGraph read(InputStream dmn) {
-        return builder().model(DmnReader.readModel(dmn)).build();
+        return read(dmn, null);
+    }
+
+    /**
+     * Reads a decision model and builds its graph, as {@link #read(InputStream)} does, for an application that lists the
+     * Java functions its models may call (DMN 1.5, 10.3.2.13.3). Only the functions on the list run: an empty list allows
+     * none, and a decision that needs a function that is not on it cannot be evaluated
+     * ({@link ValidationReport.Kind#EXTERNAL_FUNCTION}). None runs while the model is read or its graph is built.
+     *
+     * @param functions the Java functions the model may call; null for no list, which rejects a model that defines one
+     * @throws InvalidDecisionTableException if the model cannot be read, uses what Praecepta does not evaluate or read, or
+     *                                       has a decision table that cannot be built into an engine
+     */
+    public static DecisionGraph read(InputStream dmn, @Nullable ExternalFunctions functions) {
+        return builder().externalFunctions(functions).model(DmnReader.readModel(dmn, null, functions)).build();
     }
 
     /** Starts assembling a graph in code, or from a {@link DecisionModel}. */
@@ -377,8 +403,9 @@ public final class DecisionGraph {
      *                                       decision it requires, has an ERROR
      *                                       ({@link ValidationReport.Kind#MISSING_REQUIREMENT},
      *                                       {@link ValidationReport.Kind#DECISION_CYCLE},
-     *                                       {@link ValidationReport.Kind#TYPE_MISMATCH} or
-     *                                       {@link ValidationReport.Kind#UNSUPPORTED_FEATURE}), which the message names
+     *                                       {@link ValidationReport.Kind#TYPE_MISMATCH},
+     *                                       {@link ValidationReport.Kind#UNSUPPORTED_FEATURE} or
+     *                                       {@link ValidationReport.Kind#EXTERNAL_FUNCTION}), which the message names
      * @throws InvalidInputException         if an input data's value is not one of its type, or a decision table
      *                                       rejects a value (one outside its column's input values)
      * @throws HitPolicyViolationException   if a decision table's hit policy is violated (UNIQUE, ANY)
@@ -648,8 +675,9 @@ public final class DecisionGraph {
     }
 
     /**
-     * The graph's validation report: missing requirements, cycles, type mismatches and what Praecepta does not evaluate,
-     * all ERRORs, and decisions whose value is always null, WARNINGs, each naming its decision. Each decision table's
+     * The graph's validation report: missing requirements, cycles, type mismatches, what Praecepta does not evaluate and
+     * Java functions a decision needs that are not on the application's list, all ERRORs, and decisions whose value is
+     * always null and such functions that no decision needs, WARNINGs, each naming its element. Each decision table's
      * own analysis is in {@link #validationReport(String)}.
      */
     public ValidationReport validationReport() {
@@ -919,6 +947,7 @@ public final class DecisionGraph {
         private final Map<String, FeelType> types = new LinkedHashMap<>();
         private @Nullable Severity failOn;
         private boolean log = true;
+        private @Nullable ExternalFunctions functions;
 
         private Builder() {
         }
@@ -1039,6 +1068,18 @@ public final class DecisionGraph {
         }
 
         /**
+         * The Java functions the model's logic may call (DMN 1.5, 10.3.2.13.3), the same that the model was read with
+         * ({@link DmnReader#readModel(InputStream, DmnReader.ImportResolver, ExternalFunctions)}). Only those on the list
+         * run, and an empty list allows none: a decision that needs another cannot be evaluated
+         * ({@link ValidationReport.Kind#EXTERNAL_FUNCTION}). Without a list, or with null, no Java function is evaluated
+         * ({@link ValidationReport.Kind#UNSUPPORTED_FEATURE}).
+         */
+        public Builder externalFunctions(@Nullable ExternalFunctions functions) {
+            this.functions = functions;
+            return this;
+        }
+
+        /**
          * Whether {@link #build()} logs the graph's validation report, and each table its own, as {@link PraeceptaEngine}
          * does ({@link PraeceptaEngine.Builder#logValidationReport}); true by default.
          */
@@ -1065,7 +1106,7 @@ public final class DecisionGraph {
                     .map(decision -> inferred.contains(decision.name()) ? withRequirements(decision, names, decisionNames, scope, types) : decision)
                     .toList();
             return new DecisionGraph(new DecisionModel(name, inputData, resolved, knowledgeModels, decisionServices, types, namespace, imports),
-                    failOn, log);
+                    failOn, log, functions);
         }
 
         /**

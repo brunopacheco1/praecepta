@@ -37,24 +37,34 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   Kotlin DSL when its code uses anything else. Reflection, finding a class by its name, the network, files and processes
   are not on the lists. The exceptions, such as the reader of the files an application's settings name, are in the test
   with their reasons. What libraries do for this code is not checked. No published code changed.
-- **The list of Java functions an application lets its models call**
-  ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), as the first step towards DMN's external functions:
-  `ExternalFunctions` in the engine holds the functions an application adds in code, each named by class, method and
-  parameter types, as in `java.lang.Math.max(double,double)` (`ExternalFunctionName`). Only functions on the list can
-  run, an empty list allows none, and there is no wildcard. In the compiler, `CompilerOptions.externalFunctions` takes
-  the same list from a build's configuration (`ExternalFunctionList`), and `ExternalFunctionSources` writes
-  `PraeceptaFunctions`, a Java class that calls each listed method directly; `ExternalFunctionCheck` checks that the
-  compiled class calls the methods listed, each a static one, as Java would call another overload, or a method of an
-  object such as a Kotlin companion, for one that does not exist. FEEL calls the functions listed when the scope it is
-  parsed in has the list (`FeelExpression.Scope.externalFunctions`): a function that is not on it, one that throws and an
-  argument or result that does not convert give null with an error, and `FeelExpression.uncallableFunctions` names
-  the functions that are not on the list. What a function returns, and an evaluation that it starts, count against the
-  limits of the evaluation that calls it. Dates, times and durations are not passed to Java functions yet.
-  `DmnReader.readModel(dmn, imports, functions)` reads a model that defines functions in Java, and `DmnWriter` writes it.
-  **Decision graphs do not use the list yet:** a model with a Java function is rejected as before, and no build plugin
-  has the setting. **Upgrade notes:** the record `DecisionLogic.FunctionDefinition` has a fourth component, its `kind`
-  (FEEL or JAVA), so a record pattern must name it; the constructor with three stays, for FEEL. The record
-  `CompilerOptions` has a tenth component; its other constructors stay.
+- **Models may call Java functions that the application lists**
+  ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), DMN's external functions in Java (DMN 1.5,
+  10.3.2.13.3). The application adds each function in code, named by class, method and parameter types
+  (`ExternalFunctions`), and gives the list when it reads a model: `DecisionGraph.read(dmn, functions)`, or
+  `DmnReader.readModel(dmn, imports, functions)` and `DecisionGraph.builder().externalFunctions(functions)`; for FEEL
+  alone, `FeelExpression.Scope.externalFunctions`. **Only functions on the list run, an empty list allows none, and there
+  is no wildcard.** The names a model gives are compared with the list, never used to find a class or a method.
+  **Without a list nothing changes:** a model that defines a function in Java is rejected when it is read.
+  - With a list, a decision that needs a function that is not on it is an ERROR (`EXTERNAL_FUNCTION`) and cannot be
+    evaluated; the others can. Where only a business knowledge model that no decision needs defines it, it is a WARNING
+    (`UNUSED_EXTERNAL_FUNCTION`).
+  - An argument that does not convert to the parameter's type gives null with an error, and the function is not called
+    ([case 48](docs/DMN-CONFORMANCE.md#48-an-argument-that-a-java-function-does-not-take)). So do a function that throws
+    and a result FEEL has no type for. What a function returns, and an evaluation that it starts, count against the limits
+    of the evaluation that calls it. Dates, times and durations are not passed to Java functions yet.
+  - Still rejected with a list: functions in PMML, a class or method signature that is not a string literal, and a
+    function in Java in a decision table's own text.
+  - `DmnWriter` writes these models back as they were.
+  - In the compiler, `CompilerOptions.externalFunctions` takes the same list from a build's configuration
+    (`ExternalFunctionList`), and `ExternalFunctionSources` writes `PraeceptaFunctions`, a Java class that calls each
+    listed method directly; `ExternalFunctionCheck` checks that the compiled class calls the methods listed, each a static
+    one, as Java would call another overload, or a method of an object such as a Kotlin companion, for one that does not
+    exist. **The build plugins and the framework integrations have no setting for the list yet**, and work as before.
+
+  **Upgrade notes:** the record `DecisionLogic.FunctionDefinition` has a fourth component, its `kind` (FEEL or JAVA), so a
+  record pattern must name it; the constructor with three stays, for FEEL. The record `CompilerOptions` has a tenth
+  component; its other constructors stay. A `switch` over `ValidationReport.Kind` without a `default` must handle the two
+  new kinds.
 
 ### Fixed
 - **`?` in a comparison or an interval after `in`**, as in a cell `100 in (> ?)` or `5 in [?..10]`, is the value the cell

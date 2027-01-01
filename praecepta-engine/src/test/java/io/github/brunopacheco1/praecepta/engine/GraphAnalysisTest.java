@@ -57,7 +57,7 @@ class GraphAnalysisTest {
                 List.of(), List.of(new DecisionModel.DecisionService("S", List.of("Out"), List.of(), List.of("Amount"), List.of("Label"),
                         FeelType.ANY)), Map.of());
 
-        var analysis = new GraphAnalysis(ImportedModels.flatten(model), false);
+        var analysis = new GraphAnalysis(ImportedModels.flatten(model), false, null);
 
         assertThat(analysis.serviceParameters[0]).as("input data 'Label', then input decision 'Amount'").containsExactly(-1, -1);
         assertThat(analysis.issues()).extracting(ValidationReport.Issue::detail).containsExactly(

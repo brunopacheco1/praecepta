@@ -30,7 +30,8 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
  * missing requirements and type mismatches ({@link Kind#DECISION_CYCLE}, {@link Kind#MISSING_REQUIREMENT},
  * {@link Kind#TYPE_MISMATCH}), logic whose own type is not its decision's ({@link Kind#CONFLICTING_TYPE_REF}), names
  * that start with a FEEL keyword ({@link Kind#INVALID_NAME}), what it
- * does not evaluate ({@link Kind#UNSUPPORTED_FEATURE}), literal expressions
+ * does not evaluate ({@link Kind#UNSUPPORTED_FEATURE}), Java functions that are not on the application's list
+ * ({@link Kind#EXTERNAL_FUNCTION}, {@link Kind#UNUSED_EXTERNAL_FUNCTION}), literal expressions
  * that are not valid FEEL ({@link Kind#INVALID_EXPRESSION}) and decisions whose
  * value is always null ({@link Kind#ALWAYS_NULL}), beside each of its tables' own reports. A release may add kinds, so a
  * {@code switch} over {@link Kind} should keep a {@code default} branch.
@@ -120,7 +121,8 @@ public record ValidationReport(List<Issue> issues) {
          * Logic of a decision model that DMN 1.5 defines but Praecepta does not evaluate, such as an external
          * function a literal expression defines (DMN 1.5, 10.3.2.13.3), or a path a decision table's column
          * reads to a property of a date, time or duration ({@code Birth.year}, Table 65). The model is not wrong: the
-         * detail names the decision and what it uses.
+         * detail names the decision and what it uses. Where the application gives a list of Java functions, one that a model
+         * defines is not reported so, but as an {@link #EXTERNAL_FUNCTION} if it is not on the list.
          * The decision cannot be evaluated, nor can any decision that requires it.
          */
         UNSUPPORTED_FEATURE(Severity.ERROR),
@@ -180,7 +182,23 @@ public record ValidationReport(List<Issue> issues) {
          * <p>The table is evaluated all the same. {@code ruleIds} names the rule; the detail names it, the column and the
          * cell, and says why.
          */
-        UNMATCHABLE_CELL(Severity.WARNING);
+        UNMATCHABLE_CELL(Severity.WARNING),
+        /**
+         * A decision of a decision model that needs a Java function that is not on the list the application gives
+         * ({@link io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions}): its own logic defines the function, or a
+         * business knowledge model does that the decision requires, directly or not. The decision cannot be evaluated, nor can
+         * any decision that requires it; the others can. The detail names the element that defines the function, and the
+         * function as the model writes it, with the number of its parameters. It says the same of a function nobody listed, a
+         * class that does not exist, another spelling of the signature and another number of parameters. Without a list, such
+         * a function is an {@link #UNSUPPORTED_FEATURE}.
+         */
+        EXTERNAL_FUNCTION(Severity.ERROR),
+        /**
+         * A business knowledge model that defines a Java function that is not on the list the application gives, and that no
+         * decision requires, directly or not. Every decision is evaluated; the business knowledge model cannot be
+         * ({@code DecisionGraph#invokeKnowledgeModel}). The detail is that of an {@link #EXTERNAL_FUNCTION}.
+         */
+        UNUSED_EXTERNAL_FUNCTION(Severity.WARNING);
 
         private final Severity severity;
 
@@ -201,7 +219,8 @@ public record ValidationReport(List<Issue> issues) {
      *                columns not mentioned may take any declared value; for the issues of a decision model
      *                ({@link Kind#DECISION_CYCLE}, {@link Kind#MISSING_REQUIREMENT}, {@link Kind#TYPE_MISMATCH},
      *                {@link Kind#UNSUPPORTED_FEATURE}, {@link Kind#INVALID_EXPRESSION}, {@link Kind#CONFLICTING_TYPE_REF},
-     *                {@link Kind#INVALID_NAME}, {@link Kind#ALWAYS_NULL}), what is
+     *                {@link Kind#INVALID_NAME}, {@link Kind#ALWAYS_NULL}, {@link Kind#EXTERNAL_FUNCTION},
+     *                {@link Kind#UNUSED_EXTERNAL_FUNCTION}), what is
      *                found, naming the decision; for a cell that matches no value ({@link Kind#UNMATCHABLE_CELL}), the
      *                rule, the column, the cell and why. Null otherwise.
      * @param example for gaps, one concrete uncovered input (columns not mentioned: any value).
@@ -235,8 +254,8 @@ public record ValidationReport(List<Issue> issues) {
                 case UNREACHABLE_DEFAULT_OUTPUT -> "ERROR every input matches a rule, so the default output is never given "
                         + "(a complete table declares no default output: DMN 1.5, 10.3.2.10)";
                 case DECISION_CYCLE, MISSING_REQUIREMENT, TYPE_MISMATCH, UNSUPPORTED_FEATURE, INVALID_EXPRESSION, CONFLICTING_TYPE_REF,
-                        INVALID_NAME -> "ERROR " + detail;
-                case ALWAYS_NULL, UNMATCHABLE_CELL -> "WARNING " + detail;
+                        INVALID_NAME, EXTERNAL_FUNCTION -> "ERROR " + detail;
+                case ALWAYS_NULL, UNMATCHABLE_CELL, UNUSED_EXTERNAL_FUNCTION -> "WARNING " + detail;
             };
         }
     }
