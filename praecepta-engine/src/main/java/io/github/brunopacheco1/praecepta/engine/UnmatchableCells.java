@@ -14,6 +14,7 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
@@ -104,11 +105,12 @@ final class UnmatchableCells {
 
     /**
      * What to declare where a cell matches no value only because a column that may declare no type, its own or one it reads,
-     * is read as strings; empty where no other type would let it match.
+     * is read as strings; empty where no other type would let it match, or where the cell is a condition on other inputs,
+     * whose own remedy is a boolean column.
      */
     private String typeToDeclare(String column, FeelUnaryTests tests, Map<String, FeelType> names, Set<String> assumed) {
         var read = Stream.concat(Stream.of(column), tests.names().stream()).distinct().filter(assumed::contains).toList();
-        if (read.isEmpty() || tests.mismatch(assumed.contains(column) ? FeelType.ANY : columns.type(column),
+        if (read.isEmpty() || tests.mismatch(FeelType.of(ColumnType.BOOLEAN), names::get) == null || tests.mismatch(assumed.contains(column) ? FeelType.ANY : columns.type(column),
                 name -> assumed.contains(name) ? FeelType.ANY : names.get(name)) != null) {
             return "";
         }

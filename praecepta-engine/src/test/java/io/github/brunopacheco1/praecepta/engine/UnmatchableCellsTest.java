@@ -271,6 +271,15 @@ class UnmatchableCellsTest {
                 .allSatisfy(issue -> assertThat(issue.detail()).doesNotContain("typeRef"));
     }
 
+    /** A condition on other inputs needs a boolean column, whatever type its own column declares: one remedy, not two. */
+    @Test
+    void a_condition_on_other_inputs_is_not_told_to_declare_a_type() {
+        var graph = graph(input("x", null) + input("kind", "string") + table("COLLECT", column("x", "string", null), "<output/>",
+                ConformanceCasesTest.rule("kind = \"A\"", "1"), "x", "kind"));
+        assertThat(graph.validationReport("t").issues(Kind.UNMATCHABLE_CELL)).singleElement().extracting(Issue::detail).asString()
+                .contains("use a boolean column").doesNotContain("typeRef");
+    }
+
     /** As in a graph: a table a knowledge model holds, one read alone, and a column computed from what has no type. */
     @Test
     void the_remedy_for_a_column_without_a_type_is_named_wherever_its_table_is() {

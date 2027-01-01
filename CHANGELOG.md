@@ -38,7 +38,9 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   ([case 24](docs/DMN-CONFORMANCE.md#24-a-unary-test-that-does-not-name--and-gives-a-boolean)).
 - **A type's name in FEEL** (`x instance of the age of a person`, `function(p: lib.tPerson) ...`) is matched against
   the types in scope as any name is, the longest first. A name of more than four words was read as no type, which is
-  null with an error, and `FeelExpression` rejected one that holds a dot or another name symbol.
+  null with an error; one with a hyphen (`x instance of t-Age`) as a subtraction, so the decision was reported to read
+  `Age`; and one with a dot was rejected by `FeelExpression`. `DmnReader` still rejects a model whose FEEL names a type
+  with a dot.
 
 ## [0.17.0] - 2027-01-01
 

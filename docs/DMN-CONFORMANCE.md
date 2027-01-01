@@ -129,7 +129,7 @@ found ([#203](https://github.com/brunopacheco1/praecepta/issues/203)), were not 
 | 21 | [A filter whose condition is a number for some elements only](#21-a-filter-whose-condition-is-a-number-for-some-elements-only) | open; a value that is not a list decided by DMN 1.5; the three engines differ |
 | 22 | [A name in no scope](#22-a-name-in-no-scope) | open in DMN; the three engines agree |
 | 23 | [Limits of one evaluation](#23-limits-of-one-evaluation) | open; Praecepta's alone: Camunda and Drools set no such limits |
-| 24 | [A unary test that does not name `?` and gives a boolean](#24-a-unary-test-that-does-not-name--and-gives-a-boolean) | decided by DMN 1.5 (7.3.2); followed; open for `?` in a range after `in`, where Praecepta agrees with Drools |
+| 24 | [A unary test that does not name `?` and gives a boolean](#24-a-unary-test-that-does-not-name--and-gives-a-boolean) | decided by DMN 1.5 (7.3.2); followed; open for `?` in a range after `in`, where Praecepta agrees with Drools, and Camunda 7 differs on an interval |
 | 25 | [Names a table read alone does not have](#25-names-a-table-read-alone-does-not-have) | open; Praecepta's alone: Camunda and Drools read no table outside its model |
 | 26 | [A literal entry of another type than its column or output](#26-a-literal-entry-of-another-type-than-its-column-or-output) | decided by DMN 1.5 for output entries (8.3.3); open for input entries |
 | 27 | [A default output that reads an input](#27-a-default-output-that-reads-an-input) | open; Praecepta differs from Camunda and Drools |
@@ -663,9 +663,16 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   cell tests, so `100 in (> ?)` holds for 5 and not for 200. Where no cell tests a value, as in a literal expression, it
   is a name in no scope ([case 22](#22-a-name-in-no-scope)). In a boolean expression after `in`, `?` is the value before
   `in`, so `100 in (? > 5)` holds whatever the cell tests. So one list of tests may use `?` in two meanings.
-- **Other engines, for that open part.** For a column of 5 and of 200, Drools agrees on `100 in (> ?)` and
-  `5 in [?..10]`: both hold for 5 and not for 200. It differs on `100 in (? > 5)`, which holds for neither there and for
-  both in Praecepta. Camunda was not run.
+- **Other engines, for that open part.** Run on Drools (KIE 10.2.0) and, unlike the other cases, Camunda 7
+  (`camunda-engine-dmn` 7.24.0 with FEEL 1.19.3), for a column of 5 and of 200:
+
+  | Cell | Praecepta | Drools | Camunda 7 |
+  |---|---|---|---|
+  | `100 in (> ?)` | holds for 5 | holds for 5 | holds for 5 |
+  | `5 in [?..10]` | holds for 5 | holds for 5 | holds for neither |
+  | `100 in (? > 5)` | holds for both | holds for neither | holds for both |
+
+  So no two of them agree on all three. Camunda 8 was not run.
 - **Pinned by**, for that open part,
   `ConformanceCasesTest.case_24_a_question_mark_in_a_range_after_in_is_the_value_the_cell_tests` and
   `case_24_a_question_mark_in_a_range_that_no_cell_tests_is_a_missing_requirement`.
