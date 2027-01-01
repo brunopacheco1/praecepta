@@ -62,6 +62,11 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   a map holds beside those its type declares are left out, and blank text for a type other than `string` is missing.
 - **A value nested too deep to write out, or that holds itself, is rejected with an `InvalidInputException`** where a
   simple type or a context is declared. Writing the value into the message overflowed the stack.
+- **Two elements of one name, brought together by an import without a name, are rejected with an error that names the
+  element and both models**, an `InvalidDecisionTableException` in place of an `IllegalArgumentException` that named
+  neither model. A clash within an imported model is now rejected whatever the order of the imports: where the root
+  model reached the library first through a named import, the clash went unseen, and a requirement of the library's
+  element read the importing model's element of that name instead.
 
 ## [0.17.0] - 2027-01-01
 

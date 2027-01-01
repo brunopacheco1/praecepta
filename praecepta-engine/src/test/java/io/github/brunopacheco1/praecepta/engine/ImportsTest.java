@@ -251,6 +251,81 @@ class ImportsTest {
         assertThat(graph.model().imports()).extracting(DecisionModel.Import::name).containsExactly("");
     }
 
+    /** A model of one input data {@code x} and one decision {@code V} that doubles it, and the imports given. */
+    private static String doubling(String name, String input, String imports) {
+        return """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="%1$s" name="%1$s" namespace="https://example.com/%1$s">
+                  %3$s
+                  <inputData id="x" name="%2$s"><variable name="%2$s" typeRef="number"/></inputData>
+                  <decision id="v" name="V of %1$s"><informationRequirement><requiredInput href="#x"/></informationRequirement>
+                    <literalExpression><text>%2$s * 2</text></literalExpression></decision>
+                </definitions>""".formatted(name, input, imports);
+    }
+
+    private static String importOf(String importName, String model) {
+        return "<import name=\"%s\" namespace=\"https://example.com/%s\" %s/>".formatted(importName, model, IMPORT);
+    }
+
+    private static DecisionGraph.Builder graphOf(String root, Map<String, String> models) {
+        DmnReader.ImportResolver resolver = (namespace, location) -> stream(models.get(namespace.substring(namespace.lastIndexOf('/') + 1)));
+        return DecisionGraph.builder().model(DmnReader.readModel(stream(root), resolver)).logValidationReport(false);
+    }
+
+    /** An import without a name brings the imported elements in by their own names, which must differ from the model's. */
+    @Test
+    void two_elements_of_one_name_through_an_import_without_a_name_are_rejected_naming_both_models() {
+        var clash = graphOf(doubling("main", "amount", importOf("", "lib")), Map.of("lib", doubling("lib", "amount", "")));
+
+        assertThatThrownBy(clash::build).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessage("'amount' names two elements once the models are imported: one of the decision model 'main' "
+                        + "(https://example.com/main) and one of the decision model 'lib' (https://example.com/lib). Their names must differ "
+                        + "(DMN 1.5, 6.3.7 and 6.3.11): give the import another name");
+
+        var named = graphOf(doubling("main", "amount", importOf("lib", "lib")), Map.of("lib", doubling("lib", "amount", ""))).build();
+        assertThat(named.evaluate("lib.V of lib", Map.of("amount", 1, "lib.amount", 2))).isEqualTo(new java.math.BigDecimal("4"));
+    }
+
+    @Test
+    void two_elements_of_one_name_through_two_imports_without_a_name_are_rejected() {
+        var clash = graphOf(doubling("main", "other", importOf("", "one") + importOf("", "two")),
+                Map.of("one", doubling("one", "amount", ""), "two", doubling("two", "amount", "")));
+
+        assertThatThrownBy(clash::build).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessageContaining("'amount' names two elements").hasMessageContaining("one of the decision model 'one'")
+                .hasMessageContaining("and one of the decision model 'two'");
+    }
+
+    /**
+     * The clash is in the model between, whichever import the root reaches the library by first: read through the other
+     * order, the middle model's requirement of the library's element would read its own element of that name.
+     */
+    @Test
+    void a_clash_in_an_imported_model_is_rejected_whatever_the_order_of_the_imports() {
+        var models = Map.of("lib", doubling("lib", "amount", ""), "middle", doubling("middle", "amount", importOf("", "lib")));
+        for (var imports : java.util.List.of(importOf("m", "middle") + importOf("l", "lib"), importOf("l", "lib") + importOf("m", "middle"))) {
+            var clash = graphOf(doubling("main", "other", imports), models);
+
+            assertThatThrownBy(clash::build).as(imports).isInstanceOf(InvalidDecisionTableException.class)
+                    .hasMessageContaining("'amount' names two elements").hasMessageContaining("one of the decision model 'middle'")
+                    .hasMessageContaining("and one of the decision model 'lib'");
+        }
+    }
+
+    /** Names with dots may meet too: the element {@code lib.amount} of a model, and {@code amount} of one it imports as {@code lib}. */
+    @Test
+    void an_element_named_as_an_imported_one_with_its_imports_name_is_rejected() {
+        var lib = Map.of("lib", doubling("lib", "amount", ""), "middle", doubling("middle", "other", importOf("lib", "lib")));
+        var own = graphOf(doubling("main", "lib.amount", importOf("lib", "lib")), lib);
+        var further = graphOf(doubling("main", "m.lib.amount", importOf("m", "middle")), lib);
+
+        assertThatThrownBy(own::build).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessageContaining("'lib.amount' names two elements").hasMessageContaining("one of the decision model 'main'")
+                .hasMessageContaining("and one of the decision model 'lib'");
+        assertThatThrownBy(further::build).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessageContaining("'m.lib.amount' names two elements").hasMessageContaining("one of the decision model 'main'")
+                .hasMessageContaining("and one of the decision model 'lib'");
+    }
+
     @Test
     void decisions_that_require_each_other_across_models_are_a_cycle() {
         var graph = mutual("total", "a.Total * 2");

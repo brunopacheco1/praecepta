@@ -1051,8 +1051,9 @@ public final class DecisionGraph {
          * Works out the requirements left to work out, checks the model and builds each decision's logic.
          *
          * @throws IllegalArgumentException      if two input data or decisions have the same name
-         * @throws InvalidDecisionTableException if a decision table cannot be built into an engine, or the validation
-         *                                       report has issues at the {@link #failOn} severity
+         * @throws InvalidDecisionTableException if a decision table cannot be built into an engine, an import brings
+         *                                       together two elements of one name, or the validation report has issues at
+         *                                       the {@link #failOn} severity
          */
         public DecisionGraph build() {
             var inputNames = inputData.stream().map(InputData::name).collect(Collectors.toSet());

@@ -287,7 +287,7 @@ What a model may hold:
 | Boxed expressions | Contexts, invocations, function definitions, relations, lists, conditionals, iterators and filters (10.2). |
 | Business knowledge models | A decision invokes them by name: `PMT(Principal, Rate, 12)`. |
 | Decision services | A decision invokes them by name. From outside: `graph.evaluateService("Pricing", arguments)`, with the arguments by parameter name. |
-| Imports | `DmnReader.readModel(dmn, imports)` reads a model with the models it imports. The importing model reads an element as `importName.elementName`. A decision service keeps its own names for its parameters and outputs: `Lib.Twice(x: 3)`, `graph.evaluateService("Lib.Twice", Map.of("x", 3))`. |
+| Imports | `DmnReader.readModel(dmn, imports)` reads a model with the models it imports. The importing model reads an element as `importName.elementName`. A decision service keeps its own names for its parameters and outputs: `Lib.Twice(x: 3)`, `graph.evaluateService("Lib.Twice", Map.of("x", 3))`. An import without a name brings the elements in under their own names, which must then differ from the importing model's. |
 | External functions | Rejected by design. |
 
 The [DMN TCK results](../praecepta-tck/RESULTS.md) show, model by model, what Praecepta evaluates.

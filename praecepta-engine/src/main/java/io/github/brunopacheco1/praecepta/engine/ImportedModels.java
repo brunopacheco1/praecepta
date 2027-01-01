@@ -7,6 +7,7 @@ package io.github.brunopacheco1.praecepta.engine;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,6 +17,7 @@ import java.util.Objects;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
+import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
 /**
@@ -61,13 +63,19 @@ final class ImportedModels {
     private final Map<String, FeelType> types = new LinkedHashMap<>();
     private final Map<String, Map<String, String>> aliases = new LinkedHashMap<>();
     private final Map<String, String> byModel = new LinkedHashMap<>();
+    /** By name in the graph, the model whose element it names. */
+    private final Map<String, DecisionModel> owners = new HashMap<>();
 
     private ImportedModels(DecisionModel root) {
         this.root = root;
         this.byNamespace = root.importedModels();
     }
 
-    /** The model and those it imports, as one; the model itself where it imports none. */
+    /**
+     * The model and those it imports, as one; the model itself where it imports none.
+     *
+     * @throws InvalidDecisionTableException if an import brings together two elements of one name ({@link #names})
+     */
     static Flat flatten(DecisionModel root) {
         if (root.imports().isEmpty()) {
             return new Flat(root, Map.of(), Map.of(), root.decisionServices());
@@ -104,6 +112,9 @@ final class ImportedModels {
         var prefix = Objects.requireNonNull(prefixes.get(model), "every model reached has a prefix");
         byModel.putIfAbsent(model.namespace(), prefix);
         var local = names(model);
+        for (var element : elements(model)) {
+            own(owners, prefix + element, model);
+        }
         model.types().forEach(types::putIfAbsent);
         for (var input : model.inputData()) {
             inputData.add(new DecisionModel.InputData(prefix + input.name(), input.type()));
@@ -148,21 +159,41 @@ final class ImportedModels {
     /**
      * The names a model reads, each to its element's name in the graph: its own elements' names, and the names each of its
      * imports gives the imported model's elements.
+     *
+     * @throws InvalidDecisionTableException if one name is that of two elements: of the model and of one it imports
+     *                                       without a name, for instance. Which one a requirement or FEEL means is not
+     *                                       said, so the model is rejected, wherever it is imported from
      */
     private Map<String, String> names(DecisionModel model) {
         var prefix = prefixes.get(model);
         var names = new LinkedHashMap<String, String>();
+        var read = new HashMap<String, DecisionModel>();
+        for (var element : elements(model)) {
+            names.put(element, prefix + element);
+            own(read, element, model);
+        }
         for (var imported : model.imports()) {
             var child = canonical(imported.model());
             var childPrefix = prefixes.get(child);
             for (var element : elements(child)) {
-                names.putIfAbsent(imported.qualified(element), childPrefix + element);
+                names.put(imported.qualified(element), childPrefix + element);
+                own(read, imported.qualified(element), child);
             }
         }
-        for (var element : elements(model)) {
-            names.put(element, prefix + element); // its own elements hide what an import without a name brings
-        }
         return Map.copyOf(names);
+    }
+
+    /** Notes the model whose element has a name; two models' elements may not have the same. */
+    private static void own(Map<String, DecisionModel> owners, String name, DecisionModel model) {
+        var other = owners.putIfAbsent(name, model);
+        if (other != null && other != model) {
+            throw new InvalidDecisionTableException(("'%s' names two elements once the models are imported: one of %s and one of %s. Their names "
+                    + "must differ (DMN 1.5, 6.3.7 and 6.3.11): give the import another name").formatted(name, described(other), described(model)));
+        }
+    }
+
+    private static String described(DecisionModel model) {
+        return "the decision model '%s'%s".formatted(model.name(), model.namespace().isEmpty() ? "" : " (" + model.namespace() + ")");
     }
 
     private static List<String> elements(DecisionModel model) {
