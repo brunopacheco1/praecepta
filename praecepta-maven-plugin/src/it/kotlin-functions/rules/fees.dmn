@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: Bruno Pacheco
+
+SPDX-License-Identifier: Apache-2.0
+-->
+<!-- Fee calls a function of the JDK, defined in FEEL; Risk calls one of the project, defined as a business knowledge
+     model; Tier calls none. -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="fees" name="Fees" namespace="https://it.praecepta/fees">
+  <inputData id="price" name="Price"><variable name="Price" typeRef="number"/></inputData>
+  <inputData id="account" name="Account"><variable name="Account" typeRef="string"/></inputData>
+  <decision id="fee" name="Fee"><variable name="Fee" typeRef="number"/>
+    <informationRequirement><requiredInput href="#price"/></informationRequirement>
+    <literalExpression>
+      <text>{max: function(a, b) external {java: {class: "java.lang.Math", method signature: "max(double,double)"}},
+        result: max(Price, 100)}.result</text>
+    </literalExpression>
+  </decision>
+  <businessKnowledgeModel id="score" name="Score"><variable name="Score"/>
+    <encapsulatedLogic kind="Java">
+      <formalParameter name="account" typeRef="string"/>
+      <formalParameter name="blocked"/>
+      <context>
+        <contextEntry><variable name="class"/><literalExpression><text>"it.functions.FraudKt"</text></literalExpression></contextEntry>
+        <contextEntry><variable name="method signature"/>
+          <literalExpression><text>"score(java.lang.String, java.util.List)"</text></literalExpression></contextEntry>
+      </context>
+    </encapsulatedLogic>
+  </businessKnowledgeModel>
+  <decision id="risk" name="Risk"><variable name="Risk" typeRef="number"/>
+    <informationRequirement><requiredInput href="#account"/></informationRequirement>
+    <knowledgeRequirement><requiredKnowledge href="#score"/></knowledgeRequirement>
+    <literalExpression><text>Score(Account, ["A-1", "A-2"])</text></literalExpression>
+  </decision>
+  <decision id="tier" name="Tier"><variable name="Tier" typeRef="string"/>
+    <informationRequirement><requiredInput href="#price"/></informationRequirement>
+    <decisionTable hitPolicy="FIRST">
+      <input><inputExpression typeRef="number"><text>Price</text></inputExpression></input>
+      <output name="tier" typeRef="string"/>
+      <rule><inputEntry><text>&gt;= 1000</text></inputEntry><outputEntry><text>"gold"</text></outputEntry></rule>
+      <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"standard"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>
