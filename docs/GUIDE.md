@@ -22,6 +22,7 @@ open, [DMN-CONFORMANCE.md](DMN-CONFORMANCE.md) records what Praecepta does.
 - [Validation](#validation)
 - [DMN files](#dmn-files)
 - [Decision requirement graphs](#decision-requirement-graphs)
+- [Java functions a model calls](#java-functions-a-model-calls)
 - [FEEL expressions on their own](#feel-expressions-on-their-own)
 - [Excel and CSV files](#excel-and-csv-files)
 
@@ -200,8 +201,8 @@ exact: it searches the same value classes the index uses, so it reports nothing 
 | `CONFLICTING_TYPE_REF` | ERROR | A DMN table declares a `typeRef` of another type than its decision's (DMN 1.5, 7.3.1). |
 
 A [decision graph](#decision-requirement-graphs) adds `DECISION_CYCLE`, `MISSING_REQUIREMENT`,
-`TYPE_MISMATCH`, `UNSUPPORTED_FEATURE`, `INVALID_EXPRESSION` and `INVALID_NAME`, all errors, and reports a
-`CONFLICTING_TYPE_REF` of any logic, not only of a table.
+`TYPE_MISMATCH`, `UNSUPPORTED_FEATURE`, `EXTERNAL_FUNCTION`, `INVALID_EXPRESSION` and `INVALID_NAME`, all errors, and
+`UNUSED_EXTERNAL_FUNCTION`, a warning. It reports a `CONFLICTING_TYPE_REF` of any logic, not only of a table.
 
 Limits of the analysis:
 - It looks for gaps only when every string column declares its input values, or uses only comparisons
@@ -253,8 +254,9 @@ The bitset index evaluates cells made of literals, comparisons and intervals. Th
 other FEEL test to the rules the index matches.
 
 The reader rejects what it cannot read with an error that names the decision, rule and column. It
-rejects an external function (Java or PMML) with an `UnsupportedFeatureException`: Praecepta runs no code
-from outside the model ([known deviations](DMN-CONFORMANCE.md#known-deviations)).
+rejects an external function (Java or PMML) that a table defines in its own text with an
+`UnsupportedFeatureException` ([known deviations](DMN-CONFORMANCE.md#known-deviations)). In a model, a table may call a
+[Java function](#java-functions-a-model-calls) that a business knowledge model defines.
 
 ## Decision requirement graphs
 A DMN model whose decisions require other decisions is a decision requirement graph (DMN 1.5,
@@ -283,12 +285,12 @@ What a model may hold:
 | DMN element | Notes |
 |---|---|
 | Decision tables | Each keeps its bitset index and its own validation report. An output may hold a list or a context (`["a", "b"]`), as its clause or its decision types it, or any value (`typeRef="Any"`); a table read alone holds single values only. |
-| Literal expressions | The full FEEL language (DMN 1.5, chapter 10) with every built-in function (10.3.4), except external functions. |
+| Literal expressions | The full FEEL language (DMN 1.5, chapter 10) with every built-in function (10.3.4). |
 | Boxed expressions | Contexts, invocations, function definitions, relations, lists, conditionals, iterators and filters (10.2). |
 | Business knowledge models | A decision invokes them by name: `PMT(Principal, Rate, 12)`. |
 | Decision services | A decision invokes them by name. From outside: `graph.evaluateService("Pricing", arguments)`, with the arguments by parameter name. |
 | Imports | `DmnReader.readModel(dmn, imports)` reads a model with the models it imports. The importing model reads an element as `importName.elementName`. A decision service keeps its own names for its parameters and outputs: `Lib.Twice(x: 3)`, `graph.evaluateService("Lib.Twice", Map.of("x", 3))`. An import without a name brings the elements in under their own names, which must then differ from the importing model's: two elements of one name are rejected, even if nothing reads one of them. |
-| External functions | Rejected by design. |
+| External functions | In Java: only [those the application lists](#java-functions-a-model-calls); without a list, rejected. In PMML: rejected. |
 
 The [DMN TCK results](../praecepta-tck/RESULTS.md) show, model by model, what Praecepta evaluates.
 
@@ -318,7 +320,9 @@ and every decision that requires it, cannot be evaluated; the others can. A `CON
 | `DECISION_CYCLE` | Decisions require one another in a cycle. |
 | `MISSING_REQUIREMENT` | A decision reads a name that no requirement provides. |
 | `TYPE_MISMATCH` | A value does not fit where it goes, such as a string into a number column. |
-| `UNSUPPORTED_FEATURE` | The model uses an external function. |
+| `UNSUPPORTED_FEATURE` | The model uses an external function, and the application gave no list of Java functions. |
+| `EXTERNAL_FUNCTION` | A decision needs a Java function that is not on the application's list. |
+| `UNUSED_EXTERNAL_FUNCTION` (WARNING) | A business knowledge model defines a Java function that is not on the list, and no decision needs it. |
 | `INVALID_EXPRESSION` | A literal expression is not FEEL. |
 | `CONFLICTING_TYPE_REF` | A decision's logic declares a `typeRef` of another type than its variable's (DMN 1.5, 7.3.1). |
 | `INVALID_NAME` | A name starts with a FEEL keyword, such as an input data `for x` (DMN 1.5, 10.3.1.4: "A name start (grammar rule 26) SHALL NOT be a literal terminal symbol"). |
@@ -327,6 +331,76 @@ and every decision that requires it, cannot be evaluated; the others can. A `CON
 **In code.** `DecisionGraph.builder()` assembles a graph from input data, decision tables, literal
 expressions and business knowledge models. `graph.model()` is its `DecisionModel`, which
 `DmnWriter.write(model)` writes as DMN.
+
+## Java functions a model calls
+DMN lets a model define a function in Java (DMN 1.5, 10.3.2.13.3), in FEEL or as a business knowledge model or boxed
+function of `kind="Java"`:
+
+```
+{max: function(a, b) external {java: {class: "java.lang.Math", method signature: "max(double,double)"}},
+ result: max(Price, 100)}.result
+```
+
+Praecepta calls it only if the application lists it:
+
+```java
+var functions = ExternalFunctions.builder()
+        .add("java.lang.Math.max(double,double)", a -> Math.max((double) a[0], (double) a[1]))
+        .add("com.acme.Fraud.score(java.lang.String,int)", a -> Fraud.score((String) a[0], (int) a[1]))
+        .build();
+var graph = DecisionGraph.read(dmn, functions);
+```
+
+For a model that imports others, give the list to both the reader and the graph:
+`DmnReader.readModel(dmn, imports, functions)`, then `DecisionGraph.builder().externalFunctions(functions).model(model)`.
+For FEEL alone, `FeelExpression.scope(names, types).externalFunctions(functions)`.
+
+- **Only functions on the list run.** An empty list allows none. There is no wildcard: each entry names one method
+  with its parameter types, and an overload is an entry of its own.
+- **Without a list**, a model that defines a function in Java is rejected when it is read.
+- **With a list, even an empty one, such a model is read.** A decision that needs a function that is not on the list
+  cannot be evaluated: an ERROR, `EXTERNAL_FUNCTION`, names the function. The other decisions are evaluated. Where no
+  decision needs it, it is a WARNING, `UNUSED_EXTERNAL_FUNCTION`.
+- **Nothing is looked up by name.** The entry and the model's text are only compared. The code after each entry makes the
+  call, and Praecepta does not check that it calls the method the entry names.
+- **Still rejected with a list:** a function in PMML, a class or signature that is not a string literal, and a function in
+  Java in a table's own text (cells, input expressions, output entries, default outputs). A table may call one that a
+  business knowledge model defines.
+
+The build plugins and the framework integrations have no setting for the list yet: they reject or load such files as
+[before](INTEGRATIONS.md).
+
+**Writing an entry.** The class with its package, the method and the parameter types in full:
+`com.acme.Fraud$Rules.check(java.util.List,java.lang.Object[])`. A nested class follows a `$`, and a method's variable
+arguments are an array. Spaces do not count. The model writes the class and the signature with a comma alone or a comma
+and one space, and an array as `java.lang.Object[]` or `[Ljava.lang.Object;`. Any other spelling is a function that is
+not on the list, and the ERROR shows the model's text.
+
+**Values.** A parameter has one of these types, or is an array of one of them:
+
+| Parameter | FEEL value it takes |
+|---|---|
+| `byte`, `short`, `int`, `long`, their classes, `BigInteger` | A whole number in the type's range |
+| `float`, `double`, their classes | A number, as the nearest value |
+| `BigDecimal` | A number |
+| `char`, `Character`; `String` | A string of one character; a string |
+| `boolean`, `Boolean` | A boolean |
+| `java.util.List`; `java.util.Map` | A list; a context. Both are copies that cannot be changed, their numbers `BigDecimal` |
+| `Object` | Any of these values |
+| An array | A list, or a single value as an array of one |
+
+Null is passed as null, but not to a primitive type. The result converts back the same way; a list or a map is copied.
+Dates, times, durations, ranges and functions do not convert yet, nor does a result such as an `Optional`, an array or a
+`NaN`. In each of these cases, and where the function throws, the value is null with an error; an argument that does not
+convert means that the function is not called
+([case 48](DMN-CONFORMANCE.md#48-an-argument-that-a-java-function-does-not-take)).
+
+**What to list.** A listed function runs with your application's permissions, and the model chooses its arguments. List
+functions written for your decisions, not general tools: `System.getProperty` would give a model your secrets, and
+`String.format` can fill the memory. How often a function is called, and in which order, is not specified: one evaluation
+may call it hundreds of thousands of times, and a table more. So list only fast, thread-safe functions without side
+effects. Praecepta cannot stop one that takes long. Every model read with a list may call all of it;
+`functions.only(names)` gives a shorter one ([security assurance](SECURITY-ASSURANCE.md#what-users-can-and-cannot-expect)).
 
 ## FEEL expressions on their own
 `FeelExpression` parses and evaluates FEEL without a model:

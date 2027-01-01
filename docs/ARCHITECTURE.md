@@ -467,7 +467,7 @@ For what a feature means, follow the links to the specification and the TCK. The
 | Business knowledge models | 6.3 | `0009-invocation-arithmetic`, `0038-dt-on-bkm-explicit-params` | `GraphNodes` |
 | Decision services | 6.3 | `0085-decision-services` | `DecisionGraph.evaluateService` |
 | Imports | 6.3.3 | `0086-import`, `1160-multiple-imports` | `ModelReader`, `ImportedModels` |
-| External functions | 10.3.2.13.3 | `0076-feel-external-java` | Rejected by design |
+| External functions | 10.3.2.13.3 | `0076-feel-external-java` | In Java: `ExternalFunctions`, `ExternalFunctionName`, `ExternalValues`, `Node.External`. PMML: rejected by design |
 
 Where DMN 1.5 and the TCK leave a case open, [DMN-CONFORMANCE.md](DMN-CONFORMANCE.md) records what
 Praecepta does.
@@ -482,7 +482,7 @@ Praecepta does.
 | Exchange format | DMN. Excel and CSV compile to DMN at build time. | DMN carries the hit policy, the types and the value lists. Apache POI stays out of applications. |
 | Dependencies | The engine depends on the JDK only at runtime; JSpecify's nullness annotations are an optional, compile-time dependency. | It is safe to add anywhere, and it builds as a native image without configuration. |
 | Baselines | Java 21, and the oldest framework and build-tool versions supported today. None changes before 1.0. CI builds on Java 25, the latest LTS, and tests on 21; each framework module is tested at the oldest and the latest version of its line. | 21 is the LTS most users run, and 1.0 should run where 0.x does. |
-| External functions | Never evaluated. | Evaluating a DMN file must not reach the class path or the file system ([security assurance](SECURITY-ASSURANCE.md)). |
+| External functions | Only Java functions that the application lists in code, each with a lambda that calls it ([#250](https://github.com/brunopacheco1/praecepta/issues/250)). `Node.External.of` is the one place that compares a model's names with the list. No reflection, and no wildcard. Without a list, and in PMML, they are rejected. | Evaluating a DMN file must not reach the class path or the file system ([security assurance](SECURITY-ASSURANCE.md)). A dangerous path that is not there needs no guard. |
 | Tables inside FEEL | A decision table inside a boxed expression or a business knowledge model keeps its own index and report. | The index and the analysis are what set Praecepta apart. |
 | Gradle plugin build | Built by Maven against the Gradle 8.11.1 API. | One reactor builds and rebuilds every module the same way, which keeps releases reproducible. The functional tests run it on Gradle 8.5, the last 8.x and 9. |
 | Licence | Apache-2.0. | |

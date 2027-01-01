@@ -23,10 +23,10 @@ the decision requirement graphs around them. Write tables in a DMN modeller, Exc
 them when you build. Evaluate them with an engine that has no runtime dependencies, on its own or as beans in
 Spring Boot, Quarkus or Micronaut.
 
-> **Status: 0.x.** The API may change between minor versions until 1.0. Praecepta passes 3,518 of the
-> 3,545 checks of the DMN TCK (99.2 %) and rejects external functions by design. It is
+> **Status: 0.x.** The API may change between minor versions until 1.0. Praecepta passes 3,536 of the
+> 3,545 checks of the DMN TCK (99.7 %), and calls only the Java functions an application lists. It is
 > [based on DMN 1.5](docs/DMN-CONFORMANCE.md#conformance-claim) and claims no conformance level: it does not
-> implement external functions, imported values and imports of anything but DMN models.
+> implement functions in PMML, imported values and imports of anything but DMN models.
 
 # Features
 - **Every DMN hit policy**: UNIQUE, ANY, PRIORITY, FIRST, OUTPUT ORDER, RULE ORDER, and COLLECT with SUM,
@@ -34,8 +34,9 @@ Spring Boot, Quarkus or Micronaut.
 - **Validation when the table is built**: overlapping rules, conflicting outputs, rules that can never be
   selected, gaps, and default outputs no input can reach.
 - **Bitset matching**: one lookup per column and a bitwise AND. Memory grows linearly with the table.
-- **The full FEEL language, except external functions**, with its built-in functions, in cells, input
-  expressions, output entries and literal expressions.
+- **The full FEEL language**, with its built-in functions, in cells, input expressions, output entries and literal
+  expressions.
+- **[Java functions](docs/GUIDE.md#java-functions-a-model-calls) a model defines**, only those the application lists.
 - **Decision requirement graphs**: decision tables, literal and boxed expressions, business knowledge
   models, decision services and imported models.
 - **Rules from code, Excel, CSV or DMN** (DMN 1.1 to 1.5), and DMN export.
@@ -192,10 +193,11 @@ class Pricing {
 
 # What Praecepta is not
 - **Not a process engine, a modeller or a server.** It is a library your application calls.
-- **No external functions** (Java and PMML). Praecepta runs no code from outside the model it evaluates.
-  This is a deliberate exception to DMN 1.5, for security
-  ([known deviations](docs/DMN-CONFORMANCE.md#known-deviations)). `DmnReader.readModel` rejects such a
-  model with a message that names the function.
+- **Not an engine that runs the Java code a model names.** Only functions on the application's list run, an empty list
+  allows none, and there is no wildcard. Without a list, a model that defines a function in Java is rejected, and so are
+  functions in PMML, list or not. This is a deliberate exception to DMN 1.5, for security
+  ([known deviations](docs/DMN-CONFORMANCE.md#known-deviations)). The build plugins and the framework integrations have no
+  setting for the list yet.
 
 If you need one of these, use an engine that has it, such as Camunda or Drools.
 
@@ -205,22 +207,24 @@ If you need one of these, use an engine that has it, such as Camunda or Drools.
 
 | | Result nodes | Share |
 |---|---:|---:|
-| Pass | 3,518 | 99.2 % |
+| Pass | 3,536 | 99.7 % |
 | Fail | 9 | 0.3 % |
-| Not supported (external functions) | 18 | 0.5 % |
 | **Total** | **3,545** | |
 
 - The 9 failures are [known](praecepta-tck/README.md#known-failures): loan payments that the kit states to about
   15 digits, several of them off in their last digits, where FEEL has 34 decimal digits.
+- 18 of those that pass are the kit's Java functions: the run
+  [lists the ones they call](praecepta-tck/README.md#java-functions).
 - [praecepta-tck/RESULTS.md](praecepta-tck/RESULTS.md) has the results per model.
 - The build fails when a check that passed stops passing.
 - Praecepta judges semantics by DMN 1.5 and the TCK alone. Where both leave a case open,
   [docs/DMN-CONFORMANCE.md](docs/DMN-CONFORMANCE.md) records what Praecepta does.
 - Praecepta is [based on DMN 1.5](docs/DMN-CONFORMANCE.md#conformance-claim), as DMN 1.5's clause 2.1 lets software
-  that does not fully match its compliance points say: it rejects external functions, for security
-  ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN
-  models ([#246](https://github.com/brunopacheco1/praecepta/issues/246)). A claim of Conformance Level 2 needs the
-  last two; Level 3 is not possible while external functions are rejected.
+  that does not fully match its compliance points say: it rejects functions in PMML
+  ([#254](https://github.com/brunopacheco1/praecepta/issues/254)), imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN
+  models ([#246](https://github.com/brunopacheco1/praecepta/issues/246)), and calls only the Java functions an application
+  lists ([#250](https://github.com/brunopacheco1/praecepta/issues/250)). A claim of Conformance Level 2 needs imported values
+  and those imports; Level 3 is not possible while functions in PMML are rejected.
 
 # Benchmarks
 `praecepta-benchmarks` compares Praecepta in-process with Camunda 8's DMN engine and Drools DMN, using
