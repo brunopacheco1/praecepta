@@ -56,8 +56,9 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   - In the place of an argument that does not convert to the parameter's type, the function gets null, with an error, as
     DMN 1.5 has it (10.3.2.13.3). For a parameter of a primitive type, which has no null, the function is not called, and
     the result is null ([case 48](docs/DMN-CONFORMANCE.md#48-an-argument-that-a-java-function-does-not-take)). A function
-    should not take null for a harmless value. Null with an error are also a result FEEL has no type for and a function that throws an exception, a `LinkageError` or a `StackOverflowError`; any other `Error` reaches
-    the caller.
+    should not take null for a harmless value.
+  - A result FEEL has no type for gives null with an error, and so does a function that throws an exception, a
+    `LinkageError` or a `StackOverflowError`; any other `Error` reaches the caller.
   - Values convert as DMN 1.5's Table 47 has it: a date, a time and a date and time to `XMLGregorianCalendar`, and both
     durations to `javax.xml.datatype.Duration`, exactly or not at all
     ([case 49](docs/DMN-CONFORMANCE.md#49-a-date-a-time-or-a-duration-for-a-java-function)).

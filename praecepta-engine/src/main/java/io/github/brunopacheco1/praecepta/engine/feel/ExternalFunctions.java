@@ -56,9 +56,9 @@ import org.jspecify.annotations.Nullable;
  * exception rather than take it for a harmless value. Ranges and functions do not convert.
  *
  * <p><b>Results.</b> A {@code String} or {@code Character} becomes a string, a {@code Boolean} a boolean, a number of the
- * types above a number of 34 digits, a calendar the date, the time or the date and time of its
- * fields, a {@code javax.xml.datatype.Duration} of years and months or of days to seconds a duration, a {@code List} a list,
- * a {@code Map} whose keys are strings a context, and null is null. Any other result, or one that holds another, gives null
+ * types above a number of 34 digits, a calendar the date, the time or the date and time of its fields, a
+ * {@code javax.xml.datatype.Duration} of years and months or of days to seconds a duration, a {@code List} a list, a
+ * {@code Map} whose keys are strings a context, and null is null. Any other result, or one that holds another, gives null
  * with an error: an array, a {@code NaN}, an {@code Optional}, a date of {@code java.time}, a calendar of a year alone, a
  * date with an offset, or a second with more than 9 decimals. Lists and maps convert to 64 levels, one within the other.
  *
