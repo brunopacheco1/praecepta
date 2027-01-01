@@ -49,8 +49,11 @@ import org.jspecify.annotations.Nullable;
  * argument;</li>
  * <li>null to null, but not for a primitive type.</li>
  * </ul>
- * A function is not called with an argument that does not convert: the invocation is null, with an error. Ranges
- * and functions do not convert.
+ * In the place of an argument that does not convert, null is passed, with an error that names the function and the
+ * parameter (DMN 1.5, 10.3.2.13.3): the whole of it where it is a list, a context or an array that holds one value that
+ * does not. A parameter of a primitive type has no null, so the function is not called and the invocation is null, with an
+ * error. So a function may get null for any other parameter, whatever the model's author meant to pass, and should throw an
+ * exception rather than take it for a harmless value. Ranges and functions do not convert.
  *
  * <p><b>Results.</b> A {@code String} or {@code Character} becomes a string, a {@code Boolean} a boolean, a number of the
  * types above a number of 34 digits, a calendar the date, the time or the date and time of its
@@ -83,8 +86,8 @@ public final class ExternalFunctions {
          * recurses. Any other {@link Error}, such as an {@link OutOfMemoryError} or an {@link AssertionError}, reaches the
          * caller of the evaluation.
          *
-         * @param arguments one for each parameter of the entry, converted to its type; null only for a parameter that is
-         *                  not of a primitive type
+         * @param arguments one for each parameter of the entry, converted to its type; null, for a parameter that is not of
+         *                  a primitive type, where the model passes null or a value that does not convert
          * @return the function's result
          */
         @Nullable Object invoke(@Nullable Object[] arguments) throws Exception;

@@ -68,7 +68,7 @@ public final class DmnReaderFuzzer {
             model(bytes, null, new AtomicBoolean());
         } catch (UnsupportedFeatureException rejected) {
             var evaluating = new AtomicBoolean();
-            for (var functions : List.of(ExternalFunctions.builder().build(), FeelExpressionFuzzer.oneFunction(evaluating::get))) {
+            for (var functions : List.of(ExternalFunctions.builder().build(), FeelExpressionFuzzer.checkedFunctions(evaluating::get))) {
                 evaluating.set(false);
                 withList(bytes, functions, evaluating);
             }

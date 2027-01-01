@@ -19,10 +19,10 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.xml.datatype.DatatypeFactory;
 
@@ -622,14 +622,14 @@ class ConformanceCasesTest {
         assertThatThrownBy(() -> different.evaluate("t", inputs("x", BigDecimal.ONE))).isInstanceOf(HitPolicyViolationException.class);
     }
 
-    /** Case 48: an argument that does not convert is an error; null is not put in its place. */
+    /** Case 48: null takes the place of an argument that does not convert, but for a primitive type, which has no null. */
     @Test
-    void case_48_a_java_function_is_not_called_with_an_argument_it_does_not_take() {
-        var calls = new AtomicInteger();
+    void case_48_null_takes_the_place_of_an_argument_that_does_not_convert() {
+        var calls = new ArrayList<List<Object>>();
         var functions = ExternalFunctions.builder().add("a.B.isBlocked(java.lang.String,int)", a -> {
-            calls.incrementAndGet();
+            calls.add(Arrays.asList(a));
             return a[0] != null;
-        }).build();
+        }).add("a.B.count(java.util.List)", a -> a[0] == null ? "none" : ((List<?>) a[0]).size()).build();
         var model = DEFINITIONS.formatted("""
                 <decision id="D" name="D"><knowledgeRequirement><requiredKnowledge href="#is"/></knowledgeRequirement>
                   <literalExpression><text>is(%s)</text></literalExpression></decision>
@@ -638,16 +638,34 @@ class ConformanceCasesTest {
                     method signature: "isBlocked(java.lang.String, int)"}})(a, b)</text></literalExpression></encapsulatedLogic>
                 </businessKnowledgeModel>""");
 
-        for (var arguments : List.of("1, 1", "\"x\", 1.5", "\"x\", 3000000000", "\"x\", \"1\"", "\"x\", null")) {
-            var dmn = new ByteArrayInputStream(model.formatted(arguments).getBytes(StandardCharsets.UTF_8));
-            var outcome = DecisionGraph.read(dmn, functions).evaluateWithErrors("D", Map.of());
+        // as 10.3.2.13.3 has it: the function is called with null, and the error says so
+        var outcome = DecisionGraph.read(dmn(model.formatted("1, 1")), functions).evaluateWithErrors("D", Map.of());
+        assertThat(outcome.value()).isEqualTo(false);
+        assertThat(outcome.errorsOf("D")).containsExactly(
+                "parameter 1 of the Java function a.B.isBlocked(java.lang.String,int) does not take 1: null is passed");
+        assertThat(calls).containsExactly(Arrays.asList(null, 1));
+        calls.clear();
+
+        // an int has no null, so that there is no call to make
+        for (var arguments : List.of("\"x\", 1.5", "\"x\", 3000000000", "\"x\", \"1\"", "\"x\", null")) {
+            outcome = DecisionGraph.read(dmn(model.formatted(arguments)), functions).evaluateWithErrors("D", Map.of());
             assertThat(outcome.value()).as(arguments).isNull();
             assertThat(outcome.errorsOf("D")).as(arguments).singleElement().asString()
-                    .contains("of the Java function a.B.isBlocked(java.lang.String,int) does not take");
+                    .startsWith("parameter 2 of the Java function a.B.isBlocked(java.lang.String,int) does not take ").endsWith(": not called");
         }
-        assertThat(calls).as("never called").hasValue(0);
-        var missing = new ByteArrayInputStream(model.formatted("null, 1").getBytes(StandardCharsets.UTF_8));
-        assertThat(DecisionGraph.read(missing, functions).evaluate("D", Map.of())).as("null for a parameter that takes it").isEqualTo(false);
+        assertThat(calls).as("never called").isEmpty();
+        assertThat(DecisionGraph.read(dmn(model.formatted("null, 1")), functions).evaluateWithErrors("D", Map.of()).value())
+                .as("null is passed as null").isEqualTo(false);
+
+        // the argument is null, and not the element of it that does not convert
+        var count = "(function(list) external {java: {class: \"a.B\", method signature: \"count(java.util.List)\"}})(%s)";
+        var scope = FeelExpression.scope(List.of(), Map.of()).externalFunctions(functions);
+        assertThat(FeelExpression.parse(count.formatted("[1, 2]"), scope).evaluate(name -> null)).isEqualTo(BigDecimal.TWO);
+        assertThat(FeelExpression.parse(count.formatted("[1, [1..2]]"), scope).evaluate(name -> null)).isEqualTo("none");
+    }
+
+    private static ByteArrayInputStream dmn(String xml) {
+        return new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8));
     }
 
     /** Case 49: dates, times and durations convert as Table 47 has it where both sides have the value, and are never cut. */

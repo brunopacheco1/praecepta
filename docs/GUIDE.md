@@ -394,8 +394,13 @@ not on the list, and the ERROR shows the model's text: each of the two up to 512
 
 Null is passed as null, but not to a primitive type. The result converts back the same way; a list or a map is copied.
 Ranges and functions do not convert, nor does a result such as an `Optional`, an array, a `NaN` or a date of `java.time`.
-In each of these cases the value is null with an error; an argument that does not convert means that the function
-is not called ([case 48](DMN-CONFORMANCE.md#48-an-argument-that-a-java-function-does-not-take)).
+
+**What does not convert is null, with an error.** So has DMN 1.5 it (10.3.2.13.3), for a result and for an argument: the
+function is called with null in the argument's place. Where one element of a list, a context or an array does not
+convert, the whole of it is null. Only a parameter of a primitive type has no null: then the function is not called, and
+the value is null ([case 48](DMN-CONFORMANCE.md#48-an-argument-that-a-java-function-does-not-take)). So a function that
+decides something must not take null for a harmless value: a check `isBlocked(String account)` that answers false for null
+answers "not blocked" for a model that passes a number. Throw an exception instead, which gives null with an error.
 
 **Dates, times and durations** are of the two classes that DMN 1.5 names (10.3.2.12, Table 47), and convert exactly or
 not at all ([case 49](DMN-CONFORMANCE.md#49-a-date-a-time-or-a-duration-for-a-java-function)). A date and time in a named

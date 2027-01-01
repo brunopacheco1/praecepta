@@ -124,6 +124,11 @@ public record ExternalFunctionName(String className, String method, List<String>
         return List.copyOf(names);
     }
 
+    /** Whether a parameter's type, as {@link #parameterTypes} has it, is a primitive one, which has no null. */
+    static boolean isPrimitive(String type) {
+        return PRIMITIVES.containsValue(type);
+    }
+
     /** The entry as the list names it: without spaces, an array as {@code java.lang.Object[]}. */
     @Override
     public String toString() {

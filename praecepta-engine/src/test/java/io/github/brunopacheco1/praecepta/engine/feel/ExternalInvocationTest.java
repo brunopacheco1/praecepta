@@ -487,22 +487,70 @@ class ExternalInvocationTest {
     // ---- what fails -------------------------------------------------------------------------------------
 
     @Test
-    void a_function_is_not_called_with_an_argument_that_does_not_convert() {
+    void null_takes_the_place_of_an_argument_that_does_not_convert_and_the_function_is_called() {
+        var seen = new ArrayList<List<Object>>();
+        var types = List.of("java.lang.String", "java.lang.Integer", "java.util.List", "int[]", "javax.xml.datatype.XMLGregorianCalendar");
+        var one = One.of(a -> seen.add(java.util.Arrays.asList(a)), types.toArray(String[]::new));
+        var wrong = List.of("1", "1.5", "\"x\"", "[1, null]", "@\"10:30:00@Europe/Paris\"");
+        var function = "the Java function a.B.f(%s)".formatted(String.join(",", types));
+
+        assertThat(call(one, String.join(", ", wrong))).isEqualTo(true);
+        assertThat(errors).containsExactly(
+                "parameter 1 of " + function + " does not take 1: null is passed",
+                "parameter 2 of " + function + " does not take 1.5: null is passed",
+                "parameter 3 of " + function + " does not take \"x\": null is passed",
+                "parameter 4 of " + function + " does not take [1, null]: null is passed",
+                "parameter 5 of " + function + " does not take 10:30:00@Europe/Paris: null is passed");
+        assertThat(call(one, "\"a\", 1.5, [], null, null")).isEqualTo(true);
+        assertThat(errors).hasSize(6);
+        assertThat(seen).containsExactly(java.util.Arrays.asList(null, null, null, null, null),
+                java.util.Arrays.asList("a", null, List.of(), null, null));
+    }
+
+    @Test
+    void an_argument_that_holds_a_value_that_does_not_convert_is_null_as_a_whole() {
+        var seen = new ArrayList<Object>();
+        var one = One.of(a -> seen.add(a[0]), "java.lang.Object");
+
+        for (var argument : List.of("[1, [1..2]]", "{a: {b: [1..2]}}", "[1, function(x) x]", "[@\"10:30:00@Europe/Paris\"]")) {
+            assertThat(call(one, argument)).as(argument).isEqualTo(true);
+        }
+        assertThat(seen).hasSize(4).containsOnlyNulls();
+        assertThat(errors).hasSize(4).allSatisfy(error -> assertThat(error).endsWith(": null is passed"));
+    }
+
+    @Test
+    void a_function_is_not_called_without_a_value_for_a_parameter_of_a_primitive_type() {
         var calls = new AtomicInteger();
         var one = One.of(a -> calls.incrementAndGet(), "java.lang.Object", "int");
 
         for (var argument : List.of("\"x\"", "1.5", "null", "3000000000")) {
             assertThat(call(one, "1, " + argument)).isNull();
         }
-        assertThat(call(one, "[1..2], 1")).isNull();
         assertThat(errors).containsExactly(
-                "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take \"x\"",
-                "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take 1.5",
-                "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take null",
-                "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take 3000000000",
-                "parameter 1 of the Java function a.B.f(java.lang.Object,int) does not take [1..2]");
+                "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take \"x\": not called",
+                "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take 1.5: not called",
+                "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take null: not called",
+                "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take 3000000000: not called");
         assertThat(calls).hasValue(0);
         assertThat(call(one, "null, 1")).isEqualTo(number("1"));
+        assertThat(call(one, "[1..2], 1")).isEqualTo(number("2"));
+        var passed = "parameter 1 of the Java function a.B.f(java.lang.Object,int) does not take [1..2]: null is passed";
+        assertThat(errors).hasSize(5).last().isEqualTo(passed);
+        // no error says that null is passed where there is no call
+        assertThat(call(one, "[1..2], null")).isNull();
+        assertThat(errors).hasSize(6).last().asString().endsWith(" does not take null: not called");
+    }
+
+    @Test
+    void a_function_is_not_called_once_its_arguments_reach_a_limit() {
+        var calls = new AtomicInteger();
+        var one = One.of(a -> calls.incrementAndGet(), "java.util.List");
+        var text = "{f: %s, r: f(for i in 1..600000 return i)}.r".formatted(one.definition());
+
+        assertThat(evaluate(text, one.functions())).isNull();
+        assertThat(calls).hasValue(0);
+        assertThat(errors).containsExactly("the evaluation takes more than 1000000 steps");
     }
 
     @Test

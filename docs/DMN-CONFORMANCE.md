@@ -163,7 +163,7 @@ is 7.24).
 | 45 | [An output entry that is a list or a context](#45-an-output-entry-that-is-a-list-or-a-context) | decided by DMN 1.5 for the value; open for a literal among lists |
 | 46 | [Two inputs that read the same value](#46-two-inputs-that-read-the-same-value) | open; each tests it, as in Camunda 7 |
 | 47 | [Equal outputs under ANY](#47-equal-outputs-under-any) | open; values that no column type holds are compared as FEEL's `=` compares them |
-| 48 | [An argument that a Java function does not take](#48-an-argument-that-a-java-function-does-not-take) | Praecepta's choice for security; the specification's text is still to be checked |
+| 48 | [An argument that a Java function does not take](#48-an-argument-that-a-java-function-does-not-take) | decided by DMN 1.5 (10.3.2.13.3); followed; open for a primitive type and for an element of a list |
 | 49 | [A date, a time or a duration for a Java function](#49-a-date-a-time-or-a-duration-for-a-java-function) | decided by DMN 1.5 (Table 47) for the types; open for a value only one side has, Praecepta's choice, not compared |
 
 How Praecepta returns DMN's null result is a choice of representation, not of semantics:
@@ -1121,19 +1121,30 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **Pinned by** `ConformanceCasesTest.case_47_any_compares_values_as_feel_does`, and `ListOutputsTest`.
 
 ## 48. An argument that a Java function does not take
-- **DMN 1.5.** A function defined in Java is called with its arguments converted to the types of the method signature
-  (10.3.2.13.3). What becomes of an argument that does not convert is for that section to say; Praecepta's choice was
-  made without its text at hand, and is to be checked against it.
-- **TCK.** `0076-feel-external-java`'s `literal_007_a` passes the string `"abc"` to `String.valueOf(char)`, and expects
-  an error, which is null. It does not show whether the function is called, with null in the argument's place.
-- **Praecepta.** The function is not called, and the invocation is null, with an error that names the function, the
-  parameter and the value. That holds for a value of another type, a number that is not whole or not in range for a
-  parameter of a whole number type (`1.5` or `3000000000` for an `int`), and null for a parameter of a primitive type.
-  A parameter of any other type takes null. Calling the function with null in the argument's place would be the unsafe
-  choice: a check such as `isBlocked(null)` could answer "no". FEEL's own functions are not called with a wrong argument
-  either (10.3.2.9.4).
+- **DMN 1.5.** 10.3.2.13.3 decides it: arguments and results are converted by Table 47 (10.3.2.12) where that is possible,
+  and "When a conversion is not possible, null is substituted". The function is called with null in the argument's place.
+  The section does not say what happens where Java has no null for the parameter's type, nor what a list is whose
+  elements do not all convert. Table 47 maps a number to `BigDecimal` alone, and names no `int`, no array and no `Object`.
+- **TCK.** `0076-feel-external-java` calls functions that take `double`, `float`, `long`, `int`, `short`, `byte`, `char`,
+  `String` and `Object[]`. Its `literal_007_a` passes the string `"abc"` to `String.valueOf(char)` and expects an error, which is null.
+- **Praecepta.** It follows 10.3.2.13.3: null is passed, and an error names the function, the parameter and the value. So a
+  check such as `isBlocked(null)` runs, and a listed function must not take null for a harmless value
+  ([guide](GUIDE.md#java-functions-a-model-calls)). What is Praecepta's own choice:
+  - **A parameter of a primitive type** has no null, so the function is not called, and the invocation is null, with an
+    error. That holds for null itself too.
+  - **A list, a context or an array** of which one element does not convert is null as a whole, as an argument and as a
+    result. 10.3.2.13.3 speaks of argument values and result values, not of their elements, and a null among the elements
+    would look like one the model wrote.
+  - **What converts to the types Table 47 does not name.** A number becomes a `byte`, `short`, `int`, `long` or
+    `BigInteger` only if it is whole and in range (`1.5` and `3000000000` are no `int`), and a `float` or `double` as the
+    nearest one. A string of one character becomes a `char`. A list becomes an array, and a single value an array of one.
+    An `Object` is of the class that Table 47 has for the value.
+  - **At a limit of the evaluation** ([case 23](#23-limits-of-one-evaluation)), the function is not called.
+
+  An argument that does not conform to the type that the function's definition declares for the parameter is another
+  matter: the invocation is null and no function is called (10.3.2.13.2), as for a function in FEEL.
 - **Other engines.** Not compared.
-- **Pinned by** `ConformanceCasesTest.case_48_a_java_function_is_not_called_with_an_argument_it_does_not_take`, and
+- **Pinned by** `ConformanceCasesTest.case_48_null_takes_the_place_of_an_argument_that_does_not_convert`, and
   `ExternalInvocationTest`.
 
 ## 49. A date, a time or a duration for a Java function

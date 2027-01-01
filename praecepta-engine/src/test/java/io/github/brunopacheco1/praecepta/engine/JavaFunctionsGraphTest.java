@@ -231,12 +231,12 @@ class JavaFunctionsGraphTest {
     }
 
     @Test
-    void an_argument_that_does_not_convert_gives_null_with_an_error_and_the_function_is_not_called() {
+    void an_argument_that_does_not_convert_to_a_primitive_type_gives_null_with_an_error_and_the_function_is_not_called() {
         var graph = graph(decision("D", literal("next(1.5)"), "next") + KNOWLEDGE, functions);
 
         var outcome = graph.evaluateWithErrors("D", Map.of());
         assertThat(outcome.value()).isNull();
-        assertThat(outcome.errorsOf("D")).containsExactly("parameter 1 of the Java function a.B.next(int) does not take 1.5");
+        assertThat(outcome.errorsOf("D")).containsExactly("parameter 1 of the Java function a.B.next(int) does not take 1.5: not called");
         assertThat(calls).hasValue(0);
     }
 

@@ -53,9 +53,10 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   - With a list, a decision that needs a function that is not on it is an ERROR (`EXTERNAL_FUNCTION`) and cannot be
     evaluated; the others can. Where only a business knowledge model that no decision needs defines it, it is a WARNING
     (`UNUSED_EXTERNAL_FUNCTION`).
-  - An argument that does not convert to the parameter's type gives null with an error, and the function is not called
-    ([case 48](docs/DMN-CONFORMANCE.md#48-an-argument-that-a-java-function-does-not-take)). So do a result FEEL has no
-    type for and a function that throws an exception, a `LinkageError` or a `StackOverflowError`; any other `Error` reaches
+  - In the place of an argument that does not convert to the parameter's type, the function gets null, with an error, as
+    DMN 1.5 has it (10.3.2.13.3). For a parameter of a primitive type, which has no null, the function is not called, and
+    the result is null ([case 48](docs/DMN-CONFORMANCE.md#48-an-argument-that-a-java-function-does-not-take)). A function
+    should not take null for a harmless value. Null with an error are also a result FEEL has no type for and a function that throws an exception, a `LinkageError` or a `StackOverflowError`; any other `Error` reaches
     the caller.
   - Values convert as DMN 1.5's Table 47 has it: a date, a time and a date and time to `XMLGregorianCalendar`, and both
     durations to `javax.xml.datatype.Duration`, exactly or not at all

@@ -22,10 +22,12 @@ import org.jspecify.annotations.Nullable;
 /**
  * Converts FEEL's values to the arguments of a Java function, and its result to a FEEL value, as the documentation of
  * {@link ExternalFunctions} has it. A value converts exactly, but for a number to the nearest {@code float} or
- * {@code double}, or not at all ({@link #NOT_CONVERTED}): a number is never cut, and no object of another class, a
- * subclass of {@code BigDecimal} included, reaches FEEL. Lists and contexts are copied, each way, so that neither side
- * sees what the other does to them later; each element, entry and array element is a step of the evaluation, those of an
- * array counted before it is made, and the characters of the strings that a function returns count against its limit.
+ * {@code double}, or not at all ({@link #NOT_CONVERTED}), a list, a context or an array with all it holds: no element of
+ * it becomes null, which neither side could tell from a null that was there. A number is never cut, and no object of
+ * another class, a subclass of {@code BigDecimal} included, reaches FEEL. Lists and contexts are copied, each way, so that
+ * neither side sees what the other does to them later; each element, entry and array element is a step of the evaluation,
+ * those of an array counted before it is made, and the characters of the strings that a function returns count against its
+ * limit.
  * {@link ExternalTemporals} converts dates, times and durations.
  */
 final class ExternalValues {
@@ -83,7 +85,7 @@ final class ExternalValues {
     private static @Nullable Object element(@Nullable Object given, String type, Env env) {
         var value = FeelNumbers.normalise(given);
         if (value == null) {
-            return type.indexOf('.') < 0 ? NOT_CONVERTED : null; // a primitive type has no null
+            return ExternalFunctionName.isPrimitive(type) ? NOT_CONVERTED : null;
         }
         return switch (type) {
             case "boolean", "java.lang.Boolean" -> value instanceof Boolean ? value : NOT_CONVERTED;

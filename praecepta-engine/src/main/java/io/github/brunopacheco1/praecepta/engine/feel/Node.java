@@ -1216,16 +1216,25 @@ sealed interface Node {
             var types = function.name().parameterTypes();
             var arguments = new @Nullable Object[types.size()];
             for (int i = 0; i < arguments.length; i++) {
-                var value = env.lookup(parameters.get(i));
-                arguments[i] = ExternalValues.toJava(value, types.get(i), env);
+                arguments[i] = ExternalValues.toJava(env.lookup(parameters.get(i)), types.get(i), env);
+                if (arguments[i] == ExternalValues.NOT_CONVERTED && (env.stopped() || ExternalFunctionName.isPrimitive(types.get(i)))) {
+                    return env.stopped() ? null : notTaken(function, i, "not called", env);
+                }
+            }
+            // "When a conversion is not possible, null is substituted" (10.3.2.13.3): known only here that there is a call
+            for (int i = 0; i < arguments.length; i++) {
                 if (arguments[i] == ExternalValues.NOT_CONVERTED) {
-                    int position = i + 1;
-                    return env.stopped() ? null : env.error(() -> "parameter %d of the Java function %s does not take %s"
-                            .formatted(position, function.name(), FeelValues.text(value)));
+                    arguments[i] = notTaken(function, i, "null is passed", env);
                 }
             }
             // an evaluation that the function starts counts against the limits of this one
             return env.calling(function.name(), () -> call(function, arguments, env));
+        }
+
+        /** Reports an argument that does not convert, and gives null. */
+        private @Nullable Object notTaken(ExternalFunctions.Listed function, int parameter, String consequence, Env env) {
+            return env.error(() -> "parameter %d of the Java function %s does not take %s: %s".formatted(parameter + 1, function.name(),
+                    FeelValues.text(env.lookup(parameters.get(parameter))), consequence));
         }
 
         /**
