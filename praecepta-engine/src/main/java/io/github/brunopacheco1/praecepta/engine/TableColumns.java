@@ -393,7 +393,24 @@ record TableColumns(Map<String, ColumnType> types, Set<String> lists, TableExpre
             return Map.of();
         }
         var nameTypes = new HashMap<>(given);
-        types.forEach((name, type) -> nameTypes.put(name, lists.contains(name) ? FeelType.listOf(type) : FeelType.of(type)));
+        types.keySet().forEach(name -> nameTypes.put(name, type(name)));
         return nameTypes;
+    }
+
+    /** The type of a column's values: its type, or a list of it for a column of lists. */
+    FeelType type(String column) {
+        var type = Objects.requireNonNull(types.get(column), "each column has a type");
+        return lists.contains(column) ? FeelType.listOf(type) : FeelType.of(type);
+    }
+
+    /**
+     * The type of each name the table's FEEL may read whose every value is of it: a column's, as the index checks the values
+     * it is given, or a given value's, as {@code given} has them. A computed column's text, read as a name, is a given value
+     * ({@link #nameReads}).
+     */
+    Map<String, FeelType> checkedTypes(Map<String, FeelType> given) {
+        var checked = new HashMap<>(given);
+        types.keySet().stream().filter(name -> !computed.containsKey(name)).forEach(name -> checked.put(name, type(name)));
+        return checked;
     }
 }

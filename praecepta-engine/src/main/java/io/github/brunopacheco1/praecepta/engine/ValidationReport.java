@@ -21,7 +21,8 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
  * corresponds to inputs that actually occur, and every input region is examined (gaps, and pairs of
  * overlapping rules or of rules with conflicting outputs, are each capped at 100 entries), except where
  * the analysis cannot decide, which it leaves unreported rather than report wrongly: rules whose cells
- * compare with another input are judged only as rules that may be unreachable, and in a table with several
+ * compare with another input are judged only as rules that may be unreachable, and those cells by their
+ * types alone ({@link Kind#UNMATCHABLE_CELL}), and in a table with several
  * list columns a rule, or the table's gaps, go unreported when a list column can leave more than 1024
  * different sets of rules.
  *
@@ -168,9 +169,16 @@ public record ValidationReport(List<Issue> issues) {
          * A cell of a decision table that matches no value of its column, whatever the hit policy, so that its rule is lost:
          * one that holds for none of the column's declared input values, such as {@code "MULTI"} where they are
          * {@code "FAST","SMALL"}, as a value outside them is rejected, or for no value at all, such as
-         * {@code < time("00:00:00")}. A cell that a missing value satisfies, which every column takes, is not reported. The
-         * table is evaluated all the same. {@code ruleIds} names the rule; the detail names it, the column and the cell,
-         * and says why.
+         * {@code < time("00:00:00")}. A cell that a missing value satisfies, which every column takes, is not reported so.
+         *
+         * <p>In a DMN table, also a cell in the full FEEL language whose types show that no value of the column satisfies it
+         * ({@link io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests#mismatch}): above all a condition on other
+         * inputs ({@code kind = "A"}) in a column that is not boolean, as DMN 1.5, 7.3.2, compares its boolean with the input.
+         * A missing value may still match such a cell, so the detail does not say that the rule never matches. A cell is not
+         * reported where the type of something it reads is not known.
+         *
+         * <p>The table is evaluated all the same. {@code ruleIds} names the rule; the detail names it, the column and the
+         * cell, and says why.
          */
         UNMATCHABLE_CELL(Severity.WARNING);
 

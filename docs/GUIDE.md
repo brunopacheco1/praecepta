@@ -194,7 +194,7 @@ exact: it searches the same value classes the index uses, so it reports nothing 
 | `CONFLICTING_OUTPUTS` | ERROR | Two rules of an ANY table match the same input with different outputs. |
 | `UNREACHABLE_DEFAULT_OUTPUT` | ERROR | The table is complete, so no input can reach its default output (DMN 1.5, 10.3.2.10). |
 | `UNREACHABLE_RULE` | WARNING | A rule of a FIRST or PRIORITY table can never be selected: other rules match all its inputs. |
-| `UNMATCHABLE_CELL` | WARNING | A cell matches no value of its column, such as `"MULTI"` where the input values are `"FAST","SMALL"`, so its rule is lost. Reported for every hit policy. |
+| `UNMATCHABLE_CELL` | WARNING | A cell matches no value of its column, such as `"MULTI"` where the input values are `"FAST","SMALL"`, so its rule is lost. Reported for every hit policy. In a DMN table, also a cell whose type does not fit, such as the condition `kind = "A"` in a string column. |
 | `GAP` | WARNING | No rule matches some declared inputs. The issue gives an example. |
 | `ALWAYS_NULL` | WARNING | An output entry or a decision is null whatever its inputs, such as `"a" + 1`. |
 | `CONFLICTING_TYPE_REF` | ERROR | A DMN table declares a `typeRef` of another type than its decision's (DMN 1.5, 7.3.1). |
@@ -207,8 +207,13 @@ Limits of the analysis:
 - It looks for gaps only when every string column declares its input values, or uses only comparisons
   and intervals.
 - A rule whose cell is a FEEL test beyond literals, comparisons and intervals (such as `> Limit * 2`)
-  is never counted as overlapping or hiding another rule, and its table is not searched for gaps.
+  is never counted as overlapping or hiding another rule, and its table is not searched for gaps. Such a cell is
+  an `UNMATCHABLE_CELL` only where its types show it. A cell that reads a value of unknown type is not reported.
 - The report lists the first 100 overlapping pairs and the first 100 gaps.
+
+**A condition in a cell.** DMN compares a cell's value with the input. So `kind = "A"` in a column of strings is a
+boolean compared with a string, and its rule is lost ([case 24](DMN-CONFORMANCE.md#24-a-unary-test-that-does-not-name--and-gives-a-boolean)).
+Add a boolean column whose input expression is `kind = "A"`, and write `true` in it.
 
 ## DMN files
 `DmnReader` reads decision tables from DMN 1.1 to 1.5 files, as Camunda Modeler, Drools and Trisotech

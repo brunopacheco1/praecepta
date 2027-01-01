@@ -82,9 +82,10 @@ final class GraphNodes {
      * @param names      where each name it reads is, among the slots it is given (a name it cannot read is missing)
      * @param properties its columns that read a property of a date, time or duration
      * @param listed     the inputs its cells compare with whose values are lists, though the table reads single values
+     * @param inputSlots the number of slots of input data, which come first and whose values are checked to be of their type
      */
     record Reading(TableReads reads, Map<String, Resolution> names, Map<String, GraphAnalysis.PropertyColumn> properties,
-            Set<String> listed) {
+            Set<String> listed, int inputSlots) {
     }
 
     /** A decision table, evaluated by a {@link PraeceptaEngine} whose inputs are the graph's slots. */
@@ -108,7 +109,7 @@ final class GraphNodes {
          */
         TableNode(DecisionTable table, GraphAnalysis analysis, int d, FeelType declared, boolean log) {
             this(table, new Reading(analysis.tableReads[d], analysis.reads.get(d), analysis.propertyColumns.get(d),
-                    analysis.listedNamedInputs.get(d)), analysis.bindings[d], declared, analysis.model.types(), log);
+                    analysis.listedNamedInputs.get(d), analysis.slots.inputCount), analysis.bindings[d], declared, analysis.model.types(), log);
         }
 
         /**
@@ -141,7 +142,7 @@ final class GraphNodes {
                         .parsed(reads.parsed())
                         .logValidationReport(log);
                 bindColumns(builder, reads, names, properties, lists);
-                bindExpressions(builder, reads, names);
+                bindExpressions(builder, reading);
                 engine = builder.build();
             } catch (RuntimeException e) {
                 throw new InvalidDecisionTableException("Decision '%s': %s".formatted(table.name(), e.getMessage()));
@@ -167,15 +168,15 @@ final class GraphNodes {
          * Binds what the table's FEEL reads: the names its cells, input expressions and output entries read beside its
          * columns, given as their values are. The columns its input expressions compute, the engine computes from them.
          */
-        private static void bindExpressions(PraeceptaEngine.Builder<@Nullable Object[], Object> builder, TableReads reads,
-                Map<String, Resolution> names) {
-            for (var name : reads.expressions()) {
-                var resolution = names.get(name);
+        private static void bindExpressions(PraeceptaEngine.Builder<@Nullable Object[], Object> builder, Reading reading) {
+            for (var name : reading.reads().expressions()) {
+                var resolution = reading.names().get(name);
                 if (resolution == null) {
-                    builder.expressionInput(name, FeelType.ANY, values -> null); // no requirement provides it: reported
+                    builder.expressionInput(name, FeelType.ANY, false, values -> null); // no requirement provides it: reported
                 } else {
                     var type = resolution.type();
-                    builder.expressionInput(name, type == null ? FeelType.ANY : type, reader(resolution));
+                    builder.expressionInput(name, type == null ? FeelType.ANY : type, resolution.slot() < reading.inputSlots(),
+                            reader(resolution));
                 }
             }
         }
@@ -314,7 +315,8 @@ final class GraphNodes {
             keys = keyList.toArray(String[]::new);
             names = List.copyOf(reads.names());
             var declared = site.table().type();
-            node = new TableNode(table, new Reading(reads, resolutions, Map.of(), Set.of()), GraphValues.Binding.AS_IS, declared, site.types(), log);
+            node = new TableNode(table, new Reading(reads, resolutions, Map.of(), Set.of(), 0),
+                    GraphValues.Binding.AS_IS, declared, site.types(), log);
             type = declared instanceof FeelType.Any ? GraphTypes.tableType(table) : declared;
         }
 

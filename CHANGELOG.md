@@ -15,8 +15,13 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 - **A cell that can match no value of its column is a WARNING** (`UNMATCHABLE_CELL`) of its table's validation report,
   under every hit policy. Until now such a rule was lost in silence, but under FIRST and PRIORITY. It is a cell that
   holds for none of the column's declared input values, such as `"MULTI"` where they are `"FAST","SMALL"` (a value
-  outside them is rejected), or for no value at all, such as `< time("00:00:00")`. The issue names the rule, the column
-  and the cell, and says how to correct it. **Upgrade notes:** evaluation is unchanged, and nothing fails at
+  outside them is rejected), or for no value at all, such as `< time("00:00:00")`. In a DMN table it is also a cell whose
+  types show that no value of the column satisfies it: a condition on other inputs (`kind = "A"`) in a column that is
+  not boolean, which DMN 1.5 compares with the input
+  ([case 24](docs/DMN-CONFORMANCE.md#24-a-unary-test-that-does-not-name--and-gives-a-boolean)), a value, a list or a
+  range of another type, or a test that compares `?` with one. The issue names the rule, the column and the cell, and says
+  why and how to correct it; a cell that reads a value of unknown type is not reported. `FeelUnaryTests.mismatch` gives
+  the reason for one cell. **Upgrade notes:** evaluation is unchanged, and nothing fails at
   `failOn = ERROR`, the default of the build plugins and the framework integrations, which log the warning. At
   `failOn = WARNING`, a build or an application whose tables have such a cell now fails: correct the cell or the input
   values. A rule of a FIRST or PRIORITY table that matches no valid input is now an `UNMATCHABLE_CELL`, no longer an

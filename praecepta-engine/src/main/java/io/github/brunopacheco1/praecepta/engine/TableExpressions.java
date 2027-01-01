@@ -172,6 +172,11 @@ final class TableExpressions {
         return cells.isEmpty() && columns.isEmpty() && outputs.isEmpty();
     }
 
+    /** Whether some cell is in the full FEEL language. */
+    boolean hasCells() {
+        return !cells.isEmpty();
+    }
+
     /** The rule's cells in the full FEEL language, by column; empty if it has none. */
     Map<String, FeelUnaryTests> cells(int ruleIndex) {
         return cells.getOrDefault(ruleIndex, Map.of());

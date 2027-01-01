@@ -14,6 +14,8 @@ import java.util.TreeMap;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
 
 /**
  * Finds the cells of a decision table that match no value of their column ({@link Kind#UNMATCHABLE_CELL}), whatever the
@@ -21,6 +23,13 @@ import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
  * the class of missing values included: {@code "MULTI"} in a column of the input values {@code "FAST","SMALL"}, as a value
  * outside them is rejected, or {@code < time("00:00:00")}. That is exact, as the classes are all there are
  * ({@link ColumnIndex}).
+ *
+ * <p>A cell in the full FEEL language, which the index leaves to evaluation, is such a cell when the types show that no
+ * value of the column satisfies it ({@link FeelUnaryTests#mismatch}): {@code kind = "A"} in a column of strings, as it is
+ * a boolean the input is compared with (docs/DMN-CONFORMANCE.md, case 24). A missing value may still satisfy it, so the
+ * issue does not say that the rule never matches. It reads only types that every value is sure to have: those of the
+ * table's columns, and of the input data a graph gives it, which are checked when they are read. The type a graph works out
+ * for a decision is not one of them: a filter {@code xs[i]} may give a list where an element was expected.
  */
 final class UnmatchableCells {
 
@@ -39,9 +48,14 @@ final class UnmatchableCells {
         this.index = index;
     }
 
-    /** The cells of a table that match no value of their column, one issue each, in rule order. */
-    static List<Issue> find(List<Praeceptum> rules, TableColumns columns, BitsetIndex index) {
+    /**
+     * The cells of a table that match no value of their column, one issue each, in rule order.
+     *
+     * @param givenTypes the types of the values a graph gives the table's FEEL, of those whose every value is of its type
+     */
+    static List<Issue> find(List<Praeceptum> rules, TableColumns columns, BitsetIndex index, Map<String, FeelType> givenTypes) {
         var cells = new UnmatchableCells(rules, columns, index);
+        cells.findByType(givenTypes);
         for (int c = 0; c < index.columnCount(); c++) {
             cells.findIn(index.column(c));
         }
@@ -60,6 +74,23 @@ final class UnmatchableCells {
                     ? "holds for no %s the column takes, so the rule never matches".formatted(column.type.feelName())
                     : ("holds for none of the column's input values (%s), and any other value is rejected, so the rule never matches; "
                             + "correct the cell or the input values").formatted(shortened(declared)));
+        }
+    }
+
+    /** Reports the cells in the full FEEL language whose types show that no value of their column satisfies them. */
+    private void findByType(Map<String, FeelType> givenTypes) {
+        if (!columns.expressions().hasCells()) {
+            return;
+        }
+        var names = columns.checkedTypes(givenTypes);
+        for (int r = 0; r < rules.size(); r++) {
+            for (var entry : columns.expressions().cells(r).entrySet()) {
+                var column = entry.getKey();
+                var reason = entry.getValue().mismatch(columns.type(column), names::get);
+                if (reason != null) {
+                    add(r, column, entry.getValue().text(), "matches no value of the column: " + reason);
+                }
+            }
         }
     }
 

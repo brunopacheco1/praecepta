@@ -641,6 +641,17 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   (`? > 5 and ? < 10`). One whose value is a function is applied to the input (`function(x) x > 3`). And `= e` and
   `!= e` compare the input with `e` (`= null` holds for a
   missing value, as `null` does).
+  So a condition on other inputs (`kind = "FL401"`) in a column of strings matches no string, as FEEL gives null for a
+  string and a boolean (Table 53). Files written for engines that take such a cell as a condition of its own lose the rule.
+  The table's report has a WARNING (`UNMATCHABLE_CELL`) that names the rule, the column and the cell. To keep the rule,
+  move the condition to a boolean column: make it the column's input expression, and write `true` in the cell. The
+  same WARNING reports any cell whose types show that no value of the column satisfies it: a value, a list or a
+  range of another type (`upper case(kind)`, `[1, 2]`), and a test that compares `?` with one (`? = 5`) or gives no
+  boolean. It does not say that the rule never matches: a cell that is null equals a missing input (`n > 5` where both are
+  missing). A cell that reads something whose type is not known, such as an input data without a type, a decision or a
+  filter's value, is reported only for what it gives whatever that value is.
+- **Pinned by** `ConformanceCasesTest.case_24_a_condition_that_does_not_name_the_input_is_compared_with_it`, and
+  `CellTypesTest` and `UnmatchableCellsTest` for the report.
 
 ## 25. Names a table read alone does not have
 - **DMN 1.5.** A decision's logic reads the variables of its information requirements (7.3.4), typed by their
@@ -670,7 +681,9 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   comparison with one or an interval between two (the simple unary tests the bitset index evaluates) of another
   type than its column's, and a cell whose interval starts after it ends. Such a cell can never hold, and the table
   is wrong where it can be shown to be; for input entries, that is Praecepta's choice. An entry that computes a
-  value is FEEL (cases 13 and 28): null where its operands do not combine, with a WARNING.
+  value is FEEL (cases 13 and 28): null where its operands do not combine, with a WARNING. A cell that computes a
+  value of another type than its column's (`upper case(kind)` in a number column) loads, and its rule is reported by a
+  WARNING (`UNMATCHABLE_CELL`, [case 24](#24-a-unary-test-that-does-not-name--and-gives-a-boolean)).
 
 ## 27. A default output that reads an input
 - **DMN 1.5.** 10.3.2.10, step 2: "if a default output value d is specified, DTI=FEEL(d)", an expression; Table 46:

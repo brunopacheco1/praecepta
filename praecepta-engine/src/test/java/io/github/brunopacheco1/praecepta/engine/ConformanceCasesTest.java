@@ -7,6 +7,7 @@ package io.github.brunopacheco1.praecepta.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
@@ -351,6 +352,29 @@ class ConformanceCasesTest {
             assertThat(issue.kind()).isEqualTo(ValidationReport.Kind.UNMATCHABLE_CELL);
             assertThat(issue.ruleIds()).containsExactly(1);
         });
+    }
+
+    /**
+     * Case 24: a boolean condition that does not name {@code ?} is a value the input is compared with. In a column of
+     * another type it matches no value, which the table's report says; a missing input may match it, where it is null. In a
+     * boolean column whose input expression is the condition, the rule holds as meant.
+     */
+    @Test
+    void case_24_a_condition_that_does_not_name_the_input_is_compared_with_it() {
+        var elements = input("s", "string") + input("kind", "string") + input("n", "number");
+        var rules = rule("kind = \"A\"", "\"kind\"") + rule("n &gt; 5", "\"n\"") + rule("? = \"x\" and n &gt; 5", "\"both\"");
+        var graph = graph(elements + table("COLLECT", column("s", "string", null), "<output/>", rules, "s", "kind", "n"));
+
+        assertThat(graph.evaluate("t", inputs("s", "x", "kind", "A", "n", BigDecimal.TEN))).isEqualTo(List.of("both"));
+        assertThat(graph.evaluate("t", inputs("s", null, "kind", "A", "n", null))).isEqualTo(List.of("n"));
+        assertThat(graph.validationReport("t").issues()).extracting(ValidationReport.Issue::kind, ValidationReport.Issue::ruleIds).containsExactly(
+                tuple(ValidationReport.Kind.UNMATCHABLE_CELL, List.of(1)), tuple(ValidationReport.Kind.UNMATCHABLE_CELL, List.of(2)));
+
+        var remedy = graph(elements + table("COLLECT", column("kind = \"A\"", "boolean", null) + column("n &gt; 5", "boolean", null),
+                "<output/>", rule("true", "-", "\"kind\"") + rule("-", "true", "\"n\""), "kind", "n"));
+        assertThat(remedy.evaluate("t", inputs("kind", "A", "n", BigDecimal.TEN))).isEqualTo(List.of("kind", "n"));
+        assertThat(remedy.evaluate("t", inputs("kind", "B", "n", BigDecimal.TEN))).isEqualTo(List.of("n"));
+        assertThat(remedy.validationReport("t").issues(ValidationReport.Kind.UNMATCHABLE_CELL)).isEmpty();
     }
 
     /** Case 7: a {@code null} default beside output values is a default; any other default outside them is rejected. */

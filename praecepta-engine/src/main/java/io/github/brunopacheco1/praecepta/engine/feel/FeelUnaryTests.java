@@ -171,6 +171,23 @@ public final class FeelUnaryTests {
     }
 
     /**
+     * Why no value of a type satisfies the tests, where the types alone show it: in a column of strings, a test that does
+     * not name {@code ?} but gives a boolean ({@code kind = "A"}), one that gives a number ({@code count(items)}), a list or
+     * a range of numbers, or one that compares {@code ?} with a number. It claims only what is sure: where the type of a
+     * part is not known, a value may satisfy the tests. A missing value is left aside, and may still satisfy them:
+     * {@code kind < 5} is null for a {@code kind} that is a string, and so equals a missing value.
+     *
+     * @param value the type of the values tested, {@code ?}
+     * @param names the type of each name the tests read, whose every value is of it, or null; null for a name of a type that
+     *              is not known
+     * @return the reason, a clause about the tests such as {@code it gives a number, which FEEL compares with no string (DMN
+     *         1.5, 7.3.2)}; null if a value of the type may satisfy them
+     */
+    public @Nullable String mismatch(FeelType value, Function<String, @Nullable FeelType> names) {
+        return new CellTypes(Objects.requireNonNull(value, "value"), Objects.requireNonNull(names, "names")).mismatch(tests, negated);
+    }
+
+    /**
      * Whether a value satisfies the tests, as a decision table's rule matches it: when they are true for it. A test that
      * is null for it (a comparison FEEL does not define, or with a missing value) is not satisfied, and neither is its
      * {@code not(...)}.

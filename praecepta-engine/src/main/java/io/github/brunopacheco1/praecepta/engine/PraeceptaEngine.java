@@ -79,7 +79,8 @@ import io.github.brunopacheco1.praecepta.engine.feel.ZonedTime;
  * The index evaluates the simple ones, which compare with literals; a rule with another one is matched by the index
  * as if that cell were {@code -}, and the cell is then applied to the input, as a cell that compares with another input
  * ({@code > limit}) is. The analysis treats such rules as it treats those: it never counts them as overlapping, hiding
- * other rules or covering a default output, and looks for no gaps in a table that has them. The columns of a DMN
+ * other rules or covering a default output, and looks for no gaps in a table that has them. A cell whose types show that
+ * no value of its column satisfies it is a WARNING ({@link ValidationReport.Kind#UNMATCHABLE_CELL}). The columns of a DMN
  * table may be expressions ({@code Age * 12}), computed from the inputs they read, and its output entries any FEEL
  * expression ({@link PraeceptaOutput#expressions()}), parsed and typed when the engine is built; one whose value is
  * null whatever its inputs is a WARNING of the validation report ({@link ValidationReport.Kind#ALWAYS_NULL}). The
@@ -271,7 +272,7 @@ public final class PraeceptaEngine<I, O> {
         hasVariableCells = !BitsetIndex.isEmpty(variableRules);
 
         // 7. the static analysis
-        tableIssues.addAll(UnmatchableCells.find(rules, columns, index));
+        tableIssues.addAll(UnmatchableCells.find(rules, columns, index, builder.checkedInputTypes));
         // a rule that tests a computed column tests the columns it is computed from, which the index sees as unrelated
         var unanalysed = DeferredCells.computedColumnRules(builder.feelCells ? columns.cells().keySet() : columns.computed().keySet(),
                 columns.cells(), bitToRule, variableRules);
@@ -807,6 +808,8 @@ public final class PraeceptaEngine<I, O> {
         private Set<String> untypedOutputs = Set.of();
         /** The types of the values of {@link #expressionInputs}. */
         private final Map<String, FeelType> expressionInputTypes = new HashMap<>();
+        /** Of those, the types of the values that are checked to be of their type. */
+        private final Map<String, FeelType> checkedInputTypes = new HashMap<>();
         /** The inputs a {@link #table(DecisionTable)} declares as lists, checked against the bindings. */
         private Set<String> tableLists = Set.of();
         /** The {@link #table(DecisionTable)}, whose cells name the inputs they compare with. */
@@ -1194,10 +1197,16 @@ public final class PraeceptaEngine<I, O> {
          * For {@link DecisionGraph}: a value the table's FEEL (its cells beyond the index, input expressions and output
          * entries) reads beside its columns, such as a requirement a cell reads a path into ({@code > Applicant.limit}):
          * given as it is, a FEEL value of {@code type}, and in scope when those are parsed.
+         *
+         * @param checked whether every value is checked to be of {@code type}, or is null, as an input data's is; a
+         *                decision's is of the type its logic shows, as far as that can be known
          */
-        Builder<I, O> expressionInput(String name, FeelType type, Function<? super I, ? extends @Nullable Object> getter) {
+        Builder<I, O> expressionInput(String name, FeelType type, boolean checked, Function<? super I, ? extends @Nullable Object> getter) {
             expressionInputs.put(Objects.requireNonNull(name, "name"), Objects.requireNonNull(getter, "getter"));
             expressionInputTypes.put(name, Objects.requireNonNull(type, "type"));
+            if (checked) {
+                checkedInputTypes.put(name, type);
+            }
             return this;
         }
 
