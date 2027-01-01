@@ -131,8 +131,8 @@ record TableColumns(Map<String, ColumnType> types, Set<String> lists, TableExpre
     }
 
     /**
-     * The inputs that hold lists: those bound with {@code listInput(...)} or, with an {@link InputStrategy},
-     * those the table or {@code listColumnType(...)} declare.
+     * The inputs that hold lists: those bound with {@code listInput(...)}, and the computed columns the table declares so, or,
+     * with an {@link InputStrategy}, those the table or {@code listColumnType(...)} declare.
      */
     private static Set<String> listInputs(Builder<?, ?> builder) {
         if (builder.inputStrategy != null) {
@@ -144,6 +144,9 @@ record TableColumns(Map<String, ColumnType> types, Set<String> lists, TableExpre
                 lists.add(column);
             }
         });
+        // a computed column of the table has no binding to say so
+        builder.tableLists.stream().filter(column -> TableExpressions.isExpression(column) && !builder.bindings.containsKey(column))
+                .forEach(lists::add);
         return lists;
     }
 

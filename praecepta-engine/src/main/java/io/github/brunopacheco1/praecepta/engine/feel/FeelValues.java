@@ -148,6 +148,8 @@ final class FeelValues {
                     && (range.start() == null || isInstance(range.start(), element, depth + 1, work))
                     && (range.end() == null || range.end() == range.start() || isInstance(range.end(), element, depth + 1, work));
             case FeelType.FunctionOf function -> value instanceof FeelFunction f && f.type().conformsTo(function);
+            case FeelType.AnyContext any -> value instanceof Map<?, ?>;
+            case FeelType.AnyFunction any -> value instanceof FeelFunction;
         };
     }
 

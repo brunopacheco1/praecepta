@@ -126,6 +126,7 @@ final class CellTypes {
             case FeelType.ListOf(var element) -> element instanceof FeelType.Null || mayHold(element);
             case FeelType.RangeOf(var endpoint) -> mayEqual(endpoint);
             case FeelType.FunctionOf(var parameters, var result) -> mayBeBoolean(result);
+            case FeelType.AnyFunction function -> true; // what it gives is not known
             default -> mayEqual(type);
         };
     }
@@ -143,7 +144,15 @@ final class CellTypes {
         if (a instanceof FeelType.Simple(var x) && b instanceof FeelType.Simple(var y)) {
             return x == y || isDuration(x) && isDuration(y); // two durations of zero are equal, whatever their kinds
         }
-        return a.getClass() == b.getClass() && !(a instanceof FeelType.Simple);
+        return a.getClass() == b.getClass() && !(a instanceof FeelType.Simple) || isContext(a) && isContext(b) || isFunction(a) && isFunction(b);
+    }
+
+    private static boolean isContext(FeelType type) {
+        return type instanceof FeelType.Context || type instanceof FeelType.AnyContext;
+    }
+
+    private static boolean isFunction(FeelType type) {
+        return type instanceof FeelType.FunctionOf || type instanceof FeelType.AnyFunction;
     }
 
     /** Whether an expression that names {@code ?} may be true for some value of the column. */

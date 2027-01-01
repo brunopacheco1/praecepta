@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.StringJoiner;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -33,8 +34,9 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
  * {@code date and time} a {@code TemporalAccessor} (a {@code LocalDateTime} or a {@code ZonedDateTime}, which the graph
  * tells apart by their values, not their types), {@code time} an {@code Object} (a {@code LocalTime}, an
  * {@code OffsetTime} or a {@code ZonedTime}, which share no Java type), the durations a {@code Duration} and a
- * {@code Period}, a list a {@code java.util.List}, a context a class of its components and {@code Any} an
- * {@code Object}. Each language's generator spells them its own way.
+ * {@code Period}, a list a {@code java.util.List}, a context a class of its components, one of no declared entries
+ * ({@code typeRef="context"}) a {@code java.util.Map} of them by name, and {@code Any} an {@code Object}. Each language's
+ * generator spells them its own way.
  */
 final class GraphModel {
 
@@ -186,6 +188,19 @@ final class GraphModel {
                 logic instanceof DecisionLogic.Table);
     }
 
+    /** Whether a class of the model gives a context of no declared entries, which the model class then makes a map of. */
+    boolean givesEntries() {
+        return Stream.concat(inputData().stream().map(InputData::type), decisions().stream().map(Decision::value)).anyMatch(GraphModel::holdsEntries);
+    }
+
+    private static boolean holdsEntries(Type type) {
+        return switch (type) {
+            case Simple(var javaType, var conversion) -> conversion == Conversion.ENTRIES;
+            case ListOf(var element) -> holdsEntries(element);
+            case Context(var name, var components) -> components.stream().anyMatch(component -> holdsEntries(component.type()));
+        };
+    }
+
     /** The type of an input data, whose classes the model class holds. */
     private Type inputType(String inputData) {
         var names = List.copyOf(graph.inputData().keySet());
@@ -231,11 +246,14 @@ final class GraphModel {
         /** Cast to the type, and given back as it is. */
         CAST,
         /** A years and months duration, as a {@code Period}. */
-        PERIOD
+        PERIOD,
+        /** A context of no declared entries, as a map of them, and given back as it is. */
+        ENTRIES
     }
 
     /**
-     * A type with no components: a FEEL simple type, a range, a function, {@code Any} or the null type.
+     * A type with no components: a FEEL simple type, a range, a function, a context of no declared entries, {@code Any} or
+     * the null type.
      *
      * @param javaType its JVM type
      */
@@ -306,6 +324,8 @@ final class GraphModel {
             // the bindings below are not read: Java 21 needs their names; the LTS baseline after it, Java 25, has _ (#227)
             case FeelType.RangeOf range -> new Simple("io.github.brunopacheco1.praecepta.engine.feel.FeelRange", Conversion.CAST);
             case FeelType.FunctionOf function -> new Simple("io.github.brunopacheco1.praecepta.engine.feel.FeelFunction", Conversion.CAST);
+            case FeelType.AnyFunction any -> new Simple("io.github.brunopacheco1.praecepta.engine.feel.FeelFunction", Conversion.CAST);
+            case FeelType.AnyContext any -> new Simple("java.util.Map<java.lang.String, java.lang.Object>", Conversion.ENTRIES);
             case FeelType.Any any -> new Simple(OBJECT, Conversion.AS_IS);
             case FeelType.Null nothing -> new Simple(OBJECT, Conversion.AS_IS);
         };

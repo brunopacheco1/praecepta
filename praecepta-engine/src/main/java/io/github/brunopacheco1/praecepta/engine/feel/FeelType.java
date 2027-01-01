@@ -22,7 +22,8 @@ import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
  * type ({@code string}, {@code number}, {@code date}...), a {@linkplain ListOf list} of a type, a
  * {@linkplain Context context} of named components (a structured item definition, or the result of a decision
  * table with several outputs), a {@linkplain RangeOf range} of a type, a {@linkplain FunctionOf function}, the
- * {@linkplain Null type of null}, or {@linkplain Any any} type, when the model declares none.
+ * {@linkplain Null type of null}, or {@linkplain Any any} type, when the model declares none. A context or a function
+ * may also be declared by its kind alone ({@link AnyContext}, {@link AnyFunction}).
  *
  * <p>Its values, as {@code DecisionGraph} takes and gives them: a simple type's are those of its
  * {@link ColumnType} ({@code String}, {@code BigDecimal}, {@code Boolean}, {@code LocalDate}, {@code LocalTime},
@@ -94,6 +95,24 @@ public sealed interface FeelType {
         }
     }
 
+    /** Any context: the type a {@code typeRef="context"} names. */
+    FeelType ANY_CONTEXT = new AnyContext();
+
+    /** Any function: the type a {@code typeRef="function"} names. */
+    FeelType ANY_FUNCTION = new AnyFunction();
+
+    /**
+     * A context whose entries the model does not declare (a {@code typeRef="context"}): a value of it is a context, which
+     * keeps every entry it has. {@link Context} without components is FEEL's {@code context<>}, a context of no declared
+     * entry, which an input's value loses those it has for.
+     */
+    record AnyContext() implements FeelType {
+    }
+
+    /** A function whose parameters and result the model does not declare (a {@code typeRef="function"}). */
+    record AnyFunction() implements FeelType {
+    }
+
     /** The type of null alone (FEEL's {@code Null}), which conforms to every type. */
     record Null() implements FeelType {
     }
@@ -111,15 +130,17 @@ public sealed interface FeelType {
     /**
      * The type of a component of a value of this type, as a path reads it ({@code Loan.principal}): a context's
      * component; of a list of contexts, the list of their components (DMN 1.5, 10.3.2.5: a selection on "a list of
-     * contexts" is a list of selections); any type in a value of any type, or of a list of any type; null if a value of
-     * this type has no such component.
+     * contexts" is a list of selections); any type in a value of any type or any context, or of a list of either; null if a
+     * value of this type has no such component.
      */
     default @Nullable FeelType component(String name) {
         return switch (this) {
             case Context(var components) -> components.get(name);
             case ListOf(Context(var components)) -> components.containsKey(name) ? new ListOf(components.get(name)) : null;
             case ListOf(Any any) -> new ListOf(ANY);
+            case ListOf(AnyContext any) -> new ListOf(ANY);
             case Any any -> ANY;
+            case AnyContext any -> ANY;
             default -> null;
         };
     }
@@ -129,8 +150,9 @@ public sealed interface FeelType {
      * every type to {@code Any}; a type to an equivalent one; a list to a list whose elements' type its elements' type
      * conforms to, and a range likewise; a context to a context each of whose components it has, of a type that
      * conforms; a function to a function of as many parameters, each of the target's parameter types conforming to its
-     * own (parameters are contravariant), whose result type conforms to the target's. {@code Any} conforms only to
-     * {@code Any}: a value of any type may or may not conform to another, which only the value tells.
+     * own (parameters are contravariant), whose result type conforms to the target's; every context to
+     * {@link AnyContext}, and every function to {@link AnyFunction}. {@code Any} conforms only to {@code Any}: a value of
+     * any type may or may not conform to another, which only the value tells, as it does for any context or function.
      */
     default boolean conformsTo(FeelType target) {
         if (this instanceof Null || target instanceof Any) {
@@ -139,6 +161,9 @@ public sealed interface FeelType {
         return switch (target) {
             case ListOf(var element) -> this instanceof ListOf(var own) && own.conformsTo(element);
             case RangeOf(var element) -> this instanceof RangeOf(var own) && own.conformsTo(element);
+            case Context(var components) when components.isEmpty() -> this instanceof Context || this instanceof AnyContext;
+            case AnyContext any -> this instanceof Context || this instanceof AnyContext;
+            case AnyFunction any -> this instanceof FunctionOf || this instanceof AnyFunction;
             case Context(var components) -> this instanceof Context(var own)
                     && components.entrySet().stream().allMatch(component -> own.containsKey(component.getKey())
                             && own.get(component.getKey()).conformsTo(component.getValue()));
@@ -151,7 +176,8 @@ public sealed interface FeelType {
 
     /**
      * The type as FEEL writes it (DMN 1.5, 10.3.2.9.1): {@code number}, {@code date and time},
-     * {@code list<string>}, {@code context<discount: number, grade: string>}, {@code Any}.
+     * {@code list<string>}, {@code context<discount: number, grade: string>}, {@code Any}; a context or a function of no
+     * declared parts as a {@code typeRef} names it, {@code context} or {@code function}.
      */
     default String feelName() {
         return switch (this) {
@@ -163,6 +189,8 @@ public sealed interface FeelType {
             case RangeOf(var element) -> "range<" + element.feelName() + ">";
             case FunctionOf(var parameters, var result) -> parameters.stream().map(FeelType::feelName)
                     .collect(Collectors.joining(", ", "function<", ">->")) + result.feelName();
+            case AnyContext any -> "context";
+            case AnyFunction any -> "function";
             case Null nothing -> "Null";
             case Any any -> "Any";
         };

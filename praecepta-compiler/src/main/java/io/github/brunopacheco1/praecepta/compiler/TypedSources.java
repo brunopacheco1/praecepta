@@ -40,14 +40,17 @@ final class TypedSources {
     static final String NULLABLE = "@org.jspecify.annotations.Nullable ";
     static final String NULL_MARKED = "@org.jspecify.annotations.NullMarked";
 
+    /** A context of no declared entries, by name. */
+    static final String JAVA_MAP = "java.util.Map";
+
     private TypedSources() {
     }
 
     /**
      * A Java type as a declaration writes it when its values may be null: {@code java.math.@Nullable BigDecimal}, and
      * for a type with arguments, its arguments too ({@code java.util.@Nullable List<@Nullable String>}), as a FEEL list
-     * may hold null; the type itself when {@code annotate} is false. Only for declarations: a class literal or a
-     * qualified name in an expression takes no annotation.
+     * may hold null, but not a map's keys, which name a context's entries; the type itself when {@code annotate} is
+     * false. Only for declarations: a class literal or a qualified name in an expression takes no annotation.
      */
     static String nullableType(String javaType, boolean annotate) {
         if (!annotate) {
@@ -59,10 +62,11 @@ final class TypedSources {
             return annotated(type);
         }
         var arguments = new StringJoiner(", ", "<", ">");
+        var raw = type.substring(0, open).strip();
         for (var argument : arguments(type.substring(open + 1, type.lastIndexOf('>')))) {
-            arguments.add(nullableType(argument, true));
+            arguments.add(raw.equals(JAVA_MAP) && arguments.length() == 2 ? argument : nullableType(argument, true));
         }
-        return annotated(type.substring(0, open).strip()) + arguments;
+        return annotated(raw) + arguments;
     }
 
     /** A simple or qualified type name with {@code @Nullable} where Java takes it: before the simple name. */

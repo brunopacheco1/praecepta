@@ -28,8 +28,8 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureExc
  * Compiles a DMN source whose decisions require other decisions, or are literal expressions, as a decision requirements
  * graph: validates the graph as {@link DecisionGraph} does, writes the model as DMN, and generates its classes
  * ({@link GraphModel}, in the language's {@link Generator}). A DMN source compiles as a graph when the decision it
- * names requires another decision or is a literal expression, or when it names none and one of its decisions does; any
- * other compiles as a table, as before.
+ * names requires another decision or is a literal expression, or when it names none and one of its decisions does; so does
+ * one whose table only its model types, as one whose output is a list; any other compiles as a table, as before.
  */
 final class GraphCompiler {
 
@@ -38,7 +38,7 @@ final class GraphCompiler {
 
     /**
      * The model to compile as a graph, or null to compile the source as a table: one whose decisions do not need a
-     * graph, or that Praecepta does not evaluate as a graph (it uses what Praecepta does not evaluate, or is not a
+     * graph and whose table reads alone, or that Praecepta does not evaluate as a graph (it uses what Praecepta does not evaluate, or is not a
      * well-formed decision model, as a DMN file of tables never had to be) but whose table reads alone, as before. A
      * table compiled alone because the model uses what Praecepta does not evaluate is logged ({@link CompilerOptions#log()},
      * {@link #fallbackMessage}).
@@ -64,9 +64,10 @@ final class GraphCompiler {
             return null;
         }
         if (decision == null) {
-            return model.needsGraph() ? model : null;
+            // a table of several must be named, which reading it alone says
+            return model.needsGraph() || model.decisions().size() == 1 && !readsAlone(dmn, null) ? model : null;
         }
-        return model.decision(decision).filter(DecisionModel.Decision::needsGraph).isPresent() ? model : null;
+        return model.decision(decision).filter(named -> named.needsGraph() || !readsAlone(dmn, decision)).isPresent() ? model : null;
     }
 
     /**

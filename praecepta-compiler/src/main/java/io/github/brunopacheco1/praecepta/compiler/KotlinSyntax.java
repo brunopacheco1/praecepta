@@ -21,6 +21,9 @@ final class KotlinSyntax {
     /** Kotlin's list, which the generated sources write fully qualified as they write {@code java.util.List}. */
     static final String LIST = "kotlin.collections.List";
 
+    /** Kotlin's map, written as its list is. */
+    static final String MAP = "kotlin.collections.Map";
+
     private static final String JAVA_LIST = "java.util.List";
     /** The JVM types that Kotlin maps to types of its own, as the Java output writes them. */
     static final String JAVA_BOOLEAN = "java.lang.Boolean";
@@ -45,8 +48,8 @@ final class KotlinSyntax {
     /**
      * A JVM type, as Java writes it, as Kotlin does: {@code java.lang.Object} is {@code kotlin.Any}, {@code java.lang.String}
      * {@code kotlin.String}, and a list's elements are nullable, as FEEL's lists may hold null
-     * ({@code java.util.List<java.lang.String>} is {@code kotlin.collections.List<kotlin.String?>}); the type itself is not
-     * nullable ({@link #nullable} makes it so).
+     * ({@code java.util.List<java.lang.String>} is {@code kotlin.collections.List<kotlin.String?>}), and a map's values, but
+     * not its keys; the type itself is not nullable ({@link #nullable} makes it so).
      */
     static String type(String javaType) {
         var type = javaType.strip();
@@ -61,8 +64,19 @@ final class KotlinSyntax {
         }
         var raw = type.substring(0, open).strip();
         var arguments = new StringJoiner(", ", "<", ">");
-        TypedSources.arguments(type.substring(open + 1, type.lastIndexOf('>'))).forEach(argument -> arguments.add(nullable(argument)));
-        return (raw.equals(JAVA_LIST) ? LIST : raw) + arguments;
+        for (var argument : TypedSources.arguments(type.substring(open + 1, type.lastIndexOf('>')))) {
+            arguments.add(raw.equals(TypedSources.JAVA_MAP) && arguments.length() == 2 ? type(argument) : nullable(argument));
+        }
+        return collection(raw) + arguments;
+    }
+
+    /** Kotlin's own list or map for Java's, and any other class as it is. */
+    private static String collection(String raw) {
+        return switch (raw) {
+            case JAVA_LIST -> LIST;
+            case TypedSources.JAVA_MAP -> MAP;
+            default -> raw;
+        };
     }
 
     /** A JVM type as Kotlin writes it when its values may be null: {@code java.math.BigDecimal?}. */
@@ -83,7 +97,7 @@ final class KotlinSyntax {
         }
         var raw = type.substring(0, open).strip();
         var expression = new StringJoiner(", ", "parameterized(", ")");
-        expression.add((raw.equals(JAVA_LIST) ? LIST : raw) + "::class.java");
+        expression.add(collection(raw) + "::class.java");
         TypedSources.arguments(type.substring(open + 1, type.lastIndexOf('>'))).forEach(argument -> expression.add(typeExpression(argument)));
         return expression.toString();
     }

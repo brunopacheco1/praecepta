@@ -66,6 +66,11 @@ final class GraphNodes {
         ValidationReport report();
     }
 
+    /** The error of a decision whose value does not conform to the type it declares, and so is null. */
+    private static String notOfType(FeelType declared) {
+        return "its value is not a %s, the type its decision declares (DMN 1.5, 10.3.2.9.4)".formatted(declared.feelName());
+    }
+
     /** A value a reader reads from the slots: the value at a path in a requirement's value. */
     private static Function<@Nullable Object[], @Nullable Object> reader(Resolution resolution) {
         int slot = resolution.slot();
@@ -267,7 +272,7 @@ final class GraphNodes {
             if (!listResult) {
                 // one output at most, without the list around it (#208)
                 var result = engine.evaluateOne(values, errors, scratch);
-                return result == null ? null : GraphValues.bind(value(result), binding, declared);
+                return result == null ? null : bound(value(result), errors);
             }
             var results = engine.evaluate(values, errors, scratch);
             if (results.isEmpty()) {
@@ -278,14 +283,24 @@ final class GraphNodes {
                 // as 10.3.2.9.4 has it: to a decision typed by a list as a list of one (the DMN TCK's
                 // 0109-ruleOrder-hitpolicy), and to one of no declared type as it is (docs/DMN-CONFORMANCE.md, case 14)
                 var single = value(results.getFirst());
-                if (binding == GraphValues.Binding.NULL) {
-                    return null;
-                }
-                return declared instanceof FeelType.Any ? single : GraphValues.conform(single, declared, 0);
+                return checked(single, declared instanceof FeelType.Any ? single
+                        : GraphValues.bind(single, binding == GraphValues.Binding.NULL ? binding : GraphValues.Binding.CHECKED, declared), errors);
             }
             var list = new ArrayList<>(results.size());
             results.forEach(result -> list.add(value(result)));
-            return GraphValues.bind(Collections.unmodifiableList(list), binding, declared);
+            return bound(Collections.unmodifiableList(list), errors);
+        }
+
+        /** The table's value, bound to its decision, with an error where it is null only because it does not conform. */
+        private @Nullable Object bound(@Nullable Object value, @Nullable Consumer<String> errors) {
+            return checked(value, GraphValues.bind(value, binding, declared), errors);
+        }
+
+        private @Nullable Object checked(@Nullable Object value, @Nullable Object bound, @Nullable Consumer<String> errors) {
+            if (bound == null && value != null && errors != null) {
+                errors.accept(notOfType(declared));
+            }
+            return bound;
         }
 
         private static @Nullable Object value(Object result) {
@@ -497,7 +512,7 @@ final class GraphNodes {
             var value = GraphValues.literalValue(expression.evaluate(inputs, errors));
             var bound = GraphValues.bind(value, binding, declared);
             if (bound == null && value != null && errors != null) {
-                errors.accept("its value is not a %s, the type its decision declares (DMN 1.5, 10.3.2.9.4)".formatted(declared.feelName()));
+                errors.accept(notOfType(declared));
             }
             return bound;
         }

@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.BinaryOperator;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -158,8 +159,8 @@ public final class PraeceptaEngine<I, O> {
     private final ComputedOutputs[] computedByBit;
     /** Whether some rule's output reads inputs. */
     private final boolean readsInputs;
-    /** The outputs that hold numbers, which ANY compares by value. */
-    private final Set<String> numericOutputs;
+    /** How ANY compares the outputs of the matching rules. */
+    private final SameOutputs sameOutputs;
     /** The rule's cells that compare with another input, checked after the index; null if it has none. */
     private final VariableCell[][] variableCellsByBit;
     /** The rule's cells in the full FEEL language beyond the index, checked after it; null if it has none. */
@@ -199,6 +200,8 @@ public final class PraeceptaEngine<I, O> {
     private final List<O> noMatch;
     /** The result of {@link #evaluateOne} when no rule matches: the default output if there is one, else null. */
     private final @Nullable O noMatchOne;
+    /** The errors of computing the default output, which each evaluation that gives it reports. */
+    private final List<String> noMatchErrors;
     /** Whether the hit policy selects one output at most, which {@link #evaluateOne} gives. */
     private final boolean singleResult;
     private final ValidationReport report;
@@ -221,9 +224,11 @@ public final class PraeceptaEngine<I, O> {
         var nameTypes = columns.nameTypes(builder.expressionInputTypes);
 
         // 2. the index: a bit per rule, ordered so that the lowest set bit of a match is the rule the hit policy takes first
-        numericOutputs = ComputedOutputs.numericOutputs(builder.tableOutputTypes, rules, columns.types(), expressions, nameTypes);
+        var numericOutputs = ComputedOutputs.numericOutputs(builder.tableOutputTypes, rules, columns.types(), expressions, nameTypes);
         int[] bitToRule = HitPolicies.bitToRule(rules, builder.outputPriority, numericOutputs);
         index = new BitsetIndex(columns.indexes(builder, bitToRule), bitToRule);
+        sameOutputs = new SameOutputs(numericOutputs, builder.untypedOutputs.stream()
+                .collect(Collectors.toUnmodifiableMap(output -> output, output -> builder.tableOutputTypes.get(output))));
 
         // 3. the readers, which return raw values; each column converts them (see ColumnIndex#maskFor)
         inputStrategy = builder.inputStrategy;
@@ -244,8 +249,9 @@ public final class PraeceptaEngine<I, O> {
         ruleOutputByBit = new PraeceptaOutput[ruleCount];
         idByBit = new Integer[ruleCount];
         var tableIssues = new ArrayList<Issue>();
-        readsInputs = fillOutputsByBit(rules, bitToRule, new ComputedOutputs.Context(evaluationOrder, columns.lists(), expressions,
-                nameTypes, builder.tableOutputTypes, builder.untypedOutputs, tableIssues));
+        var outputContext = new ComputedOutputs.Context(evaluationOrder, columns.lists(), expressions, nameTypes, builder.tableOutputTypes,
+                builder.untypedOutputs, builder.outputValueTypes, tableIssues);
+        readsInputs = fillOutputsByBit(rules, bitToRule, outputContext);
 
         // 5. what the hit policy needs to choose among the matching rules
         // with outputs that read inputs, ANY compares the outputs of each evaluation instead
@@ -260,8 +266,10 @@ public final class PraeceptaEngine<I, O> {
             count.apply(1); // so that a strategy without count fails here, not when a rule first matches
         }
         // DMN 1.5, 10.3.2.10, step 2: no match gives the default output, else null, before any aggregation
-        noMatch = builder.defaultOutput == null ? List.of() : List.of(nonNull(outputStrategy.transform(builder.defaultOutput),
-                "the default output"));
+        var defaultErrors = new ArrayList<String>();
+        noMatch = builder.defaultOutput == null ? List.of() : List.of(nonNull(transformed(
+                ComputedOutputs.ofDefault(builder.defaultOutput, builder.types, outputContext, defaultErrors::add)), "the default output"));
+        noMatchErrors = List.copyOf(defaultErrors);
         noMatchOne = noMatch.isEmpty() ? null : noMatch.getFirst();
         singleResult = hitPolicy.isSingleHit() || builder.aggregation != null;
 
@@ -283,7 +291,12 @@ public final class PraeceptaEngine<I, O> {
         if (table != null && conflict != null) {
             tableIssues.add(ValidationReport.conflictingTypeRef(table.name(), conflict));
         }
-        var analysed = analyse(index, rules, hitPolicy, unanalysed, numericOutputs, builder.defaultOutput != null, tableIssues);
+        var computedByRule = new ComputedOutputs[ruleCount];
+        for (int bit = 0; bit < ruleCount; bit++) {
+            computedByRule[bitToRule[bit]] = computedByBit[bit];
+        }
+        var analysed = analyse(index, rules, hitPolicy, unanalysed, sameOutputs.analysed(rules, computedByRule), builder.defaultOutput != null,
+                tableIssues);
         report = enforce(analysed, builder.failOn, builder.logValidationReport);
     }
 
@@ -454,6 +467,9 @@ public final class PraeceptaEngine<I, O> {
         try {
             long[] matches = index.match(input, reader, into);
             if (matches.length == 0 || hasVariableCells && !keepVariableMatches(matches, input, reader)) {
+                if (errors != null) {
+                    noMatchErrors.forEach(errors);
+                }
                 return one ? noMatchOne : noMatch;
             }
             return select(matches, input, reader, errors, one);
@@ -548,17 +564,16 @@ public final class PraeceptaEngine<I, O> {
     }
 
     /**
-     * ANY, when outputs read inputs: whether every matching rule gives this input the same outputs, number
-     * outputs compared by value.
+     * ANY, when outputs read inputs: whether every matching rule gives this input the same outputs ({@link SameOutputs}).
      */
     private <T> boolean sameOutputs(long[] matches, T input, BitsetIndex.ColumnReader<T> reader) {
-        Map<String, @Nullable String> first = null;
+        SameOutputs.Compared first = null;
         for (int bit = BitsetIndex.first(matches); bit >= 0; bit = BitsetIndex.next(matches, bit + 1)) {
-            var output = computedByBit[bit] == null ? ruleOutputByBit[bit] : output(bit, input, reader, null, true).text();
-            var values = OutputText.comparable(output, numericOutputs).values();
+            var outputs = computedByBit[bit] == null ? sameOutputs.compared(ruleOutputByBit[bit])
+                    : sameOutputs.compared(output(bit, input, reader, null, true));
             if (first == null) {
-                first = values;
-            } else if (!first.equals(values)) {
+                first = outputs;
+            } else if (!first.sameAs(outputs)) {
                 return false;
             }
         }
@@ -649,10 +664,13 @@ public final class PraeceptaEngine<I, O> {
      * values ({@link ValueOutputs}), which so never has them written as text; else all of them as text.
      */
     private O transform(int bit, ComputedOutputs.Output output) {
-        var transformed = outputStrategy instanceof ValueOutputs<O> values
+        return nonNull(transformed(output), "the output of rule " + idByBit[bit]);
+    }
+
+    private @Nullable O transformed(ComputedOutputs.Output output) {
+        return outputStrategy instanceof ValueOutputs<O> values
                 ? values.transform(output.outputs.literals, output.values())
                 : outputStrategy.transform(output.text());
-        return nonNull(transformed, "the output of rule " + idByBit[bit]);
     }
 
     /**
@@ -753,9 +771,8 @@ public final class PraeceptaEngine<I, O> {
 
     /** Runs the static analysis: its findings, and those of the output entries, most severe first. */
     private static ValidationReport analyse(BitsetIndex index, List<Praeceptum> rules, HitPolicy hitPolicy, long[] variableRules,
-            Set<String> numericOutputs, boolean hasDefaultOutput, List<Issue> tableIssues) {
-        var analysed = new ArrayList<>(
-                TableAnalysis.analyse(index, rules, hitPolicy, variableRules, output -> OutputText.comparable(output, numericOutputs)));
+            BiPredicate<Integer, Integer> sameOutputs, boolean hasDefaultOutput, List<Issue> tableIssues) {
+        var analysed = new ArrayList<>(TableAnalysis.analyse(index, rules, hitPolicy, variableRules, sameOutputs));
         analysed.addAll(tableIssues);
         if (hasDefaultOutput) {
             // DMN 1.5, 10.3.2.10: "A complete decision table SHALL NOT specify a default output value"
@@ -807,12 +824,12 @@ public final class PraeceptaEngine<I, O> {
         private final Map<String, List<String>> outputPriority = new LinkedHashMap<>();
         /** The outputs a {@link #table(DecisionTable)} gives no type, whose computed values keep their own. */
         private Set<String> untypedOutputs = Set.of();
+        /** The types the values of some of them are bound to, which no column type holds. */
+        private Map<String, FeelType> outputValueTypes = Map.of();
         /** The types of the values of {@link #expressionInputs}. */
         private final Map<String, FeelType> expressionInputTypes = new HashMap<>();
         /** Of those, the types of the values that are checked to be of their type. */
         private final Map<String, FeelType> checkedInputTypes = new HashMap<>();
-        /** The inputs a {@link #table(DecisionTable)} declares as lists, checked against the bindings. */
-        private Set<String> tableLists = Set.of();
         /** The {@link #table(DecisionTable)}, whose cells name the inputs they compare with. */
         private @Nullable DecisionTable table;
         /**
@@ -831,6 +848,8 @@ public final class PraeceptaEngine<I, O> {
         @Nullable Map<String, ColumnType> tableTypes;
         /** The names a graph's table reads whose values its model gives no type; null for a table that is in no graph. */
         @Nullable Set<String> untypedValues;
+        /** The inputs a {@link #table(DecisionTable)} declares as lists, checked against the bindings. */
+        Set<String> tableLists = Set.of();
         /** Output column types of a {@link #table(DecisionTable)}: its number outputs are compared by value. */
         Map<String, ColumnType> tableOutputTypes = Map.of();
         /** With {@link #inputs(InputStrategy)}: the inputs that hold lists. */
@@ -881,9 +900,18 @@ public final class PraeceptaEngine<I, O> {
             tableOutputTypes = outputTypes;
             untypedOutputs = table.outputs().stream().filter(output -> !output.typed()).map(DecisionTable.OutputColumn::name)
                     .collect(Collectors.toUnmodifiableSet());
+            var valueTypes = new HashMap<String, FeelType>();
+            table.outputs().forEach(output -> {
+                var type = output.valueType();
+                if (type != null) {
+                    valueTypes.put(output.name(), type);
+                }
+            });
+            outputValueTypes = valueTypes;
             listColumns.addAll(table.listInputs());
             feelCells = table.feelCells();
-            table.defaultOutput().ifPresent(this::defaultOutput);
+            // not through the setter, whose output is a value: a table's may be a FEEL expression that reads no input
+            table.defaultOutput().ifPresent(output -> defaultOutput = output);
             if (usesOutputPriority(table.hitPolicy())) {
                 for (var output : table.outputs()) {
                     if (!output.values().isEmpty()) {

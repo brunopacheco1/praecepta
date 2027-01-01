@@ -12,11 +12,12 @@ import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.DECISION_TABLE
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.DEFAULT_OUTPUT_ENTRY;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.LABEL;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.TYPE_REF;
+import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.checkFeel;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.child;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.children;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.descendants;
+import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.feelText;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.nameOr;
-import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.nonBlankText;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.textOf;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.variableTypeRef;
 
@@ -50,13 +51,17 @@ import io.github.brunopacheco1.praecepta.engine.beans.HitPolicy;
 import io.github.brunopacheco1.praecepta.engine.dmn.ItemDefinitions.Type;
 import io.github.brunopacheco1.praecepta.engine.dmn.Literals.LiteralOutput;
 import io.github.brunopacheco1.praecepta.engine.dmn.ModelTypes.Entries;
+import io.github.brunopacheco1.praecepta.engine.dmn.ModelTypes.Output;
+import io.github.brunopacheco1.praecepta.engine.dmn.ModelTypes.OutputType;
 import io.github.brunopacheco1.praecepta.engine.dmn.RuleReader.Columns;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
 import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
+import io.github.brunopacheco1.praecepta.engine.feel.CellSyntaxException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLiterals;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
 import io.github.brunopacheco1.praecepta.engine.feel.YearsAndMonths;
 import io.github.brunopacheco1.praecepta.engine.feel.ZonedTime;
@@ -66,6 +71,9 @@ import io.github.brunopacheco1.praecepta.engine.feel.ZonedTime;
  * value lists and default values. {@link RuleReader} reads its rules.
  */
 final class TableReader {
+
+    /** The namespace of Camunda Modeler's own attributes, written {@code camunda:}. */
+    private static final String CAMUNDA = "http://camunda.org/schema/1.0/dmn";
 
     private TableReader() {
     }
@@ -128,7 +136,7 @@ final class TableReader {
         var aggregation = aggregation(table.getAttribute(AGGREGATION), where);
 
         var lists = new HashSet<String>();
-        var inputs = children(table, "input").stream().map(input -> inputColumn(input, types, model, lists, where)).toList();
+        var inputs = inputColumns(children(table, "input"), types, model, lists, where);
         var outputElements = children(table, "output");
         if (outputElements.isEmpty()) {
             throw new InvalidDecisionTableException(where + ": the decision table has no output");
@@ -140,12 +148,17 @@ final class TableReader {
         var unnamedOutput = single ? name : "";
         var ruleElements = children(table, "rule");
         var resultType = single ? resultType(decision, table, hitPolicy, aggregation, types, where) : ColumnType.STRING;
+        boolean ranked = hitPolicy == HitPolicy.PRIORITY || hitPolicy == HitPolicy.OUTPUT_ORDER;
+        boolean one = hitPolicy.isSingleHit() || aggregation != null;
         var outputs = new ArrayList<OutputColumn>();
         for (int o = 0; o < outputElements.size(); o++) {
-            var output = outputElements.get(o);
-            var untypedAs = model == null ? Optional.of(resultType)
-                    : model.untypedOutputType(decision, output, o, new Entries(ruleElements, inputs, lists, scope), types, where);
-            outputs.add(outputColumn(output, unnamedOutput, untypedAs, types, scope, where));
+            var element = outputElements.get(o);
+            var column = outputName(element, unnamedOutput, where);
+            var outputWhere = outputWhere(where, column);
+            var output = new Output(decision, table, element, o, !single, ranked, one);
+            var type = model == null ? aloneType(element, resultType, types, outputWhere)
+                    : model.outputType(output, new Entries(ruleElements, inputs, lists, scope), types, outputWhere);
+            outputs.add(outputColumn(output, column, type, scope, outputWhere));
         }
 
         var root = table.getOwnerDocument().getDocumentElement();
@@ -212,26 +225,94 @@ final class TableReader {
     }
 
     /**
+     * The table's columns, those that hold lists added to {@code lists}. A column is named by what it reads, and each has
+     * its own cells, so one that reads what an earlier one does is named by that expression in parentheses, which has the
+     * same value: {@code (x)} beside {@code x} (docs/DMN-CONFORMANCE.md, case 46).
+     *
+     * @throws InvalidDecisionTableException if two columns read one input as values of two types
+     */
+    private static List<InputColumn> inputColumns(List<Element> elements, ItemDefinitions types, @Nullable ModelTypes model,
+            Set<String> lists, String where) {
+        var read = new ArrayList<String>();
+        for (var element : elements) {
+            read.add(columnRead(element, types, model, where, read.size() + 1));
+        }
+        var taken = new HashSet<>(read);
+        var inputs = new ArrayList<InputColumn>();
+        for (int i = 0; i < elements.size(); i++) {
+            var name = read.get(i);
+            int first = read.indexOf(name);
+            var columnLists = new HashSet<String>();
+            var column = inputColumn(elements.get(i), name, declaredType(elements, read, name), types, model, columnLists, where);
+            if (first < i) {
+                var other = inputs.get(first);
+                if (other.type() != column.type() || lists.contains(name) == columnLists.isEmpty()) {
+                    throw new InvalidDecisionTableException("%s: inputs %d and %d read it as a %s and as a %s; one value is of one type"
+                            .formatted(inputWhere(where, name), first + 1, i + 1, typeOf(other.type(), lists.contains(name)),
+                                    typeOf(column.type(), !columnLists.isEmpty())));
+                }
+                while (!taken.add(name)) {
+                    name = name.contains("//") ? "(" + name + "\n)" : "(" + name + ")"; // a comment ends with its line
+                }
+                column = new InputColumn(name, column.type(), column.allowedValues());
+            }
+            if (!columnLists.isEmpty()) {
+                lists.add(name);
+            }
+            inputs.add(column);
+        }
+        return inputs;
+    }
+
+    /** The type some input that reads a value declares for it, which is that of those that declare none; empty if none does. */
+    private static String declaredType(List<Element> elements, List<String> read, String name) {
+        for (int i = 0; i < elements.size(); i++) {
+            var typeRef = read.get(i).equals(name) ? typeRef(elements.get(i)) : "";
+            if (!typeRef.isBlank()) {
+                return typeRef;
+            }
+        }
+        return "";
+    }
+
+    private static String typeRef(Element input) {
+        var expression = child(input, "inputExpression");
+        return expression == null ? "" : expression.getAttribute(TYPE_REF);
+    }
+
+    private static String typeOf(ColumnType type, boolean list) {
+        return (list ? FeelType.listOf(type) : FeelType.of(type)).feelName();
+    }
+
+    /** What an input reads, as FEEL: its input expression, or, where it has none, what {@link #unwrittenInput} gives. */
+    private static String columnRead(Element input, ItemDefinitions types, @Nullable ModelTypes model, String where, int number) {
+        var expression = child(input, "inputExpression");
+        var text = expression == null ? "" : textOf(expression).strip();
+        if (expression == null || text.isEmpty()) {
+            return unwrittenInput(input, types, model, where, number);
+        }
+        checkFeel(expression, "input expression is", inputWhere(where, text));
+        return text;
+    }
+
+    /**
      * A column; one whose type is a collection is added to {@code lists}, and its allowed values (those of
      * its item type) apply to the list's elements. Its input expression is its name: a name of an input variable, or
      * any FEEL expression ({@code Age * 12}), whose value the engine computes from the inputs it reads, typed, where it
      * declares no type, as FEEL types it in a model; the names of the model's input data and decisions are in scope for
      * it.
+     *
+     * @param column   what it reads ({@link #columnRead})
+     * @param declared the type it has where neither it nor the model declares one ({@link #declaredType}); empty for none
      */
-    private static InputColumn inputColumn(Element input, ItemDefinitions types, @Nullable ModelTypes model, Set<String> lists,
-            String where) {
-        var expression = child(input, "inputExpression");
-        var column = expression == null ? "" : textOf(expression).strip();
-        if (column.isEmpty()) {
-            column = input.getAttribute(LABEL).strip();
-        }
+    private static InputColumn inputColumn(Element input, String column, String declared, ItemDefinitions types, @Nullable ModelTypes model,
+            Set<String> lists, String where) {
         var computed = CellParser.isName(column) ? null : inputExpression(column, types.expressionScope(), where);
-        var typeRef = expression == null ? "" : expression.getAttribute(TYPE_REF);
-        var name = column;
+        var typeRef = typeRef(input);
         var type = typeRef.isBlank()
-                ? untypedColumnType(column, computed, model, types).orElseGet(() -> types.resolve("", inputWhere(where, name)))
+                ? untypedColumnType(column, computed, model, types).orElseGet(() -> types.resolve(declared, inputWhere(where, column)))
                 : types.resolve(typeRef, inputWhere(where, column));
-        var values = nonBlankText(input, "inputValues");
+        var values = feelText(input, "inputValues", "input values are", inputWhere(where, column));
         if (type.list()) {
             if (values != null) {
                 throw new InvalidDecisionTableException(("%s, input '%s': input values of a list are not supported; "
@@ -245,6 +326,28 @@ final class TableReader {
         var allowed = values.strip();
         Literals.parseCell(allowed, type.columnType(), where + ", input values of '" + column + "'");
         return new InputColumn(column, type.columnType(), allowed);
+    }
+
+    /**
+     * What a column whose input expression is empty reads: the variable Camunda Modeler's own attribute names
+     * ({@code camunda:inputVariable}), by which Camunda 7 reads such a column, else the input's label. Both are extensions:
+     * DMN 1.5 gives every input an expression (docs/DMN-CONFORMANCE.md, case 43).
+     *
+     * @throws InvalidDecisionTableException if neither names anything, or the variable's name is no FEEL name, which would
+     *                                       read as an expression ({@code my-var} as a subtraction), nor, in a model, that
+     *                                       of an input data or a decision, which FEEL then reads by it
+     */
+    private static String unwrittenInput(Element input, ItemDefinitions types, @Nullable ModelTypes model, String where, int number) {
+        var variable = input.getAttributeNS(CAMUNDA, "inputVariable").strip();
+        if (!variable.isEmpty() && !CellParser.isName(variable) && (model == null || !types.elementNames().contains(variable))) {
+            throw new InvalidDecisionTableException(("%s: input %d has no input expression, and its camunda:inputVariable '%s' is not a name "
+                    + "FEEL can read; rename the variable, or write the input expression").formatted(where, number, variable));
+        }
+        var name = variable.isEmpty() ? input.getAttribute(LABEL).strip() : variable;
+        if (name.isEmpty()) {
+            throw new InvalidDecisionTableException("%s: input %d has no input expression".formatted(where, number));
+        }
+        return name;
     }
 
     /**
@@ -281,47 +384,87 @@ final class TableReader {
         return expression;
     }
 
-    /**
-     * @param untypedAs the type of an output whose {@code typeRef} is blank: a single output's {@link #resultType}, else a
-     *                  string; for a model's table, the type the model gives it ({@link ModelTypes#untypedOutputType}),
-     *                  empty for one whose entries each give a value of their own type, which is then not
-     *                  {@linkplain OutputColumn#typed() typed}, unless it has an output value list
-     */
-    private static OutputColumn outputColumn(Element output, String unnamed, Optional<ColumnType> untypedAs, ItemDefinitions types,
-            TableScope scope, String where) {
-        var column = nameOr(output, LABEL);
-        if (column.isBlank()) {
-            column = unnamed;
-        }
+    /** An output's name: its clause's, else its label, else {@code unnamed}, a single output's. */
+    private static String outputName(Element output, String unnamed, String where) {
+        var named = nameOr(output, LABEL);
+        var column = named.isBlank() ? unnamed : named;
         if (column.isBlank()) {
             throw new InvalidDecisionTableException(where + ": every output of a multi-output table needs a name");
         }
-        var outputWhere = outputWhere(where, column);
+        return column;
+    }
+
+    /**
+     * The type of an output of a table read alone, which holds simple values: the one its clause declares, else a single
+     * output's {@link #resultType}, or a string.
+     */
+    private static OutputType aloneType(Element output, ColumnType untypedAs, ItemDefinitions types, String where) {
         var typeRef = output.getAttribute(TYPE_REF);
-        var valueList = nonBlankText(output, "outputValues");
-        ColumnType type = untypedAs.orElse(ColumnType.STRING);
-        boolean typed = untypedAs.isPresent() || valueList != null;
-        if (!typeRef.isBlank()) {
-            typed = true;
-            var resolved = types.resolve(typeRef, outputWhere);
-            if (resolved.list()) {
-                throw new InvalidDecisionTableException("%s: type '%s' is a collection, which is not supported for outputs"
-                        .formatted(outputWhere, typeRef));
-            }
-            type = resolved.columnType();
+        if (typeRef.isBlank()) {
+            return OutputType.typed(untypedAs);
+        }
+        var resolved = types.resolve(typeRef, where);
+        if (resolved.list()) {
+            throw new InvalidDecisionTableException("%s: type '%s' is a collection, which is not supported for outputs".formatted(where, typeRef));
+        }
+        return OutputType.typed(resolved.columnType());
+    }
+
+    /**
+     * An output column: its values and its default, as plain text where a column type holds its values, else its default as
+     * a FEEL expression, as its entries are.
+     */
+    private static OutputColumn outputColumn(Output output, String column, OutputType outputType, TableScope scope, String where) {
+        var valueList = feelText(output.clause(), "outputValues", "output values are", where);
+        if (!outputType.typed()) {
+            checkSingleValues(output, outputType, valueList != null, where);
+        }
+        var type = outputType.type();
+        if (type == null) {
+            type = valueList == null ? ColumnType.STRING : valuesType(valueList, where);
         }
         List<String> values = List.of();
         if (valueList != null) {
-            values = Literals.parseCell(valueList, type, outputWhere + " value list").values()
-                    .orElseThrow(() -> new InvalidDecisionTableException(outputWhere + ": the output value list must be a list of values"))
+            values = Literals.parseCell(valueList, type, where + " value list").values()
+                    .orElseThrow(() -> new InvalidDecisionTableException(where + ": the output value list must be a list of values"))
                     .stream().map(FeelLiterals::text).toList();
         }
-        var defaultValue = defaultValue(output, type, values, scope, outputWhere);
-        // an output with a value list or a default keeps a type, a string where nothing else gives one: both are text
-        typed = typed || defaultValue != null;
-        return defaultValue == null
-                ? new OutputColumn(column, type, values, null, false, typed)
-                : new OutputColumn(column, type, values, defaultValue.text(), true, typed);
+        var defaultValue = outputType.typed() ? defaultValue(output.clause(), type, values, scope, where)
+                : untypedDefault(output.clause(), type, outputType.value(), values, scope, where);
+        return new OutputColumn(column, type, values, defaultValue == null ? null : defaultValue.text(), defaultValue != null,
+                outputType.typed(), outputType.value());
+    }
+
+    /**
+     * Rejects an output that no column type holds where its table needs single values of one type: a hit policy that ranks
+     * the output by its values, and an aggregation, but for COUNT.
+     */
+    private static void checkSingleValues(Output output, OutputType type, boolean hasValues, String where) {
+        var value = type.value();
+        String what;
+        if (output.ranked() && hasValues) {
+            what = output.table().getAttribute("hitPolicy").strip() + " ranks single values by its output values";
+        } else if (output.aggregated() && !output.counted() && (value != null || hasValues)) {
+            what = output.table().getAttribute(AGGREGATION).strip() + " combines single values";
+        } else {
+            return;
+        }
+        throw new InvalidDecisionTableException("%s: %s, but %s".formatted(where, what,
+                value == null ? "its entries are of several types" : "its type is a " + value.feelName()));
+    }
+
+    /** The type of the output values of an output that has none of its own: the one they all are of. */
+    private static ColumnType valuesType(String valueList, String where) {
+        for (var type : ColumnType.values()) {
+            try {
+                if (CellParser.parseFeel(valueList, type).values().isPresent()) {
+                    return type;
+                }
+            } catch (CellSyntaxException e) {
+                // not values of this type
+            }
+        }
+        throw new InvalidDecisionTableException(where + ": the output value list must be a list of values of one type");
     }
 
     /**
@@ -369,25 +512,69 @@ final class TableReader {
      */
     private static @Nullable LiteralOutput defaultValue(Element output, ColumnType type, List<String> values, TableScope scope,
             String where) {
-        var text = nonBlankText(output, DEFAULT_OUTPUT_ENTRY);
+        var text = feelText(output, DEFAULT_OUTPUT_ENTRY, "default output is", where);
         if (text == null) {
             return null;
         }
         var literal = Literals.literalOutput(text, type);
         if (literal == null && isSimple(text.strip(), scope.get())) {
             // a literal of another type, or a name: no value of the output's type
-            throw new InvalidDecisionTableException("%s: default output '%s' is not supported; a default output must be a literal %s"
-                    .formatted(where, text.strip(), type.feelName()));
+            throw notOfType(text.strip(), type, where);
         }
         if (literal == null) {
             literal = constantOutput(text.strip(), type, scope.get(), where);
         }
         var given = literal;
         if (given.text() != null && !values.isEmpty() && values.stream().noneMatch(value -> sameValue(value, given.text(), type))) {
-            throw new InvalidDecisionTableException("%s: default output '%s' is not in its output values %s"
-                    .formatted(where, text.strip(), values));
+            throw notInValues(text.strip(), values, where);
         }
         return given;
+    }
+
+    /**
+     * The default value of an output that no column type holds, as a FEEL expression that reads no input, whose text is null
+     * for a default of {@code null}; null if the output has none. For a list of a simple type, a default that is a single
+     * literal is one of that type, as an entry is. When the output has a value list, each element of a list must be one of
+     * its values, or the default itself where it is no list.
+     *
+     * @param type   the type of the output's values, or of its list's elements
+     * @param output the type the output's values are bound to, or null
+     */
+    private static @Nullable LiteralOutput untypedDefault(Element clause, ColumnType type, @Nullable FeelType output, List<String> values,
+            TableScope scope, String where) {
+        var written = feelText(clause, DEFAULT_OUTPUT_ENTRY, "default output is", where);
+        if (written == null) {
+            return null;
+        }
+        var text = FeelType.listOf(ColumnType.STRING).equals(output) ? Literals.asStringElement(written.strip()) : written.strip();
+        if (output instanceof FeelType.ListOf(FeelType.Simple element) && Literals.literalOutput(text, type) == null
+                && isSimple(text, scope.get())) {
+            throw notOfType(text, type, where);
+        }
+        var value = constant(text, scope.get(), where);
+        if (value == null) {
+            return new LiteralOutput(null);
+        }
+        var given = value instanceof List<?> list ? list : List.of(value);
+        if (!values.isEmpty() && !given.stream().allMatch(element -> element == null || isAmong(element, values, type))) {
+            throw notInValues(text, values, where);
+        }
+        return new LiteralOutput(text);
+    }
+
+    /** Whether a value is one of an output's values, of their type, as plain text. */
+    private static boolean isAmong(Object value, List<String> values, ColumnType type) {
+        var ofType = value instanceof List<?> ? null : bound(value, type);
+        return ofType != null && values.stream().anyMatch(allowed -> sameValue(allowed, FeelLiterals.text(ofType), type));
+    }
+
+    private static InvalidDecisionTableException notOfType(String text, ColumnType type, String where) {
+        return new InvalidDecisionTableException("%s: default output '%s' is not supported; a default output must be a literal %s"
+                .formatted(where, text, type.feelName()));
+    }
+
+    private static InvalidDecisionTableException notInValues(String text, List<String> values, String where) {
+        return new InvalidDecisionTableException("%s: default output '%s' is not in its output values %s".formatted(where, text, values));
     }
 
     /** Whether an entry is a single literal or a name, as simple unary tests hold them, rather than an expression. */
@@ -402,12 +589,11 @@ final class TableReader {
     }
 
     /**
-     * A default output that is a FEEL expression reading no input, evaluated: its value bound to the output's type, as
-     * plain text, null where it is null.
+     * The value of a default output that is a FEEL expression reading no input.
      *
      * @throws InvalidDecisionTableException if it is not FEEL, or reads an input
      */
-    private static LiteralOutput constantOutput(String text, ColumnType type, FeelExpression.Scope scope, String where) {
+    private static @Nullable Object constant(String text, FeelExpression.Scope scope, String where) {
         FeelExpression expression;
         try {
             expression = FeelExpression.parse(text, scope);
@@ -419,7 +605,12 @@ final class TableReader {
             throw new InvalidDecisionTableException(("%s: default output '%s' reads '%s'; a default output is a value, which no input "
                     + "changes (DMN 1.5, Table 46)").formatted(where, text, expression.names().getFirst()));
         }
-        var value = expression.evaluate(name -> null);
+        return expression.evaluate(name -> null);
+    }
+
+    /** A default output that is a FEEL expression, its value ({@link #constant}) bound to the output's type, as plain text. */
+    private static LiteralOutput constantOutput(String text, ColumnType type, FeelExpression.Scope scope, String where) {
+        var value = constant(text, scope, where);
         if (value == null) {
             return new LiteralOutput(null);
         }

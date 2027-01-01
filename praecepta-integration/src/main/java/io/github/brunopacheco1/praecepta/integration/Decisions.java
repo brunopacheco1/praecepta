@@ -35,8 +35,9 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureExc
 /**
  * The decisions an application loaded at startup, by name: what the Spring Boot starter, the Micronaut
  * module and the Quarkus extension register as a bean, and what their management endpoints report. Each decision
- * table of a file is a decision, evaluated alone; in a file whose decisions require other decisions, or that has
- * literal expressions, every decision is one, evaluated through the file's decision requirements graph
+ * table of a file is a decision, evaluated alone; in a file whose decisions require other decisions, that has
+ * literal expressions, or whose tables only a model types (an output of a list, a context or any type), every decision is
+ * one, evaluated through the file's decision requirements graph
  * ({@link GraphModel}, {@link #models()}). Immutable and thread-safe.
  *
  * <pre>{@code
@@ -80,7 +81,9 @@ public final class Decisions {
      * Reads every decision of every source and builds their engines. Each source is read as a decision model
      * ({@code DmnReader.readModel}): if one of its decisions requires another decision or business knowledge, or is not
      * a decision table, its decisions are evaluated through its decision requirements graph ({@link GraphModel}), whose
-     * validation report is checked too; otherwise each of its decision tables is a decision of its own, evaluated alone.
+     * validation report is checked too; otherwise each of its decision tables is a decision of its own, evaluated alone,
+     * unless its tables cannot be read so and the model evaluates them all: an output of a list, a context or any type
+     * holds what a table read alone does not.
      * The models a source imports are found among the sources, by namespace. A model without decisions, a library of
      * business knowledge models, decision services or types, gives none, and is no problem when a model with decisions
      * among the sources imports it, directly or through another; one that none imports is. A model that uses what
@@ -293,6 +296,10 @@ public final class Decisions {
         }
         var problems = new ArrayList<String>();
         var tables = tables(source, logReports, problems);
+        if (model != null && tables.isEmpty()) {
+            // tables that only their model types, such as one whose output is a list, or ones no one can read
+            return graphInstead(source, model, logReports, problems);
+        }
         if (!(rejected instanceof UnsupportedFeatureException unsupported)) {
             if (rejected != null && tables.isEmpty()) {
                 // a model that is no file of tables either: why it was rejected, such as an import it cannot find, says more
@@ -320,6 +327,25 @@ public final class Decisions {
             problems.add(source.location() + ": " + e.getMessage());
         }
         return List.of();
+    }
+
+    /**
+     * The decisions of a model whose tables cannot be read alone, evaluated through its graph where it evaluates them all;
+     * else why the tables cannot be read, and what the graph reports of them, are the problems.
+     */
+    private static Read graphInstead(TableSource source, DecisionModel model, boolean logReports, List<String> tableProblems) {
+        var read = graph(source, model, logReports);
+        var graphProblems = new ArrayList<>(read.problems());
+        var graph = read.model();
+        if (graph != null && graphProblems.isEmpty()) {
+            if (graph.graph().decisions().stream().allMatch(graph.graph()::canEvaluate)) {
+                return read;
+            }
+            graphProblems.add("%s: decision model '%s': %s".formatted(source.location(), model.name(), graph.report()));
+        }
+        var problems = new ArrayList<>(tableProblems);
+        graphProblems.stream().filter(problem -> !tableProblems.contains(problem)).forEach(problems::add);
+        return new Read(source, List.of(), null, null, null, problems);
     }
 
     /** The decisions of a model that needs its graph, each evaluated through it. */

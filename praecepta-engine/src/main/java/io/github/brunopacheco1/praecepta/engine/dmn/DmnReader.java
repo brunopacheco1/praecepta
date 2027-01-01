@@ -29,7 +29,8 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
  * entities disabled, even when another JAXP implementation (such as Xerces) is on the class path.
  *
  * <p>Supported: decision tables whose input expressions name an input variable or are FEEL expressions
- * ({@code Age * 12}, which the engine computes from the inputs it reads), with
+ * ({@code Age * 12}, which the engine computes from the inputs it reads; an empty one reads the variable Camunda Modeler's
+ * attribute {@code camunda:inputVariable} names, else the input's label), with
  * {@code string}, {@code number} (or {@code integer}, {@code long}, {@code double}), {@code date},
  * {@code boolean}, {@code time}, {@code dateTime} (or {@code date and time}), {@code dayTimeDuration} and
  * {@code yearMonthDuration} (or their FEEL names) columns, times and date-times with or without a time zone
@@ -129,7 +130,9 @@ public final class DmnReader {
      * or decision it reads (or of the component of it a path reads), and an output of the type the decision's variable
      * declares for it (the variable's for a single output, its component's of the output's name for several), else of
      * the type of its output entries and default, when they are all literals of one type ({@code 10} is a number, as
-     * FEEL reads it); else they are strings, as {@link #read(InputStream, String)} reads them. A
+     * FEEL reads it); else they are strings, as {@link #read(InputStream, String)} reads them. An output may also hold what
+     * no column type does, a list, a context or values of any type ({@link DecisionTable.OutputColumn#typed()}), as its
+     * clause, its decision or its entries say, which a table read alone rejects or writes as text. A
      * requirement names a decision, an input data, a business knowledge model or a decision service of the model by its
      * {@code href}
      * ({@code #id}); one that refers to

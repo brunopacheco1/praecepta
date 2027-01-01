@@ -188,7 +188,8 @@ DecisionGraph graph = CreditModel.graph();     // the whole graph
   `validationReport()` and a record for each structured input data.
 - **Per decision**, `<Decision>Input` holds the input data the decision needs, and `<Decision>.evaluate`
   returns its value as a Java type: `String`, `BigDecimal`, `Boolean`, `LocalDate`, `Duration`, `Period`,
-  a `List`, or a `<Decision>Output` record for a context. A date and time is a `TemporalAccessor` and a
+  a `List`, or a `<Decision>Output` record for a context (a `Map<String, Object>` where the model types it `context` and
+  declares no entry). A date and time is a `TemporalAccessor` and a
   time an `Object`, because a FEEL value of those types may have a zone or not.
 - `<decision>` compiles one decision of the file.
 - The plugins find imported models beside the file, by `locationURI` or by namespace.
@@ -326,7 +327,8 @@ Settings (Quarkus reads them under `quarkus.praecepta`, at build time):
 | `praecepta.enabled` | `true` | Spring Boot and Micronaut: `false` turns the integration off. |
 
 **Decision graphs.** A file whose decisions require one another, or are not decision tables, loads as a
-[decision requirement graph](GUIDE.md#decision-requirement-graphs). `decisions.evaluate` then evaluates
+[decision requirement graph](GUIDE.md#decision-requirement-graphs), and so does one whose tables only a model
+types: an output clause of a list, a context or `Any`, or an entry that names a list. `decisions.evaluate` then evaluates
 any of its decisions from the model's input data:
 
 ```java
@@ -334,9 +336,15 @@ decisions.evaluate("Monthly Limit", Map.of("Applicant Age", "30", "Income", "120
 decisions.evaluate("Payment", Map.of("Loan.principal", "600000", "Loan.rate", "0.0375", "Loan.months", "360"));
 ```
 
-- Give a structured input data by its components' paths (`Loan.principal`).
+- Give a structured input data by its components' paths (`Loan.principal`), and one typed `context` by the paths of the
+  entries it has.
 - The result is one map for a table's outputs or a context's components, the value under the decision's
-  name for other logic, one map per element of a list, and no map for null.
+  name for other logic, one map per element of a list, and no map for null. So a rule that gives the list
+  `["a", "b"]` to a decision typed as a list gives two maps (`[{tag=a}, {tag=b}]`). A file of one such table that
+  declares the type on the decision alone loads as a table, which holds single values, so it gives one map with each such
+  output as text: a list (`[{tag=["a", "b"]}]`), a context (`[{tag={"a": 1}}]`), and, of a decision typed by components,
+  each component that is a list, a context or a function. The classes a build plugin generates for it have text there
+  too. Declare the type on the output clause as well to have the file evaluated as a graph.
 - A decision table of a graph is still an engine bean, which evaluates that table alone. Other logic has
   no engine bean.
 - Load a model and the models it imports together: the integration finds them by namespace among the

@@ -11,7 +11,7 @@ import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.TYPE_REF;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.child;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.children;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.descendants;
-import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.nonBlankText;
+import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.feelText;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.variableTypeRef;
 
 import java.util.ArrayList;
@@ -126,7 +126,7 @@ final class ItemDefinitions {
             if (!seen.add(name)) {
                 throw new InvalidDecisionTableException("%s: item definition '%s' is defined in terms of itself".formatted(where, name));
             }
-            var allowed = nonBlankText(definition, "allowedValues");
+            var allowed = feelText(definition, "allowedValues", "allowed values are", where + ", type '" + name + "'");
             if (Boolean.parseBoolean(definition.getAttribute("isCollection").strip())) {
                 checkCollection(name, list, allowed != null || allowedValues != null, where);
                 list = true;
@@ -173,12 +173,41 @@ final class ItemDefinitions {
     }
 
     /**
-     * The type of an input data or a decision ({@link FeelType}): a built-in type, {@code Any}, or an item definition,
+     * The type of an input data or a decision ({@link FeelType}): a built-in type, {@code Any}, a {@code context},
+     * {@code list} or {@code function} of no declared parts ({@link #openType}), or an item definition,
      * which may be a collection, have components, or both, nested up to {@value DmnReader#MAX_TYPE_DEPTH} levels; any type if
      * {@code typeRef} is blank. An item definition's allowed values are not part of the type.
      */
     FeelType feelType(String typeRef, String where) {
         return typeRef.isBlank() ? FeelType.ANY : typeOf(typeRef, where, 0, new HashSet<>());
+    }
+
+    /**
+     * The type an output clause of a table of the model declares: a simple type as a column's ({@link #resolve}), any other
+     * as {@link #feelType} reads it.
+     *
+     * @throws InvalidDecisionTableException if it names no type, or a list whose definition constrains it as a whole
+     */
+    FeelType clauseType(String typeRef, String where) {
+        InvalidDecisionTableException rejected = null;
+        try {
+            var column = resolve(typeRef, where);
+            if (!column.list()) {
+                return FeelType.of(column.columnType());
+            }
+        } catch (InvalidDecisionTableException e) {
+            rejected = e;
+        }
+        FeelType type;
+        try {
+            type = feelType(typeRef, where);
+        } catch (InvalidDecisionTableException e) {
+            throw rejected == null ? e : rejected;
+        }
+        if (rejected != null && (type instanceof FeelType.Simple || type instanceof FeelType.ListOf(FeelType.Simple element))) {
+            throw rejected;
+        }
+        return type;
     }
 
     /**
@@ -249,6 +278,10 @@ final class ItemDefinitions {
                 if (rest.startsWith(prefix) && entry.getValue().byName.containsKey(rest.substring(prefix.length()))) {
                     return entry.getValue().feelType(rest.substring(prefix.length()), where);
                 }
+            }
+            var open = openType(typeRef);
+            if (open != null) {
+                return open;
             }
             throw new InvalidDecisionTableException("%s: type '%s' is not a built-in type or an item definition of the model"
                     .formatted(where, typeRef));
@@ -361,6 +394,19 @@ final class ItemDefinitions {
             case "yearmonthduration", "years and months duration" -> ColumnType.YEAR_MONTH_DURATION;
             default -> null;
         });
+    }
+
+    /**
+     * FEEL's {@code context}, {@code list} and {@code function} without the types of what they hold, in FEEL's own spelling
+     * alone, with or without a namespace prefix; null for any other name (docs/DMN-CONFORMANCE.md, case 44).
+     */
+    private static @Nullable FeelType openType(String typeRef) {
+        return switch (localName(typeRef)) {
+            case "context" -> FeelType.ANY_CONTEXT;
+            case "list" -> new FeelType.ListOf(FeelType.ANY);
+            case "function" -> FeelType.ANY_FUNCTION;
+            default -> null;
+        };
     }
 
     /** A type name without its namespace prefix ({@code feel:string} is {@code string}). */

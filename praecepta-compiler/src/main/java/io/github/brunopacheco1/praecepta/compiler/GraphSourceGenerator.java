@@ -103,7 +103,21 @@ final class GraphSourceGenerator {
                             ? duration.toPeriod() : (java.time.Period) value;
                 }
 
-            ${build}${records}}
+            ${entries}${build}${records}}
+            """;
+
+    /** What makes a map of a context of no declared entries, in a model that has one. */
+    private static final String ENTRIES = """
+                /** A context the graph gives, as a map of its entries by name; null for null. */
+                static java.util.${N}Map<java.lang.String, ${Object}> entries(${Object} value) {
+                    if (!(value instanceof java.util.Map<?, ?> context)) {
+                        return null;
+                    }
+                    var entries = new java.util.LinkedHashMap<java.lang.String, ${Object}>();
+                    context.forEach((name, entry) -> entries.put((java.lang.String) name, entry));
+                    return java.util.Collections.unmodifiableMap(entries);
+                }
+
             """;
 
     /** How the model class builds its graph: from its DMN resource alone. */
@@ -289,6 +303,7 @@ final class GraphSourceGenerator {
                 "generator", SourceGenerator.javadoc(generator),
                 "source", SourceGenerator.javadoc(model.sourceFile()),
                 "resource", SourceGenerator.stringLiteral(modelClass + ".dmn"),
+                "entries", model.givesEntries() ? fill(ENTRIES, Map.of()) : "",
                 "build", build(),
                 "records", records.toString()));
     }
@@ -348,6 +363,7 @@ final class GraphSourceGenerator {
                 case AS_IS -> value;
                 case CAST -> "(" + javaType + ") " + value;
                 case PERIOD -> "%s.period(%s)".formatted(modelClass, value);
+                case ENTRIES -> "%s.entries(%s)".formatted(modelClass, value);
             };
             case GraphModel.ListOf(var element) -> "%s.list(%s, e%d -> %s)".formatted(modelClass, value, depth, fromValue(element, "e" + depth,
                     depth + 1));

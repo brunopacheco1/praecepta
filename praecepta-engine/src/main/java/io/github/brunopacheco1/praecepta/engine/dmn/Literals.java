@@ -63,6 +63,16 @@ final class Literals {
     }
 
     /**
+     * An entry of an output that is a list of strings, as FEEL: a single literal of another type, which the output takes as
+     * its text, as the string of that text ({@code 10.50} as {@code "10.50"}), since a number loses its scale as a value; any
+     * other entry as it is written.
+     */
+    static String asStringElement(String text) {
+        var literal = text.startsWith("\"") ? null : literalOutput(text, ColumnType.STRING);
+        return literal == null || literal.text() == null ? text : FeelLiterals.literal(literal.text());
+    }
+
+    /**
      * The type of an entry that is a single literal: a string for a quoted one, else a number, a boolean, a date, a time
      * or a date and time ({@code 10} is a number, as FEEL reads it); empty if it is no such literal.
      */

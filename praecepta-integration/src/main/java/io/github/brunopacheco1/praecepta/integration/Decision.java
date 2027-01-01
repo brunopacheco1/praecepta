@@ -29,6 +29,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaInput;
 import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLiterals;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
 /**
  * One decision loaded by a framework integration, with a map-based engine: inputs and outputs are the
@@ -178,8 +179,9 @@ public record Decision(String name, String location, @Nullable DecisionTable tab
     /**
      * The decision as plain maps, lists, strings and numbers, for a management endpoint to serialise as JSON:
      * {@code name}, {@code location}, {@code hitPolicy}, {@code aggregation} (null for none), {@code rules}
-     * (how many), {@code inputs} and {@code outputs} (each {@code name}, {@code type}, and for inputs
-     * {@code list}), and {@code issues} (each {@code severity}, {@code kind}, {@code rules}, {@code detail},
+     * (how many), {@code inputs} and {@code outputs} (each {@code name}, {@code type}, a {@code ColumnType}'s name or, for
+     * an output no column type holds, FEEL's ({@code list<string>}, {@code Any}), and for inputs {@code list}), and
+     * {@code issues} (each {@code severity}, {@code kind}, {@code rules}, {@code detail},
      * {@code example} and {@code message}). A decision of a model has no table keys for a literal expression, and
      * adds {@code model}, {@code logic}, {@code expression} (for a literal expression), {@code type},
      * {@code requiredDecisions}, {@code inputData} and {@code canEvaluate} ({@link GraphModel}).
@@ -212,8 +214,17 @@ public record Decision(String name, String location, @Nullable DecisionTable tab
         }
         description.put("inputs", List.copyOf(inputs));
         description.put("outputs", table.outputs().stream()
-                .map(output -> Map.<String, Object>of("name", output.name(), "type", output.type().name()))
+                .map(output -> Map.<String, Object>of("name", output.name(), "type", typeOf(output)))
                 .toList());
+    }
+
+    /** An output's column type, or, where no column type holds its values, their type as FEEL writes it, {@code Any} for none. */
+    private static String typeOf(OutputColumn output) {
+        if (output.typed()) {
+            return output.type().name();
+        }
+        var type = output.valueType();
+        return (type == null ? FeelType.ANY : type).feelName();
     }
 
     /** An issue as plain maps, for a management endpoint. */

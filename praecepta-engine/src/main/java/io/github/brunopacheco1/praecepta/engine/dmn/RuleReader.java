@@ -37,6 +37,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
 import io.github.brunopacheco1.praecepta.engine.feel.CellSyntaxException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
 import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
 
@@ -109,8 +110,8 @@ final class RuleReader {
         Map<String, @Nullable String> cells = new HashMap<>();
         for (int c = 0; c < entries.size(); c++) {
             var column = columns.inputs().get(c);
-            var text = textOf(entries.get(c)).strip();
             var cellWhere = where + ", column '" + column.name() + "'";
+            var text = entryText(entries.get(c), "input entry is", cellWhere);
             var cell = ruleCell(text, column.type(), columns.lists().contains(column.name()), columns.scope(), cellWhere);
             if (cell != null && cell.namesInputs()) { // a list column's simple cells name no input
                 UnaryTests.names(cell).stream()
@@ -120,6 +121,15 @@ final class RuleReader {
             cells.put(column.name(), text);
         }
         return new PraeceptaInput(cells);
+    }
+
+    /** The text of an entry, which is FEEL where it has some ({@link DmnXml#checkFeel}). */
+    private static String entryText(Element entry, String what, String where) {
+        var text = textOf(entry).strip();
+        if (!text.isEmpty()) {
+            DmnXml.checkFeel(entry, what, where);
+        }
+        return text;
     }
 
     /**
@@ -148,7 +158,7 @@ final class RuleReader {
     /**
      * A rule's output entries, as plain text: literal values, names of inputs, and FEEL expressions computing a value. A
      * literal of an output that is not {@linkplain OutputColumn#typed() typed} is an expression, so that it keeps its own
-     * type.
+     * type, and so is the name of an input that holds a list, which only such an output holds.
      */
     private static PraeceptaOutput outputEntries(List<Element> entries, String where, Columns columns) {
         Map<String, @Nullable String> values = new HashMap<>();
@@ -156,22 +166,21 @@ final class RuleReader {
         Map<String, String> expressions = new HashMap<>();
         for (int c = 0; c < entries.size(); c++) {
             var column = columns.outputs().get(c);
-            var text = textOf(entries.get(c)).strip();
             var outputWhere = TableReader.outputWhere(where, column.name());
-            var input = namedInput(text, columns.inputs(), column, outputWhere);
+            var text = entryText(entries.get(c), "output entry is", outputWhere);
+            var input = namedInput(text, columns.inputs(), columns.lists(), column, outputWhere);
             var literal = input == null ? Literals.literalOutput(text, column.type()) : null;
             if (input != null) {
-                checkReference(input, columns.lists(), outputWhere);
                 references.put(column.name(), input.name());
             } else if (literal != null && (column.typed() || literal.text() == null)) {
                 values.put(column.name(), literal.text());
             } else {
                 // an entry that names an input the cells compare with is a reference (see checkComputedOutputs)
                 parseExpression(text, columns.scope().get(), outputWhere);
-                if (column.typed()) {
+                if (literal == null && (column.typed() || column.valueType() instanceof FeelType.ListOf(FeelType.Simple element))) {
                     rejectLiteralOfAnotherType(text, column.type(), columns.scope().get(), outputWhere);
                 }
-                expressions.put(column.name(), text);
+                expressions.put(column.name(), FeelType.listOf(ColumnType.STRING).equals(column.valueType()) ? Literals.asStringElement(text) : text);
             }
         }
         return new PraeceptaOutput(values, references, expressions);
@@ -223,13 +232,6 @@ final class RuleReader {
         return lists;
     }
 
-    /** An output entry may name an input that holds single values only: an output holds one value. */
-    private static void checkReference(InputColumn input, Set<String> lists, String where) {
-        if (lists.contains(input.name())) {
-            throw new InvalidDecisionTableException("%s: names input '%s', a list, which outputs cannot hold".formatted(where, input.name()));
-        }
-    }
-
     /**
      * Once the inputs the cells compare with are known: an output entry that is just the name of such an input names
      * it, as an entry naming a column does.
@@ -246,11 +248,10 @@ final class RuleReader {
             output.expressions().forEach((column, text) -> {
                 var outputWhere = TableReader.outputWhere(where + ", rule " + rule.priority(), column);
                 var input = named.containsKey(text)
-                        ? namedInput(text, List.of(new InputColumn(text, named.get(text))),
+                        ? namedInput(text, List.of(new InputColumn(text, named.get(text))), lists,
                                 Objects.requireNonNull(outputsByName.get(column), "an output entry is of one of the table's outputs"), outputWhere)
                         : null;
                 if (input != null) {
-                    checkReference(input, lists, outputWhere);
                     references.put(column, text);
                 } else {
                     expressions.put(column, text);
@@ -317,19 +318,28 @@ final class RuleReader {
     }
 
     /**
-     * The input column an output entry names, as in {@code a}, which returns the input {@code a}; null if
-     * the entry names none. The input must be of the output's type, unless the output is a string,
-     * which takes any value as its text (as it takes unquoted number or date literals).
+     * The input column an output entry names, as in {@code a}, which returns the input {@code a}; null if the entry names
+     * none, or one that holds a list, which an output that no column type holds computes as any other expression. The input
+     * must be of the output's type, or of its list's elements', unless the output is a string, which takes any value as its
+     * text (as it takes unquoted number or date literals).
      */
-    private static @Nullable InputColumn namedInput(String text, List<InputColumn> inputs, OutputColumn output, String where) {
+    private static @Nullable InputColumn namedInput(String text, List<InputColumn> inputs, Set<String> lists, OutputColumn output,
+            String where) {
         for (var input : inputs) {
-            if (input.name().equals(text)) {
-                if (input.type() != output.type() && output.type() != ColumnType.STRING) {
-                    throw new InvalidDecisionTableException("%s: names input '%s', a %s, but the output is a %s"
-                            .formatted(where, text, input.type().feelName(), output.type().feelName()));
-                }
-                return input;
+            if (!input.name().equals(text)) {
+                continue;
             }
+            boolean list = lists.contains(text);
+            if (list && output.typed()) {
+                throw new InvalidDecisionTableException("%s: names input '%s', a list, which outputs cannot hold".formatted(where, text));
+            }
+            boolean ofType = input.type() == output.type() || !list && output.type() == ColumnType.STRING;
+            if (!ofType && (output.typed() || output.valueType() instanceof FeelType.ListOf(FeelType.Simple element))) {
+                var type = output.valueType() == null ? FeelType.of(output.type()) : output.valueType();
+                throw new InvalidDecisionTableException("%s: names input '%s', a %s, but the output is a %s".formatted(where, text,
+                        (list ? FeelType.listOf(input.type()) : FeelType.of(input.type())).feelName(), type.feelName()));
+            }
+            return list ? null : input;
         }
         return null;
     }

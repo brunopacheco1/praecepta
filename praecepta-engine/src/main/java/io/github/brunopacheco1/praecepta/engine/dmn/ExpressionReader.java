@@ -8,6 +8,7 @@ package io.github.brunopacheco1.praecepta.engine.dmn;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.DECISION_TABLE;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.TYPE_REF;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.VARIABLE;
+import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.checkFeel;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.child;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.children;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.textOf;
@@ -16,7 +17,6 @@ import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.variableTypeRe
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -315,10 +315,7 @@ final class ExpressionReader {
 
     /** Rejects a literal expression in another language than FEEL, or one that imports values. */
     private static void checkLiteral(Element literal, String where) {
-        var language = literal.getAttribute("expressionLanguage").strip();
-        if (!language.isEmpty() && !language.toUpperCase(Locale.ROOT).contains("FEEL")) {
-            throw new InvalidDecisionTableException("%s: its literal expression is in '%s'; Praecepta reads FEEL".formatted(where, language));
-        }
+        checkFeel(literal, "literal expression is", where);
         if (child(literal, "importedValues") != null) {
             throw new UnsupportedFeatureException(
                     "%s: its literal expression imports values (importedValues), which Praecepta does not read".formatted(where));

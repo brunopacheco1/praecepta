@@ -10,11 +10,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
@@ -133,6 +136,38 @@ class ImportsTest {
                 </definitions>"""));
 
         assertThat(model.decision("D").orElseThrow().requiredInputs()).containsExactly("X");
+    }
+
+    private static final String IMPORTING = """
+            <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="x" name="X" namespace="https://example.com/x">
+              <import name="p" namespace="https://example.com/p" importType="%s"/>
+              <decision id="d" name="D"><informationRequirement><requiredDecision href="https://example.com/p#a"/></informationRequirement>
+                <literalExpression><text>p.A + 1</text></literalExpression></decision>
+            </definitions>""";
+
+    /** The names older versions of DMN, and files that drop a slash, give the type of an import of a model. */
+    @ParameterizedTest
+    @ValueSource(strings = {"http://www.omg.org/spec/DMN1-2Alpha/20160929/MODEL", "http://www.omg.org/spec/DMN1-2Alpha/20160929/MODEL/",
+        "http://www.omg.org/spec/DMN/20151101/dmn.xsd", "http://www.omg.org/spec/DMN/20180521/MODEL",
+        "https://www.omg.org/spec/DMN/20191111/MODEL", "https://www.omg.org/spec/DMN/20240513/MODEL/", "urn:x/DMN/1/MODEL/"})
+    void an_import_of_a_model_is_known_by_each_of_its_types(String importType) {
+        var imported = """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="p" name="P" namespace="https://example.com/p">
+                  <decision id="a" name="A"><literalExpression><text>1</text></literalExpression></decision>
+                </definitions>""";
+
+        var model = DmnReader.readModel(stream(IMPORTING.formatted(importType)), (namespace, location) -> stream(imported));
+
+        assertThat(DecisionGraph.builder().model(model).build().evaluate("D", Map.of())).isEqualTo(new BigDecimal(2));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://www.dmg.org/PMML-4_2", "http://www.w3.org/2001/XMLSchema", "https://www.omg.org/spec/DMN/20230324/FEEL",
+        "https://www.omg.org/spec/DMN/20230324/DMNDI/", "http://www.omg.org/spec/DMN/20151101/other.xsd", "https://example.com/MODEL", ""})
+    void an_import_of_anything_else_is_rejected(String importType) {
+        var dmn = stream(IMPORTING.formatted(importType));
+        assertThatThrownBy(() -> DmnReader.readModel(dmn, (namespace, location) -> null)).isInstanceOf(UnsupportedFeatureException.class)
+                .hasMessage("DMN model imports 'p' of type '%s', which Praecepta does not read: it imports DMN models".formatted(importType));
     }
 
     @Test

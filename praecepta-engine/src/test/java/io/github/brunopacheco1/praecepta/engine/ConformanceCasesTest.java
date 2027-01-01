@@ -29,9 +29,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
 import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaInput;
 import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
+import io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
@@ -545,5 +547,101 @@ class ConformanceCasesTest {
         assertThat(value("{\"a b\": 1} instance of context<\"a b\": number>")).isEqualTo(true);
         nullWithError("(function(a: tUnknown, b: number) a)(1, 2)");
         nullWithError("(function(a: number, b: tUnknown) a)(1, 2)");
+    }
+
+    /** A decision D of a list of numbers, whose UNIQUE table gives these entries for x = 1 and 2, and a default. */
+    private static String lists(String first, String second) {
+        return """
+                <itemDefinition name="tNumbers" isCollection="true"><typeRef>number</typeRef></itemDefinition>
+                <inputData id="x" name="x"><variable name="x" typeRef="number"/></inputData>
+                <decision id="d" name="D"><variable name="D" typeRef="tNumbers"/>
+                  <informationRequirement><requiredInput href="#x"/></informationRequirement><decisionTable>
+                  <input><inputExpression typeRef="number"><text>x</text></inputExpression></input>
+                  <output name="o"><defaultOutputEntry><text>9</text></defaultOutputEntry></output>
+                  <rule><inputEntry><text>1</text></inputEntry><outputEntry><text>%s</text></outputEntry></rule>
+                  <rule><inputEntry><text>2</text></inputEntry><outputEntry><text>%s</text></outputEntry></rule>
+                </decisionTable></decision>""".formatted(first, second);
+    }
+
+    @Test
+    void case_26_a_literal_of_another_type_than_its_output_or_column_is_rejected() {
+        var table = """
+                <decision id="d" name="D"><decisionTable><input><inputExpression typeRef="number"><text>x</text></inputExpression></input>
+                  <output name="o" typeRef="number"/>
+                  <rule><inputEntry><text>%s</text></inputEntry><outputEntry><text>%s</text></outputEntry></rule></decisionTable></decision>""";
+        for (var elements : List.of(table.formatted("-", "\"one\""), table.formatted("\"10\"", "1"), lists("[1]", "\"one\""))) {
+            assertThatThrownBy(() -> graph(elements)).isInstanceOf(InvalidDecisionTableException.class).hasMessageContaining("Decision 'D', rule ");
+        }
+    }
+
+    @Test
+    void case_43_an_empty_input_expression_reads_camundas_input_variable() {
+        var table = """
+                <decision id="d" name="D"><decisionTable xmlns:camunda="http://camunda.org/schema/1.0/dmn">
+                  <input label="Case Label"%s><inputExpression typeRef="string"><text/></inputExpression></input>
+                  <output name="o" typeRef="string"/>
+                  <rule><inputEntry><text>"x"</text></inputEntry><outputEntry><text>"hit"</text></outputEntry></rule>
+                </decisionTable></decision>""";
+        var variable = DmnReader.read(new ByteArrayInputStream(
+                DEFINITIONS.formatted(table.formatted(" camunda:inputVariable=\"state\"")).getBytes(StandardCharsets.UTF_8)));
+        var label = DmnReader.read(new ByteArrayInputStream(DEFINITIONS.formatted(table.formatted("")).getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(variable.inputs()).extracting(DecisionTable.InputColumn::name).containsExactly("state");
+        assertThat(label.inputs()).extracting(DecisionTable.InputColumn::name).containsExactly("Case Label");
+        var noName = new ByteArrayInputStream(DEFINITIONS.formatted(table.formatted(" camunda:inputVariable=\"my-state\""))
+                .getBytes(StandardCharsets.UTF_8));
+        assertThatThrownBy(() -> DmnReader.read(noName)).isInstanceOf(InvalidDecisionTableException.class).hasMessageContaining("'my-state'");
+    }
+
+    /** Case 46: each column tests the value it reads, whatever the others read. */
+    @Test
+    void case_46_two_columns_of_one_input_each_test_it() {
+        var graph = graph(input("x", "number") + table("UNIQUE", column("x", "number", null) + column("x", "number", null), "<output/>",
+                "<rule><inputEntry><text>&gt; 5</text></inputEntry><inputEntry><text>&lt; 10</text></inputEntry>"
+                        + "<outputEntry><text>\"in\"</text></outputEntry></rule>", "x"));
+
+        assertThat(graph.evaluate("t", inputs("x", BigDecimal.valueOf(7)))).isEqualTo("in");
+        assertThat(graph.evaluate("t", inputs("x", BigDecimal.valueOf(3)))).isNull();
+        assertThat(graph.evaluate("t", inputs("x", BigDecimal.valueOf(12)))).isNull();
+    }
+
+    /** Case 47: ANY compares values as FEEL does. */
+    @Test
+    void case_47_any_compares_values_as_feel_does() {
+        var rules = rule("-", "%s") + rule("-", "%s");
+        var any = input("x", "number") + table("ANY", column("x", "number", null), "<output typeRef=\"Any\"/>", rules, "x");
+
+        assertThat(graph(any.formatted("{a: 1.0, b: 2}", "{b: 2, a: 1}")).evaluate("t", inputs("x", BigDecimal.ONE)))
+                .isEqualTo(Map.of("a", new BigDecimal("1.0"), "b", BigDecimal.valueOf(2)));
+        var different = graph(any.formatted("\"10\"", "10"));
+        assertThatThrownBy(() -> different.evaluate("t", inputs("x", BigDecimal.ONE))).isInstanceOf(HitPolicyViolationException.class);
+    }
+
+    @Test
+    void case_44_a_context_of_no_declared_entries_is_checked_to_be_one() {
+        var graph = graph("""
+                <inputData id="x" name="x"><variable name="x" typeRef="context"/></inputData>
+                <decision id="c" name="C"><variable name="C" typeRef="feel:context"/>
+                  <literalExpression><text>{a: 1}</text></literalExpression></decision>
+                <decision id="n" name="N"><variable name="N" typeRef="context"/><literalExpression><text>5</text></literalExpression></decision>
+                <decision id="i" name="I"><informationRequirement><requiredInput href="#x"/></informationRequirement>
+                  <literalExpression><text>x</text></literalExpression></decision>""");
+
+        assertThat(graph.evaluate("C", Map.of())).isEqualTo(Map.of("a", BigDecimal.ONE));
+        assertThat(graph.evaluate("N", Map.of())).isNull();
+        assertThat(graph.validationReport().issues()).extracting(ValidationReport.Issue::kind).containsExactly(ValidationReport.Kind.ALWAYS_NULL);
+        assertThat(graph.evaluate("I", Map.of("x", Map.of("a", 1, "b", "c")))).isEqualTo(Map.of("a", BigDecimal.ONE, "b", "c"));
+        var wrong = Map.<String, Object>of("x", 5);
+        assertThatThrownBy(() -> graph.evaluate("I", wrong)).isInstanceOf(InvalidInputException.class);
+        nullWithError("{} instance of context");
+    }
+
+    @Test
+    void case_45_an_output_entry_that_is_a_list_is_that_list() {
+        var graph = graph(lists("[1, 2]", "3"));
+
+        assertThat(graph.evaluate("D", Map.of("x", 1))).isEqualTo(List.of(BigDecimal.ONE, BigDecimal.valueOf(2)));
+        assertThat(graph.evaluate("D", Map.of("x", 2))).as("a list of one").isEqualTo(List.of(BigDecimal.valueOf(3)));
+        assertThat(graph.evaluate("D", Map.of("x", 3))).as("the default").isEqualTo(List.of(BigDecimal.valueOf(9)));
     }
 }

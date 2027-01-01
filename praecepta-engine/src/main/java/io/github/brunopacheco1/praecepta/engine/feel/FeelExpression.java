@@ -286,6 +286,15 @@ public final class FeelExpression {
     }
 
     /**
+     * Whether two values are equal, as FEEL's {@code a = b} is true (DMN 1.5, Table 53): numbers by value, lists element by
+     * element, contexts whatever the order of their entries, and null only with null; false where {@code a = b} is null, as
+     * it is for values of two types ({@code "10" = 10}).
+     */
+    public static boolean equal(@Nullable Object a, @Nullable Object b) {
+        return a == b || Boolean.TRUE.equals(FeelValues.equality(a, b));
+    }
+
+    /**
      * Names and the types a model defines, in scope for parsing expressions ({@link #parse(String, Scope)}): indexed once,
      * so that each expression parsed against many names costs no more than one parsed against few.
      *

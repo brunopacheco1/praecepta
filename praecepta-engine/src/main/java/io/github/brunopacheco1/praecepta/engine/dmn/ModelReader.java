@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -53,6 +54,9 @@ final class ModelReader {
     private static final String KNOWLEDGE_MODEL = "businessKnowledgeModel";
     private static final String DECISION_SERVICE = "decisionService";
     private static final String LITERAL_EXPRESSION = "literalExpression";
+
+    /** {@code http://www.omg.org/spec/DMN1-2Alpha/20160929/MODEL} and {@code http://www.omg.org/spec/DMN/20151101/dmn.xsd}. */
+    private static final Pattern OLD_MODEL_TYPES = Pattern.compile("https?://www\\.omg\\.org/spec/DMN(1-2Alpha)?/\\d{8}/(MODEL/?|dmn\\.xsd)");
 
     private ModelReader() {
     }
@@ -131,10 +135,15 @@ final class ModelReader {
         private record Reading(Element root, ItemDefinitions types) {
         }
 
-        /** Rejects an import of anything but a DMN model. */
+        /**
+         * Rejects an import of anything but a DMN model, by its {@code importType}: a model's XML namespace in some version
+         * of DMN, as written today, without its last slash, or as DMN 1.1 and its drafts of 1.2 have it
+         * ({@link #OLD_MODEL_TYPES}). What is found for the import is read as a DMN model whatever its type says.
+         */
         private static void checkImportsDmn(Element element) {
             var importType = element.getAttribute("importType").strip();
-            if (!importType.contains("/DMN/") || !importType.endsWith("/MODEL/")) {
+            boolean model = importType.contains("/DMN/") && importType.endsWith("/MODEL/") || OLD_MODEL_TYPES.matcher(importType).matches();
+            if (!model) {
                 throw new UnsupportedFeatureException(
                         "DMN model imports '%s' of type '%s', which Praecepta does not read: it imports DMN models"
                                 .formatted(nameOr(element, NAMESPACE), importType));

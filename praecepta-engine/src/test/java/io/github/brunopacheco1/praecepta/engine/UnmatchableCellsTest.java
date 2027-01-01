@@ -239,6 +239,14 @@ class UnmatchableCellsTest {
         assertThat(graph.evaluate("t", Map.of("x", "A", "u", Map.of("code", "A")))).isEqualTo(List.of(BigDecimal.ONE));
     }
 
+    /** A cell that gives a function tests the input with it (7.3.2(c)); what one of no declared parameters gives is not known. */
+    @Test
+    void a_cell_that_names_a_value_typed_function_is_not_reported() {
+        var graph = graph(input("x", "number") + input("f", "function") + table("COLLECT", column("x", "number", null), "<output/>",
+                ConformanceCasesTest.rule("f", "1"), "x", "f"));
+        assertThat(graph.validationReport("t").issues(Kind.UNMATCHABLE_CELL)).isEmpty();
+    }
+
     private static final String DECLARE_X = "; a column without a typeRef, over a value of unknown type, is read as strings: "
             + "declare the typeRef of 'x' if its values are not strings";
 

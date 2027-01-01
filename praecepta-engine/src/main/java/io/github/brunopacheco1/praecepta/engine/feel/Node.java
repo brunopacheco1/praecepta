@@ -715,7 +715,8 @@ sealed interface Node {
         @Override
         public FeelType type(TypeEnv env) {
             var type = value.type(env);
-            return type instanceof FeelType.Null ? type : declared;
+            // a function of any kind says less of it than its own type
+            return type instanceof FeelType.Null || declared instanceof FeelType.AnyFunction && type.conformsTo(declared) ? type : declared;
         }
 
         @Override
@@ -915,6 +916,7 @@ sealed interface Node {
                 case FeelType.Null nothing -> type;
                 case FeelType.ListOf(FeelType.Context(var components)) -> new FeelType.ListOf(components.getOrDefault(name, FeelType.ANY));
                 case FeelType.ListOf list -> new FeelType.ListOf(FeelType.ANY);
+                case FeelType.AnyContext any -> FeelType.ANY;
                 case FeelType.Context(var components) -> components.containsKey(name) ? components.get(name)
                         : env.alwaysNull("a %s has no entry '%s'".formatted(type.feelName(), name));
                 default -> {

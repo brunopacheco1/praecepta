@@ -15,7 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -23,7 +23,6 @@ import org.jspecify.annotations.Nullable;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.beans.HitPolicy;
-import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 
 /**
@@ -68,8 +67,8 @@ final class TableAnalysis {
      * count as overlapping, never cover another rule, and while there are any, gaps are not searched.
      */
     private final long[] variableRules;
-    /** ANY: a rule's outputs as they are compared; two rules conflict when theirs differ. */
-    private final Function<PraeceptaOutput, ?> comparableOutput;
+    /** ANY: whether two rules, by their indexes, give the same outputs; else they conflict. */
+    private final BiPredicate<Integer, Integer> sameOutputs;
     /** The columns in the order the searches fix them, as positions in the index: those of single values, then those of lists. */
     private final int[] order;
     /** Per column of the index, its analysis if it holds lists; else null. */
@@ -77,11 +76,11 @@ final class TableAnalysis {
     /** Whether a gap search met a list column with more outcomes than it searches: no gap is then reported. */
     private boolean undecidedGaps;
 
-    private TableAnalysis(BitsetIndex index, List<Praeceptum> rules, long[] variableRules, Function<PraeceptaOutput, ?> comparableOutput) {
+    private TableAnalysis(BitsetIndex index, List<Praeceptum> rules, long[] variableRules, BiPredicate<Integer, Integer> sameOutputs) {
         this.index = index;
         this.rules = rules;
         this.variableRules = variableRules;
-        this.comparableOutput = comparableOutput;
+        this.sameOutputs = sameOutputs;
         lists = new ListAnalysis[index.columnCount()];
         var singles = new ArrayList<Integer>();
         var listColumns = new ArrayList<Integer>();
@@ -119,12 +118,12 @@ final class TableAnalysis {
     }
 
     /**
-     * @param comparableOutput a rule's outputs as ANY compares them (number outputs by value), so that
-     *                         rules conflict exactly when evaluation would find them different
+     * @param sameOutputs whether two rules, by their indexes, give the same outputs, as ANY compares them
+     *                    ({@link SameOutputs#analysed})
      */
     static List<Issue> analyse(BitsetIndex index, List<Praeceptum> rules, HitPolicy policy, long[] variableRules,
-            Function<PraeceptaOutput, ?> comparableOutput) {
-        var analysis = new TableAnalysis(index, rules, variableRules, comparableOutput);
+            BiPredicate<Integer, Integer> sameOutputs) {
+        var analysis = new TableAnalysis(index, rules, variableRules, sameOutputs);
         var issues = new ArrayList<Issue>(switch (policy) {
             case UNIQUE -> analysis.overlaps(Kind.OVERLAPPING_RULES, false);
             case ANY -> analysis.overlaps(Kind.CONFLICTING_OUTPUTS, true);
@@ -156,7 +155,7 @@ final class TableAnalysis {
                 if (issues.size() == MAX_OVERLAPS) {
                     break;
                 }
-                if (!onlyConflictingOutputs || outputsDiffer(first, second)) {
+                if (!onlyConflictingOutputs || !sameOutputs.test(first, second)) {
                     issues.add(new Issue(kind, List.of(rules.get(first).priority(), rules.get(second).priority())));
                 }
             }
@@ -179,11 +178,6 @@ final class TableAnalysis {
         }
         seconds.sort(null);
         return seconds;
-    }
-
-    /** Whether two rules give outputs that differ, as {@code comparableOutput} compares them. */
-    private boolean outputsDiffer(int first, int second) {
-        return !Objects.equals(comparableOutput.apply(rules.get(first).output()), comparableOutput.apply(rules.get(second).output()));
     }
 
     // ---- unreachable rules ----------------------------------------------------------------------

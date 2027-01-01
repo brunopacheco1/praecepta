@@ -29,6 +29,7 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   values. A rule of a FIRST or PRIORITY table that matches no valid input is now an `UNMATCHABLE_CELL`, no longer an
   `UNREACHABLE_RULE`, which means only that other rules match all its inputs. A `switch` over
   `ValidationReport.Kind` without a `default` must handle the new kind.
+- **`DmnReader.importedNamespaces`** gives the namespaces a DMN file imports, also where the model cannot be read.
 
 ### Fixed
 - **`?` in a comparison or an interval after `in`**, as in a cell `100 in (> ?)` or `5 in [?..10]`, is the value the cell
@@ -41,9 +42,6 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   null with an error; one with a hyphen (`x instance of t-Age`) as a subtraction, so the decision was reported to read
   `Age`; and one with a dot was rejected by `FeelExpression`. `DmnReader` still rejects a model whose FEEL names a type
   with a dot.
-- **`DmnReader.importedNamespaces`** gives the namespaces a DMN file imports, also where the model cannot be read.
-
-### Fixed
 - **A decision service of an imported model can be invoked by parameter name**, in FEEL (`Lib.Twice(x: 3)`) and in a
   boxed invocation, and a path reads its outputs (`Lib.Multi(3, 1).twice`). Praecepta named the parameters and outputs
   of such a service as its graph names them (`Lib.x`), so these invocations were null, with an error, and so was a call
@@ -84,6 +82,67 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   the documentation says to load a model and its imports together. It is no problem now when a model with decisions
   among the files imports it, directly or through another, whatever else that model imports and in whatever order. One
   that no such model imports is still reported, and the message says so.
+- **`typeRef="context"`, `"list"` and `"function"`**, FEEL's type names without their parameters, on variables, parameters,
+  context entries and item definitions ([case 44](docs/DMN-CONFORMANCE.md#44-type-names-without-their-parameters)). A
+  value must be one, and keeps all it holds: two new `FeelType`s, `AnyContext` and `AnyFunction`, say so, and the
+  generated classes give such a context as a `Map<String, Object>`. **Upgrade note:** a file with such a name was
+  rejected as a model; the framework integrations and build plugins read its tables alone, and now evaluate it through
+  its graph where one of its decisions requires another or is no table. Its decisions then take the model's input data
+  rather than their table's columns, and its generated classes change alike. A decision table whose variable had such a
+  type was read as of no type, and its value is now bound to it: one that is no context is null.
+- **Outputs that are lists or contexts, or of any type, in a model's decision tables**
+  ([cases 13](docs/DMN-CONFORMANCE.md#13-a-value-of-another-type-than-the-decision-table-input-it-feeds) and
+  [45](docs/DMN-CONFORMANCE.md#45-an-output-entry-that-is-a-list-or-a-context)): an output clause may declare a list, a
+  structured type or `Any`, which rejected the model, and an entry may name an input that holds a list. Each entry's value
+  is bound to the type declared, and one that cannot be is reported. `DecisionTable.OutputColumn` has a new component,
+  `valueType`, for such a type; a record pattern of it needs one more part. The framework integrations and build plugins
+  evaluate a file of such a table through its graph, where they rejected it, as they now do any file whose tables do not
+  read alone but whose model does, such as one with number cells in a column that only its input data types. A table read
+  alone (`DmnReader.read`) still rejects these clauses.
+- **A list as an output entry is that list, not its text.** A single-hit table of a decision typed as a list gave the
+  list `["a", "b"]` of a list of strings as a list of one text (`["[\"a\", \"b\"]"]`), and the list `[1, 2]` of a list of
+  numbers as null; so did a list among several outputs, and a default output or output values beside lists, also where
+  the model declares no type. A literal that is no element of the list is still rejected when the file is read
+  ([case 45](docs/DMN-CONFORMANCE.md#45-an-output-entry-that-is-a-list-or-a-context)). A table's value that does not conform
+  to its decision's type is now an error of `evaluateWithErrors`, as a literal expression's is, and so is a default
+  output's. **Upgrade note:** such a decision gives other results: through the framework integrations, one map per element
+  of the list in place of one map with its text, which a caller cannot tell from several matching rules. A file of that
+  one table, which they read without its model, still gives its text, as it does for a decision typed as a context or by
+  components. An output that is not `typed()` has its default as FEEL (`defaultValue`) and is described by its own type
+  (`list<string>`, `Any`) in the management endpoints, not as `STRING`.
+- **An input whose expression is empty is read from the variable `camunda:inputVariable` names**, as Camunda 7 reads it,
+  not from the input's label, which is now used only where that attribute is missing (an extension of DMN,
+  [case 43](docs/DMN-CONFORMANCE.md#43-an-input-whose-expression-is-empty)). An input that nothing names is rejected by
+  its position. **Upgrade note:** in a file with both, the input gets another name: give its value under the variable's
+  name, where it was given under the label, and expect the generated input classes to change alike. A value still given
+  under the label is not read. A variable whose name FEEL does not read as a name, such as `my-var`, now rejects the
+  file, which was read by its label: FEEL would read a subtraction.
+- **Two inputs of a table that read the same value each test it**
+  ([case 46](docs/DMN-CONFORMANCE.md#46-two-inputs-that-read-the-same-value)), as with two inputs of one
+  `camunda:inputVariable`, which Camunda 7 evaluates. Where two input expressions were the same, a table read alone, and
+  so the framework integrations, kept the cells of the last one only and let a rule match that should not; a graph
+  rejected the table, or did the same. The later input is read as the expression in parentheses (`x`, then `(x)`), and its
+  value is given once, as `x`. **Upgrade note:** such a table gives other results where its first input's cells did not
+  hold. One that reads the same value as two types, by its input expressions or by `camunda:inputVariable`, is now
+  rejected: declare one type.
+- **An input expression that computes a list** and declares the list's type is a list in a graph's table too, where
+  every evaluation failed with `... is not a string`.
+- **ANY compares lists, contexts and values of any type by value, not by their text**
+  ([case 47](docs/DMN-CONFORMANCE.md#47-equal-outputs-under-any)): `[1.0]` and `[1]`, or a context's entries in another
+  order, are the same output, where evaluation threw a `HitPolicyViolationException` and the analysis reported
+  `CONFLICTING_OUTPUTS`. **Upgrade note:** in an output of no declared type, a string and a number of the same text (`"10"`
+  and `10`) passed for the same output, and are now a violation.
+- **A model in another expression language is rejected, not read as FEEL.** The language is the one an expression names
+  (`expressionLanguage`), else the one `definitions` names, which was ignored; it now holds for a table's input
+  expressions, entries, value lists and defaults as well as for literal expressions. B-FEEL, which gives other values for
+  the same text, is no longer taken for FEEL. **Upgrade note:** a file that names another language and was read as FEEL
+  is rejected when it is read; if its expressions are FEEL, name FEEL's language or none.
+- **An import of a model is read by the `importType` of older files too**: DMN 1.1's `dmn.xsd`, the `DMN1-2Alpha`
+  namespace, and a model's namespace without its last slash were taken for something else than a DMN model. **Upgrade
+  note:** a file with such an import was rejected as a model; the framework integrations and build plugins read its
+  tables alone, and now evaluate it through its graph where one of its decisions requires another or is no table and the
+  model it imports is found with it. Its decisions then take the model's input data rather than their table's columns,
+  and its generated classes change alike. Without the imported model, its tables are still read alone.
 
 ## [0.17.0] - 2027-01-01
 

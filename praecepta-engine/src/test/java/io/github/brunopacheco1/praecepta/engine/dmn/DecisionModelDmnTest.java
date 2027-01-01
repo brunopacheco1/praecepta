@@ -187,6 +187,23 @@ class DecisionModelDmnTest {
                 .isInstanceOf(InvalidDecisionTableException.class).hasMessageContaining("Praecepta reads FEEL");
     }
 
+    /** A literal expression is in the language it declares, else in the model's ({@code definitions}), which must be FEEL. */
+    @Test
+    void a_literal_expression_of_a_model_in_another_language_is_rejected_unless_it_declares_feel() {
+        var xml = dmn("<decision id=\"d\" name=\"D\"><literalExpression%s><text>\"x\" + 1</text></literalExpression></decision>")
+                .replace(" id=\"m\"", " expressionLanguage=\"https://www.omg.org/spec/DMN/20240513/B-FEEL/\" id=\"m\"");
+        var inherited = xml.formatted("");
+        var own = xml.replace("https://www.omg.org/spec/DMN/20240513/B-FEEL/", "https://www.omg.org/spec/DMN/20240513/FEEL/")
+                .formatted(" expressionLanguage=\"https://www.omg.org/spec/DMN/20240513/B-FEEL/\"");
+
+        for (var rejected : List.of(inherited, own)) {
+            assertThatThrownBy(() -> read(rejected)).isInstanceOf(InvalidDecisionTableException.class).hasMessage("Decision 'D': its literal "
+                    + "expression is in 'https://www.omg.org/spec/DMN/20240513/B-FEEL/'; Praecepta reads FEEL");
+        }
+        var overridden = read(xml.formatted(" expressionLanguage=\"https://www.omg.org/spec/DMN/20240513/FEEL/\""));
+        assertThat(overridden.decisions().getFirst().logic()).isEqualTo(new DecisionLogic.LiteralExpression("\"x\" + 1", FeelType.ANY));
+    }
+
     @Test
     void boxed_expressions_are_read_with_their_parts_and_the_types_their_model_declares() {
         var model = model("boxed.dmn");

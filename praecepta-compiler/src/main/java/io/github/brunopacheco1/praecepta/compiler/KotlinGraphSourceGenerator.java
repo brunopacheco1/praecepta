@@ -70,7 +70,15 @@ final class KotlinGraphSourceGenerator {
                 internal fun period(value: kotlin.Any?): java.time.Period? =
                     if (value is io.github.brunopacheco1.praecepta.engine.feel.YearsAndMonths) value.toPeriod() else value as java.time.Period?
 
-            ${build}${records}}
+            ${entries}${build}${records}}
+            """;
+
+    /** What makes a map of a context of no declared entries, in a model that has one. */
+    private static final String ENTRIES = """
+                /** A context the graph gives, as a map of its entries by name; null for null. */
+                internal fun entries(value: kotlin.Any?): ${Map}<kotlin.String, kotlin.Any?>? =
+                    (value as? ${Map}<*, *>)?.entries?.associate { it.key as kotlin.String to it.value }
+
             """;
 
     /** How the model object builds its graph: from its DMN resource alone. */
@@ -239,6 +247,7 @@ final class KotlinGraphSourceGenerator {
                 "generator", KotlinSyntax.kdoc(generator),
                 "source", KotlinSyntax.code(model.sourceFile()),
                 "resource", KotlinSyntax.stringLiteral(modelClass + ".dmn"),
+                "entries", model.givesEntries() ? fill(ENTRIES, Map.of()) : "",
                 "build", build(),
                 "records", records.toString()));
     }
@@ -301,6 +310,7 @@ final class KotlinGraphSourceGenerator {
                 case AS_IS -> value;
                 case CAST -> value + " as " + KotlinSyntax.nullable(javaType);
                 case PERIOD -> "%s.period(%s)".formatted(modelClass, value);
+                case ENTRIES -> "%s.entries(%s)".formatted(modelClass, value);
             };
             case GraphModel.ListOf(var element) -> "%s.list(%s) { e%d -> %s }".formatted(modelClass, value, depth,
                     fromValue(element, "e" + depth, depth + 1));
@@ -370,7 +380,7 @@ final class KotlinGraphSourceGenerator {
             case "Typed" -> TypedSources.TYPED_DECISION;
             case "Exceptions" -> KotlinSyntax.ENGINE + "exceptions.";
             case "List" -> KotlinSyntax.LIST;
-            case "Map" -> "kotlin.collections.Map";
+            case "Map" -> KotlinSyntax.MAP;
             default -> Objects.requireNonNull(slots.get(slot.group(1)), slot.group());
         }));
     }

@@ -101,8 +101,10 @@ login, and was not read. Each case still open records what Camunda (Camunda 8's
 engine: dmn-scala 1.12.7 with FEEL 1.22.1) and Drools (KIE 10.2.0) give on the same models, run as
 `praecepta-benchmarks` runs them, and the test that pins Praecepta's choice (in `praecepta-engine` unless it says
 otherwise). Where all three engines agree, that is the behaviour in practice. Cases 4, 5, 9, 10, 13, 16 and 23 have a
-TCK test or DMN RTF issue drafted for the maintainer to post; case 33's is posted. Cases 41 and up, which mutation testing
-found ([#203](https://github.com/brunopacheco1/praecepta/issues/203)), were not run on Camunda and Drools.
+TCK test or DMN RTF issue drafted for the maintainer to post; case 33's is posted. Cases 41 and 42, which mutation testing
+found ([#203](https://github.com/brunopacheco1/praecepta/issues/203)), were not run on Camunda and Drools. Cases 43 and
+up come from running public DMN files that other engines evaluate; each says which engines it was run on (Camunda 7 there
+is 7.24).
 
 | # | Case | Status |
 |---|---|---|
@@ -148,6 +150,11 @@ found ([#203](https://github.com/brunopacheco1/praecepta/issues/203)), were not 
 | 40 | [Logic that declares another type than its decision](#40-logic-that-declares-another-type-than-its-decision) | decided by DMN 1.5 (7.3.1); followed |
 | 41 | [A name that starts with a keyword or a built-in function's name](#41-a-name-that-starts-with-a-keyword-or-a-built-in-functions-name) | decided by DMN 1.5 (10.3.1.4) for a keyword, reported; open for a built-in function's name, Praecepta's choice, not compared with Camunda and Drools |
 | 42 | [A string as a context type's key, and a parameter of no known type](#42-a-string-as-a-context-types-key-and-a-parameter-of-no-known-type) | open; Praecepta's choice, not compared with Camunda and Drools |
+| 43 | [An input whose expression is empty](#43-an-input-whose-expression-is-empty) | open; Praecepta reads the variable Camunda 7 reads, an extension |
+| 44 | [Type names without their parameters](#44-type-names-without-their-parameters) | open; Praecepta checks the kind of the value, Drools does not |
+| 45 | [An output entry that is a list or a context](#45-an-output-entry-that-is-a-list-or-a-context) | decided by DMN 1.5 for the value; open for a literal among lists |
+| 46 | [Two inputs that read the same value](#46-two-inputs-that-read-the-same-value) | open; each tests it, as in Camunda 7 |
+| 47 | [Equal outputs under ANY](#47-equal-outputs-under-any) | open; values that no column type holds are compared as FEEL's `=` compares them |
 
 How Praecepta returns DMN's null result is a choice of representation, not of semantics:
 see [the end](#how-a-null-result-is-returned).
@@ -417,8 +424,15 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   - **Untyped outputs.** An output that declares no type takes the one type its entries give, as FEEL types them
     (10.3.2.10, step 3c): the entry `10` is the number 10, and `Base * 2` is a number. Where the entries give
     several types, a list or a context, the output gives each entry's own value. An output with an output value
-    list or a default output keeps a type, a string where nothing else gives one, as both are written as text.
-  - **A table read alone** (`DmnReader.read`) types every untyped output as a string, whatever its entries give
+    list or a default output whose entries are single values of several types keeps a type, a string where nothing
+    else gives one; one with an entry that is a list or a context gives each entry's own value, and the default's.
+  - **Outputs of type `Any`.** An output clause whose `typeRef` is `Any` says nothing of its values, and is read as one
+    that declares none, but that it is never a string for its default or its output values: each entry, and the default,
+    gives its own value. Its output values must then be of one type, and a hit policy that ranks it by them (PRIORITY,
+    OUTPUT ORDER) needs entries of one type; Praecepta rejects it otherwise.
+  - **A table read alone** (`DmnReader.read`) holds simple values. It rejects an output clause of type `Any`, of a list or
+    of a context ([case 45](#45-an-output-entry-that-is-a-list-or-a-context)), and types every untyped output as a
+    string, whatever its entries give
     (`10` and `Base * 2` alike), and every untyped input expression that names what it reads, even where the input
     data it reads declares a type. An input
     expression that computes its value (`Age * 12`) is typed as FEEL types it from the file's input data, read
@@ -709,13 +723,15 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **TCK.** No test has one.
 - **Praecepta.** When it reads a table, Praecepta rejects an output entry or a default output that is a single
   literal of another type than its output (`"one"` in a number output), or a date and time literal that gives no
-  value (`time("08:00:00+14:01")`): 8.3.3 makes the model invalid. It also rejects a cell that is a literal, a
+  value (`time("08:00:00+14:01")`): 8.3.3 makes the model invalid. An output of a list of numbers, say, takes no
+  such literal either ([case 45](#45-an-output-entry-that-is-a-list-or-a-context)). It also rejects a cell that is a literal, a
   comparison with one or an interval between two (the simple unary tests the bitset index evaluates) of another
   type than its column's, and a cell whose interval starts after it ends. Such a cell can never hold, and the table
   is wrong where it can be shown to be; for input entries, that is Praecepta's choice. An entry that computes a
   value is FEEL (cases 13 and 28): null where its operands do not combine, with a WARNING. A cell that computes a
   value of another type than its column's (`upper case(kind)` in a number column) loads, and its rule is reported by a
   WARNING (`UNMATCHABLE_CELL`, [case 24](#24-a-unary-test-that-does-not-name--and-gives-a-boolean)).
+- **Pinned by** `ConformanceCasesTest.case_26_a_literal_of_another_type_than_its_output_or_column_is_rejected`.
 
 ## 27. A default output that reads an input
 - **DMN 1.5.** 10.3.2.10, step 2: "if a default output value d is specified, DTI=FEEL(d)", an expression; Table 46:
@@ -989,6 +1005,101 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **Other engines.** Not compared.
 - **Pinned by** `ConformanceCasesTest.case_42_a_context_type_s_string_key_and_a_parameter_of_no_known_type`.
 
+## 43. An input whose expression is empty
+- **DMN 1.5.** Its XML Schema requires an input clause to have an `inputExpression`, whose `text` is optional. What an
+  input whose expression has no text reads is not said.
+- **TCK.** No model has one.
+- **Praecepta.** Such a model is not complete DMN, but Camunda Modeler writes it, and names what the input reads in an
+  attribute of its own, `camunda:inputVariable` (namespace `http://camunda.org/schema/1.0/dmn`). Praecepta reads the
+  variable that attribute names; where there is none, the input's `label`. Both are extensions, not DMN. An input
+  expression that has text is always the one read, and an input that nothing names is rejected by its position
+  (`input 2 has no input expression`). A variable whose name is not one FEEL reads, such as `my-var`, which FEEL reads as
+  a subtraction, is rejected with a message that quotes it, unless the model has an input data or a decision of that name.
+  Two inputs may name one variable ([case 46](#46-two-inputs-that-read-the-same-value)).
+- **Other engines.** Camunda 7 tests the variable `camunda:inputVariable` names, whatever its name, and ignores the label:
+  with the variable `state` and the label `Case Label`, a value given as `state` matches, and one given as `Case Label`
+  does not.
+- **Pinned by** `ConformanceCasesTest.case_43_an_empty_input_expression_reads_camundas_input_variable`, and
+  `DmnReaderBehaviourTest`.
+
+## 44. Type names without their parameters
+- **DMN 1.5.** FEEL's types are `list<T>`, `context<k: T, ...>` and `function<T, ...> -> R` (10.3.2.9). A `typeRef` of a
+  variable, a parameter or a component that says `list`, `context` or `function` alone names a kind of value and not what
+  it holds; what that means is not said. Within FEEL, such a name is no type: Table 61 has `123 instance of list` null.
+- **TCK.** No model has such a `typeRef`; `Any` is the only name of them it uses.
+- **Praecepta.** A `typeRef` may be `context`, `list` or `function`, as it may be `Any`, with or without a namespace
+  prefix (`feel:context`), in FEEL's own spelling alone; an item definition of the same name wins. `list` is a list of
+  any values. `context` is a context of any entries: a value of it keeps every entry it has, and what is no context is
+  handled as for any other type. An input given as something else throws `InvalidInputException`
+  ([case 16](#16-input-data-whose-values-are-not-of-its-type-or-allowed-values)); a decision's value is bound to it
+  (10.3.2.9.4), so another value is null, with an error, and a WARNING (`ALWAYS_NULL`) where its type shows it.
+  `function` is any function, alike. An entry of a boxed context, like any other part of a boxed expression, is bound to
+  such a type too: another value is null, with an error. Any other spelling (`Context`, `any`) is a name of no type, and the model is rejected.
+  In FEEL itself, `x instance of context` stays null, as Table 61 has it. A table's input or output clause may be of none
+  of them but where [case 45](#45-an-output-entry-that-is-a-list-or-a-context) says so.
+- **Other engines.** Drools reads all of them, and checks a value against none: a decision of type `context` may give 5.
+- **Pinned by** `ConformanceCasesTest.case_44_a_context_of_no_declared_entries_is_checked_to_be_one`, and `OpenTypesTest`.
+
+## 45. An output entry that is a list or a context
+- **DMN 1.5.** An output entry is an expression, and the table's value is its value (10.3.2.10, step 3c), whatever its
+  type; 8.3.3 requires it to be consistent with its output clause's `typeRef`. Under a hit policy with one result, that
+  value is the decision's, bound to its variable's type (10.3.2.9.4): as it is where it conforms, a single value to a
+  list as a list of one, and null otherwise. What a literal of another type among entries that are lists is, and what an
+  entry of a table of several outputs becomes when it is a single value and its component a list, is not said.
+- **TCK.** `0109-ruleOrder-hitpolicy` binds a default to a list ([case 14](#14-the-default-output-of-a-table-with-several-results)).
+  No single-hit table of it has an output entry that is a list, or a list for a default.
+- **Praecepta.** In a model, an output holds lists, contexts or functions where its clause declares such a type, or, for
+  one that declares none, where the decision's variable does and the hit policy gives one result, or the variable's
+  component of the output's name. Each entry's value, and the default's, is then bound to that type as 10.3.2.9.4 binds a
+  decision's: `["a", "b"]` is that list, `"a"` a list of one, and a value that does not conform is null, with an error,
+  and a WARNING (`ALWAYS_NULL`) where its type shows it. An entry may be the name of an input that holds a list. Output
+  values beside such an output are those of the list's elements, and a default must be among them element by element.
+  - A single literal that is not of the type of the list's elements is rejected when the table is read (`"one"` for a
+    list of numbers), as for an output of that type ([case 26](#26-a-literal-entry-of-another-type-than-its-column-or-output)).
+    An element of a list of strings may be written as another literal, and is its text as written, as for a string output
+    ([case 28](#28-a-value-of-another-type-than-its-output)): `10.50` is `["10.50"]`.
+  - A default whose value does not conform is null, and is an error each time the table gives it.
+  - Under COLLECT, RULE ORDER and OUTPUT ORDER, a decision of a list takes one element from each matching rule, so its
+    output is of the elements' type, as before; an output clause of a list makes each of them a list.
+  - Lists are not ranked or combined: a PRIORITY or OUTPUT ORDER table with output values, and SUM, MIN or MAX, reject
+    an output of such a type.
+  - A table read alone holds single values only, and rejects an output clause of such a type, as the framework
+    integrations and build plugins would if they read it alone: they evaluate the file through its graph instead.
+- **Other engines.** Drools and Camunda 7 give the entry's list. Drools gives a default of a single value as a list of
+  one, and keeps a literal of another type than the list's elements (`["one"]` for a list of numbers).
+- **Pinned by** `ConformanceCasesTest.case_45_an_output_entry_that_is_a_list_is_that_list`, and `ListOutputsTest`.
+
+## 46. Two inputs that read the same value
+- **DMN 1.5.** Nothing says that the input expressions of a table must differ: a rule matches when every one of its
+  input entries holds for its own input (10.3.2.10), so two inputs of one expression each test its value.
+- **TCK.** No table has two inputs of the same expression.
+- **Praecepta.** Each input tests the value, whether an input expression or `camunda:inputVariable`
+  ([case 43](#43-an-input-whose-expression-is-empty)) names what it reads. A column is known by what it reads, so a later
+  input of the same expression is read as that expression in parentheses, which has the same value: `x`, then `(x)`. That is
+  its name in `DecisionTable.inputs()`, in messages and in a file `DmnWriter` writes. The caller gives the value once, as
+  `x`, and a generated input class has one component for it. As for any input that is an expression, the static analysis
+  does not look for overlaps and gaps in the rules that test the second one. Inputs that declare two types for the one
+  value are rejected when the table is read; one that declares none has the type the other declares.
+- **Other engines.** Camunda 7 tests both inputs, given two of one expression or two of one `camunda:inputVariable`. It
+  also takes two of different types, and converts the variable to each.
+- **Pinned by** `ConformanceCasesTest.case_46_two_columns_of_one_input_each_test_it`, and `DmnReaderBehaviourTest`.
+
+## 47. Equal outputs under ANY
+- **DMN 1.5.** Under ANY, rules may overlap where "all of the matching rules show equal output entries for each output"
+  (8.2.10). Whether entries are equal as they are written or as the values they give, and what two values that FEEL's `=`
+  does not compare are (Table 53 has `"10" = 10` null), is not said.
+- **TCK.** Its ANY tables give values of one simple type.
+- **Praecepta.** It compares values. An output of a simple type has one text for each value, a number whatever its scale.
+  An output that is a list, a context or of no one type
+  ([cases 13](#13-a-value-of-another-type-than-the-decision-table-input-it-feeds) and
+  [45](#45-an-output-entry-that-is-a-list-or-a-context)) is compared as FEEL's `=` compares values: `[1.0]` and `[1]` are equal,
+  as are `{a: 1, b: 2}` and `{b: 2, a: 1}`; the string `"10"` and the number 10 are not, nor any two values for which `=` is
+  null. Two entries written alike are equal whatever they give, a function included. The static analysis reports
+  `CONFLICTING_OUTPUTS` in the same way for entries that read no input, and compares others as they are written.
+- **Other engines.** Camunda 7 compares values too: it takes `[1.0]` with `[1]` and the two contexts, and rejects `"10"`
+  with 10. Drools rejects `[1.0]` with `[1]`.
+- **Pinned by** `ConformanceCasesTest.case_47_any_compares_values_as_feel_does`, and `ListOutputsTest`.
+
 ## Known deviations
 Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports or documents each where it shows.
 Three are left, and the [conformance claim](#conformance-claim) lists them as what Praecepta does not implement: external
@@ -1019,11 +1130,19 @@ A literal expression's own `typeRef` that differs from its decision's was a know
   returns ([threats and risks](SECURITY-ASSURANCE.md#threats-and-risks)).
 - **Only DMN models are imported** ([#246](https://github.com/brunopacheco1/praecepta/issues/246)). A model may import
   other kinds of documents (6.3.3), such as an XML Schema whose types item definitions name (7.3.3), or a PMML model.
-  Praecepta reads imports of DMN models, and rejects a model that imports anything else when it reads it
+  Praecepta reads imports of DMN models (an `importType` that is a model's XML namespace in any version of DMN, with or
+  without its last slash, DMN 1.1's `http://www.omg.org/spec/DMN/20151101/dmn.xsd` and the `DMN1-2Alpha` of old files
+  included), and rejects a model that imports anything else when it reads it
   (`UnsupportedFeatureException`: `DMN model imports '...' of type '...', which Praecepta does not read: it imports
   DMN models`). The TCK has no model of it. XML Schema imports are planned after 1.0, as a small subset read by
   Praecepta's own reader, never by the JDK's schema compiler, which fetches further documents
   ([threats and risks](SECURITY-ASSURANCE.md#threats-and-risks)); PMML imports go with PMML functions ([#254](https://github.com/brunopacheco1/praecepta/issues/254)).
+
+Not a deviation: **expression languages other than FEEL**. DMN 1.5 lets a model name the language of its expressions
+(`expressionLanguage`, on an expression or on `definitions` for all of them), and asks no implementation to read one
+other than FEEL. Praecepta rejects an expression in any other language, B-FEEL among them, which gives other values than
+FEEL for the same text: a literal expression, and a table's input expressions, entries, value lists and defaults
+(`... is in 'https://www.omg.org/spec/DMN/20240513/B-FEEL/'; Praecepta reads FEEL`).
 
 ## How a null result is returned
 DMN 1.5 gives a decision table one result, which may be null. Praecepta's engine returns a list of

@@ -89,7 +89,7 @@ final class BoxedComposer {
         var type = logic.type();
         if (where.isEmpty() || type instanceof FeelType.Any || logic instanceof DecisionLogic.FunctionDefinition
                 || type instanceof FeelType.FunctionOf) {
-            return node; // the root is bound by its decision, a function by its invocation
+            return node; // the root is bound by its decision, a function of declared parameters by its invocation
         }
         return new Node.Bound(node, type);
     }

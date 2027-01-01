@@ -7,11 +7,8 @@ package io.github.brunopacheco1.praecepta.compiler;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
 import java.math.BigDecimal;
 import java.net.URISyntaxException;
-import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,8 +21,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import javax.tools.ToolProvider;
-
 import org.assertj.core.api.Assertions;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
@@ -34,7 +29,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
-import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
@@ -702,22 +696,8 @@ class GraphCompilerTest {
 
     // ---- helpers ------------------------------------------------------------------------------------
 
-    /** A generated decision class's {@code evaluate}, called with its input record's components. */
-    private interface GeneratedDecision {
-        Object evaluate(Object... components) throws Exception;
-    }
-
-    private static GeneratedDecision decision(ClassLoader loader, String className) throws ReflectiveOperationException {
-        var input = loader.loadClass(PACKAGE + "." + className + "Input");
-        var evaluate = loader.loadClass(PACKAGE + "." + className).getMethod("evaluate", input);
-        Constructor<?> constructor = input.getDeclaredConstructors()[0];
-        return components -> {
-            try {
-                return evaluate.invoke(null, constructor.newInstance(components));
-            } catch (InvocationTargetException e) {
-                throw e.getCause() instanceof Exception cause ? cause : e;
-            }
-        };
+    private static GeneratedClasses.Evaluation decision(ClassLoader loader, String className) throws ReflectiveOperationException {
+        return GeneratedClasses.decision(loader, PACKAGE, className);
     }
 
     private static CompiledTable compile(TableDefinition definition, Severity failOn) {
@@ -744,22 +724,7 @@ class GraphCompilerTest {
         return Decisions.load(List.of(TableSource.of(table(name))), Severity.ERROR);
     }
 
-    /** Writes the generated sources and DMN, compiles them against the engine jar only, and loads them. */
     private URLClassLoader compileAndLoad(CompiledTable result) throws Exception {
-        var classes = out.resolve("classes-" + result.className());
-        var files = new ArrayList<String>();
-        for (var file : result.write(out.resolve("src-" + result.className()), classes)) {
-            if (file.toString().endsWith(".java")) {
-                files.add(file.toString());
-            }
-        }
-        var engineJar = Path.of(PraeceptaEngine.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-        var arguments = new ArrayList<>(List.of("-classpath", engineJar.toString(), "-d", classes.toString(), "-Xlint:all", "-Werror"));
-        arguments.addAll(files);
-        var errors = new java.io.ByteArrayOutputStream();
-        int status = ToolProvider.getSystemJavaCompiler().run(null, null, errors, arguments.toArray(String[]::new));
-        Assertions.assertThat(status).as("javac:\n%s\n%s", errors, result.sources()).isZero();
-        // the platform class loader as parent: only the JDK and the engine are visible
-        return new URLClassLoader(new URL[] {classes.toUri().toURL(), engineJar.toUri().toURL()}, ClassLoader.getPlatformClassLoader());
+        return GeneratedClasses.compileAndLoad(result, out);
     }
 }

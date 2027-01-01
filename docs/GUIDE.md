@@ -178,7 +178,7 @@ RULE ORDER, and COLLECT with SUM, MIN, MAX or COUNT.
 - **No match** gives an empty list, or the table's default output when it declares one. This holds for
   every hit policy and aggregation, so COUNT gives no output, not 0 (DMN 1.5, 10.3.2.10).
 - **A violation throws** `HitPolicyViolationException`: several matching rules under UNIQUE, or rules
-  with different outputs under ANY.
+  with different outputs under ANY, which compares [values](DMN-CONFORMANCE.md#47-equal-outputs-under-any), not text.
 - **SUM, MIN and MAX are null** when a matching rule's output is missing, as FEEL's `sum`, `min` and
   `max` are for a list that holds null.
 
@@ -243,9 +243,9 @@ What a DMN table may hold:
 
 | Part | Supported |
 |---|---|
-| Input expressions | A name (`age`, `customer.age`, `Credit Score`) or any FEEL expression (`Age * 12`, `Birth.year`), of a FEEL simple type or an item definition of one. |
+| Input expressions | A name (`age`, `customer.age`, `Credit Score`) or any FEEL expression (`Age * 12`, `Birth.year`), of a FEEL simple type or an item definition of one. An empty one reads the variable `camunda:inputVariable` names, else the input's label. Several inputs may read one value. |
 | Input entries | The [cells](#cells) above, as strict FEEL, and any FEEL unary test: `> Limit * 2`, `[Low..Low + 10]`, `? > 5 and ? < 10`. A name that is not a column becomes an input of the engine. |
-| Output entries | A literal, or any FEEL expression: `(price - discount) * 1.2`, `if score > 700 then "A" else "B"`. The engine parses and types each entry when it is built, and evaluates it only for the rules that match. |
+| Output entries | A literal, or any FEEL expression: `(price - discount) * 1.2`, `if score > 700 then "A" else "B"`. The engine parses and types each entry when it is built, and evaluates it only for the rules that match. In a [model](#decision-requirement-graphs), an output may also be a list, a context or of type `Any`. |
 | Default outputs | `defaultOutputEntry`: a literal, or a FEEL expression that reads no input. |
 | Hit policies | All, with every aggregation. |
 
@@ -282,7 +282,7 @@ What a model may hold:
 
 | DMN element | Notes |
 |---|---|
-| Decision tables | Each keeps its bitset index and its own validation report. |
+| Decision tables | Each keeps its bitset index and its own validation report. An output may hold a list or a context (`["a", "b"]`), as its clause or its decision types it, or any value (`typeRef="Any"`); a table read alone holds single values only. |
 | Literal expressions | The full FEEL language (DMN 1.5, chapter 10) with every built-in function (10.3.4), except external functions. |
 | Boxed expressions | Contexts, invocations, function definitions, relations, lists, conditionals, iterators and filters (10.2). |
 | Business knowledge models | A decision invokes them by name: `PMT(Principal, Rate, 12)`. |
@@ -297,6 +297,9 @@ type) or, for simple types, text. `evaluateService` and `invokeKnowledgeModel` t
 forms. They also take a single value for a list, and a list of one for a single value. A value of the wrong type
 makes them null with an error, where `evaluate` throws an `InvalidInputException`. All three throw it for a number
 that is not finite (`NaN`) and for values nested more than 64 levels deep.
+
+**Types.** A `typeRef` names a FEEL simple type, `Any`, or an item definition. `context`, `list` and `function` alone are
+read too: the value must be one, and keeps all it holds.
 
 **Values.** A table with one output gives its value. A table with several outputs gives a context (a
 `Map`). A multi-hit table gives a list. No match without a default output gives null. The graph binds

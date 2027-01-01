@@ -96,6 +96,7 @@ public final class DmnWriter {
                 TableWriter.listItemDefinitions(xml, v, variables.get(v), "");
             }
         }
+        TableWriter.outputItemDefinitions(xml, table, "");
         for (int v = 0; v < variables.size(); v++) {
             inputData(xml, v, variables.get(v), table);
         }
@@ -278,7 +279,7 @@ public final class DmnWriter {
             ids.put(decision.name(), "#" + DECISION + d);
             switch (decision.logic()) {
                 case DecisionLogic.Table(var table, var type) -> {
-                    TableWriter.listItemDefinitions(xml, table, tablePrefix(d, taken));
+                    TableWriter.itemDefinitions(xml, table, tablePrefix(d, taken));
                     typeRefs[d] = TypeWriter.elementTypeRef(xml, type, DECISION + d + TYPE_SUFFIX, taken, where);
                 }
                 default -> {

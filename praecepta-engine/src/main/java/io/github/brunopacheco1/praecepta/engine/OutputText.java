@@ -110,7 +110,7 @@ final class OutputText {
     }
 
     /** Whether a value is one of a simple type, which {@link FeelLiterals#literal} writes. */
-    private static boolean isSimpleValue(Object value) {
+    static boolean isSimpleValue(Object value) {
         for (var type : COLUMN_TYPES) {
             if (GraphValues.isValueOf(value, type)) {
                 return true;

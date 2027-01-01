@@ -42,7 +42,8 @@ import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
  * as a list column takes it ({@code ["PT", "BR"]}), and a structured input data by its components, each under its path
  * ({@code Loan.principal}, {@code Loan.term.years}), as a decision table's column of that name reads it. An input data
  * of no known type is given as text under its name, a string, or by the paths a decision reads into it
- * ({@code Applicant.age}), each component then read as the column that reads it is typed. A missing value is missing,
+ * ({@code Applicant.age}), each component then read as the column that reads it is typed; one of a context whose entries
+ * the model does not declare ({@code typeRef="context"}), by those paths alone. A missing value is missing,
  * and so is blank text, except for a {@code string} input data, for which it is the empty string, as FEEL has it
  * (docs/DMN-CONFORMANCE.md, case 16). A list of structured values cannot be written as text.
  *
@@ -212,6 +213,10 @@ public final class GraphModel {
             case FeelType.ListOf(FeelType.Any any) -> listValue(name, ColumnType.STRING, text.get(name));
             case FeelType.Simple(var simple) -> simple == ColumnType.STRING ? text.get(name) : present(text.get(name));
             case FeelType.Any any -> text.get(name) != null ? present(text.get(name)) : paths(name, text);
+            case FeelType.AnyContext any -> {
+                requirePaths(name, text, "entry");
+                yield paths(name, text);
+            }
             default -> {
                 // a list of lists or contexts, a range, a function: no text holds one
                 if (text.get(name) != null && !text.get(name).isBlank()) {
@@ -269,12 +274,17 @@ public final class GraphModel {
     /** A context's value: missing (null) if none of its components' paths is given, else the context of them. */
     private static @Nullable Object contextValue(String name, Map<String, FeelType> components, Map<String, @Nullable String> text,
             int depth) {
-        if (text.get(name) != null && !text.get(name).isBlank()) {
-            throw new InvalidInputException(name, text.get(name), "is a context; give its components by path, such as '%s.%s'"
-                    .formatted(name, components.keySet().stream().findFirst().orElse("component")));
-        }
+        requirePaths(name, text, components.keySet().stream().findFirst().orElse("component"));
         var prefix = name + ".";
         return text.keySet().stream().anyMatch(key -> key.startsWith(prefix)) ? context(prefix, components, text, depth) : null;
+    }
+
+    /** Rejects text given under a context's own name, rather than under the paths of its components. */
+    private static void requirePaths(String name, Map<String, @Nullable String> text, String component) {
+        if (text.get(name) != null && !text.get(name).isBlank()) {
+            throw new InvalidInputException(name, text.get(name), "is a context; give its components by path, such as '%s.%s'"
+                    .formatted(name, component));
+        }
     }
 
     /** A context from the text under its components' paths, each starting with {@code prefix}. */

@@ -54,7 +54,8 @@ final class GraphValues {
      * as a decision table's map-based inputs are ({@code 42}, {@code 2025-01-31}); blank text, and null, are missing.
      * A value of {@link FeelType#ANY any type} is passed on as it is, a number as a {@code BigDecimal}, a
      * {@code Collection} as an unmodifiable {@code List} and a {@code Map} as an unmodifiable {@code Map}, in which each
-     * element and component is passed on the same way, up to {@value #MAX_DEPTH} levels deep.
+     * element and component is passed on the same way, up to {@value #MAX_DEPTH} levels deep, and so is a context of
+     * {@link FeelType#ANY_CONTEXT any entries}.
      *
      * @throws InvalidInputException if the value is not one of the type
      */
@@ -67,8 +68,11 @@ final class GraphValues {
             case FeelType.ListOf(var element) -> list(raw, element, name);
             case FeelType.Context(var components) -> context(raw, components, name);
             case FeelType.Any any -> anyValue(raw, name, 0);
+            case FeelType.AnyContext any when raw instanceof Map<?, ?> -> anyValue(raw, name, 0);
+            case FeelType.AnyContext any -> throw new InvalidInputException(name, raw, "is not a context (a map of its entries)");
             case FeelType.RangeOf range when raw instanceof FeelRange -> raw;
             case FeelType.FunctionOf function when raw instanceof FeelFunction -> raw;
+            case FeelType.AnyFunction function when raw instanceof FeelFunction -> raw;
             default -> throw new InvalidInputException(name, raw, "is not a " + type.feelName());
         };
     }
@@ -392,7 +396,10 @@ final class GraphValues {
                 }
                 yield list.stream().allMatch(item -> conformsOrNull(item, element, depth + 1)) ? list : null;
             }
-            default -> conforms(value, declared, depth) ? value : null;
+            default -> {
+                var single = value instanceof List<?> list && list.size() == 1 ? list.getFirst() : value;
+                yield single != null && conforms(single, declared, depth) ? single : null;
+            }
         };
     }
 
@@ -413,6 +420,8 @@ final class GraphValues {
             case FeelType.Context(var components) -> value instanceof Map<?, ?> context
                     && components.entrySet().stream().allMatch(component -> context.containsKey(component.getKey())
                             && conformsOrNull(context.get(component.getKey()), component.getValue(), depth + 1));
+            case FeelType.AnyContext any -> value instanceof Map<?, ?>;
+            case FeelType.AnyFunction any -> value instanceof FeelFunction;
             default -> true;
         };
     }

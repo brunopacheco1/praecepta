@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -36,6 +38,7 @@ final class DmnXml {
     static final String OUTPUT_ENTRY = "outputEntry";
     static final String DEFAULT_OUTPUT_ENTRY = "defaultOutputEntry";
     static final String AGGREGATION = "aggregation";
+    private static final String EXPRESSION_LANGUAGE = "expressionLanguage";
     /** The aggregation that counts the outputs, which says nothing of their type. */
     static final String COUNT = "COUNT";
 
@@ -128,6 +131,33 @@ final class DmnXml {
         }
         var text = textOf(element);
         return text.isBlank() ? null : text;
+    }
+
+    /**
+     * Rejects an expression in another language than FEEL: the one its {@code expressionLanguage} names, else the one the
+     * model's {@code definitions} names, else FEEL. FEEL is the language by any of the names files give it ({@code feel},
+     * each version's namespace), but not B-FEEL, which gives other values for the same text.
+     *
+     * @param what the expression, as the error names it, with its verb: {@code literal expression is}
+     */
+    static void checkFeel(Element expression, String what, String where) {
+        var language = expression.getAttribute(EXPRESSION_LANGUAGE).strip();
+        if (language.isEmpty()) {
+            language = expression.getOwnerDocument().getDocumentElement().getAttribute(EXPRESSION_LANGUAGE).strip();
+        }
+        var name = language.toUpperCase(Locale.ROOT);
+        if (!name.isEmpty() && (!name.contains("FEEL") || name.contains("B-FEEL"))) {
+            throw new InvalidDecisionTableException("%s: its %s in '%s'; Praecepta reads FEEL".formatted(where, what, language));
+        }
+    }
+
+    /** As {@link #nonBlankText}, of a child whose text is FEEL ({@link #checkFeel}), checked where it has some. */
+    static @Nullable String feelText(Element parent, String localName, String what, String where) {
+        var text = nonBlankText(parent, localName);
+        if (text != null) {
+            checkFeel(Objects.requireNonNull(child(parent, localName), "a child with a text"), what, where);
+        }
+        return text;
     }
 
     /** The {@code typeRef} of an element's variable (a decision's, an input data's), blank if it has none. */

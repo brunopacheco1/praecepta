@@ -22,6 +22,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
 import io.github.brunopacheco1.praecepta.engine.feel.CellSyntaxException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
 import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
 
@@ -227,15 +228,24 @@ public record DecisionTable(
      * holds every output column, null for a column without one and for one whose default is {@code null} (with
      * several outputs, DMN's default is "a context with entries composed of output component names and output
      * values", Table 46); a table where no column has a default has none, and then gives no output when no rule
-     * matches ("else DTI=null").
+     * matches ("else DTI=null"). The default of a column that is not {@linkplain OutputColumn#typed() typed} is among its
+     * {@linkplain PraeceptaOutput#expressions() expressions}: a FEEL expression that reads no input.
      */
     public Optional<PraeceptaOutput> defaultOutput() {
         if (outputs.stream().noneMatch(OutputColumn::hasDefault)) {
             return Optional.empty();
         }
         var values = new LinkedHashMap<String, @Nullable String>();
-        outputs.forEach(output -> values.put(output.name(), output.defaultValue()));
-        return Optional.of(new PraeceptaOutput(Collections.unmodifiableMap(values)));
+        var expressions = new LinkedHashMap<String, String>();
+        outputs.forEach(output -> {
+            var text = output.defaultValue();
+            if (output.typed() || text == null) {
+                values.put(output.name(), text);
+            } else {
+                expressions.put(output.name(), text);
+            }
+        });
+        return Optional.of(new PraeceptaOutput(Collections.unmodifiableMap(values), Map.of(), Collections.unmodifiableMap(expressions)));
     }
 
     /**
@@ -243,23 +253,29 @@ public record DecisionTable(
      * @param type         the type of its values
      * @param values       DMN output value list, highest priority first (used by PRIORITY and OUTPUT_ORDER); may be empty
      * @param defaultValue the value when no rule matches (DMN's {@code defaultOutputEntry}), as plain text like the
-     *                     rules' outputs ({@code Declined}, {@code 0}); null if the column has none, or if its
-     *                     default is {@code null} (see {@link DecisionTable#defaultOutput})
+     *                     rules' outputs ({@code Declined}, {@code 0}), or, for a column that is not {@code typed},
+     *                     a FEEL expression that reads no input, as its rules' outputs are ({@code ["PT"]},
+     *                     {@code "PT"}); null if the column has none, or if its default is {@code null} (see
+     *                     {@link DecisionTable#defaultOutput})
      * @param hasDefault   whether the column declares a default value: true for a default of {@code null}, which
      *                     {@code defaultValue} cannot tell from none
-     * @param typed        whether the column's type is its own: false for an output of a decision model whose type
-     *                     neither the output, nor its decision, nor its entries give (entries of several types, or of
-     *                     lists or contexts), which is a {@code string} column here, its literal values text, but whose
-     *                     entries each give a value of their own type to a {@code DecisionGraph} (DMN 1.5, 10.3.2.10,
-     *                     step 3c); its entries are then all expressions ({@link PraeceptaOutput#expressions}), so that
-     *                     each keeps its type, and {@code DmnWriter} writes no {@code typeRef} for it
+     * @param typed        whether the column's type is its own: false for an output of a decision model that holds what no
+     *                     column type does, or whose type neither the output, nor its decision, nor its entries give
+     *                     (entries of several types, or of lists or contexts). Its entries each give a value of their
+     *                     own type to a {@code DecisionGraph} (DMN 1.5, 10.3.2.10, step 3c), and are then all
+     *                     expressions ({@link PraeceptaOutput#expressions}), so that each keeps its type; {@code type}
+     *                     is that of its {@code values}, or of a list's elements, and a {@code string} where it has neither
+     * @param valueType    the type of its values where the model gives it one that no column type holds: a list, a
+     *                     context or a function, to which each entry's value is bound (10.3.2.9.4); null for every other
+     *                     column, and always for a {@code typed} one
      */
     public record OutputColumn(String name, ColumnType type, List<String> values, @Nullable String defaultValue, boolean hasDefault,
-                               boolean typed) {
+                               boolean typed, @Nullable FeelType valueType) {
         /**
          * A column of the given name, type, output value list and default.
          *
-         * @throws IllegalArgumentException if {@code defaultValue} is not null but {@code hasDefault} is false
+         * @throws IllegalArgumentException if {@code defaultValue} is not null but {@code hasDefault} is false, or if it
+         *                                  is {@code typed} but has a {@code valueType}
          */
         public OutputColumn {
             Objects.requireNonNull(name, "name");
@@ -268,6 +284,16 @@ public record DecisionTable(
             if (defaultValue != null && !hasDefault) {
                 throw new IllegalArgumentException("Output '%s' has the default value '%s' but hasDefault is false".formatted(name, defaultValue));
             }
+            if (typed && valueType != null) {
+                throw new IllegalArgumentException("Output '%s' is typed as a %s, but its values are of type %s".formatted(name, type.feelName(),
+                        valueType.feelName()));
+            }
+        }
+
+        /** A column whose values are of no type but its own, if it is {@code typed}, or of any. */
+        public OutputColumn(String name, ColumnType type, List<String> values, @Nullable String defaultValue, boolean hasDefault,
+                            boolean typed) {
+            this(name, type, values, defaultValue, hasDefault, typed, null);
         }
 
         /** A column of its own type, of the given name, type, output value list and default. */
