@@ -73,14 +73,19 @@ class FeelTextTest {
         assertThat(FeelText.holdsWord("\"?\" /* ? */ // ?\n a", "?")).isFalse();
         assertThat(FeelText.holdsWord("?.a", "?")).isTrue();
         assertThat(FeelText.withWord("? + \"?\" + x?", "?", "v")).isEqualTo("v + \"?\" + x?");
-        assertThat(FeelText.calls("date (\"x\") + time", "date")).isTrue();
-        assertThat(FeelText.calls("date + time(1)", "date")).isFalse();
+        assertThat(FeelText.calls("date (\"x\") + time + f(g(1))")).containsExactly("date", "f", "g");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"null", "true", "if", "a b", "a.b", "a-b", "1a", "?", "", "\"a\""})
     void no_name(String text) {
         assertThat(FeelText.isName(text)).isFalse();
+    }
+
+    @Test
+    void paths_alone() {
+        assertThat(List.of("a", "a.b", "a.b1.if")).allMatch(FeelText::isPath);
+        assertThat(List.of("", "1.5", "null", "a.b + 1", "a b", "a.b[1]", "(a)", "a.", "if", "a /* b */")).noneMatch(FeelText::isPath);
     }
 
     @Test

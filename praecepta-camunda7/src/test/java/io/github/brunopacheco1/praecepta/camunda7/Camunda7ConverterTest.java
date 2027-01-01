@@ -35,6 +35,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 class Camunda7ConverterTest {
 
     private static final List<String> ANY = List.of("-");
+    private static final String IGNORED = ": Camunda 7 ignores it, and DMN takes no value of another type";
+    private static final String CONVERTED = ": it is now converted to one, as in Camunda 7";
 
     // ---- a file that needs nothing --------------------------------------------------------------------
 
@@ -58,6 +60,16 @@ class Camunda7ConverterTest {
         var dmn = model("<!-- a > b -->", "<?tool a=\"1\"?>", literal("A", "A", "", "1").replace("1</text>", "<![CDATA[1 < 2]]></text>"),
                 "<textAnnotation id=\"n\" label=\"&lt;&amp;&quot;&#10;\"><text>1 &lt; 2 &amp; \"q\" &gt;</text></textAnnotation>");
         assertThat(convert(dmn).dmn()).isEqualTo(dmn);
+    }
+
+    @Test
+    void comments_and_CDATA_sections_are_kept_where_the_text_changes() {
+        var dmn = model(table("A", input("v", "string"), output("r", ""), rule(List.of("w > 1"), "1"))).replace("w &gt; 1",
+                "<!-- a --><![CDATA[w > 1]]><!-- b -->");
+        assertThat(convert(dmn).dmn()).contains("<text><![CDATA[list contains([true, ?], w > 1)]]><!-- a --><!-- b --></text>");
+        assertThat(convert(dmn.replace("<!-- b -->", "&#13;+ 1")).dmn()).contains("w &gt; 1&#13;+ 1)<!-- a --></text>");
+        // what would end the section is written as text
+        assertThat(convert(dmn.replace("w > 1]]>", "l[m[1]]]]><![CDATA[>1]]>")).dmn()).contains(", l[m[1]]&gt;1)<!-- a --><!-- b --></text>");
     }
 
     @Test
@@ -107,10 +119,8 @@ class Camunda7ConverterTest {
         var conversion = convert(dmn);
         assertThat(conversion.dmn()).doesNotContain("json", "foo");
         assertThat(conversion.changes()).contains(
-                "input data 'v': removed the type 'foo', which the file does not define: Camunda 7 ignores it",
-                "decision 'A', input 1 'v': removed the type 'json', which the file does not define: Camunda 7 ignores it",
-                "decision 'A', output 1 'r': removed the type 'json', which the file does not define: Camunda 7 ignores it",
-                "decision 'B': removed the type 'json', which the file does not define: Camunda 7 ignores it");
+                "input data 'v': removed the type 'foo'" + IGNORED, "decision 'A', input 1 'v': removed the type 'json'" + IGNORED,
+                "decision 'A', output 1 'r': removed the type 'json'" + IGNORED, "decision 'B': removed the type 'json'" + IGNORED);
         assertThat(graph(conversion).evaluate("A", Map.of("v", "x"))).isEqualTo(List.of(new BigDecimal(12)));
     }
 
@@ -133,12 +143,13 @@ class Camunda7ConverterTest {
             integer, "12",    12
             long,    "+5",    5
             double,  "2.5",   2.5
+            date,    "2020-01-02T10:00:00", date and time("2020-01-02T10:00:00")
             """)
     void a_string_Camunda_converts_to_its_outputs_type_is_written_as_a_literal(String type, String written, String literal) {
         var table = convert(model(table("A", input("v", "string"), output("r", type), rule(ANY, written))));
         assertThat(table.dmn()).contains("<outputEntry><text>" + literal + "</text>");
         assertThat(table.changes()).contains("decision 'A', rule 1, output 1 'r': the string '" + written + "' is now '" + literal
-                + "', as Camunda 7 converts it to the output's type, " + type);
+                + "', as Camunda 7 converts it to the type '" + (type.equals("date") ? "dateTime" : type) + "'");
         assertThat(table.isComplete()).isTrue();
         assertThat(convert(model(literal("B", "b", type, written))).dmn()).contains("<literalExpression><text>" + literal + "</text>");
     }
@@ -156,12 +167,161 @@ class Camunda7ConverterTest {
     }
 
     @Test
-    void a_string_where_a_boolean_is_computed_is_reported() {
-        var conversion = convert(model(table("A", input("v", "string"), output("r", "boolean"),
-                rule(ANY, "if v = \"x\" then \"true\" else \"false\""))));
-        assertThat(conversion.isComplete()).isFalse();
-        assertThat(conversion.changes()).anyMatch(line -> line.startsWith("NOT CONVERTED: decision 'A': rule 1, output 'r'")
-                && line.contains("gives a string, but the output is a boolean"));
+    void a_literal_Camunda_rejects_for_its_type_is_reported() {
+        for (var conversion : List.of(convert(model(table("A", input("v", "string"), output("r", "boolean"), rule(ANY, "\"yes\"")))),
+                convert(model(literal("A", "a", "boolean", "12"))))) {
+            assertThat(conversion.isComplete()).isFalse();
+        }
+    }
+
+    /**
+     * Each type Camunda 7 converts to, and a value of each kind, of no type that the file tells, with what Camunda 7.24 gives:
+     * an error where it is none.
+     */
+    @ParameterizedTest
+    @CsvSource(quoteCharacter = '`', textBlock = """
+            string,  5,                   5
+            string,  true,                true
+            string,  x,                   x
+            integer, 5,                   5
+            integer, `"5"`,               5
+            long,    `"+5"`,              5
+            double,  `"5.5"`,             5.5
+            integer, x,                   null
+            boolean, true,                true
+            boolean, `"False"`,           false
+            boolean, x,                   null
+            date,    2020-01-02T10:00,    2020-01-02T10:00
+            date,    2020-01-02T10:00:00, 2020-01-02T10:00
+            date,    x,                   null
+            string,  null,                null
+            integer, null,                null
+            boolean, null,                null
+            date,    null,                null
+            """)
+    void a_value_of_unknown_type_is_converted_to_the_type_it_goes_to(String type, String given, String expected) {
+        var value = switch (given) {
+            case "null" -> null;
+            case "true" -> true;
+            case "5" -> 5;
+            case "2020-01-02T10:00" -> LocalDateTime.parse(given);
+            default -> given.replace("\"", "");
+        };
+        var input = new HashMap<String, Object>(Map.of("w", Map.of()));
+        input.put("v", value);
+        var literal = literal("A", "a", type, "v");
+        assertThat(String.valueOf(evaluate(model(literal), "A", input))).isEqualTo(expected);
+        assertThat(convert(model(literal)).changes()).contains("decision 'A': may give a value that is no '"
+                + (type.equals("date") ? "dateTime" : type)
+                + "'" + CONVERTED);
+        var table = table("A", input("w.x", ""), output("r", type), rule(ANY, "if 1 = 1 then v else 1")).replace("COLLECT", "FIRST");
+        assertThat(String.valueOf(evaluate(model(table), "A", input))).isEqualTo(expected);
+    }
+
+    @Test
+    void a_computed_value_is_converted_to_the_type_of_the_input() {
+        var text = model(table("A", input("n + 1", "string"), output("r", ""), rule(List.of("\"6\""), "1"), rule(ANY, "2")));
+        assertThat(convert(text).changes()).contains("decision 'A', input 1 'n + 1': may give a value that is no 'string'" + CONVERTED);
+        assertThat(evaluate(text, "A", Map.of("n", 5))).isEqualTo(numbers(1, 2));
+        var number = model(table("A", input("if v = null then 0 else v", "integer"), output("r", ""), rule(List.of("> 5"), "1")));
+        assertThat(evaluate(number, "A", Map.of("v", "6"))).isEqualTo(numbers(1));
+        // the caller's own value is the caller's to give: no such input is rewritten
+        assertThat(convert(model(table("A", input("a.b", "string"), output("r", ""), rule(ANY, "2")))).changes()).hasSize(1);
+    }
+
+    /** The value of another decision is the file's, whose type an input's may not be: Camunda 7 converts that or compares it as it is. */
+    @Test
+    void the_value_of_another_decision_is_converted_or_read_as_any() {
+        var count = literal("n", "n", "", "if 1 = 1 then m else 0");
+        var typed = model(count, requiring(table("A", input("n", "string"), output("r", ""), rule(List.of("\"5\""), "1")), "n"));
+        assertThat(evaluate(typed, "A", Map.of("m", 5))).isEqualTo(numbers(1));
+        var untyped = model(count, requiring(table("A", input("n", ""), output("r", ""), rule(List.of("not(\"x\")"), "1"), rule(ANY, "2")), "n"));
+        assertThat(evaluate(untyped, "A", Map.of("m", 5))).isEqualTo(numbers(2));
+    }
+
+    /** The type of a decision that may go says nothing of what reads the decision, wherever it is in the file. */
+    @Test
+    void a_type_is_judged_after_those_it_depends_on() {
+        var dmn = model(requiring(literal("A", "a", "integer", "b"), "b"), requiring(literal("b", "b", "number", "c"), "c"),
+                literal("c", "c", "number", "m"));
+        var conversion = convert(dmn);
+        assertThat(conversion.changes()).contains("decision 'c': removed the type 'number'" + IGNORED, "decision 'b': removed the type 'number'"
+                + IGNORED, "decision 'A': may give a value that is no 'integer'" + CONVERTED);
+        assertThat(graph(conversion).evaluate("A", Map.of("m", "5"))).isEqualTo(new BigDecimal(5));
+        assertThat(convert(conversion.dmn()).changes()).isEmpty();
+    }
+
+    /** As values whose type only the evaluation tells, those of an input without a type may be any. */
+    @Test
+    void an_input_whose_type_nothing_tells_takes_any_value() {
+        var dmn = model(table("A", input("amount", ""), output("r", ""), rule(List.of("> limit"), "1"), rule(List.of("null"), "2"),
+                rule(List.of("count(l[amount = ?]) > 0"), "3")));
+        var conversion = convert(dmn);
+        assertThat(conversion.dmn()).contains("<text>true /* amount */</text>", "<text>amount in (&gt; limit)</text>",
+                "<text>{cellInput: amount, test: (count(l[amount = cellInput]) &gt; 0)}.test</text>");
+        assertThat(conversion.changes()).contains("decision 'A', input 1 'amount': its value may be of any type, which no input of DMN's "
+                + "tables holds: it is now 'true', and each entry is true where Camunda 7 has it satisfied by 'amount'");
+        assertThat(evaluate(dmn, "A", Map.of("amount", 5, "limit", 3))).isEqualTo(numbers(1));
+        assertThat(evaluate(dmn, "A", Map.of("amount", "b", "limit", "a", "l", List.of(Map.of("amount", "b"))))).isEqualTo(numbers(1, 3));
+        assertThat(evaluate(dmn, "A", Map.of())).isEqualTo(numbers(2));
+        var mixed = model(table("A", input("v", ""), output("r", ""), rule(List.of("5"), "1"), rule(List.of("\"x\""), "2")));
+        assertThat(evaluate(mixed, "A", Map.of("v", 5))).isEqualTo(numbers(1));
+        assertThat(evaluate(mixed, "A", Map.of("v", "x"))).isEqualTo(numbers(2));
+        var computed = model(table("A", input("iv", "if 1 = 1 then v else 1", ""), output("r", ""), rule(List.of("\"x\", iv = 5"), "1")));
+        assertThat(evaluate(computed, "A", Map.of("v", 5))).isEqualTo(numbers(1));
+    }
+
+    @Test
+    void the_sum_least_or_most_is_that_of_numbers() {
+        var dmn = model(table("A", input("v", "string"), output("r", "string"), rule(ANY, "\"7\""), rule(ANY, "n")).replace("\"COLLECT\"",
+                "\"COLLECT\" aggregation=\"SUM\""));
+        assertThat(convert(dmn).changes()).contains(
+                "decision 'A', output 1 'r': its type is now 'number', to which Camunda 7 converts what it takes the SUM of");
+        assertThat(evaluate(dmn, "A", Map.of("n", "2"))).isEqualTo(new BigDecimal(9));
+    }
+
+    @Test
+    void a_type_Camunda_ignores_goes_where_the_value_may_be_of_another() {
+        var table = table("A", input("v", "string"), output("r", "number"), rule(ANY, "1"), rule(List.of("\"x\""), "n"));
+        assertThat(convert(model(table)).changes()).contains("decision 'A', output 1 'r': removed the type 'number'" + IGNORED);
+        assertThat(evaluate(model(table), "A", Map.of("v", "x", "n", "a"))).isEqualTo(List.of(BigDecimal.ONE, "a"));
+        assertThat(convert(model(table.replace("<text>n</text>", "<text></text>"))).dmn()).contains("<output name=\"r\" typeRef=\"number\" />");
+        assertThat(evaluate(model(literal("A", "a", "number", "n")), "A", Map.of("n", "a"))).isEqualTo("a");
+        assertThat(convert(model(literal("A", "a", "number", "1 + 1"))).changes()).isEmpty();
+        assertThat(convert(model(literal("A", "a", "Any", "1 + 1"))).changes()).isEmpty();
+    }
+
+    /** What it reads without a literal to tell is a date and time as well. */
+    @Test
+    void a_date_of_Camundas_is_one_whatever_it_is_compared_or_computed_with() {
+        var received = "<inputData id=\"i\" name=\"received\"><variable name=\"received\" typeRef=\"date\" /></inputData>";
+        var day = LocalDateTime.of(2020, 1, 2, 10, 0);
+        var output = model(received, table("A", input("v", "string"), output("r", "date"), rule(ANY, "received + duration(\"P5D\")")));
+        assertThat(convert(output).changes()).contains("input data 'received': its type 'date' is now 'dateTime', as that of what reads it");
+        assertThat(evaluate(output, "A", Map.of("received", day))).isEqualTo(List.of(day.plusDays(5)));
+        var literal = model(received, literal("A", "a", "date", "received + duration(\"P5D\")"));
+        assertThat(convert(literal).isComplete()).isTrue();
+        assertThat(evaluate(literal, "A", Map.of("received", day))).isEqualTo(day.plusDays(5));
+        var input = model(received, table("A", input("due", "date"), output("r", ""), rule(List.of("> received"), "1")));
+        assertThat(evaluate(input, "A", Map.of("received", day, "due", day.plusDays(1)))).isEqualTo(numbers(1));
+        var spaced = model(received.replace("\"received\"", "\"Received on\""), requiring(table("A", input("Received on", "date"), output("r", ""),
+                rule(List.of("-"), "1"))).replace("<decisionTable", "<informationRequirement><requiredInput href=\"#i\" /></informationRequirement>"
+                + "<decisionTable"));
+        assertThat(evaluate(spaced, "A", Map.of("Received on", day))).isEqualTo(numbers(1));
+        // what reads it takes dates
+        assertThat(convert(model(received, literal("A", "a", "", "received"))).dmn()).contains("typeRef=\"date\"");
+    }
+
+    @Test
+    void a_date_without_a_time_is_reported_where_Camunda_has_none() {
+        var input = convert(model(table("A", input("v", "date"), output("r", ""), rule(List.of("> date(\"2020-01-01\")"), "1"))));
+        assertThat(input.dmn()).contains("typeRef=\"date\"");
+        assertThat(input.changes()).anyMatch(line -> line.startsWith("NOT CONVERTED: decision 'A', input 1 'v': its type 'date' is a date and time "
+                + "in Camunda 7"));
+        assertThat(convert(model(table("A", input("v", "string"), output("r", "date"), rule(ANY, "date(\"2020-01-01\")")))).isComplete()).isFalse();
+        assertThat(convert(model(literal("A", "a", "date", "today()"))).changes()).singleElement().asString().startsWith("NOT CONVERTED: ");
+        assertThat(convert(model(table("A", input("v", "date"), output("r", ""), rule(List.of("< now()"), "1")))).changes())
+                .anyMatch(line -> line.startsWith("NOT CONVERTED: decision 'A', input 1 'v': its entries call now(), which has a time zone"));
     }
 
     /** Camunda 7 converts a value of type date to a {@code java.util.Date}, and FEEL reads that as a date and time. */
@@ -180,23 +340,22 @@ class Camunda7ConverterTest {
         var table = table("A", input("v", "string"), output("r", "string"), rule(ANY, "\"c\""));
         var conversion = convert(model(table.replace("<decisionTable", "<variable name=\"a\" typeRef=\"string\" /><decisionTable")));
         assertThat(conversion.changes()).contains(
-                "decision 'A': removed the type 'string' of its variable: Camunda 7 ignores it, and the table gives a list");
+                "decision 'A': removed the type 'string'" + IGNORED);
         assertThat(graph(conversion).evaluate("A", Map.of())).isEqualTo(List.of("c"));
 
         var single = table.replace("COLLECT", "FIRST");
         var other = convert(model(single.replace("<decisionTable", "<variable name=\"a\" typeRef=\"integer\" /><decisionTable")));
         assertThat(other.changes()).contains(
-                "decision 'A': removed the type 'integer' of its variable: Camunda 7 ignores it, and the table gives a value of another type");
+                "decision 'A': removed the type 'integer'" + IGNORED);
         assertThat(convert(model(single.replace("<decisionTable", "<variable name=\"a\" typeRef=\"string\" /><decisionTable"))).changes())
-                .noneMatch(line -> line.contains("variable:"));
+                .noneMatch(line -> line.contains("removed"));
     }
 
     @Test
     void a_literal_expressions_value_of_another_type_than_string_is_written_as_text() {
         var conversion = convert(model(literal("A", "a", "string", "1 + 2 // three")));
         assertThat(conversion.dmn()).contains("<text>string(1 + 2 /* three */)</text>");
-        assertThat(conversion.changes()).containsExactly("decision 'A': gives a value that is no string: it is now that value's text, as its "
-                + "variable's type, 'string', has Camunda 7 write it");
+        assertThat(conversion.changes()).containsExactly("decision 'A': may give a value that is no 'string'" + CONVERTED);
         assertThat(graph(conversion).evaluate("A", Map.of())).isEqualTo("3");
     }
 
@@ -269,9 +428,8 @@ class Camunda7ConverterTest {
                 rule(List.of("-", "", " - "), "caseData.x")));
         var conversion = convert(dmn);
         assertThat(conversion.dmn()).contains("<text>null /* caseData */</text>", "<text>null /* input 2 */</text>",
-                "<text>null /* caseData */ /* input 3 */</text>");
-        assertThat(conversion.changes()).contains("decision 'A', input 2: has no expression, and no rule tests it: it is now null",
-                "decision 'A', input 3 'caseData': has the expression of another input, so that a comment now tells them apart");
+                "<text>caseData.x</text>");
+        assertThat(conversion.changes()).contains("decision 'A', input 2: has no expression, and no rule tests it: it is now null");
         assertThat(graph(conversion).evaluate("A", Map.of("caseData", Map.of("x", "y")))).isEqualTo(List.of("y"));
     }
 
@@ -283,9 +441,8 @@ class Camunda7ConverterTest {
         var conversion = convert(dmn);
         assertThat(conversion.dmn()).contains("<inputExpression typeRef=\"boolean\"><text>true /* caseData "
                 + "*/</text>").doesNotContain("camunda:inputV");
-        assertThat(conversion.changes()).contains("decision 'A', input 1 'caseData': has no expression, and its entries are conditions: it is "
-                + "now 'true', "
-                + "and each entry is true where Camunda 7 has it satisfied by 'caseData'");
+        assertThat(conversion.changes()).contains("decision 'A', input 1 'caseData': its value may be of any type, which no input of DMN's "
+                + "tables holds: it is now 'true', and each entry is true where Camunda 7 has it satisfied by 'caseData'");
         assertThat(graph(conversion).evaluate("A", Map.of("caseData", Map.of("x", "y")))).isEqualTo(numbers(1, 4));
         assertThat(graph(conversion).evaluate("A", Map.of("caseData", Map.of("x", "z", "n", 6)))).isEqualTo(numbers(2, 3, 4));
         // in Camunda 7 null is null, so that the condition on a missing number is satisfied by the missing variable
@@ -304,15 +461,13 @@ class Camunda7ConverterTest {
     void no_type_is_given_that_the_value_cannot_have() {
         var conversion = convert(model(table("A", input("count(l)", "number"), output("r", ""), rule(List.of("\"x\""), "1"))));
         assertThat(conversion.changes()).noneMatch(line -> line.contains("its type is now"));
-        assertThat(conversion.isComplete()).isFalse();
+        assertThat(graph(conversion).evaluate("A", Map.of("l", List.of("x")))).isNull();
     }
 
     @Test
-    void its_type_goes_where_an_entry_reads_the_value_in_an_expression() {
+    void an_entry_may_test_the_value_and_read_it_by_its_name() {
         var conversion = convert(model(table("A", input("kind", "", "string"), output("r", ""), rule(List.of("\"x\", ends with(kind, "
                 + "\"y\")"), "1"))));
-        assertThat(conversion.changes()).contains("decision 'A', input 1 'kind': removed its type 'string', which Camunda 7 ignores here: its "
-                + "entries read the value as it is");
         assertThat(convert(conversion.dmn()).changes()).isEmpty();
         assertThat(graph(conversion).evaluate("A", Map.of("kind", "ay"))).isEqualTo(numbers(1));
     }
@@ -333,7 +488,8 @@ class Camunda7ConverterTest {
         var conversion = convert(dmn);
         assertThat(conversion.dmn()).contains("<text>string(if caseData.docs != null then caseData.docs else [])</text>",
                 "<text>{docs: ?, test: list contains([true, ?], contains(docs, \"audio\"))}.test</text>");
-        assertThat(conversion.changes()).anyMatch(line -> line.contains("may give a value that is no string: it is now that value's text"));
+        assertThat(conversion.changes()).contains("decision 'A', input 1 'if caseData.docs != null then caseData.docs else []': "
+                + "may give a value that is no 'string'" + CONVERTED);
         var graph = graph(conversion);
         assertThat(graph.evaluate("A", Map.of("caseData", Map.of("docs", List.of("audio", "video"))))).isEqualTo(numbers(1));
         assertThat(graph.evaluate("A", Map.of("caseData", Map.of("docs", List.of("video"))))).isEqualTo(numbers(2));
@@ -356,20 +512,23 @@ class Camunda7ConverterTest {
                 rule(List.of("some d in dates satisfies d > 5"), "1"), rule(List.of("-"), "2")));
         var conversion = convert(dmn);
         assertThat(conversion.dmn()).contains("<text>true /* dates */</text>", "{dates: if first = null then [] else [first, second], test: ");
-        assertThat(conversion.changes()).contains("decision 'A', input 1 'if first = null then [] else [first, second]': gives a list or a "
-                + "structure, which no input of a table holds: it is now 'true', and each entry is true where Camunda 7 has it satisfied by "
-                + "'dates'");
+        assertThat(conversion.changes()).contains("decision 'A', input 1 'if first = null then [] else [first, second]': its value may be of any "
+                + "type, which no input of DMN's tables holds: it is now 'true', and each entry is true where Camunda 7 has it satisfied by "
+                + "'if first = null then [] else [first, second]'");
         assertThat(graph(conversion).evaluate("A", Map.of("first", 1, "second", 6))).isEqualTo(numbers(1, 2));
         assertThat(graph(conversion).evaluate("A", Map.of("first", 1, "second", 2))).isEqualTo(numbers(2));
         assertThat(graph(conversion).evaluate("A", Map.of())).isEqualTo(numbers(2));
     }
 
     @Test
-    void two_inputs_of_one_expression_are_told_apart() {
+    void two_inputs_of_one_expression_each_test_it() {
         var dmn = model(table("A", input("v", "string"), input("v", "string"), output("r", ""), rule(List.of("not(\"a\")", "not(\"b\")"), "1")));
-        assertThat(convert(dmn).dmn()).contains("<text>v</text>", "<text>v /* input 2 */</text>");
         assertThat(evaluate(dmn, "A", Map.of("v", "x"))).isEqualTo(numbers(1));
         assertThat(evaluate(dmn, "A", Map.of("v", "b"))).isNull();
+        // as two types, which no table of Praecepta's reads one name as
+        var types = model(table("A", input("v", "string"), input("v", "integer"), output("r", ""),
+                rule(List.of("\"5\"", "> 4"), "1")));
+        assertThat(evaluate(types, "A", Map.of("v", "5"))).isEqualTo(numbers(1));
     }
 
     // ---- conditions -----------------------------------------------------------------------------------
@@ -459,6 +618,9 @@ class Camunda7ConverterTest {
 
     // ---- required decisions ---------------------------------------------------------------------------
 
+    private static final String NO_VARIABLE = "NOT CONVERTED: decision '%s': reads '%s', a variable in Camunda 7, where a decision's value has the "
+            + "name of its output: in DMN it is the value of the decision of that name";
+
     @Test
     void an_output_read_by_its_name_gets_a_decision_of_that_name() {
         var dmn = model(
@@ -471,6 +633,7 @@ class Camunda7ConverterTest {
         assertThat(conversion.dmn()).contains("<decision id=\"decision_code\" name=\"code\">", "<text>Work out codes.code</text>",
                 "<requiredDecision href=\"#decision_name\" />");
         assertThat(graph(conversion).decisions()).containsExactly("Main", "Work out codes", "code", "name");
+        assertThat(convert(conversion.dmn()).changes()).isEmpty();
         assertThat(graph(conversion).evaluate("Main", Map.of("v", "x"))).isEqualTo(List.of("x"));
     }
 
@@ -500,18 +663,58 @@ class Camunda7ConverterTest {
 
     @Test
     void an_output_whose_name_another_element_has_is_reported() {
-        var conversion = convert(model(requiring(literal("Main", "main", "", "code"), "Codes"),
-                table("Codes", input("v", "string"), output("code", "string"), rule(ANY, "\"c\"")), literal("code", "x", "", "1")));
-        assertThat(conversion.changes()).contains("NOT CONVERTED: decision 'Main': reads 'code', an output of decision 'Codes', but another "
-                + "element has that name");
+        var line = "NOT CONVERTED: decision 'Main': reads 'code', in Camunda 7 the output of decision 'Codes', but another element of the file has "
+                + "that name";
+        var codes = table("Codes", input("v", "string"), output("code", "string"), rule(ANY, "\"c\""));
+        var conversion = convert(model(requiring(literal("Main", "main", "", "code"), "Codes"), codes, literal("code", "x", "", "1")));
+        assertThat(conversion.changes()).contains(line);
+        // the case of a decision that requires both: Camunda 7 reads the output, DMN the input data
+        var data = "<inputData id=\"code\" name=\"code\" />";
+        var both = literal("Main", "main", "", "code").replace("<literal", "<informationRequirement><requiredInput href=\"#code\" />"
+                + "</informationRequirement><literal");
+        assertThat(convert(model(data, requiring(both, "Codes"), codes)).changes()).contains(line);
+        var two = codes.replace("\"Codes\"", "\"code\"").replace("<rule>", output("name", "") + "<rule>").replace("</rule>",
+                "<outputEntry><text>1</text></outputEntry></rule>");
+        assertThat(convert(model(requiring(literal("Main", "main", "", "code"), "code"), two)).changes()).contains("NOT CONVERTED: decision 'Main': "
+                + "reads 'code', in Camunda 7 the output of decision 'code', but in DMN that decision's name is that of all its outputs together");
+    }
+
+    /** In Camunda 7 a decision's value has the name of its output, and its own name is that of a variable. */
+    @Test
+    void the_name_of_a_required_decision_that_is_not_its_outputs_is_reported() {
+        var risk = table("risk", input("age", "integer"), output("level", "string"), rule(List.of("> 60"), "\"high\""));
+        var conversion = convert(model(requiring(literal("A", "a", "", "if level = \"high\" then risk else level"), "risk"), risk));
+        assertThat(conversion.changes()).contains(NO_VARIABLE.formatted("A", "risk", "risk"));
+        assertThat(convert(model(requiring(literal("A", "a", "", "fee"), "fee"), literal("fee", "amount", "", "10"))).changes())
+                .containsExactly(NO_VARIABLE.formatted("A", "fee", "fee"));
+        assertThat(convert(model(requiring(literal("A", "a", "", "fee"), "fee"), literal("fee", "fee", "", "10"))).changes()).isEmpty();
+        // though it is as the decisions are that the converter adds
+        assertThat(convert(model(requiring(literal("amount", "amount", "", "fee"), "fee"), literal("fee", "amount", "", "10"))).changes())
+                .containsExactly(NO_VARIABLE.formatted("amount", "fee", "fee"));
+    }
+
+    /** Camunda 7 gives the list of the entries that are not blank. */
+    @Test
+    void blank_entries_in_a_list_that_a_decision_reads_are_reported() {
+        var docs = table("Docs", input("age", "integer"), output("doc", "string"), output("note", "string"), rule(List.of("> 10"), "\"id\"", ""),
+                rule(List.of("> 20"), "\"passport\"", "\"bring it\""));
+        var conversion = convert(model(requiring(literal("A", "a", "", "count(note) + count(doc)"), "Docs"), docs));
+        assertThat(conversion.changes()).filteredOn(line -> line.startsWith("NOT CONVERTED")).containsExactly("NOT CONVERTED: decision 'A': reads "
+                + "'note', a list that holds a null for each blank entry of decision 'Docs': Camunda 7 leaves those out");
+        assertThat(convert(model(requiring(literal("A", "a", "", "note"), "Docs"), docs.replace("COLLECT", "FIRST"))).isComplete()).isTrue();
+        var named = table("note", input("age", "integer"), output("note", "string"), rule(ANY, ""));
+        assertThat(convert(model(requiring(literal("A", "a", "", "count(note)"), "note"), named)).isComplete()).isFalse();
     }
 
     @Test
     void an_output_that_two_decisions_give_is_reported() {
-        var conversion = convert(model(requiring(literal("Main", "main", "", "code"), "One", "Two"), literal("One", "code", "", "1"),
-                literal("Two", "code", "", "2")));
-        assertThat(conversion.changes()).contains("NOT CONVERTED: decision 'Main': reads 'code', which decision 'One' and decision 'Two' both "
-                + "give");
+        var two = table("Two", input("v", "string"), output("code", ""), rule(List.of("\"x\""), "2"));
+        var conversion = convert(model(requiring(literal("Main", "main", "", "code"), "One", "Two"), literal("One", "code", "", "1"), two));
+        assertThat(conversion.changes()).contains("NOT CONVERTED: decision 'Main': reads 'code', an output of 2 decisions, the last of which is "
+                + "decision 'Two': Camunda 7 reads the last that has a value");
+        // a literal expression always has one
+        assertThat(evaluate(model(requiring(literal("Main", "main", "", "code"), "Two", "One"), literal("One", "code", "", "1"), two), "Main",
+                Map.of("v", "x"))).isEqualTo(BigDecimal.ONE);
     }
 
     @Test
@@ -584,6 +787,16 @@ class Camunda7ConverterTest {
         assertThat(convert(conversion.dmn()).changes()).isEmpty();
     }
 
+    /** An id is that of one element in all of the file, rules and diagrams included. */
+    @Test
+    void new_ids_are_those_of_no_element_of_the_file() {
+        var conversion = convert(model(table("A", input("v", "string"), output("r", ""), rule(ANY, "1").replace("<rule", "<rule id=\"inputData_v\"")),
+                "<inputData id=\"inputData_v_2\" name=\"other\" />", "<inputData name=\"n\u00e9\" />", "<inputData name=\"n\u00e8\" />",
+                literal("B", "b", "", "n\u00e9 + n\u00e8")));
+        assertThat(conversion.dmn()).contains("<inputData id=\"inputData_v_3\" name=\"v\">", "<inputData id=\"inputData_n_\" name=\"n\u00e9\" />",
+                "<inputData id=\"inputData_n__2\" name=\"n\u00e8\" />").containsOnlyOnce("id=\"inputData_v\"");
+    }
+
     @Test
     void new_elements_go_where_the_schema_has_them_with_ids_of_their_own() {
         var conversion = convert(model(
@@ -608,8 +821,7 @@ class Camunda7ConverterTest {
     void the_name_of_a_decision_it_does_not_require_is_reported() {
         var conversion = convert(model(literal("A", "a", "", "B"), literal("B", "b", "", "1")));
         assertThat(conversion.dmn()).doesNotContain("inputData");
-        assertThat(conversion.changes()).containsExactly("NOT CONVERTED: decision 'A': reads 'B', a variable in Camunda 7, but an element it does "
-                + "not require has that name");
+        assertThat(conversion.changes()).containsExactly(NO_VARIABLE.formatted("A", "B", "B"));
     }
 
     /** In both engines a name within a filter is an entry of the element, or else a variable, which DMN has to declare. */
@@ -633,22 +845,22 @@ class Camunda7ConverterTest {
 
     // ---- what is not converted ------------------------------------------------------------------------
 
+    private static final String NO_FUNCTION = "no function of DMN, which gives null or an error here: the result differs if Camunda 7 has it, or "
+            + "your application, and may still agree if neither does";
+
     @ParameterizedTest
     @ValueSource(strings = {"is empty", "is defined", "trim"})
     void a_function_of_Camundas_FEEL_alone_is_left_and_reported(String function) {
         var conversion = convert(model(literal("A", "a", "", function + "(v)")));
         assertThat(conversion.dmn()).contains("<text>" + function + "(v)</text>");
         assertThat(conversion.isComplete()).isFalse();
-        assertThat(conversion.changes()).contains("NOT CONVERTED: decision 'A': calls '" + function + "', no function of DMN, which gives null "
-                + "or an error here: Camunda 7 may have it, or your application");
+        assertThat(conversion.changes()).contains("NOT CONVERTED: decision 'A': calls '" + function + "', " + NO_FUNCTION);
     }
 
     @Test
     void such_a_function_in_an_input_entry_is_reported_with_its_rule() {
         assertThat(convert(model(table("A", input("v", "string"), output("r", ""), rule(List.of("\"a\", trim(?) = \"b\""), "1")))).changes())
-                .contains("NOT CONVERTED: decision 'A', rule 1, input 1 'v': calls 'trim', no function of DMN, which gives null or an error here: "
-                        + "Camunda 7 may "
-                        + "have it, or your application");
+                .contains("NOT CONVERTED: decision 'A', rule 1, input 1 'v': calls 'trim', " + NO_FUNCTION);
     }
 
     @Test
@@ -679,6 +891,16 @@ class Camunda7ConverterTest {
         assertThat(conversion.dmn()).doesNotContain("inputData");
         assertThat(conversion.changes()).containsExactly("NOT CONVERTED: the file: imports another model, which Camunda 7 does not do: what its "
                 + "decisions read is not checked");
+    }
+
+    /** The engine's reader throws an IllegalArgumentException for this one. */
+    @Test
+    void a_model_the_engine_does_not_take_is_reported() {
+        var conversion = convert(model("<businessKnowledgeModel id=\"f\" name=\"f\"><encapsulatedLogic><formalParameter name=\"p\" />"
+                + "<formalParameter name=\"p\" /><literalExpression><text>p</text></literalExpression></encapsulatedLogic>"
+                + "</businessKnowledgeModel>"));
+        assertThat(conversion.changes()).singleElement().asString().startsWith("NOT CONVERTED: the file: Praecepta does not read it: ")
+                .contains("two parameters named 'p'");
     }
 
     @Test

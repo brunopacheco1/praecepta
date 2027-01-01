@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -27,6 +28,9 @@ final class DmnXml {
 
     /** The deepest a DMN file's elements nest, as in the engine's reader. */
     private static final int MAX_ELEMENT_DEPTH = 100;
+
+    /** What a CDATA section can hold: no character that only a reference writes, as XmlWriter has them, such as a carriage return. */
+    private static final Pattern PLAIN = Pattern.compile("[\\n\\t -~\\u00A0-\\uFFFF&&[^\\u2028]]*+");
 
     private DmnXml() {
     }
@@ -93,13 +97,26 @@ final class DmnXml {
         return text == null ? "" : text.getTextContent().strip();
     }
 
+    /** Replaces an element's text, in a CDATA section if it was in one; the comments beside it stay, after it. */
     static void setText(Element element, String value) {
         var text = child(element, "text");
         if (text == null) {
             text = create(element, "text");
             element.appendChild(text);
         }
-        text.setTextContent(value);
+        var document = element.getOwnerDocument();
+        Node written = document.createTextNode(value);
+        for (var node = text.getFirstChild(); node != null;) {
+            var next = node.getNextSibling();
+            if (node.getNodeType() == Node.CDATA_SECTION_NODE && !value.contains("]]>") && PLAIN.matcher(value).matches()) {
+                written = document.createCDATASection(value);
+            }
+            if (node.getNodeType() != Node.COMMENT_NODE) {
+                text.removeChild(node);
+            }
+            node = next;
+        }
+        text.insertBefore(written, text.getFirstChild());
     }
 
     /** A new element of the model's namespace, with these attributes (name, value, ...), not yet in the model. */

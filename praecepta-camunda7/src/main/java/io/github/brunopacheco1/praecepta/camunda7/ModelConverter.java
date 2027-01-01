@@ -14,11 +14,15 @@ import static io.github.brunopacheco1.praecepta.camunda7.DmnXml.text;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 
 import org.w3c.dom.Attr;
 import org.w3c.dom.Element;
@@ -44,12 +48,13 @@ final class ModelConverter {
 
     private final Element root;
     private final Changes changes;
+    private final Budget budget = new Budget();
     private final Requirements requirements;
 
     ModelConverter(Element root, Changes changes) {
         this.root = root;
         this.changes = changes;
-        this.requirements = new Requirements(root, changes);
+        this.requirements = new Requirements(root, changes, budget);
     }
 
     /**
@@ -68,38 +73,81 @@ final class ModelConverter {
 
     void convert() {
         namespaces();
-        var feel = new ArrayList<Element>();
-        for (var decision : children(root, "decision")) {
-            if (isFeel(decision)) {
-                feel.add(decision);
-            }
-        }
+        var feel = new LinkedHashSet<>(children(root, "decision"));
+        feel.removeIf(decision -> !isFeel(decision));
         feel.forEach(this::lineBreaks);
         types(feel);
         var paths = new TreeSet<String>();
-        feel.forEach(decision -> places(decision).forEach(place -> paths.addAll(FeelText.paths(text(place.element())))));
+        var given = new HashSet<String>();
+        children(root, "decision").forEach(decision -> {
+            given.add(nameOf(decision));
+            given.addAll(GivenOutputs.names(decision));
+        });
+        var tables = new LinkedHashMap<Element, TableConverter>();
         for (var decision : feel) {
+            places(decision).forEach(place -> paths.addAll(FeelText.paths(text(place.element()))));
             var table = child(decision, DECISION_TABLE);
-            var literal = child(decision, LITERAL_EXPRESSION);
             if (table != null) {
-                variableType(decision, table);
-                new TableConverter(table, decisionName(decision), requirements.cells(decision), paths, changes).convert();
-            } else if (literal != null) {
-                var variable = child(decision, "variable");
-                literal(literal, variable == null ? "" : variable.getAttribute(TYPE_REF), decision);
+                tables.put(decision, new TableConverter(table, decisionName(decision), requirements.cells(decision), given, changes, budget));
             }
+        }
+        var dates = new HashSet<Element>();
+        for (var decision : feel) {
+            var table = tables.get(decision);
+            (table == null ? dates(decision, dates) : table.dates()).forEach(this::dateAndTime);
+        }
+        // what a value may be depends on the types of the decisions it is computed from, which may go
+        for (var decision : requirements.inOrder(feel)) {
+            var table = tables.get(decision);
+            if (!feel.contains(decision)) {
+                continue;
+            }
+            if (table == null) {
+                literal(decision, dates);
+            } else {
+                table.convert(paths);
+                variableType(decision, Objects.requireNonNull(child(decision, DECISION_TABLE)));
+            }
+            requirements.converted(decision);
         }
         requirements.complete(feel);
     }
 
+    /** The names a literal expression of Camunda 7's type {@code date} reads, a date and time; its variable is added to those. */
+    private Stream<String> dates(Element decision, Set<Element> dates) {
+        var literal = child(decision, LITERAL_EXPRESSION);
+        var variable = child(decision, "variable");
+        var cells = requirements.cells(decision);
+        if (literal == null || variable == null
+                || !TableConverter.dateAndTime(variable, List.of(text(literal)), List.of(), cells, decisionName(decision), changes)) {
+            return Stream.of();
+        }
+        dates.add(variable);
+        return cells.namesRead(text(literal));
+    }
+
+    /** Makes input data of type {@code date} that is read where Camunda 7 has a date and time one too. */
+    private void dateAndTime(String name) {
+        var input = requirements.inputData(name);
+        var variable = input == null ? null : child(input, "variable");
+        if (variable != null && Types.builtIn(variable.getAttribute(TYPE_REF)) == ColumnType.DATE) {
+            variable.setAttribute(TYPE_REF, Types.typeRef(ColumnType.DATE_TIME));
+            changes.changed("input data " + quoted(name), "its type 'date' is now 'dateTime', as that of what reads it");
+        }
+    }
+
     /** A literal expression's value, which Camunda 7 converts to its variable's type. */
-    private void literal(Element literal, String typeRef, Element decision) {
-        TableConverter.unquote(literal, typeRef, decisionName(decision), changes);
-        var text = text(literal);
-        if (Types.builtIn(typeRef) == ColumnType.STRING && requirements.cells(decision).isNoString(text)) {
-            setText(literal, "string(" + FeelText.embedded(text) + ")");
-            changes.changed(decisionName(decision), "gives a value that is no string: it is now that value's text, as its variable's type, "
-                    + quoted(typeRef) + ", has Camunda 7 write it");
+    private void literal(Element decision, Set<Element> dates) {
+        var literal = child(decision, LITERAL_EXPRESSION);
+        var variable = child(decision, "variable");
+        if (literal == null || variable == null) {
+            return;
+        }
+        var typeRef = variable.getAttribute(TYPE_REF);
+        if (Types.isConverted(typeRef) || dates.contains(variable)) {
+            TableConverter.value(literal, Types.builtIn(typeRef), typeRef, requirements.cells(decision), decisionName(decision), changes);
+        } else {
+            TableConverter.ignoredType(variable, List.of(text(literal)), requirements.cells(decision), decisionName(decision), changes);
         }
     }
 
@@ -183,8 +231,9 @@ final class ModelConverter {
 
     // ---- types ----------------------------------------------------------------------------------------
 
-    private void types(List<Element> decisions) {
-        var defined = new HashSet<String>();
+    /** Removes the types that no element may have: those of inputs and input data that the file does not define, and allowed values. */
+    private void types(Set<Element> decisions) {
+        var defined = new HashSet<>(Set.of("Any", "context", "list", "function"));
         for (var definition : children(root, "itemDefinition")) {
             defined.add(definition.getAttribute("name").strip());
             for (var values : children(definition, "allowedValues")) {
@@ -194,33 +243,24 @@ final class ModelConverter {
             }
         }
         children(root, "inputData").forEach(input -> children(input, "variable")
-                .forEach(variable -> unknownType(variable, "input data " + quoted(nameOf(input)), defined, true)));
+                .forEach(variable -> unknownType(variable, "input data " + quoted(nameOf(input)), defined)));
         for (var decision : decisions) {
-            var name = decisionName(decision);
-            children(decision, "variable").forEach(variable -> unknownType(variable, name, defined, true));
             for (var table : children(decision, DECISION_TABLE)) {
                 var inputs = children(table, "input");
                 for (int i = 0; i < inputs.size(); i++) {
-                    var where = name + ", " + TableConverter.inputName(inputs.get(i), i);
-                    children(inputs.get(i), "inputExpression").forEach(expression -> unknownType(expression, where, defined, false));
-                }
-                var outputs = children(table, "output");
-                for (int o = 0; o < outputs.size(); o++) {
-                    unknownType(outputs.get(o), name + ", output " + (o + 1) + " " + quoted(outputs.get(o).getAttribute("name")), defined, false);
+                    var where = decisionName(decision) + ", " + TableConverter.inputName(inputs.get(i), i);
+                    children(inputs.get(i), "inputExpression").forEach(expression -> unknownType(expression, where, defined));
                 }
             }
         }
     }
 
-    /** @param any whether the element may be of the type Any, which a table's inputs and outputs may not */
-    private void unknownType(Element element, String where, Set<String> defined, boolean any) {
+    private void unknownType(Element element, String where, Set<String> defined) {
         var type = element.getAttribute(TYPE_REF).strip();
-        if (type.isEmpty() || Types.builtIn(type) != null || defined.contains(type) || defined.contains(Types.localName(type))
-                || any && Types.localName(type).equals("Any") || !children(root, "import").isEmpty()) {
-            return;
+        if (!type.isEmpty() && Types.builtIn(type) == null && !defined.contains(type) && !defined.contains(Types.localName(type))
+                && children(root, "import").isEmpty()) {
+            TableConverter.removeType(element, where, changes);
         }
-        element.removeAttribute(TYPE_REF);
-        changes.changed(where, "removed the type " + quoted(type) + ", which the file does not define: Camunda 7 ignores it");
     }
 
     /**
@@ -229,32 +269,22 @@ final class ModelConverter {
      */
     private void variableType(Element decision, Element table) {
         var variable = child(decision, "variable");
-        var type = variable == null ? null : Types.builtIn(variable.getAttribute(TYPE_REF));
-        if (variable == null || type == null) {
+        var outputs = children(table, "output");
+        if (variable == null || variable.getAttribute(TYPE_REF).isBlank()) {
             return;
         }
-        var given = valueOf(table, type);
-        if (!given.isEmpty()) {
-            var removed = variable.getAttribute(TYPE_REF);
-            variable.removeAttribute(TYPE_REF);
-            changes.changed(decisionName(decision), "removed the type " + quoted(removed) + " of its variable: Camunda 7 ignores it, and the table "
-                    + "gives " + given);
+        var type = Types.builtIn(variable.getAttribute(TYPE_REF));
+        var output = outputs.size() == 1 && !givesList(table) ? outputs.getFirst().getAttribute(TYPE_REF) : "";
+        var given = table.getAttribute("aggregation").strip().equals("COUNT") ? ColumnType.NUMBER : Types.builtIn(output);
+        if ((type == null || given != type) && !Types.localName(variable.getAttribute(TYPE_REF)).equals("Any")) {
+            TableConverter.removeType(variable, decisionName(decision), changes);
         }
     }
 
-    /** What a table gives that is not of a type; empty if it gives a value of it, or its output has no type. */
-    private static String valueOf(Element table, ColumnType type) {
-        var aggregation = table.getAttribute("aggregation").strip();
-        if (aggregation.isEmpty() && Set.of("COLLECT", "RULE ORDER", "OUTPUT ORDER").contains(table.getAttribute("hitPolicy").strip())) {
-            return "a list";
-        }
-        var outputs = children(table, "output");
-        if (outputs.size() > 1) {
-            return "a structure";
-        }
-        var typeRef = outputs.isEmpty() ? "" : outputs.getFirst().getAttribute(TYPE_REF);
-        var given = aggregation.equals("COUNT") ? ColumnType.NUMBER : Types.builtIn(typeRef);
-        return given == type || typeRef.isBlank() ? "" : "a value of another type";
+    /** Whether a table gives a list of the values of all the rules that match. */
+    static boolean givesList(Element table) {
+        return table.getAttribute("aggregation").isBlank()
+                && Set.of("COLLECT", "RULE ORDER", "OUTPUT ORDER").contains(table.getAttribute("hitPolicy").strip());
     }
 
     /** The FEEL type an element's variable declares, as far as the lines need it: a built-in one, or any. */

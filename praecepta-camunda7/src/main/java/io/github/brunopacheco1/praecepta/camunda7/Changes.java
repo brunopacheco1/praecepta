@@ -7,6 +7,8 @@ package io.github.brunopacheco1.praecepta.camunda7;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NavigableSet;
+import java.util.TreeSet;
 
 /**
  * The lines that say what a conversion changed, and what it could not. They hold names and expressions of the file, which
@@ -21,6 +23,7 @@ final class Changes {
     private static final int LONGEST_LINE = 2_000;
 
     private final List<String> lines = new ArrayList<>();
+    private final NavigableSet<String> incomplete = new TreeSet<>();
 
     /** @param where the element changed, such as {@code decision 'Fee', rule 2} */
     void changed(String where, String what) {
@@ -29,13 +32,16 @@ final class Changes {
 
     /** Says what the file needs that the converter does not do, and a person has to look at. */
     void notConverted(String where, String what) {
-        lines.add(printable(NOT_CONVERTED + where + ": " + what));
+        var line = printable(NOT_CONVERTED + where + ": " + what);
+        lines.add(line);
+        incomplete.add(line);
     }
 
     /** Whether a line says that something of an element was not converted. */
     boolean isIncomplete(String where) {
         var start = printable(NOT_CONVERTED + where);
-        return lines.stream().anyMatch(line -> line.startsWith(start));
+        var line = incomplete.ceiling(start);
+        return line != null && line.startsWith(start);
     }
 
     List<String> lines() {

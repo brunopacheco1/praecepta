@@ -6,12 +6,18 @@
 package io.github.brunopacheco1.praecepta.camunda7;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
@@ -21,15 +27,20 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
  * Writes input entries as DMN has them. In Camunda 7 a test is satisfied when it is true, or when its value is the input's;
  * in DMN one that does not name {@code ?} is satisfied only when its value is the input's (DMN 1.5, 7.3.2).
  *
- * @param names the names of what the decision requires
- * @param scope those names, in scope
- * @param types their types, null for one that is not known
+ * @param names  the names of what the decision requires
+ * @param scope  those names, in scope
+ * @param scopes those names and another, in scope, by the other
+ * @param types  their types, null for one that is not known
  */
-record Cells(List<String> names, FeelExpression.Scope scope, Function<String, @Nullable FeelType> types) {
+record Cells(List<String> names, FeelExpression.Scope scope, Map<String, FeelExpression.Scope> scopes,
+        Function<String, @Nullable FeelType> types) {
 
     Cells(List<String> names, Function<String, @Nullable FeelType> types) {
-        this(names, FeelExpression.namesScope(names), types);
+        this(names, FeelExpression.namesScope(names), new HashMap<>(), types);
     }
+
+    /** A string that Camunda 7 takes for a date and time. */
+    static final String DATE_AND_TIME = "\"\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\"";
 
     private enum Kind {
         /** A value, a comparison or an interval, which both engines test the input with. */
@@ -50,12 +61,6 @@ record Cells(List<String> names, FeelExpression.Scope scope, Function<String, @N
         return test.isEmpty() || test.equals("-");
     }
 
-    /** Whether an entry compares the input with a value. */
-    boolean testsValue(String cell) {
-        var tests = isAny(cell) ? null : FeelText.unaryTests(cell);
-        return tests != null && tests.tests().stream().anyMatch(test -> kind(test) == Kind.VALUE);
-    }
-
     /** The types of the literals an entry compares the input with. */
     List<ColumnType> literalTypes(String cell) {
         var types = new ArrayList<ColumnType>();
@@ -64,7 +69,7 @@ record Cells(List<String> names, FeelExpression.Scope scope, Function<String, @N
             for (var test : tests.tests()) {
                 var parsed = tests(test, scope);
                 if (parsed != null && parsed.isSimple()) {
-                    parsed.literals().stream().map(Types::of).forEach(types::add);
+                    parsed.literals().stream().map(Types::of).filter(Objects::nonNull).forEach(types::add);
                 }
             }
         }
@@ -124,10 +129,9 @@ record Cells(List<String> names, FeelExpression.Scope scope, Function<String, @N
      * An entry as a condition that reads the value tested by name: true where the entry is satisfied. Null if the entry is
      * not FEEL.
      *
-     * @param value  the name
-     * @param source the expression that gives the value; null if the name is that of a variable
+     * @param value the name, or a path
      */
-    @Nullable String asCondition(String cell, String value, @Nullable String source) {
+    @Nullable String asCondition(String cell, String value) {
         var tests = FeelText.unaryTests(cell);
         if (tests == null || tests.tests().stream().anyMatch(test -> kind(test) == Kind.UNREADABLE)) {
             return null;
@@ -135,13 +139,9 @@ record Cells(List<String> names, FeelExpression.Scope scope, Function<String, @N
         if (holdsTrue(tests)) {
             return String.valueOf(!tests.negated());
         }
-        var conditions = tests.tests().stream().map(test -> satisfied(FeelText.withWord(test, "?", value), kind(test), value, tests.negated()))
-                .toList();
-        var condition = String.join(" or ", conditions);
-        if (tests.negated()) {
-            condition = "(not(" + condition + "))";
-        }
-        return source == null ? condition : bound(value, FeelText.embedded(source), condition);
+        var condition = tests.tests().stream().map(test -> satisfied(FeelText.withWord(test, "?", value), kind(test), value, tests.negated()))
+                .collect(Collectors.joining(" or "));
+        return tests.negated() ? "(not(" + condition + "))" : condition;
     }
 
     /**
@@ -160,7 +160,8 @@ record Cells(List<String> names, FeelExpression.Scope scope, Function<String, @N
         };
     }
 
-    private static String bound(String name, String value, String expression) {
+    /** An expression in which a name is that of a value. */
+    static String bound(String name, String value, String expression) {
         var result = name.equals("test") ? "holds" : "test";
         return "{%s: %s, %s: %s}.%s".formatted(name, value, result, expression, result);
     }
@@ -189,10 +190,14 @@ record Cells(List<String> names, FeelExpression.Scope scope, Function<String, @N
         if (!FeelText.holdsWord(test, name)) {
             return false;
         }
+        var tests = tests(test, scopes.computeIfAbsent(name, this::scopeWith));
+        return tests != null && tests.names().stream().anyMatch(read -> read.equals(name) || read.startsWith(name + "."));
+    }
+
+    private FeelExpression.Scope scopeWith(String name) {
         var withName = new ArrayList<>(names);
         withName.add(name);
-        var tests = tests(test, FeelExpression.namesScope(withName));
-        return tests != null && tests.names().stream().anyMatch(read -> read.equals(name) || read.startsWith(name + "."));
+        return FeelExpression.namesScope(withName);
     }
 
     /** The type of an expression's value, as far as the file tells. */
@@ -201,15 +206,59 @@ record Cells(List<String> names, FeelExpression.Scope scope, Function<String, @N
         return expression == null ? FeelType.ANY : expression.type(types);
     }
 
-    /** Whether an expression gives a string, or null. */
-    boolean isString(String text) {
-        return type(text).equals(FeelType.of(ColumnType.STRING));
+    /** Whether a text gives or tests a date without a time, whatever the values it reads are. */
+    boolean isDate(String text) {
+        return literalTypes(text).contains(ColumnType.DATE) || typeOfItself(text).equals(FeelType.of(ColumnType.DATE));
     }
 
-    /** Whether an expression gives a list, or a single value that is no string. */
-    boolean isNoString(String text) {
-        var type = type(text);
-        return type instanceof FeelType.ListOf || type instanceof FeelType.Simple && !type.equals(FeelType.of(ColumnType.STRING));
+    /** Whether an expression gives a value that Camunda 7 may take for a date and time, as it does one's text. */
+    boolean mayGiveDateTime(String text) {
+        var type = typeOfItself(text);
+        return type instanceof FeelType.Any || type instanceof FeelType.Null || type.equals(FeelType.of(ColumnType.DATE_TIME))
+                || type.equals(FeelType.of(ColumnType.STRING)) && (literalTypes(text).isEmpty() || text.matches(DATE_AND_TIME));
+    }
+
+    /** The type of an expression's value, whatever those it reads are. */
+    private FeelType typeOfItself(String text) {
+        var expression = expression(text, scope);
+        return expression == null ? FeelType.ANY : expression.type(name -> null);
+    }
+
+    /** The names an expression or an entry reads; of a path, its first part. */
+    Stream<String> namesRead(String text) {
+        var tests = tests(text, scope);
+        return tests == null ? Stream.of() : tests.names().stream().map(name -> {
+            var required = DecisionModel.elementOf(name, names::contains);
+            return required == null ? FeelText.firstPart(name) : required;
+        });
+    }
+
+    /** Whether an expression gives a value of a type, or null. */
+    boolean gives(String text, ColumnType type) {
+        var given = type(text);
+        return given.equals(FeelType.of(type)) || given instanceof FeelType.Null;
+    }
+
+    /**
+     * An expression that gives another's value as Camunda 7 converts it to a type: from its text, as that type's values are
+     * written. The expression itself where it is sure to give a value of the type, or one that Camunda 7 does not convert, or
+     * is no FEEL.
+     */
+    String converted(String text, ColumnType type) {
+        var given = type(text);
+        if (expression(text, scope) == null || gives(text, type) || type != ColumnType.STRING && (!literalTypes(text).isEmpty()
+                || !(given instanceof FeelType.Any) && !given.equals(FeelType.of(ColumnType.STRING)))) {
+            return text;
+        }
+        var written = "string(" + FeelText.embedded(text) + ")";
+        return switch (type) {
+            case STRING -> written;
+            case NUMBER -> "number(" + written + ")";
+            case BOOLEAN -> "{text: lower case(" + written + "), value: if text = \"true\" then true else if text = \"false\" then false else null}"
+                    + ".value";
+            case DATE_TIME -> "date and time(" + written + ")";
+            default -> text;
+        };
     }
 
     static @Nullable FeelExpression expression(String text, FeelExpression.Scope scope) {

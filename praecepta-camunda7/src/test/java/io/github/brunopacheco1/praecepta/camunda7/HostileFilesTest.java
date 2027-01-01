@@ -26,17 +26,24 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntFunction;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import io.github.brunopacheco1.praecepta.camunda7.Camunda7Converter.Conversion;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 
 /** Files made to do harm: to read other files, to exhaust memory or the stack, or to write what they like in a log. */
 class HostileFilesTest {
+
+    /** What a conversion of a file of a few megabytes takes at most, several times what it takes on a slow machine. */
+    private static final Duration TIME = Duration.ofSeconds(30);
 
     private static String rejection(String dmn) {
         return catchThrowableOfType(InvalidDecisionTableException.class, () -> convert(dmn)).getMessage();
@@ -106,15 +113,81 @@ class HostileFilesTest {
         assertThat(conversion.isComplete()).isTrue();
     }
 
+    // ---- cost -----------------------------------------------------------------------------------------
+
+    /** Files of up to a few megabytes that ask for as much work, or as long a result, as they can, each within the time. */
+    private static Conversion convertInTime(String dmn) {
+        return assertTimeoutPreemptively(TIME, () -> convert(dmn));
+    }
+
+    private static void isRejectedInTime(String dmn) {
+        assertTimeoutPreemptively(TIME, () -> assertThat(rejection(dmn)).startsWith("Converting the model takes more than "
+                + "50,000,000 steps"));
+    }
+
+    /** Decisions that each require the next and read what {@code read} gives for their number. */
+    private static List<String> chain(int decisions, IntFunction<String> read) {
+        var chain = new ArrayList<String>();
+        for (int i = 0; i < decisions; i++) {
+            var decision = literal("d" + i, "v" + i, "", read.apply(i));
+            chain.add(i + 1 < decisions ? requiring(decision, "d" + (i + 1)) : decision);
+        }
+        return chain;
+    }
+
     @Test
     void a_long_chain_of_decisions_needs_no_stack() {
-        var decisions = new ArrayList<String>();
-        for (int i = 0; i < 3_000; i++) {
-            var decision = literal("d" + i, "v" + i, "", i + 1 < 3_000 ? "d" + (i + 1) : "1");
-            decisions.add(i + 1 < 3_000 ? requiring(decision, "d" + (i + 1)) : decision);
-        }
+        var decisions = chain(3_000, i -> i + 1 < 3_000 ? "v" + (i + 1) : "1");
         decisions.add(requiring(literal("main", "main", "", "v2999"), "d0"));
-        var conversion = assertTimeoutPreemptively(Duration.ofSeconds(60), () -> convert(model(decisions.toArray(String[]::new))));
-        assertThat(conversion.changes()).first().asString().startsWith("decision 'main': reads 'v2999', an output of decision 'd2999'");
+        var conversion = convertInTime(model(decisions.toArray(String[]::new)));
+        assertThat(conversion.changes()).contains("decision 'main': reads 'v2999', an output of decision 'd2999': it now requires a decision of that "
+                + "name, added to the file, which gives it");
+    }
+
+    @Test
+    void decisions_that_all_read_a_name_a_last_one_gives_take_bounded_time() {
+        var decisions = chain(2_000, i -> "z");
+        decisions.add(literal("g", "z", "", "1"));
+        assertThat(convertInTime(model(decisions.toArray(String[]::new))).changes()).hasSize(2_000);
+        var more = chain(20_000, i -> "z");
+        more.add(literal("g", "z", "", "1"));
+        isRejectedInTime(model(more.toArray(String[]::new)));
+    }
+
+    /** An expression of a structure, which each of a table's entries reads itself. */
+    private static String source(int length) {
+        return "{a: \"" + "x".repeat(length) + "\"}";
+    }
+
+    @Test
+    void an_expression_that_every_rule_would_repeat_does_not_make_a_file_of_any_length() {
+        var rule = rule(List.of("1"), "1");
+        assertThat(convertInTime(model(table("A", input(source(1_000), ""), output("r", ""), rule.repeat(100)))).isComplete()).isTrue();
+        isRejectedInTime(model(table("A", input(source(200_000), ""), output("r", ""), rule.repeat(5_000))));
+        isRejectedInTime(model(table("A", input("a".repeat(50_000), "", ""), output("r", ""), rule(List.of("? > 1"), "1").repeat(2_000))));
+    }
+
+    @Test
+    void a_long_name_or_id_that_every_decision_would_repeat_does_not_either() {
+        var decisions = new ArrayList<>(List.of("<inputData id=\"" + "i".repeat(200_000) + "\" name=\"n\" />"));
+        for (int i = 0; i < 1_000; i++) {
+            decisions.add(literal("d" + i, "v" + i, "", "n"));
+        }
+        isRejectedInTime(model(decisions.toArray(String[]::new)));
+    }
+
+    @Test
+    void many_columns_names_and_ids_take_time_in_proportion() {
+        var table = new StringBuilder();
+        var entries = new ArrayList<String>();
+        for (int i = 0; i < 200; i++) {
+            table.append(input("c" + i, "string"));
+            entries.add("w" + i + " > 1");
+        }
+        assertThat(convertInTime(model(table("A", table.toString(), output("r", ""), rule(entries, "1").repeat(100)))).changes()).hasSize(20_400);
+        // ids that are the same but for a number
+        var data = IntStream.range(0, 20_000).mapToObj(i -> "<inputData name=\"" + Character.toString(0x4E00 + i) + "\" />").toList();
+        var names = IntStream.range(0, 20_000).mapToObj(i -> Character.toString(0x4E00 + i)).collect(Collectors.joining(", ", "[", "]"));
+        assertThat(convertInTime(model(String.join("", data), literal("A", "a", "", names))).changes()).hasSize(40_000);
     }
 }

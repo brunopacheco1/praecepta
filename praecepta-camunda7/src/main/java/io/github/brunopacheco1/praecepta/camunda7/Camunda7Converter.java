@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Stream;
+import java.util.TreeMap;
 
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
@@ -30,8 +30,9 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableE
  * Camunda 7.24 does with them into the file, and lists each change:
  * <ul>
  * <li>a line break within a string becomes {@code \n};</li>
- * <li>a type the file does not define goes, and a type Camunda ignores becomes the one the cells test;</li>
- * <li>{@code "true"} in a boolean output becomes {@code true}, and {@code "12"} in an integer output {@code 12};</li>
+ * <li>{@code date} becomes {@code dateTime}, and a value the file computes is converted to the type Camunda converts it
+ * to, where it may have another;</li>
+ * <li>a type Camunda ignores goes where a value may be of another, or becomes the one an input's entries test;</li>
  * <li>an input without an expression reads the variable {@code camunda:inputVariable} names;</li>
  * <li>lists of allowed input values, and default outputs, which Camunda ignores, go;</li>
  * <li>a condition on other data ({@code amount > 5} in an input entry) is written as one in DMN, which would otherwise
@@ -40,10 +41,11 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableE
  * <li>data the file reads but does not declare is declared as input data.</li>
  * </ul>
  * It does not rewrite FEEL otherwise: where Camunda's FEEL differs from DMN's, as in functions of its own, the expression
- * stays as it is. What the converter knows it cannot convert, it says, in a line that starts with {@code NOT CONVERTED}.
+ * stays as it is. What the converter knows it cannot convert, it says, in a line that starts with {@code NOT CONVERTED}. The
+ * user guide has what may differ all the same, such as blank text.
  *
  * <p>The converter reads the file with the settings of Praecepta's own reader, runs nothing from it and opens nothing it
- * names. What is stable between versions is this method and the command, {@code java -jar}, not the text they write: a
+ * names. What is stable between versions is this method and the module's command, not the text they write: a
  * later version may convert a file differently, and the lines are for people to read.
  */
 public final class Camunda7Converter {
@@ -77,7 +79,9 @@ public final class Camunda7Converter {
      * Converts a file. Converting the result again changes nothing.
      *
      * @param dmn the file, which the caller closes
-     * @throws InvalidDecisionTableException if it is not a DMN model, or has a DTD, which is never read
+     * @throws InvalidDecisionTableException if it is not a DMN model, if it has a DTD, which is never read, or if converting it
+     *                                       takes more than 50,000,000 steps, as for thousands of decisions that require one
+     *                                       another
      */
     public static Conversion convert(InputStream dmn) {
         var root = DmnXml.parse(dmn);
@@ -94,24 +98,37 @@ public final class Camunda7Converter {
         try {
             var model = DmnReader.readModel(new ByteArrayInputStream(dmn.getBytes(StandardCharsets.UTF_8)));
             graph = DecisionGraph.builder().model(model).logValidationReport(false).build();
-        } catch (InvalidDecisionTableException e) {
+        } catch (InvalidDecisionTableException | IllegalArgumentException e) {
+            // the engine rejects some models with the latter, such as a function with two parameters of one name
             if (!changes.isIncomplete("")) {
                 changes.notConverted("the file", "Praecepta does not read it: " + e.getMessage());
             }
             return;
         }
-        graph.validationReport().issues().stream().filter(issue -> issue.kind() == Kind.DECISION_CYCLE)
-                .forEach(issue -> changes.notConverted("the file", issue.detail()));
+        // the graph's issues name their decision first, those of a decision's table do not
+        var issues = new TreeMap<String, Kind>();
+        graph.validationReport().issues().forEach(issue -> issues.put(String.valueOf(issue.detail()), issue.kind()));
+        issues.forEach((detail, kind) -> {
+            if (kind == Kind.DECISION_CYCLE) {
+                changes.notConverted("the file", detail);
+            }
+        });
         for (var name : graph.decisions()) {
             var decision = "decision " + Changes.quoted(name);
             if (changes.isIncomplete(decision)) {
                 continue;
             }
-            // the graph's issues name their decision first, those of a decision's table do not
-            Stream.concat(graph.validationReport().issues().stream().filter(issue -> issue.detail().startsWith("decision '" + name + "'")),
-                            graph.canEvaluate(name) ? graph.validationReport(name).issues().stream() : Stream.empty())
-                    .filter(issue -> PROBLEMS.contains(issue.kind()))
-                    .forEach(issue -> changes.notConverted(decision, issue.detail()));
+            var start = "decision '" + name + "'";
+            issues.subMap(start, start + Character.MAX_VALUE).forEach((detail, kind) -> problem(decision, kind, detail, changes));
+            if (graph.canEvaluate(name)) {
+                graph.validationReport(name).issues().forEach(issue -> problem(decision, issue.kind(), String.valueOf(issue.detail()), changes));
+            }
+        }
+    }
+
+    private static void problem(String decision, Kind kind, String detail, Changes changes) {
+        if (PROBLEMS.contains(kind)) {
+            changes.notConverted(decision, detail);
         }
     }
 }

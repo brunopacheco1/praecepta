@@ -9,6 +9,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -159,6 +160,16 @@ final class FeelText {
                 && FeelExpression.keywordStart(text) == null;
     }
 
+    /** Whether the text is a name, or a path of names ({@code caseData.status}), and nothing else. */
+    static boolean isPath(String text) {
+        return isName(firstPart(text)) && pathAt(tokens(text), 0).equals(text);
+    }
+
+    /** Of a path, its first name. */
+    static String firstPart(String path) {
+        return path.contains(".") ? path.substring(0, path.indexOf('.')) : path;
+    }
+
     /** The paths the text reads, as {@code caseData.status}; a name alone is none. */
     static List<String> paths(String text) {
         var code = code(text);
@@ -226,15 +237,11 @@ final class FeelText {
         return names;
     }
 
-    /** Whether the text calls a function of that name, one word. */
-    static boolean calls(String text, String function) {
+    /** The functions the text calls that have a name of one word. */
+    static List<String> calls(String text) {
         var code = code(text);
-        for (int i = 0; i + 1 < code.size(); i++) {
-            if (code.get(i).is(function) && code.get(i + 1).is("(")) {
-                return true;
-            }
-        }
-        return false;
+        return IntStream.range(0, code.size() - 1).filter(i -> code.get(i).kind() == Kind.WORD && code.get(i + 1).is("("))
+                .mapToObj(i -> code.get(i).text()).toList();
     }
 
     private static List<Token> code(String text) {

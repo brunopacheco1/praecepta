@@ -14,13 +14,14 @@ import static io.github.brunopacheco1.praecepta.camunda7.ModelConverter.decision
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -30,7 +31,6 @@ import io.github.brunopacheco1.praecepta.camunda7.ModelConverter.Place;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
-import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
 
 /**
@@ -50,20 +50,39 @@ final class Requirements {
     private static final Set<String> AFTER_ELEMENTS = Set.of("textAnnotation", "association", "group", "elementCollection",
             "performanceIndicator", "organizationUnit", "DMNDI");
 
+    /** What an element added costs: about as much as its text and its place in memory are longer than the name that asks for it. */
+    private static final int ADDED_ELEMENT = 500;
+
     private final Element root;
     private final Changes changes;
-    private final Map<String, Element> byId = new LinkedHashMap<>();
+    private final Budget budget;
+    private final Map<String, Element> byId = new HashMap<>();
     private final Map<String, Element> byName = new HashMap<>();
-    /** The decisions added for an output's name, by that name. */
-    private final Map<String, Element> outputs = new HashMap<>();
+    /** The ids of all the model's elements, its tables' rules and its diagrams' shapes included, which XML has differ. */
+    private final Set<String> ids = new HashSet<>();
+    /** The last number that made an id of each of those that were taken. */
+    private final Map<String, Integer> numbers = new HashMap<>();
+    /** What new input data and decisions go before, and each decision's new requirements. */
+    private final Map<Element, Optional<Element>> places = new HashMap<>();
+    private final Map<Element, List<Element>> requiredDecisions = new HashMap<>();
+    /** The decisions converted so far. */
+    private final Set<Element> converted = new HashSet<>();
+    /** The decisions added for an output's name, with the one that gives the output. */
+    private final Map<Element, Element> outputs = new HashMap<>();
     /** The input data added. */
     private final Set<Element> declared = new HashSet<>();
+    /** The functions each decision calls. */
+    private final Map<Element, Set<String>> called = new HashMap<>();
     /** The names read anywhere but within a filter, whose list's elements may have entries of a name. */
     private final Set<String> variables = new HashSet<>();
 
-    Requirements(Element root, Changes changes) {
+    Requirements(Element root, Changes changes, Budget budget) {
         this.root = root;
         this.changes = changes;
+        this.budget = budget;
+        for (var element : DmnXml.descendants(root, "*")) {
+            ids.add(element.getAttribute("id").strip());
+        }
         for (var node = root.getFirstChild(); node != null; node = node.getNextSibling()) {
             if (node instanceof Element element && Set.of("inputData", "decision", "businessKnowledgeModel", "decisionService")
                     .contains(element.getLocalName())) {
@@ -96,81 +115,128 @@ final class Requirements {
         return byId.get(href.substring(href.indexOf('#') + 1));
     }
 
-    /** What reads a decision's input entries: the names of what it requires, with their types, and those of the input data. */
+    /** What reads a decision's expressions: the names of what it requires, with their types, and those of the input data. */
     Cells cells(Element decision) {
-        var types = new HashMap<String, FeelType>();
-        // a decision may read input data that it does not require yet
-        children(root, "inputData").forEach(input -> types.put(nameOf(input), ModelConverter.declaredType(input)));
-        var names = new LinkedHashSet<String>();
-        for (var element : required(decision)) {
-            names.add(nameOf(element));
-            types.put(nameOf(element), ModelConverter.declaredType(element));
-        }
-        return new Cells(List.copyOf(names), types::get);
+        var required = new LinkedHashMap<String, Element>();
+        required(decision).forEach(element -> required.putIfAbsent(nameOf(element), element));
+        return new Cells(List.copyOf(required.keySet()), name -> {
+            // a decision may read input data that it does not require yet
+            var element = required.getOrDefault(name, inputData(name));
+            return element == null || !isInputData(element) && !converted.contains(element) ? null : ModelConverter.declaredType(element);
+        });
     }
 
-    /** Gives every decision what it reads: first the outputs of other decisions, then the input data nothing declares. */
-    void complete(List<Element> decisions) {
+    /** Says that a decision is converted, so that the type it declares is that of its value. */
+    void converted(Element decision) {
+        converted.add(decision);
+    }
+
+    /** The decisions a decision requires. */
+    List<Element> requiredDecisions(Element decision) {
+        return requiredDecisions.computeIfAbsent(decision, one -> required(one).stream().filter(element -> element.getLocalName().equals("decision"))
+                .toList());
+    }
+
+    /** The decisions Camunda 7 evaluates for these, in its order: each after those it requires. Found without recursion. */
+    List<Element> inOrder(Collection<Element> asked) {
+        var evaluated = new ArrayList<Element>();
+        var seen = new HashSet<Element>();
+        var path = new ArrayDeque<Element>();
+        var pending = new ArrayDeque<>(List.of(asked.iterator()));
+        while (!pending.isEmpty()) {
+            budget.spend(1);
+            if (pending.peek().hasNext()) {
+                var next = pending.peek().next();
+                if (seen.add(next)) {
+                    path.push(next);
+                    pending.push(requiredDecisions(next).iterator());
+                }
+            } else {
+                pending.pop();
+                if (!path.isEmpty()) {
+                    evaluated.add(path.pop());
+                }
+            }
+        }
+        return evaluated;
+    }
+
+    private static boolean isInputData(Element element) {
+        return element.getLocalName().equals("inputData");
+    }
+
+    /** Input data of that name, which the file declares; null if it declares none. */
+    @Nullable Element inputData(String name) {
+        var element = byName.get(name);
+        return element != null && isInputData(element) ? element : null;
+    }
+
+    /**
+     * Has every name a decision reads be what it is in Camunda 7, or says that it is not: an output of a decision evaluated
+     * before it, or else a variable, which is input data. The name of a decision is no name of its value there.
+     */
+    void complete(Set<Element> decisions) {
         if (!children(root, "import").isEmpty()) {
             changes.notConverted("the file", "imports another model, which Camunda 7 does not do: what its decisions read is not checked");
             return;
         }
-        var unknown = new LinkedHashMap<Element, Set<String>>();
-        for (var decision : decisions) {
-            unknown.put(decision, unknownNames(decision));
-        }
-        unknown.forEach((decision, names) -> names.removeIf(name -> outputOfAnother(decision, name)));
-        unknown.forEach((decision, names) -> names.forEach(name -> declare(decision, name)));
+        var reads = new LinkedHashMap<Element, Map<String, Optional<Element>>>();
+        decisions.forEach(decision -> reads.put(decision, namesRead(decision)));
+        var given = new GivenOutputs(children(root, "decision"), reads, this, budget);
+        reads.forEach((decision, names) -> names.entrySet().removeIf(name -> isOutput(decision, name.getKey(), name.getValue().orElse(null), given)));
+        reads.forEach((decision, names) -> names.forEach((name, element) -> variable(decision, name, element.orElse(null))));
     }
 
-    /** The names a decision reads that nothing it requires has: of a path, its first part. */
-    private Set<String> unknownNames(Element decision) {
-        var scope = new HashSet<String>();
-        required(decision).forEach(element -> scope.add(nameOf(element)));
-        var parsed = FeelExpression.namesScope(scope);
-        var unknown = new LinkedHashSet<String>();
+    /**
+     * The names a decision reads, each with the element it requires that has the name, if any; of a path, its first part. What
+     * it reads of business knowledge models is left out, as Camunda 7 has none, and so is what the decisions read that this
+     * converter adds.
+     */
+    private Map<String, Optional<Element>> namesRead(Element decision) {
+        var required = new HashMap<String, Element>();
+        required(decision).forEach(element -> required.putIfAbsent(nameOf(element), element));
+        var scope = FeelExpression.namesScope(required.keySet());
+        var read = new LinkedHashMap<String, Optional<Element>>();
         for (var place : ModelConverter.places(decision)) {
             var text = text(place.element());
             if (Cells.isAny(text)) {
                 continue;
             }
+            called.computeIfAbsent(decision, one -> new HashSet<>()).addAll(FeelText.calls(text));
             try {
-                for (var name : names(place, text, scope, parsed)) {
-                    if (DecisionModel.elementOf(name, scope::contains) == null) {
-                        unknown.add(firstPart(name));
-                    }
+                for (var name : names(place, text, required.keySet(), scope)) {
+                    var element = DecisionModel.elementOf(name, required::containsKey);
+                    read.put(element == null ? FeelText.firstPart(name) : element, Optional.ofNullable(required.get(element)));
                 }
             } catch (ExpressionSyntaxException e) {
                 // the message quotes the expression, however long
                 changes.notConverted(place.where(), String.valueOf(e.getMessage()).replace("'" + text + "'", quoted(text)));
             }
         }
-        return unknown;
-    }
-
-    private static String firstPart(String name) {
-        return name.contains(".") ? name.substring(0, name.indexOf('.')) : name;
+        read.values().removeIf(element -> element.isPresent() && !isInputData(element.get())
+                && (!element.get().getLocalName().equals("decision") || givesOutputOf(decision, element.get())));
+        return read;
     }
 
     /** The names an expression reads. */
-    private List<String> names(Place place, String text, Set<String> names, FeelExpression.Scope scope) {
+    private Collection<String> names(Place place, String text, Set<String> names, FeelExpression.Scope scope) {
         var tests = place.tests() ? FeelText.unaryTests(text) : null;
         for (var part : tests == null ? List.of(text) : tests.tests()) {
             var expression = Cells.expression(part, scope);
             (expression == null ? List.<String>of() : expression.uninvocable()).forEach(function -> changes.notConverted(place.where(),
-                    "calls " + quoted(function) + ", no function of DMN, which gives null or an error here: Camunda 7 may have it, or your "
-                            + "application"));
+                    "calls " + quoted(function) + ", no function of DMN, which gives null or an error here: the result differs if Camunda 7 "
+                            + "has it, or your application, and may still agree if neither does"));
         }
         if (FeelText.isName(text) && !place.tests()) {
             variables.add(text);
             return List.of(text); // an input named as a function is (date, count) is that input
         }
-        var read = new ArrayList<>(names(place, text, scope));
+        var read = new LinkedHashSet<>(names(place, text, scope));
         for (var function : read.stream().filter(name -> !names.contains(name) && isFunction(name)).toList()) {
             read.remove(function);
             changes.notConverted(place.where(), "reads " + quoted(function) + ", a function of FEEL: if it is a variable, give it another name");
         }
-        read.forEach(name -> variables.add(firstPart(name)));
+        read.forEach(name -> variables.add(FeelText.firstPart(name)));
         var words = new HashSet<>(FeelText.names(text));
         words.removeIf(word -> read.contains(word) || isFunction(word));
         if (text.contains("[") && !words.isEmpty()) {
@@ -196,106 +262,97 @@ final class Requirements {
 
     // ---- outputs of other decisions -------------------------------------------------------------------
 
-    /** The names Camunda 7 gives a decision's value: its table's outputs', or its literal expression's variable's. */
-    private static List<String> outputNames(Element decision) {
-        var table = child(decision, "decisionTable");
-        return children(table == null ? decision : table, table == null ? "variable" : "output").stream()
-                .map(output -> output.getAttribute("name").strip()).filter(name -> !name.isEmpty()).toList();
-    }
-
     /**
-     * The decisions Camunda 7 evaluates before one, in its order: those it requires, directly or not, each after those it
-     * requires itself. Found without recursion.
+     * Has a decision read an output Camunda 7 gives under a name; false if no decision gives it.
+     *
+     * @param element what the decision requires of that name
      */
-    private Set<Element> evaluatedBefore(Element decision) {
-        var evaluated = new LinkedHashSet<Element>();
-        var seen = new HashSet<Element>(Set.of(decision));
-        var path = new ArrayDeque<Element>(List.of(decision));
-        var pending = new ArrayDeque<Iterator<Element>>();
-        pending.push(required(decision).iterator());
-        while (!pending.isEmpty()) {
-            if (pending.peek().hasNext()) {
-                var next = pending.peek().next();
-                if (next.getLocalName().equals("decision") && seen.add(next)) {
-                    path.push(next);
-                    pending.push(required(next).iterator());
-                }
-            } else {
-                pending.pop();
-                evaluated.add(path.pop());
-            }
+    private boolean isOutput(Element decision, String name, @Nullable Element element, GivenOutputs given) {
+        var where = decisionName(decision);
+        var other = given.byAnother(decision, name);
+        if (other != null) {
+            changes.notConverted(where, "reads " + quoted(name) + ", which " + decisionName(other) + " gives in Camunda 7 when it is evaluated "
+                    + "before, for a decision that requires both: require it, or name the variable otherwise");
+            return true;
         }
-        evaluated.remove(decision);
-        return evaluated;
-    }
-
-    /** Requires the decision that gives an output read by its name; false if no decision evaluated before gives it. */
-    private boolean outputOfAnother(Element decision, String name) {
-        var given = evaluatedBefore(decision).stream().filter(other -> !outputs.containsValue(other) && outputNames(other).contains(name)).toList();
-        if (given.isEmpty()) {
+        var output = given.toItself(decision, name);
+        if (output == null) {
             return false;
         }
-        var where = decisionName(decision);
-        var source = given.getLast();
-        var added = outputs.get(name);
-        if (given.size() > 1) {
-            changes.notConverted(where, "reads " + quoted(name) + ", which " + decisionName(given.getFirst()) + " and "
-                    + decisionName(source) + " both give");
-        } else if (added != null && !required(added).contains(source) || added == null && byName.containsKey(name)) {
-            changes.notConverted(where, "reads " + quoted(name) + ", an output of " + decisionName(source) + ", but another element has that name");
-        } else {
+        var source = output.decision();
+        if (output.decisions() > 1) {
+            changes.notConverted(where, "reads " + quoted(name) + ", an output of " + output.decisions() + " decisions, the last of which is "
+                    + decisionName(source) + ": Camunda 7 reads the last that has a value");
+            return true;
+        }
+        var table = child(source, "decisionTable");
+        boolean several = table != null && children(table, "output").size() > 1;
+        if (element != source || several) {
+            var added = byName.get(name);
+            if (added != null && outputs.get(added) != source) {
+                changes.notConverted(where, "reads " + quoted(name) + ", in Camunda 7 the output of " + decisionName(source) + ", but "
+                        + (added == source ? "in DMN that decision's name is that of all its outputs together"
+                        : "another element of the file has that name"));
+                return true;
+            }
             if (added == null) {
-                added = addOutput(source, name);
+                added = addOutput(source, several ? nameOf(source) + "." + name : nameOf(source), name);
             }
             if (added == null) {
                 changes.notConverted(where, "reads " + quoted(name) + ", an output of " + decisionName(source) + ", whose name FEEL cannot read");
-            } else {
-                require(decision, "requiredDecision", added);
-                changes.changed(where, "reads " + quoted(name) + ", an output of " + decisionName(source) + ": it now requires a decision of "
-                        + "that name, "
-                        + "added to the file, which gives it");
+                return true;
             }
+            require(decision, "requiredDecision", added);
+            changes.changed(where, "reads " + quoted(name) + ", an output of " + decisionName(source) + ": it now requires a decision of that "
+                    + "name, added to the file, which gives it");
+        }
+        if (table != null && givesListWithBlanks(table, name)) {
+            changes.notConverted(where, "reads " + quoted(name) + ", a list that holds a null for each blank entry of " + decisionName(source)
+                    + ": Camunda 7 leaves those out");
         }
         return true;
     }
 
+    private static boolean givesListWithBlanks(Element table, String name) {
+        int column = children(table, "output").stream().map(output -> output.getAttribute("name").strip()).toList().indexOf(name);
+        return ModelConverter.givesList(table) && children(table, "rule").stream().map(rule -> children(rule, "outputEntry"))
+                .anyMatch(entries -> column < entries.size() && text(entries.get(column)).isEmpty());
+    }
+
     /** Adds a decision of an output's name, whose value is that output's; null if FEEL cannot read the decision that gives it. */
-    private @Nullable Element addOutput(Element source, String name) {
-        var table = child(source, "decisionTable");
+    private @Nullable Element addOutput(Element source, String value, String name) {
         var sourceName = nameOf(source);
-        var value = table != null && children(table, "output").size() > 1 ? sourceName + "." + name : sourceName;
         var expression = Cells.expression(value, FeelExpression.namesScope(List.of(sourceName)));
         if (!FeelText.isName(name) || expression == null || expression.names().size() != 1
                 || !sourceName.equals(DecisionModel.elementOf(expression.names().getFirst(), sourceName::equals))) {
             return null;
         }
+        budget.spend(value.length());
         var added = add("decision", name);
         require(added, "requiredDecision", source);
         var logic = DmnXml.create(root, "literalExpression");
         DmnXml.setText(logic, value);
         added.appendChild(logic);
-        outputs.put(name, added);
+        outputs.put(added, source);
         return added;
     }
 
     // ---- input data -----------------------------------------------------------------------------------
 
-    private void declare(Element decision, String name) {
+    /** Has a decision read a variable of a name, which no decision gives in Camunda 7. */
+    private void variable(Element decision, String name, @Nullable Element required) {
         var where = decisionName(decision);
         var element = byName.get(name);
-        if (element != null && !element.getLocalName().equals("inputData")) {
-            changes.notConverted(where, "reads " + quoted(name) + ", a variable in Camunda 7, but an element it does not require has that name");
+        if (required != null && isInputData(required)) {
             return;
         }
-        if (!FeelText.isName(name) || ModelConverter.places(decision).stream().anyMatch(place -> FeelText.calls(text(place.element()), name))) {
+        if (element != null && !isInputData(element)) {
+            changes.notConverted(where, "reads " + quoted(name) + ", a variable in Camunda 7, where a decision's value has the name of its output: "
+                    + "in DMN it is the value of the " + (element.getLocalName().equals("decision") ? "decision" : "element") + " of that name");
+            return;
+        }
+        if (!FeelText.isName(name) || called.getOrDefault(decision, Set.of()).contains(name)) {
             changes.notConverted(where, "reads " + quoted(name) + ", a name it also calls as a function, or that FEEL does not read");
-            return;
-        }
-        var earlier = givenByAnother(decision, name);
-        if (earlier != null) {
-            changes.notConverted(where, "reads " + quoted(name) + ", which " + decisionName(earlier) + " gives in Camunda 7 when it is "
-                    + "evaluated before, for "
-                    + "a decision that requires both: require it, or name the variable otherwise");
             return;
         }
         if (element == null || declared.contains(element)) {
@@ -311,44 +368,33 @@ final class Requirements {
         require(decision, "requiredInput", element);
     }
 
-    /**
-     * A decision that gives a name to one that does not require it, only because Camunda 7 evaluates it before the other for
-     * a third that requires both; null if there is none.
-     */
-    private @Nullable Element givenByAnother(Element decision, String name) {
-        var givers = children(root, "decision").stream().filter(other -> other != decision && !outputs.containsValue(other)
-                && outputNames(other).contains(name)).toList();
-        if (givers.isEmpty()) {
-            return null;
-        }
-        for (var other : children(root, "decision")) {
-            var order = new ArrayList<>(evaluatedBefore(other));
-            int at = order.indexOf(decision);
-            for (var giver : at < 0 ? List.<Element>of() : givers) {
-                int before = order.indexOf(giver);
-                if (before >= 0 && before < at) {
-                    return giver;
-                }
-            }
-        }
-        return null;
+    /** Whether a decision is one this converter adds, by its id: it only gives another's output, under that output's name. */
+    private static boolean givesOutputOf(Element decision, Element source) {
+        var name = nameOf(decision);
+        var value = text(child(decision, "literalExpression"));
+        return decision.getAttribute("id").startsWith(id("decision", name)) && GivenOutputs.names(source).contains(name)
+                && (value.equals(nameOf(source)) || value.equals(nameOf(source) + "." + name));
     }
 
     /** Adds an element of that name to the model, with its variable. */
     private Element add(String kind, String name) {
         var added = DmnXml.create(root, kind, "id", newId(kind, name), "name", name);
         added.appendChild(DmnXml.create(root, "variable", "name", name));
-        DmnXml.insert(root, added, firstOf(root, AFTER_ELEMENTS));
+        insert(root, added, AFTER_ELEMENTS);
         byId.put(added.getAttribute("id"), added);
         byName.put(name, added);
         return added;
     }
 
+    private static String id(String kind, String name) {
+        return kind + "_" + name.replaceAll("[^A-Za-z0-9_]", "_");
+    }
+
     private String newId(String kind, String name) {
-        var id = kind + "_" + name.replaceAll("[^A-Za-z0-9_]", "_");
+        var id = id(kind, name);
         var unique = id;
-        for (int number = 2; byId.containsKey(unique); number++) {
-            unique = id + "_" + number;
+        while (!ids.add(unique)) {
+            unique = id + "_" + numbers.merge(id, 2, (number, first) -> number + 1);
         }
         return unique;
     }
@@ -361,9 +407,17 @@ final class Requirements {
             changes.changed(required.getLocalName() + " " + quoted(nameOf(required)), "had no id: it is now "
                     + quoted(required.getAttribute("id")));
         }
+        var id = required.getAttribute("id").strip();
+        budget.spend(id.length());
         var requirement = DmnXml.create(decision, "informationRequirement");
-        requirement.appendChild(DmnXml.create(decision, kind, "href", "#" + required.getAttribute("id").strip()));
-        DmnXml.insert(decision, requirement, firstOf(decision, AFTER_REQUIREMENTS));
+        requirement.appendChild(DmnXml.create(decision, kind, "href", "#" + id));
+        insert(decision, requirement, AFTER_REQUIREMENTS);
+    }
+
+    /** Inserts an element before the first of these its parent has, or at the end. */
+    private void insert(Element parent, Element added, Set<String> next) {
+        budget.spend(ADDED_ELEMENT);
+        DmnXml.insert(parent, added, places.computeIfAbsent(parent, one -> Optional.ofNullable(firstOf(one, next))).orElse(null));
     }
 
     private static @Nullable Element firstOf(Element parent, Set<String> names) {
