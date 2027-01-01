@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A decision table whose input is what a Java function of the application gives, and a decision that passes a value of every kind to another -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="fraud" name="Fraud" namespace="https://example.com/fraud">
+  <inputData id="amount" name="Amount"><variable name="Amount" typeRef="number"/></inputData>
+  <businessKnowledgeModel id="score" name="score"><variable name="score"/>
+    <encapsulatedLogic kind="Java"><formalParameter name="amount" typeRef="number"/>
+      <context>
+        <contextEntry><variable name="class"/>
+          <literalExpression><text>"io.github.brunopacheco1.praecepta.quarkus.deployment.Fraud$Rules"</text></literalExpression></contextEntry>
+        <contextEntry><variable name="method signature"/>
+          <literalExpression><text>"score(java.math.BigDecimal)"</text></literalExpression></contextEntry>
+      </context>
+    </encapsulatedLogic>
+  </businessKnowledgeModel>
+  <decision id="risk_score" name="Score"><variable name="Score" typeRef="number"/>
+    <informationRequirement><requiredInput href="#amount"/></informationRequirement>
+    <knowledgeRequirement><requiredKnowledge href="#score"/></knowledgeRequirement>
+    <literalExpression><text>score(Amount)</text></literalExpression>
+  </decision>
+  <decision id="risk" name="Risk"><variable name="Risk" typeRef="string"/>
+    <informationRequirement><requiredDecision href="#risk_score"/></informationRequirement>
+    <decisionTable hitPolicy="UNIQUE">
+      <input><inputExpression typeRef="number"><text>Score</text></inputExpression></input>
+      <output name="risk" typeRef="string"/>
+      <rule><inputEntry><text>&lt; 50</text></inputEntry><outputEntry><text>"low"</text></outputEntry></rule>
+      <rule><inputEntry><text>&gt;= 50</text></inputEntry><outputEntry><text>"high"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="shown" name="Shown"><variable name="Shown" typeRef="string"/>
+    <literalExpression><text>{show: function(a, b, c, d, e, f, g, h, i, j) external {java: {class: "io.github.brunopacheco1.praecepta.quarkus.deployment.Fraud",
+      method signature: "show(boolean, byte, short, char, int, long, float, double, java.util.List, [Ljava.lang.Object;)"}},
+      result: show(true, 1, 2, "c", 3, 4, 5.5, 6.5, ["x"], [7, "y"])}.result</text></literalExpression>
+  </decision>
+</definitions>

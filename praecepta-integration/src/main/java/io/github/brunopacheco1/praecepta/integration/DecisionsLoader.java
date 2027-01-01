@@ -119,8 +119,7 @@ public final class DecisionsLoader {
 
     /**
      * Sets the Java functions that the models may call ({@link Decisions#load(java.util.Collection, Severity, boolean,
-     * ExternalFunctions)}), where the framework has checked the setting itself, as the Quarkus extension does at build time.
-     * Only these can run.
+     * ExternalFunctions)}), where the caller has checked the setting itself. Only these can run.
      *
      * @param listed the functions, an empty list for none; null, the default, where the application sets no list
      */

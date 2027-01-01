@@ -10,19 +10,28 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 
+import io.github.brunopacheco1.praecepta.compiler.ExternalFunctionList;
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
 import io.github.brunopacheco1.praecepta.engine.TypedDecision;
 import io.github.brunopacheco1.praecepta.engine.TypedDecisions;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
+import io.github.brunopacheco1.praecepta.integration.Decision;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.github.brunopacheco1.praecepta.integration.DecisionsException;
 import io.github.brunopacheco1.praecepta.integration.DecisionsLoader;
 import io.github.brunopacheco1.praecepta.integration.TableLocations.Location;
 import io.github.brunopacheco1.praecepta.integration.TableSource;
+import io.github.brunopacheco1.praecepta.quarkus.DecisionsWithFunctions;
 import io.github.brunopacheco1.praecepta.quarkus.PraeceptaRecorder;
+import io.github.brunopacheco1.praecepta.quarkus.deployment.ExternalFunctionMethods.Found;
 import io.github.brunopacheco1.praecepta.quarkus.deployment.PraeceptaTablesBuildItem.Table;
+import io.quarkus.arc.SyntheticCreationalContext;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
+import io.quarkus.arc.deployment.SyntheticBeanBuildItem.ExtendedBeanConfigurator;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.ExecutionTime;
@@ -35,10 +44,14 @@ import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourcePatternsBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ServiceProviderBuildItem;
 import io.quarkus.deployment.pkg.builditem.CurateOutcomeBuildItem;
+import io.quarkus.gizmo2.Const;
+import io.quarkus.gizmo2.desc.MethodDesc;
 import io.quarkus.paths.PathTree;
 import io.smallrye.common.annotation.Identifier;
+import io.smallrye.config.SmallRyeConfig;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
+import org.eclipse.microprofile.config.ConfigProvider;
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.ClassType;
 import org.jboss.jandex.DotName;
@@ -71,6 +84,11 @@ public class PraeceptaProcessor {
     /** {@code PraeceptaEngine<Map<String, String>, Map<String, String>>}, the type of every engine bean. */
     static final Type ENGINE_TYPE = ParameterizedType.create(ENGINE, new Type[] {TEXT_MAP, TEXT_MAP}, null);
 
+    private static final MethodDesc LOAD_WITH_FUNCTIONS = MethodDesc.of(DecisionsWithFunctions.class, "load", Decisions.class, List.class,
+            List.class, ExternalFunctions.class);
+    private static final MethodDesc ENGINE_WITH_FUNCTIONS = MethodDesc.of(DecisionsWithFunctions.class, "engine", PraeceptaEngine.class,
+            SyntheticCreationalContext.class, String.class);
+
     @BuildStep
     FeatureBuildItem registerFeature() {
         return new FeatureBuildItem(FEATURE);
@@ -82,13 +100,21 @@ public class PraeceptaProcessor {
      */
     @BuildStep
     PraeceptaTablesBuildItem validate(PraeceptaBuildTimeConfig config, ApplicationArchivesBuildItem archives,
-            CurateOutcomeBuildItem curateOutcome, BuildProducer<HotDeploymentWatchedFileBuildItem> watched) {
+            CurateOutcomeBuildItem curateOutcome, BuildProducer<HotDeploymentWatchedFileBuildItem> watched,
+            BuildProducer<ExternalFunctionsBuildItem> functions) {
         var tables = new TreeMap<String, Table>();
         var problems = new ArrayList<String>();
-        var declared = compileDeclaredTables(config, projectDirectory(curateOutcome), watched, problems);
-        var finder = new TableFinder(classPath(archives, curateOutcome));
-        var decisions = new DecisionsLoader(PREFIX, config.locations().orElse(null), config.failOn())
-                .declared(declared.stream().map(PraeceptaProcessor::source).toList(), problems)
+        var classPath = classPath(archives, curateOutcome);
+        var listed = ExternalFunctionsSetting.read(ConfigProvider.getConfig().unwrap(SmallRyeConfig.class),
+                ownConfiguration(archives, curateOutcome));
+        var declared = compileDeclaredTables(config, listed.map(ExternalFunctionsSetting::list).orElse(null), projectDirectory(curateOutcome),
+                watched, problems);
+        var warnings = unlistedFunctions(declared, config.failOn(), problems);
+        var finder = new TableFinder(classPath);
+        var loader = new DecisionsLoader(PREFIX, config.locations().orElse(null), config.failOn());
+        listed.ifPresent(setting -> allow(setting, loader, classPath, functions, problems));
+        var decisions = loader
+                .declared(declared.stream().map(compiled -> source(compiled.table())).toList(), problems)
                 .load(location -> {
                     var matches = finder.find(location);
                     watch(location, matches, watched);
@@ -105,8 +131,60 @@ public class PraeceptaProcessor {
                         LOG.warn(message);
                     }
                 });
-        declared.forEach(table -> tables.putIfAbsent(table.location(), table));
+        warnings.forEach(LOG::warn);
+        declared.forEach(compiled -> tables.putIfAbsent(compiled.table().location(), compiled.table()));
         return new PraeceptaTablesBuildItem(List.copyOf(tables.values()), decisions);
+    }
+
+    /**
+     * Lets the models call the functions of a list, and adds to {@code problems} what is wrong with it. While the application is
+     * built the models are checked with functions that are never called; the beans get the methods found.
+     */
+    private static void allow(ExternalFunctionsSetting listed, DecisionsLoader loader, List<PathTree> classPath,
+            BuildProducer<ExternalFunctionsBuildItem> functions, List<String> problems) {
+        problems.addAll(listed.problems());
+        try {
+            functions.produce(new ExternalFunctionsBuildItem(new ExternalFunctionMethods(classPath).find(listed.wellFormed())));
+        } catch (DecisionsException e) {
+            problems.addAll(e.problems());
+        }
+        loader.externalFunctions(listed.entries(), () -> listed.list().uncalled()).externalFunctionsSetIn(List.of(), listed.sources());
+    }
+
+    /**
+     * The warnings of the Java functions that a declared table's file defines and the application does not list. A table's DMN
+     * no longer has them, so {@link DecisionsLoader} does not see them; as it does, those as severe as {@code fail-on} are
+     * problems.
+     */
+    private static List<String> unlistedFunctions(List<DeclaredTables.Compiled> declared, String failOn, List<String> problems) {
+        var severity = severity(failOn);
+        var warnings = new ArrayList<String>();
+        for (var compiled : declared) {
+            for (var issue : compiled.unlisted()) {
+                var message = compiled.setting() + ": " + issue;
+                if (severity != null && issue.severity().compareTo(severity) >= 0) {
+                    problems.add("%s%n  To let models call a Java function, add it to %s.".formatted(message, ExternalFunctionsSetting.NAME));
+                } else {
+                    warnings.add(message);
+                }
+            }
+        }
+        return warnings;
+    }
+
+    /** What {@code fail-on} says; ERROR where it says nothing that it may, which {@link DecisionsLoader} reports. */
+    private static Severity severity(String failOn) {
+        try {
+            return Severity.failOn(failOn);
+        } catch (IllegalArgumentException e) {
+            return Severity.ERROR;
+        }
+    }
+
+    /** What sets the application's own settings: its files, in a test the test's too, and the directories it is built in. */
+    private static OwnConfiguration ownConfiguration(ApplicationArchivesBuildItem archives, CurateOutcomeBuildItem curateOutcome) {
+        return new OwnConfiguration(archives.getRootArchive().getResolvedPaths().stream().toList(),
+                List.of(projectDirectory(curateOutcome), Path.of("")));
     }
 
     private static TableSource source(Table table) {
@@ -133,9 +211,14 @@ public class PraeceptaProcessor {
      */
     @BuildStep
     @Record(ExecutionTime.STATIC_INIT)
-    void beans(PraeceptaTablesBuildItem validated, PraeceptaRecorder recorder, BuildProducer<GeneratedResourceBuildItem> resources,
-            BuildProducer<NativeImageResourceBuildItem> nativeResources, BuildProducer<SyntheticBeanBuildItem> beans) {
+    void beans(PraeceptaTablesBuildItem validated, Optional<ExternalFunctionsBuildItem> functions, PraeceptaRecorder recorder,
+            BuildProducer<GeneratedResourceBuildItem> resources, BuildProducer<NativeImageResourceBuildItem> nativeResources,
+            BuildProducer<SyntheticBeanBuildItem> beans) {
         var tables = tableResources(validated, resources, nativeResources);
+        if (functions.isPresent()) {
+            beansWithFunctions(validated, functions.get().functions(), tables, beans);
+            return;
+        }
         var decisions = recorder.decisions(tables.locations(), tables.names());
         beans.produce(SyntheticBeanBuildItem.configure(Decisions.class)
                 .scope(Singleton.class)
@@ -143,20 +226,54 @@ public class PraeceptaProcessor {
                 .startup()
                 .runtimeValue(decisions)
                 .done());
-        for (var decision : validated.decisions().all()) {
-            if (decision.engine() == null) {
-                continue; // a literal expression of a decision model: evaluated through Decisions
-            }
-            var name = decision.name();
-            beans.produce(SyntheticBeanBuildItem.create(PraeceptaEngine.class)
-                    .addType(ENGINE_TYPE)
-                    .addQualifier(AnnotationInstance.builder(Identifier.class).value(name).build())
-                    .addQualifier(AnnotationInstance.builder(Named.class).value(name).build())
-                    .scope(Singleton.class)
-                    .unremovable()
-                    .supplier(recorder.engine(decisions, name))
+        for (var name : engineNames(validated)) {
+            beans.produce(engineBean(name).supplier(recorder.engine(decisions, name)).done());
+        }
+    }
+
+    /**
+     * The same beans where the application lists the Java functions that models may call, even none. Their creators are bytecode
+     * that calls the functions directly ({@link ExternalFunctionCalls}), which a recorder cannot hold. So the tables are
+     * read when the application starts, and in a native executable too, rather than at static init.
+     */
+    private static void beansWithFunctions(PraeceptaTablesBuildItem validated, List<Found> functions, TableResources tables,
+            BuildProducer<SyntheticBeanBuildItem> beans) {
+        beans.produce(SyntheticBeanBuildItem.configure(Decisions.class)
+                .scope(Singleton.class)
+                .unremovable()
+                .startup()
+                // the application's class loader has it, as it calls the application's classes
+                .forceApplicationClass()
+                .creator(bean -> {
+                    var code = bean.createMethod();
+                    code.return_(code.invokeStatic(LOAD_WITH_FUNCTIONS, code.listOf(tables.locations(), Const::of),
+                            code.listOf(tables.names(), Const::of), ExternalFunctionCalls.write(code, functions)));
+                })
+                .done());
+        for (var name : engineNames(validated)) {
+            beans.produce(engineBean(name)
+                    .addInjectionPoint(ClassType.create(Decisions.class))
+                    .creator(bean -> {
+                        var code = bean.createMethod();
+                        code.return_(code.invokeStatic(ENGINE_WITH_FUNCTIONS, bean.syntheticCreationalContext(), Const.of(name)));
+                    })
                     .done());
         }
+    }
+
+    /** The names of the decisions that have an engine: the decision tables. A literal expression is evaluated through {@code Decisions}. */
+    private static List<String> engineNames(PraeceptaTablesBuildItem validated) {
+        return validated.decisions().all().stream().filter(decision -> decision.engine() != null).map(Decision::name).toList();
+    }
+
+    /** The bean of a decision's engine, qualified by the decision's name, without what creates it. */
+    private static ExtendedBeanConfigurator engineBean(String name) {
+        return SyntheticBeanBuildItem.create(PraeceptaEngine.class)
+                .addType(ENGINE_TYPE)
+                .addQualifier(AnnotationInstance.builder(Identifier.class).value(name).build())
+                .addQualifier(AnnotationInstance.builder(Named.class).value(name).build())
+                .scope(Singleton.class)
+                .unremovable();
     }
 
     /**
@@ -212,17 +329,21 @@ public class PraeceptaProcessor {
         }
     }
 
-    /** Compiles the Excel and CSV tables declared under {@code quarkus.praecepta.tables}, adding their mistakes to {@code problems}. */
-    private static List<Table> compileDeclaredTables(PraeceptaBuildTimeConfig config, Path projectDirectory,
-            BuildProducer<HotDeploymentWatchedFileBuildItem> watched, List<String> problems) {
-        var tables = new ArrayList<Table>();
+    /**
+     * Compiles the Excel and CSV tables declared under {@code quarkus.praecepta.tables}, adding their mistakes to {@code problems}.
+     *
+     * @param functions the Java functions that models may call; null without a list
+     */
+    private static List<DeclaredTables.Compiled> compileDeclaredTables(PraeceptaBuildTimeConfig config, ExternalFunctionList functions,
+            Path projectDirectory, BuildProducer<HotDeploymentWatchedFileBuildItem> watched, List<String> problems) {
+        var tables = new ArrayList<DeclaredTables.Compiled>();
         // a declared DMN file compiled as its decision table alone, as its model uses what Praecepta does not evaluate: once per file
         var logged = new HashSet<String>();
         for (var entry : config.tables().entrySet()) {
             entry.getValue().source().ifPresent(source -> watched.produce(new HotDeploymentWatchedFileBuildItem(
                     DeclaredTables.resolve(source, projectDirectory).toString())));
             try {
-                tables.add(DeclaredTables.compile(entry.getKey(), entry.getValue(), projectDirectory, line -> {
+                tables.add(DeclaredTables.compile(entry.getKey(), entry.getValue(), projectDirectory, functions, line -> {
                     if (logged.add(line)) {
                         LOG.info(line);
                     }

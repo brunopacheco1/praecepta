@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A decision that calls a Java function of the application, which the dev-mode test changes -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="tariff" name="Tariff" namespace="https://example.com/tariff">
+  <inputData id="amount" name="Amount"><variable name="Amount" typeRef="number"/></inputData>
+  <decision id="tariff_discount" name="discount"><variable name="discount" typeRef="number"/>
+    <informationRequirement><requiredInput href="#amount"/></informationRequirement>
+    <literalExpression><text>{discount: function(a) external {java: {class: "io.github.brunopacheco1.praecepta.quarkus.deployment.Tariff",
+      method signature: "discount(int)"}}, result: discount(Amount)}.result</text></literalExpression>
+  </decision>
+</definitions>
