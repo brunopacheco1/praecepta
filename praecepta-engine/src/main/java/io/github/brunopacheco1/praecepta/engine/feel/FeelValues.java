@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 
@@ -45,8 +44,6 @@ final class FeelValues {
     private static final String TIMEZONE = "timezone";
     /** The characters of a string a message quotes, at most; a longer one is cut, and ends with an ellipsis. */
     private static final int MAX_QUOTED = 64;
-    /** What messages do not show ({@link #visible}). */
-    private static final Pattern UNSEEN = Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cs}]");
 
     /**
      * What equality and {@code instance of} may still look at: one element of a list, or entry of a context, each time
@@ -462,10 +459,10 @@ final class FeelValues {
     /**
      * A value as messages name it: a simple value's text, a string quoted (its first 64 characters and an ellipsis if
      * it is longer), null as {@code null}, a short list of simple values in full, any other list by its size. A character
-     * of a string that a reader would not see is replaced ({@link #visible}).
+     * of a string that a reader would not see is replaced ({@link FeelStrings#visible}).
      */
     static String text(@Nullable Object value) {
-        return visible(written(value));
+        return FeelStrings.visible(written(value));
     }
 
     /** A value as {@link #text} names it, its strings' characters as they are: a part of a range's text, which is a value too. */
@@ -484,19 +481,11 @@ final class FeelValues {
         };
     }
 
-    /** A name that a model gives, {@linkplain #visible visible}: its first {@code length} characters, and an ellipsis if it is longer. */
+    /** A name that a model gives, {@linkplain FeelStrings#visible visible}: its first {@code length} characters, and an ellipsis if it is longer. */
     static String printable(String name, int length) {
-        var seen = visible(name);
+        var seen = FeelStrings.visible(name);
         return seen.length() <= length ? seen
                 : seen.substring(0, Character.isHighSurrogate(seen.charAt(length - 1)) ? length - 1 : length) + "…";
-    }
-
-    /**
-     * A text with each character that a reader would not see, or that would start a line of its own in a log, as U+FFFD:
-     * control and format characters, line and paragraph separators, and half of a surrogate pair.
-     */
-    static String visible(String text) {
-        return UNSEEN.matcher(text).replaceAll("\uFFFD");
     }
 
     /** The name of a value's type, as messages give it: {@code number}, {@code list}, {@code null}. */

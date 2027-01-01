@@ -26,6 +26,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLiterals;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelStrings;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
 /**
@@ -281,8 +282,7 @@ final class ComputedOutputs {
             case CONFORM -> {
                 var conformed = GraphValues.conform(computed.reference() ? value : GraphValues.literalValue(value), computed.type(), 0);
                 if (conformed == null && errors != null) {
-                    errors.accept("output '%s': %s is not a %s, the output's type (DMN 1.5, 10.3.2.9.4)".formatted(computed.output(),
-                            OutputText.of(value), computed.type().feelName()));
+                    errors.accept(notOfType(value, computed));
                 }
                 yield conformed;
             }
@@ -290,12 +290,16 @@ final class ComputedOutputs {
                 var given = computed.reference() ? value : GraphValues.literalValue(value);
                 var conformed = isText(given, computed.type()) ? List.of(text(value, computed)) : GraphValues.conform(given, computed.type(), 0);
                 if (conformed == null && errors != null) {
-                    errors.accept("output '%s': %s is not a %s, the output's type (DMN 1.5, 10.3.2.9.4)".formatted(computed.output(),
-                            OutputText.of(value), computed.type().feelName()));
+                    errors.accept(notOfType(value, computed));
                 }
                 yield conformed;
             }
         };
+    }
+
+    private static String notOfType(Object value, Computed computed) {
+        return "output '%s': %s is not a %s, the output's type (DMN 1.5, 10.3.2.9.4)".formatted(computed.output(),
+                FeelStrings.visible(OutputText.of(value)), computed.type().feelName());
     }
 
     /** Whether a value of a list of strings is a single one of another type, which a string output takes as its text. */

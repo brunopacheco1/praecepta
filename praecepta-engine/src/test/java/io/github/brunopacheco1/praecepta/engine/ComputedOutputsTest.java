@@ -85,6 +85,17 @@ class ComputedOutputsTest {
         assertThat(ComputedOutputs.bound("high", expression(OutputBinding.CONFORM, ColumnType.NUMBER), null)).as("with no one to tell").isNull();
     }
 
+    /** As every error shows a value, so that an input or a model's text starts no line of its own in a log. */
+    @Test
+    void an_error_shows_what_a_reader_would_not_see_of_a_value_of_another_type() {
+        var errors = new ArrayList<String>();
+
+        assertThat(ComputedOutputs.bound("a\n1\u202E2", expression(OutputBinding.CONFORM, ColumnType.NUMBER), errors::add)).isNull();
+        assertThat(ComputedOutputs.bound(List.of("a\n1", "\u0085"), reference(OutputBinding.VALUE, ColumnType.NUMBER), errors::add)).isNull();
+        assertThat(errors).containsExactly("output 'total': a\uFFFD1\uFFFD2 is not a number, the output's type (DMN 1.5, 10.3.2.9.4)",
+                "output 'total': [\"a\\n1\", \"\uFFFD\"] is not a number, the output's type (DMN 1.5, 10.3.2.9.4)");
+    }
+
     /** The values of an output's computed outputs are a read-only map, by output, in their order. */
     @Test
     void the_computed_values_are_a_map_by_output() {
