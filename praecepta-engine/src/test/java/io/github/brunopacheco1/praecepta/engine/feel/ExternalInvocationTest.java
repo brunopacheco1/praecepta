@@ -654,6 +654,7 @@ class ExternalInvocationTest {
     // ---- limits -----------------------------------------------------------------------------------------
 
     private static final String TOO_MANY_STEPS = "the evaluation takes more than 1000000 steps";
+    private static final String TOO_DEEP = "functions invoke one another more deeply than Praecepta evaluates (800 levels)";
 
     @Test
     void the_strings_a_function_returns_count_against_the_limit_of_characters() {
@@ -703,6 +704,100 @@ class ExternalInvocationTest {
         assertThat(evaluate(twice.formatted(elsewhere.definition()), elsewhere.functions())).isEqualTo(List.of(number("300000"), number("300000")));
         assertThat(errors).isEmpty();
         assertThat(evaluate(twice.formatted(here.definition()), here.functions())).isNull();
+        assertThat(errors).containsExactly(beyondLimits("a.B.f()"));
+    }
+
+    /** The error of a function that evaluates rules beyond a limit, which every evaluation that calls one on the way reports. */
+    private static String beyondLimits(String function) {
+        return "the Java function %s evaluated rules beyond the limits of the evaluation that calls it: its result is not used".formatted(function);
+    }
+
+    /** {@code f} called with nothing within {@code depth} invocations of a function of the model. */
+    private static String within(int depth, One one) {
+        return "{f: %s, g: function(n) if n = 0 then f() else g(n - 1), r: g(%d)}.r".formatted(one.definition(), depth);
+    }
+
+    @Test
+    void a_model_cannot_change_what_a_function_answers_by_calling_it_near_the_limit_of_nesting() {
+        // rules of the application's own, which say that it is blocked: always, but null beyond the limit
+        var blocked = FeelExpression.parse("{b: function(n) if n = 0 then true else b(n - 1), r: b(20)}.r");
+        var allowed = One.of(a -> !Boolean.TRUE.equals(blocked.evaluate(name -> null)));
+        var refused = new ArrayList<Integer>();
+        for (int depth = 0; depth < 150; depth++) {
+            errors.clear();
+            var value = evaluate(within(depth, allowed), allowed.functions());
+            assertThat(value).as("at depth %d", depth).isIn(false, null);
+            if (value == null && errors.equals(List.of(beyondLimits("a.B.f()")))) {
+                refused.add(depth);
+            } else {
+                assertThat(errors).as("at depth %d", depth).isEqualTo(value == null ? List.of(TOO_DEEP) : List.of());
+            }
+        }
+        assertThat(refused).as("depths at which the function is called and its rules are not evaluated").hasSizeGreaterThan(10);
+    }
+
+    @Test
+    void a_list_that_evaluates_rules_beyond_the_limit_when_it_is_read_is_not_used_either() {
+        var endless = FeelExpression.parse("{g: function(n) g(n), r: g(1)}.r");
+        var one = One.of(a -> new AbstractList<Object>() {
+            @Override
+            public Object get(int index) {
+                return endless.evaluate(name -> null) == null;
+            }
+
+            @Override
+            public int size() {
+                return 1;
+            }
+        });
+        assertThat(call(one, "")).isNull();
+        assertThat(errors).containsExactly(beyondLimits("a.B.f()"));
+    }
+
+    @Test
+    void every_function_on_the_way_to_rules_beyond_the_limit_of_nesting_gives_null_and_the_others_their_result() {
+        var endless = FeelExpression.parse("{g: function(n) g(n), r: g(1)}.r");
+        var inner = new ArrayList<Object>();
+        var functions = new AtomicReference<ExternalFunctions>();
+        var call = "(function(a) external {java: {class: \"a.B\", method signature: \"%s(int)\"}})(%s)";
+        functions.set(ExternalFunctions.builder()
+                .add("a.B.outer(int)", a -> {
+                    inner.add(parse(call.formatted("middle", a[0]), functions.get()).evaluate(name -> null));
+                    return true;
+                })
+                .add("a.B.middle(int)", a -> (int) a[0] == 0 || endless.evaluate(name -> null) == null)
+                .build());
+
+        assertThat(evaluate("[%s, %s, %s]".formatted(call.formatted("outer", 0), call.formatted("outer", 1), call.formatted("outer", 0)),
+                functions.get())).isEqualTo(java.util.Arrays.asList(true, null, true));
+        assertThat(inner).containsExactly(true, null, true);
+        assertThat(errors).containsExactly(beyondLimits("a.B.outer(int)"));
+    }
+
+    @Test
+    void rules_beyond_the_limits_of_steps_or_characters_end_the_evaluation_with_an_error_that_names_the_function() {
+        var text = "x".repeat(6_000_000);
+        var steps = FeelExpression.parse("count(for i in 1..600000 return i)");
+        var characters = FeelExpression.parse("s + s", List.of("s"));
+        for (var rules : List.of(steps, characters)) {
+            // the function takes no error, and answers whatever its rules give
+            var one = One.of(a -> rules.evaluate(name -> text) == null);
+            // in a filter too, which tries its condition once without reporting its errors
+            for (var model : List.of("[f()]", "[1, 2][f()]", "if f() then 1 else 2")) {
+                errors.clear();
+                assertThat(evaluate("{f: %s, r: %s}.r".formatted(one.definition(), model), one.functions())).as(model).isNull();
+                assertThat(errors).as(model).containsExactly(beyondLimits("a.B.f()"));
+            }
+        }
+    }
+
+    @Test
+    void rules_beyond_the_limits_of_their_own_thread_are_the_functions_own_matter() {
+        var endless = FeelExpression.parse("{g: function(n) g(n), r: g(1)}.r");
+        var one = One.of(a -> CompletableFuture.supplyAsync(() -> endless.evaluate(name -> null) == null).get());
+
+        assertThat(call(one, "")).isEqualTo(true);
+        assertThat(errors).isEmpty();
     }
 
     @ParameterizedTest
@@ -723,7 +818,9 @@ class ExternalInvocationTest {
         thread.join();
 
         assertThat(thrown).hasNullValue();
-        assertThat(errors).containsExactly("functions invoke one another more deeply than Praecepta evaluates (800 levels)");
         assertThat(calls).hasValueBetween(30, 50);
+        // where it stops, and then each function that evaluated it, the last one called first
+        assertThat(errors.getFirst()).isEqualTo(TOO_DEEP);
+        assertThat(errors.subList(1, errors.size())).hasSize(calls.get()).containsOnly(beyondLimits("a.B.f()"));
     }
 }

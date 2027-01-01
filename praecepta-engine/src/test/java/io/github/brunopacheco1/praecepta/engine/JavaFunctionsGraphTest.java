@@ -286,6 +286,51 @@ class JavaFunctionsGraphTest {
                 .withMessageContaining("it evaluates decision 'Direct', which cannot be evaluated");
     }
 
+    @Test
+    void an_unlisted_function_blocks_its_decision_whatever_the_types_of_its_parameters() {
+        var logic = literal("{f: " + feel("nope").replace("(n)", "(n: tNope)") + ", r: f(1)}.r");
+        var graph = graph(decision("D", logic) + decision("After", literal("k(1)"), "k") + knowledgeInFeel("k", "(" + feel("nope")
+                .replace("(n)", "(n: tNope)") + ")(n)"), EMPTY);
+
+        assertThat(graph.validationReport().issues()).filteredOn(issue -> issue.kind() == Kind.EXTERNAL_FUNCTION).extracting(Issue::toString)
+                .containsExactly("ERROR business knowledge model 'k' defines the Java function " + UNLISTED,
+                        "ERROR decision 'D' defines the Java function " + UNLISTED);
+        assertThat(graph.canEvaluate("D")).isFalse();
+        assertThat(graph.canEvaluate("After")).isFalse();
+    }
+
+    // ---- functions that evaluate rules --------------------------------------------------------------------
+
+    @Test
+    void a_model_cannot_change_what_a_functions_own_rules_answer_by_calling_it_near_the_limit_of_nesting() {
+        // the application's own model, with a table and without: whatever is asked is blocked
+        var recursion = knowledgeInFeel("b", "if n = 0 then 1 else b(n - 1)", "b");
+        var own = graph(decision("Blocked", literal("b(20)"), "b") + decision("Table", table("b(20)", "1", "1"), "b") + recursion, null);
+        var swallowed = new AtomicInteger();
+        var asking = ExternalFunctions.builder().add("a.B.next(int)", a -> {
+            var decision = (int) a[0] == 0 ? "Blocked" : "Table";
+            var blocked = own.evaluate(decision, Map.of());
+            swallowed.addAndGet(blocked == null ? 1 : 0);
+            return blocked == null;
+        }).build();
+
+        for (int which = 0; which < 2; which++) {
+            swallowed.set(0);
+            for (int depth = 0; depth < 150; depth += 2) {
+                var graph = graph(decision("D", literal("g(" + depth + ")"), "g")
+                        + knowledgeInFeel("g", "if n = 0 then next(%d) else g(n - 1)".formatted(which), "g", "next") + KNOWLEDGE, asking);
+                int before = swallowed.get();
+                var evaluation = graph.evaluateWithErrors("D", Map.of());
+                assertThat(evaluation.value()).as("decision %d at depth %d", which, depth).isIn(false, null);
+                if (swallowed.get() > before) {
+                    assertThat(evaluation.errors()).extractingByKey("D").asString()
+                            .contains("the Java function a.B.next(int) evaluated rules beyond");
+                }
+            }
+            assertThat(swallowed.get()).as("the rules that reached the limit").isPositive();
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({"next(int), 2", "next(int), 0", "next( int), 1", "Next(int), 1", "next(long), 1"})
     void another_spelling_or_number_of_parameters_is_reported_and_blocks_in_the_same_words(String signature, int parameters) {

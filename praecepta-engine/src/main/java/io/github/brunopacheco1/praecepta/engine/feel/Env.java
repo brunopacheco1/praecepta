@@ -190,6 +190,25 @@ final class Env implements FeelValues.Budget {
      */
     private static final ThreadLocal<Budget> EMBEDDING = new ThreadLocal<>();
 
+    /**
+     * A call of a Java function that runs on a thread: whether an evaluation that it started was beyond a limit it shares
+     * with the one that calls it, so that its result may rest on a value that is null only for that. Kept beside the
+     * budget rather than in it, which every evaluation allocates (#157).
+     */
+    private static final class Call {
+        private final Shared caller;
+        private final @Nullable Call outer;
+        private boolean beyondLimits;
+
+        Call(Shared caller, @Nullable Call outer) {
+            this.caller = caller;
+            this.outer = outer;
+        }
+    }
+
+    /** The innermost call of a Java function that runs on each thread ({@link #calling}); set only for the time of that call. */
+    private static final ThreadLocal<Call> CALLING = new ThreadLocal<>();
+
     private static final Scope EMPTY = new Scope(Map.of(), null, name -> null);
 
     private final Scope scope;
@@ -237,8 +256,9 @@ final class Env implements FeelValues.Budget {
     }
 
     /**
-     * Evaluates an embedded expression ({@link FeelExpression.Embedded}, a decision table within a boxed expression), or
-     * calls a Java function, in this evaluation: the evaluations it starts on this thread count against this one's limits.
+     * Evaluates an embedded expression ({@link FeelExpression.Embedded}, a decision table within a boxed expression) in this
+     * evaluation: the evaluations it starts on this thread count against this one's limits. {@link #calling} calls a Java
+     * function so.
      */
     @Nullable Object embedding(Supplier<@Nullable Object> evaluation) {
         if (!enter(EMBEDDED_WEIGHT)) {
@@ -255,6 +275,49 @@ final class Env implements FeelValues.Budget {
             } else {
                 EMBEDDING.set(previous);
             }
+        }
+    }
+
+    /**
+     * Calls a Java function in this evaluation, as {@link #embedding} evaluates an embedded expression. Where an evaluation
+     * that the function started is refused a level of nesting, or stops at the limit of steps or characters, the value is
+     * null, with an error, whatever the function makes of that: it may not see it, and a model could otherwise change the
+     * answer of the application's own rules by calling the function near a limit. Every function being called at the time
+     * gives null so, as the result of each may rest on that of the one it called.
+     *
+     * @param function   the function, for the message
+     * @param evaluation calls it
+     */
+    @Nullable Object calling(ExternalFunctionName function, Supplier<@Nullable Object> evaluation) {
+        var outer = CALLING.get();
+        var call = new Call(shared, outer);
+        int nesting = shared.budget.nesting;
+        var value = embedding(() -> {
+            CALLING.set(call);
+            try {
+                return evaluation.get();
+            } finally {
+                if (outer == null) {
+                    CALLING.remove();
+                } else {
+                    CALLING.set(outer);
+                }
+            }
+        });
+        // an evaluation that the function started gives its nesting back, but not where the stack had no room left for it
+        shared.budget.nesting = nesting;
+        if (!call.beyondLimits) {
+            return value;
+        }
+        // where the evaluation has stopped, its value is null for this, so that the error is reported as that of stop is
+        return (stopped() ? new Env(scope, shared, false) : this).error(() ->
+                "the Java function %s evaluated rules beyond the limits of the evaluation that calls it: its result is not used".formatted(function));
+    }
+
+    /** Notes, for each Java function being called that is not this evaluation's own, that it is beyond a limit they share. */
+    private void beyondLimits() {
+        for (var call = CALLING.get(); call != null; call = call.outer) {
+            call.beyondLimits |= call.caller != shared;
         }
     }
 
@@ -359,6 +422,7 @@ final class Env implements FeelValues.Budget {
     private void stop(String message) {
         if (!stopped()) {
             shared.budget.steps = MAX_STEPS + 1;
+            beyondLimits();
             new Env(scope, shared, false).error(message);
         }
     }
@@ -397,6 +461,7 @@ final class Env implements FeelValues.Budget {
     /** Enters a function body of that depth; false, entering nothing, if that is more nesting than {@link #MAX_NESTING}. */
     boolean enter(int depth) {
         if (shared.budget.nesting + depth > MAX_NESTING) {
+            beyondLimits();
             return false;
         }
         shared.budget.nesting += depth;

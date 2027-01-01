@@ -1225,7 +1225,7 @@ sealed interface Node {
                 }
             }
             // an evaluation that the function starts counts against the limits of this one
-            return env.embedding(() -> call(function, arguments, env));
+            return env.calling(function.name(), () -> call(function, arguments, env));
         }
 
         /**
