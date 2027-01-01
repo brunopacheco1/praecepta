@@ -262,6 +262,31 @@ class Camunda7ConverterTest {
         assertThat(convert(model(table("A", input("a.b", "string"), output("r", ""), rule(ANY, "2")))).changes()).hasSize(1);
     }
 
+    /** Camunda 7 converts a variable's value for each input that reads it, DMN has one type for it in all of the model. */
+    @Test
+    void a_variable_that_two_decisions_read_as_two_types_is_converted_for_one() {
+        var band = table("Band", input("amount", "integer"), output("band", "string"), rule(List.of("> 100"), "\"high\""), rule(ANY, "\"low\""))
+                .replace("COLLECT", "FIRST");
+        var review = table("A", input("band", "string"), input("amount", "string"), output("r", ""),
+                rule(List.of("\"high\"", "not(\"999\")"), "1"), rule(List.of("-", "\"200\""), "2"));
+        for (var dmn : List.of(model(band, requiring(review, "Band")), model(requiring(review, "Band"), band))) {
+            var conversion = convert(dmn);
+            assertThat(conversion.isComplete()).isTrue();
+            assertThat(conversion.changes()).contains("decision 'A', input 2 'amount': may give a value that is no 'string'" + CONVERTED);
+            assertThat(graph(conversion).evaluate("A", Map.of("amount", 200))).isEqualTo(numbers(1, 2));
+            assertThat(graph(conversion).evaluate("Band", Map.of("amount", 5))).isEqualTo("low");
+            assertThat(convert(conversion.dmn()).changes()).isEmpty();
+        }
+        var flag = model(table("N", input("flag", "boolean"), output("x", ""), rule(List.of("true"), "1")),
+                table("A", input("flag", "string"), output("r", ""), rule(List.of("\"true\""), "1")));
+        assertThat(evaluate(flag, "A", Map.of("flag", true))).isEqualTo(numbers(1));
+        // without a type, by what the entries test: the caller's value has to be of the first
+        var code = model(table("N", input("code", ""), output("x", ""), rule(List.of("5"), "1")),
+                table("A", input("code", ""), output("r", ""), rule(List.of("\"K\""), "1")));
+        assertThat(evaluate(code, "A", Map.of("code", 5))).isNull();
+        assertThat(evaluate(code, "N", Map.of("code", 5))).isEqualTo(numbers(1));
+    }
+
     /** The value of another decision is the file's, whose type an input's may not be: Camunda 7 converts that or compares it as it is. */
     @Test
     void the_value_of_another_decision_is_converted_or_read_as_any() {
@@ -954,6 +979,21 @@ class Camunda7ConverterTest {
                 + "</businessKnowledgeModel>"));
         assertThat(conversion.changes()).singleElement().asString().startsWith("NOT CONVERTED: the file: Praecepta does not read it: ")
                 .contains("two parameters named 'p'");
+    }
+
+    /** Whatever keeps it from being evaluated: here a cycle of the decisions it requires, whose lines name those alone. */
+    @Test
+    void every_decision_that_Praecepta_does_not_evaluate_is_reported() {
+        var dmn = model(requiring(literal("A", "a", "", "1"), "B"), requiring(literal("B", "b", "", "1"), "C"),
+                requiring(literal("C", "c", "", "1"), "B"), literal("D", "d", "", "1"));
+        var conversion = convert(dmn);
+        var graph = graph(conversion);
+        for (var decision : graph.decisions()) {
+            assertThat(conversion.changes().stream().anyMatch(line -> line.startsWith("NOT CONVERTED: decision '" + decision + "'")))
+                    .isNotEqualTo(graph.canEvaluate(decision));
+        }
+        assertThat(graph.canEvaluate("A")).isFalse();
+        assertThat(graph.canEvaluate("D")).isTrue();
     }
 
     @Test

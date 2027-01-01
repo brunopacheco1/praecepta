@@ -13,6 +13,7 @@ import static io.github.brunopacheco1.praecepta.camunda7.DmnXml.setText;
 import static io.github.brunopacheco1.praecepta.camunda7.DmnXml.text;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -83,12 +84,13 @@ final class ModelConverter {
             given.add(nameOf(decision));
             given.addAll(GivenOutputs.names(decision));
         });
+        var types = new HashMap<String, ColumnType>();
         var tables = new LinkedHashMap<Element, TableConverter>();
         for (var decision : feel) {
             places(decision).forEach(place -> paths.addAll(FeelText.paths(text(place.element()))));
             var table = child(decision, DECISION_TABLE);
             if (table != null) {
-                tables.put(decision, new TableConverter(table, decisionName(decision), requirements.cells(decision), given, changes, budget));
+                tables.put(decision, new TableConverter(table, decisionName(decision), requirements.cells(decision), given, types, changes, budget));
             }
         }
         var dates = new HashSet<Element>();

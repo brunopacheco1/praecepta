@@ -51,18 +51,20 @@ final class TableConverter {
     private final List<List<Element>> outputEntries;
     /** The inputs' expressions and the outputs whose type was {@code date}, which is Camunda 7's date and time. */
     private final Set<Element> dates = new HashSet<>();
-    /** The type of each name or path the inputs so far read. */
-    private final Map<String, ColumnType> types = new HashMap<>();
+    /** The type of each name or path the inputs of the model so far read, which has one there. */
+    private final Map<String, ColumnType> types;
 
     /**
      * @param decision the decision, as the lines name it
      * @param given    the names of the values that the file's decisions give
+     * @param types    the type of each name or path that the tables converted before read
      */
-    TableConverter(Element table, String decision, Cells cells, Set<String> given, Changes changes, Budget budget) {
+    TableConverter(Element table, String decision, Cells cells, Set<String> given, Map<String, ColumnType> types, Changes changes, Budget budget) {
         this.table = table;
         this.decision = decision;
         this.cells = cells;
         this.given = given;
+        this.types = types;
         this.changes = changes;
         this.budget = budget;
         this.inputs = children(table, "input");
@@ -332,7 +334,7 @@ final class TableConverter {
         return FeelText.isPath(source) && !given.contains(FeelText.firstPart(source));
     }
 
-    /** Whether the inputs of one expression before have a type too: a table has one for what it reads. */
+    /** Whether the inputs of one expression before have a type too: a model has one for what it reads. */
     private boolean isReadAs(String source, ColumnType type) {
         var before = types.putIfAbsent(source, type);
         return before == null || before == type;

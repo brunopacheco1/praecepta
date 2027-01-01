@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -122,6 +123,12 @@ public final class Camunda7Converter {
             issues.subMap(start, start + Character.MAX_VALUE).forEach((detail, kind) -> problem(decision, kind, detail, changes));
             if (graph.canEvaluate(name)) {
                 graph.validationReport(name).issues().forEach(issue -> problem(decision, issue.kind(), String.valueOf(issue.detail()), changes));
+            } else if (!changes.isIncomplete(decision)) {
+                try {
+                    graph.evaluate(name, Map.of()); // which evaluates nothing, but says why
+                } catch (InvalidDecisionTableException e) {
+                    changes.notConverted(decision, String.valueOf(e.getMessage()));
+                }
             }
         }
     }
