@@ -144,7 +144,8 @@ public class GenerateMojo extends AbstractMojo {
      * {@code ERROR}, which fails the build unless {@code <failOn>} is {@code NONE}.
      *
      * <p>A list with functions needs the goal {@code check-functions} in the build. To replace the list of a parent pom by an empty
-     * one, write {@code <externalFunctions combine.self="override"/>}, as Maven merges the two otherwise, which fails the build.
+     * one, write {@code <externalFunctions combine.self="override"/>}, in the same {@code <execution>} where the parent's list is
+     * in one, as Maven merges the two otherwise, or takes the parent's, which fails the build.
      */
     @Parameter
     private List<String> externalFunctions;

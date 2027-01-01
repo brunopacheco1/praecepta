@@ -45,6 +45,8 @@ class GenerateMojoFunctionsTest {
 
     private static final String MAX = "java.lang.Math.max(double,double)";
     private static final String SQRT = "java.lang.Math.sqrt(double)";
+    private static final String SAME_EXECUTION = ". If the other list is in an <execution>, write yours in the same one: Maven takes an "
+            + "execution's list before the plugin's own";
 
     @TempDir
     private Path basedir;
@@ -123,7 +125,7 @@ class GenerateMojoFunctionsTest {
         assertThatExceptionOfType(MojoFailureException.class).isThrownBy(() -> generate("default", "com.acme", MAX, SQRT))
                 .withMessage("The pom has an empty <externalFunctions/>, which allows no Java function, but Maven merges it with the list of a "
                         + "parent pom, a profile or the plugin's other <configuration>: " + MAX + ", " + SQRT + ". Write <externalFunctions "
-                        + "combine.self=\"override\"/> for an empty list, or remove the element to take that list");
+                        + "combine.self=\"override\"/> for an empty list, or remove the element to take that list" + SAME_EXECUTION);
         generate("default", "com.acme"); // as the pom has it
 
         var listed = list(MAX);
@@ -134,7 +136,10 @@ class GenerateMojoFunctionsTest {
         generate("own", "com.acme.own", MAX);
 
         empty.setAttribute("combine.self", "override");
-        generate("default", "com.acme.other", MAX); // from a place that Maven does merge, such as the parent's execution
+        generate("default", "com.acme.other"); // as Maven then has it
+        // but not over a list in an execution of the parent, which Maven puts before the plugin's own
+        assertThatExceptionOfType(MojoFailureException.class).isThrownBy(() -> generate("default", "com.acme.other", MAX))
+                .withMessageStartingWith("The pom has an empty <externalFunctions/>").withMessageEndingWith(SAME_EXECUTION);
     }
 
     /** A parent may itself empty the list of the pom above it, in a profile too: the nearest of them counts. */
@@ -188,7 +193,7 @@ class GenerateMojoFunctionsTest {
             assertThatExceptionOfType(MojoFailureException.class).isThrownBy(() -> generate("default", "com.acme", SQRT, MAX))
                     .withMessage("The pom has an <externalFunctions> with 1 entry, but Maven merges it with the list of a parent pom, a profile or "
                             + "the plugin's other <configuration>: " + SQRT + ", " + MAX + ". Write <externalFunctions combine.self=\"override\"> "
-                            + "for its own entries alone, or combine.children=\"append\" to add them to the others");
+                            + "for its own entries alone, or combine.children=\"append\" to add them to the others" + SAME_EXECUTION);
             own.setAttribute("combine.children", "append");
             generate("default", "com.acme", SQRT, MAX);
         }

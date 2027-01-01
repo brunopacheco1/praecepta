@@ -33,7 +33,8 @@ final class MergedList {
 
     /**
      * What is wrong if the list that Maven gives an execution is longer than the one in the place nearest to it: in the
-     * project's own pom, then in each parent's, and there in an active profile first. Nothing if that place says how to merge.
+     * project's own pom, then in each parent's, and there in an active profile first. Nothing if that place asks for the
+     * others' entries too.
      */
     static Optional<String> problem(MavenProject project, String execution, List<String> merged) {
         for (var pom = project; pom != null; pom = pom.getParent()) {
@@ -70,10 +71,9 @@ final class MergedList {
     private static Optional<String> problem(Xpp3Dom list, List<String> merged) {
         long entries = entries(Arrays.stream(list.getChildren()).map(Xpp3Dom::getValue));
         // a list as one text has no entries to count, and Maven merges none into it
-        boolean says = Xpp3Dom.SELF_COMBINATION_OVERRIDE.equals(list.getAttribute(Xpp3Dom.SELF_COMBINATION_MODE_ATTRIBUTE))
-                || entries > 0 && Xpp3Dom.CHILDREN_COMBINATION_APPEND.equals(list.getAttribute(Xpp3Dom.CHILDREN_COMBINATION_MODE_ATTRIBUTE))
+        boolean adds = entries > 0 && Xpp3Dom.CHILDREN_COMBINATION_APPEND.equals(list.getAttribute(Xpp3Dom.CHILDREN_COMBINATION_MODE_ATTRIBUTE))
                 || entries(Stream.of(list).map(Xpp3Dom::getValue)) > 0;
-        if (says || entries >= entries(merged.stream())) {
+        if (adds || entries >= entries(merged.stream())) {
             return Optional.empty();
         }
         return Optional.of("%s, but Maven merges it with the list of a parent pom, a profile or the plugin's other <configuration>: %s. Write %s"
@@ -82,7 +82,8 @@ final class MergedList {
                         String.join(", ", merged),
                         entries == 0 ? "<externalFunctions combine.self=\"override\"/> for an empty list, or remove the element to take that list"
                                 : "<externalFunctions combine.self=\"override\"> for its own entries alone, or combine.children=\"append\" to add "
-                                        + "them to the others"));
+                                        + "them to the others") + ". If the other list is in an <execution>, write yours in the same one: Maven "
+                + "takes an execution's list before the plugin's own");
     }
 
     private static long entries(Stream<String> texts) {

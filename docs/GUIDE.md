@@ -404,10 +404,14 @@ praecepta {
   the build, unless `failOn` is `NONE`.
 - **A nested class follows a `$`**, `com.acme.Fraud$Rules`, not a dot as in Java source. The check says so.
 - **An empty list** is `<externalFunctions/>` or `externalFunctions = emptyList()`. In a Maven module whose parent has a
-  list, write `<externalFunctions combine.self="override"/>`: Maven merges the two otherwise, and the build fails. It fails
-  too where the nearest pom that sets the list, a parent's or a profile included, has fewer entries than Maven makes of it, as
-  Maven fills in an empty entry, and adds the parent's entries to those under another element name. To add to a parent's list,
-  write `<externalFunctions combine.children="append">`.
+  list, write `<externalFunctions combine.self="override"/>`: Maven merges the two otherwise, and the build fails. To add to a
+  parent's list, write `<externalFunctions combine.children="append">`.
+- **If the parent's list is in an `<execution>`**, write yours in the `<configuration>` of the same `<execution>`, with its
+  `<id>`. For Maven a list in an execution beats the one in the plugin's own `<configuration>`, whichever pom has it, and
+  `combine.self` there does not change that.
+- **The build fails where Maven makes the list longer** than the nearest pom that sets it has it, a parent's or a profile
+  included. Maven also fills in an empty entry, and adds the parent's entries to those under another element name. Only the
+  number of entries is compared: the log shows the list that counts.
 - **A function taken off the list** cannot be called after the next build, also without `mvn clean`. If you remove
   `externalFunctions` altogether, run `mvn clean`, as classes generated before may use `PraeceptaFunctions`.
 - Maven executions that write into one package need the same list. Functions written in
