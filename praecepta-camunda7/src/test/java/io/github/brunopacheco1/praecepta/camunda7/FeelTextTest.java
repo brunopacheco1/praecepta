@@ -39,7 +39,7 @@ class FeelTextTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"(1", "1, ", ", 1", "not(1", "not()", "[1..", "", "\"a", "/* a"})
+    @ValueSource(strings = {"(1", "1, ", ", 1", "not(1", "not(1]", "not()", "[1..", "", "\"a", "/* a"})
     void what_is_cut_short_is_no_list_of_tests_or_one_that_FEEL_rejects(String entry) {
         var tests = FeelText.unaryTests(entry);
         assertThat(tests == null || tests.tests().size() == 1).isTrue();

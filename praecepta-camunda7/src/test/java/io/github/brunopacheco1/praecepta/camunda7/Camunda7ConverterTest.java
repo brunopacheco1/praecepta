@@ -567,6 +567,16 @@ class Camunda7ConverterTest {
     }
 
     @Test
+    void input_data_without_an_id_gets_one_to_be_required_by() {
+        var conversion = convert(model("<inputData name=\"the n\" />", "<inputData name=\"n\" />", literal("A", "a", "", "n")));
+        assertThat(conversion.dmn()).contains("<inputData id=\"inputData_n\" name=\"n\" />", "<requiredInput href=\"#inputData_n\" />");
+        assertThat(conversion.changes()).containsExactly(
+                "decision 'A': reads the input data 'n', which it does not require: added the requirement",
+                "inputData 'n': had no id: it is now 'inputData_n'");
+        assertThat(graph(conversion).evaluate("A", Map.of("n", "x"))).isEqualTo("x");
+    }
+
+    @Test
     void the_type_of_input_data_counts_where_the_requirement_is_missing_too() {
         var conversion = convert(model("<inputData id=\"i\" name=\"n\"><variable name=\"n\" typeRef=\"date\" /></inputData>",
                 literal("A", "a", "string", "n")));

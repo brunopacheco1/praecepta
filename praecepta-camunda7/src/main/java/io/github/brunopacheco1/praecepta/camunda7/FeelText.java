@@ -248,7 +248,7 @@ final class FeelText {
     static @Nullable Tests unaryTests(String entry) {
         var tokens = tokens(embedded(entry));
         var code = tokens.stream().filter(Token::isCode).toList();
-        if (code.size() > 2 && code.get(0).is("not") && code.get(1).is("(") && closesLast(code)) {
+        if (code.size() > 2 && code.get(0).is("not") && code.get(1).is("(") && code.getLast().is(")") && closesLast(code)) {
             var body = new ArrayList<>(tokens.subList(indexOf(tokens, code.get(1)) + 1, tokens.size()));
             while (!body.isEmpty() && !body.getLast().is(")")) {
                 body.removeLast();

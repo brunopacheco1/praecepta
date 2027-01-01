@@ -67,7 +67,9 @@ final class Requirements {
         for (var node = root.getFirstChild(); node != null; node = node.getNextSibling()) {
             if (node instanceof Element element && Set.of("inputData", "decision", "businessKnowledgeModel", "decisionService")
                     .contains(element.getLocalName())) {
-                byId.putIfAbsent(element.getAttribute("id"), element);
+                if (!element.getAttribute("id").isBlank()) {
+                    byId.putIfAbsent(element.getAttribute("id").strip(), element);
+                }
                 byName.putIfAbsent(nameOf(element), element);
             }
         }
@@ -333,23 +335,33 @@ final class Requirements {
 
     /** Adds an element of that name to the model, with its variable. */
     private Element add(String kind, String name) {
-        var id = kind + "_" + name.replaceAll("[^A-Za-z0-9_]", "_");
-        int number = 2;
-        var unique = id;
-        while (byId.containsKey(unique)) {
-            unique = id + "_" + number++;
-        }
-        var added = DmnXml.create(root, kind, "id", unique, "name", name);
+        var added = DmnXml.create(root, kind, "id", newId(kind, name), "name", name);
         added.appendChild(DmnXml.create(root, "variable", "name", name));
         DmnXml.insert(root, added, firstOf(root, AFTER_ELEMENTS));
-        byId.put(unique, added);
+        byId.put(added.getAttribute("id"), added);
         byName.put(name, added);
         return added;
     }
 
-    private static void require(Element decision, String kind, Element required) {
+    private String newId(String kind, String name) {
+        var id = kind + "_" + name.replaceAll("[^A-Za-z0-9_]", "_");
+        var unique = id;
+        for (int number = 2; byId.containsKey(unique); number++) {
+            unique = id + "_" + number;
+        }
+        return unique;
+    }
+
+    private void require(Element decision, String kind, Element required) {
+        if (required.getAttribute("id").isBlank()) {
+            // DMN asks for no id, but a requirement names an element by it
+            required.setAttribute("id", newId(required.getLocalName(), nameOf(required)));
+            byId.put(required.getAttribute("id"), required);
+            changes.changed(required.getLocalName() + " " + quoted(nameOf(required)), "had no id: it is now "
+                    + quoted(required.getAttribute("id")));
+        }
         var requirement = DmnXml.create(decision, "informationRequirement");
-        requirement.appendChild(DmnXml.create(decision, kind, "href", "#" + required.getAttribute("id")));
+        requirement.appendChild(DmnXml.create(decision, kind, "href", "#" + required.getAttribute("id").strip()));
         DmnXml.insert(decision, requirement, firstOf(decision, AFTER_REQUIREMENTS));
     }
 

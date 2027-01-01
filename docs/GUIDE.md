@@ -322,8 +322,8 @@ What it changes, and what Camunda 7 does:
 What it does not do:
 - **It does not rewrite FEEL otherwise.** Where Camunda's FEEL differs from DMN's, the results may: a function of its
   own (`is empty`, `trim`), or the text of a time (`16:00`, which DMN writes `16:00:00`) and of a number (`1.5` for `1.50`).
-  It reports the functions. FEEL takes a single value for a list of one where a function needs a list, which Camunda
-  7 does not.
+  It reports the functions. Where a function needs a list, DMN takes a single value for a list of one, and the other way
+  round (`count("x")` is 1). Camunda 7 gives null there.
 - **It does not convert the values you evaluate with.** Camunda 7 turns the number 5 into `"5"` for an input of type
   `string`, and `"5"` into 5 for an `integer`. Praecepta rejects a value of another type.
 - **It cannot give two values one name.** Where a caller's variable and a decision's output share a name, Camunda 7 reads the
