@@ -89,6 +89,7 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
     class. It also fails if a dependency's configuration file sets the list, or an entry of it. The whole list comes from the
     one place that counts, which the log names, so an empty or shorter list of a profile replaces the one for every profile.
     With the setting, even an empty one, the tables are read when the application starts, in a native executable too.
+  - Native executables call the functions listed too, with nothing to register for GraalVM. CI runs one without a framework.
   - **Without these settings, builds and applications work as before.** In a framework application, the line logged of a file
     whose tables are loaded alone for a Java function now names the setting. With a list, even an empty one, a DMN file that
     defines a function in Java is compiled or loaded as any other, where without it only its decision tables are, or the file is

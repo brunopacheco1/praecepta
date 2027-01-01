@@ -396,7 +396,10 @@ praecepta.external-functions=java.lang.Math.max(double,double),com.acme.Fraud.sc
   changes yours by accident and unseen.
 - **Typed decisions** that a build plugin compiled call the functions of the plugin's own list. This setting does not apply to
   them.
-- **Native executables** are not tested with Java functions yet.
+- **Native executables** call the functions listed and refuse the others, as on the JVM, with nothing to register for
+  GraalVM. In Spring Boot and Micronaut the setting is still read when the executable starts, so the list can be shortened
+  then. CI builds and runs an application without a framework that calls Java functions. One application each with Spring
+  Boot 4, Micronaut 4, Quarkus 3 and Quarkus 4 was built and run by hand.
 
 #### Java functions in Spring Boot and Micronaut
 Name each function **in two places**: in the [build plugin](GUIDE.md#java-functions-a-model-calls), which writes the code that
@@ -827,7 +830,7 @@ The engine uses no reflection, and each jar carries the metadata it needs under
 | Works natively | Notes |
 |---|---|
 | The engine, `DmnReader`, `DmnWriter` | |
-| Classes the build plugins generate | Nothing to do. |
+| Classes the build plugins generate | Nothing to do, also for [Java functions](GUIDE.md#java-functions-a-model-calls). |
 | `praecepta-integration` and the frameworks | The default location, `rules/**/*.dmn`, is registered. Register files elsewhere yourself. |
 | `CsvLoader` | Register the CSV files it reads. |
 | `ExcelLoader` | **Not supported**: Apache POI does not run in a native image. Compile Excel tables at build time instead. |

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Java functions that the plugin's list allows (#250): one of the application and one of the JDK -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="risk" name="Risk" namespace="https://example.com/risk">
+  <inputData id="country" name="Country"><variable name="Country" typeRef="string"/></inputData>
+  <inputData id="orders" name="Orders"><variable name="Orders" typeRef="number"/></inputData>
+  <businessKnowledgeModel id="fraud" name="fraud score"><variable name="fraud score"/>
+    <encapsulatedLogic kind="Java">
+      <formalParameter name="country" typeRef="string"/>
+      <formalParameter name="orders" typeRef="number"/>
+      <context>
+        <contextEntry><variable name="class"/><literalExpression><text>"it.nativeapp.Fraud"</text></literalExpression></contextEntry>
+        <contextEntry><variable name="method signature"/>
+          <literalExpression><text>"score(java.lang.String,int)"</text></literalExpression></contextEntry>
+      </context>
+    </encapsulatedLogic>
+  </businessKnowledgeModel>
+  <decision id="score" name="Score"><variable name="Score" typeRef="number"/>
+    <informationRequirement><requiredInput href="#country"/></informationRequirement>
+    <informationRequirement><requiredInput href="#orders"/></informationRequirement>
+    <knowledgeRequirement><requiredKnowledge href="#fraud"/></knowledgeRequirement>
+    <literalExpression><text>{max: function(a, b) external {java: {class: "java.lang.Math", method signature: "max(double,double)"}},
+      result: max(fraud score(Country, Orders), 5)}.result</text></literalExpression>
+  </decision>
+</definitions>

@@ -67,11 +67,18 @@
                     <execution>
                         <goals>
                             <goal>generate</goal>
+                            <goal>check-functions</goal>
                         </goals>
                     </execution>
                 </executions>
                 <configuration>
                     <packageName>it.nativeapp.generated</packageName>
+                    <!-- the Java functions that models may call (#250) -->
+                    <externalFunctions>
+                        <externalFunction>java.lang.Math.max(double,double)</externalFunction>
+                        <externalFunction>it.nativeapp.Fraud.score(java.lang.String,int)</externalFunction>
+                        <externalFunction>it.nativeapp.Fraud.later(javax.xml.datatype.XMLGregorianCalendar,javax.xml.datatype.Duration[])</externalFunction>
+                    </externalFunctions>
                     <tables>
                         <table>
                             <source>rules/fees.csv</source>
@@ -95,6 +102,10 @@
                         <!-- decision tables in the full FEEL language (0.8, #116): FEEL cells, a computed column, FEEL outputs -->
                         <table>
                             <source>rules/feel.dmn</source>
+                        </table>
+                        <!-- Java functions (#250): one of the application and one of the JDK -->
+                        <table>
+                            <source>rules/risk.dmn</source>
                         </table>
                     </tables>
                 </configuration>
