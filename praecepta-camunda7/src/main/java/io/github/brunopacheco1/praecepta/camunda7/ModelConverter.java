@@ -134,14 +134,15 @@ final class ModelConverter {
 
     /** Camunda 7 reads DMN 1.1, 1.2 and 1.3, which differ in their namespaces alone for what it evaluates. */
     private void namespaces() {
-        if (!NAMESPACES.containsKey(root.getNamespaceURI())) {
+        var namespace = root.getNamespaceURI();
+        if (namespace == null || !NAMESPACES.containsKey(namespace)) {
             return;
         }
         for (var element : DmnXml.descendants(root, "*")) {
             namespaces(element);
         }
         namespaces(root);
-        changes.changed("the file", "is now DMN 1.3; its namespace was " + quoted(root.getNamespaceURI()));
+        changes.changed("the file", "is now DMN 1.3; its namespace was " + quoted(namespace));
     }
 
     private static void namespaces(Element element) {

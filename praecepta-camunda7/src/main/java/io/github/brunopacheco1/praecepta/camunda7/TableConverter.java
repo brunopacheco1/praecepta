@@ -157,6 +157,9 @@ final class TableConverter {
             withoutExpression(i, expression, variable);
             return;
         }
+        if (Cells.expression(source, cells.scope()) == null) {
+            return; // not FEEL, which is reported with what the decision reads
+        }
         var type = Types.builtIn(expression.getAttribute(TYPE_REF));
         boolean structure = mayGiveStructure(source);
         if (structure && entries(i).allMatch(Cells::isAny)) {
