@@ -8,13 +8,16 @@ package io.github.brunopacheco1.praecepta.spring;
 import java.io.IOException;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.RootBeanDefinition;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.context.properties.source.ConfigurationProperty;
 import org.springframework.boot.context.properties.source.ConfigurationPropertyName;
 import org.springframework.boot.context.properties.source.ConfigurationPropertySource;
@@ -23,8 +26,11 @@ import org.springframework.boot.context.properties.source.IterableConfigurationP
 import org.springframework.boot.origin.OriginProvider;
 import org.springframework.boot.origin.OriginTrackedResource;
 import org.springframework.boot.origin.TextResourceOrigin;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
+import org.springframework.util.ClassUtils;
 
 import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.integration.DecisionsException;
@@ -58,13 +64,30 @@ final class ApplicationFunctions {
         if (setting != null) {
             var files = new LinkedHashSet<String>();
             var elsewhere = new LinkedHashSet<String>();
+            var first = new AtomicReference<String>();
             for (var source : ConfigurationPropertySources.get(environment)) {
-                property(source).ifPresent(property -> classPathFile(property).ifPresentOrElse(files::add,
-                        () -> elsewhere.add(String.valueOf(property.getOrigin()))));
+                property(source).ifPresent(property -> {
+                    var file = classPathFile(property);
+                    var place = file.orElseGet(() -> String.valueOf(property.getOrigin()));
+                    (file.isPresent() ? files : elsewhere).add(place);
+                    first.compareAndSet(null, place);
+                });
             }
             loader.externalFunctionsSetIn(files, elsewhere);
+            if (first.get() != null) {
+                // as Spring Boot binds a list: whole, from the first source that sets it
+                loader.externalFunctionsTakenFrom(first.get(), this::applicationClass);
+            }
         }
         return loader;
+    }
+
+    /** The URL of the class with {@code @SpringBootApplication}, or null if the application has none. */
+    private String applicationClass() {
+        return Stream.of(factory.getBeanDefinitionNames()).map(name -> factory.getMergedBeanDefinition(name).getResolvableType().resolve())
+                .filter(type -> type != null && AnnotatedElementUtils.hasAnnotation(type, EnableAutoConfiguration.class))
+                .map(type -> url(new ClassPathResource(ClassUtils.convertClassNameToResourcePath(type.getName()) + ClassUtils.CLASS_FILE_SUFFIX,
+                        type.getClassLoader()))).flatMap(Optional::stream).findFirst().orElse(null);
     }
 
     /**
@@ -121,10 +144,11 @@ final class ApplicationFunctions {
         }
     }
 
-    /** The setting, or an entry of it, in a source of settings. */
+    /** The setting, or an entry of it, in a source of settings. A source does not name every spelling of an environment variable it finds. */
     private static Optional<ConfigurationProperty> property(ConfigurationPropertySource source) {
-        var names = source instanceof IterableConfigurationPropertySource iterable ? iterable.stream() : Stream.of(NAME);
-        return names.filter(name -> NAME.equals(name) || NAME.isAncestorOf(name)).findFirst().map(source::getConfigurationProperty);
+        var names = source instanceof IterableConfigurationPropertySource iterable ? iterable.stream().filter(NAME::isAncestorOf)
+                : Stream.<ConfigurationPropertyName>empty();
+        return Stream.concat(Stream.of(NAME, NAME.append("[0]")), names).map(source::getConfigurationProperty).filter(Objects::nonNull).findFirst();
     }
 
     /** The URL of the class path's file that sets a property, if it is set in one. Spring Boot wraps both the origin and its resource. */
@@ -137,13 +161,14 @@ final class ApplicationFunctions {
         while (resource instanceof OriginTrackedResource tracked) {
             resource = tracked.getResource();
         }
-        if (!(resource instanceof ClassPathResource)) {
-            return Optional.empty();
-        }
+        return resource instanceof ClassPathResource ? url(resource) : Optional.empty();
+    }
+
+    private static Optional<String> url(Resource resource) {
         try {
             return Optional.of(resource.getURL().toString());
         } catch (IOException e) {
-            return Optional.empty(); // named as the other places are
+            return Optional.empty(); // a file is then named as the other places are
         }
     }
 }

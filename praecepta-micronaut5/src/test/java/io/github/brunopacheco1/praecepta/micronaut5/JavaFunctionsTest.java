@@ -37,6 +37,8 @@ import ch.qos.logback.core.read.ListAppender;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.github.brunopacheco1.praecepta.integration.DecisionsException;
 import io.micronaut.context.ApplicationContext;
+import io.micronaut.context.env.MapPropertySource;
+import io.micronaut.context.env.PropertySource;
 
 /**
  * The Java functions that models may call: those of {@code praecepta.external-functions} that the application's bean provides
@@ -245,7 +247,76 @@ class JavaFunctionsTest {
         }
         assertThat(messages()).anySatisfy(line -> assertThat(line)
                 .startsWith("Models may call the Java functions of praecepta.external-functions: " + PraeceptaFunctions.MAX + " (set in file:")
-                .contains("/application.properties, file:").endsWith("/application-prod.properties)"));
+                .endsWith("/application-prod.properties)").doesNotContain("/application.properties"));
+    }
+
+    /** Micronaut would take the entries that a shorter list by index does not have from the longer one. */
+    @Test
+    void the_whole_list_comes_from_the_one_place_that_counts(@TempDir Path directory) throws IOException {
+        var longer = SETTING + "[0]=" + PraeceptaFunctions.MIN + "\n" + SETTING + "[1]=" + PraeceptaFunctions.MAX;
+        Files.writeString(directory.resolve("application.properties"), longer);
+        Files.writeString(directory.resolve("application-prod.properties"), SETTING + "[0]=" + PraeceptaFunctions.MAX);
+        Files.writeString(directory.resolve("application.json"), "{\"other\": 1}");
+        Files.writeString(directory.resolve("application-prod.json"), "{\"other\": 2}");
+        try (var loader = new URLClassLoader(new URL[] {directory.toUri().toURL()}, getClass().getClassLoader());
+                var context = start(loader, "prod")) {
+            assertThat(total(context)).containsExactly(Map.of("Total", "42"));
+        }
+        assertThat(messages()).anySatisfy(line -> assertThat(line).contains("external-functions: " + PraeceptaFunctions.MAX + " (set in file:")
+                .endsWith("/application-prod.properties)"));
+
+        // what the operator sets takes the place of a library's file
+        var jar = library(directory.resolve("library.jar"), "application.properties", longer);
+        try (var loader = new URLClassLoader(new URL[] {jar}, getClass().getClassLoader());
+                var context = ApplicationContext.builder().classLoader(loader).properties(settings("one", Map.of()))
+                        .args("-" + SETTING + "[0]=" + PraeceptaFunctions.MAX).start()) {
+            assertThat(total(context)).containsExactly(Map.of("Total", "42"));
+        }
+        assertThat(messages()).last().asString().endsWith("external-functions: " + PraeceptaFunctions.MAX + " (set in cli)");
+    }
+
+    @Test
+    void a_library_s_file_before_any_other_list_stops_the_startup(@TempDir Path directory) throws IOException {
+        var jar = library(directory.resolve("library.jar"), "application.properties", SETTING + "=" + PraeceptaFunctions.MAX);
+        try (var loader = new URLClassLoader(new URL[] {jar}, getClass().getClassLoader())) {
+            var defaults = PropertySource.of("defaults", Map.of(SETTING, PraeceptaFunctions.MIN), -1000);
+            var builder = ApplicationContext.builder().classLoader(loader).properties(settings("one", Map.of())).propertySources(defaults);
+            assertThat(problems(catchThrowable(builder::start))).singleElement().asString()
+                    .startsWith("praecepta.external-functions is set in jar:file:").contains("library.jar!/application.properties, which is in an "
+                            + "archive and takes the place of the list set in defaults. What a dependency sets ");
+        }
+    }
+
+    @Test
+    void what_a_placeholder_stands_for_may_come_from_another_place(@TempDir Path directory) throws IOException {
+        for (var list : List.of("=${fee.max}", "[0]=${fee.none:" + PraeceptaFunctions.MAX + "}")) {
+            Files.writeString(directory.resolve("application.properties"), SETTING + list);
+            try (var loader = new URLClassLoader(new URL[] {directory.toUri().toURL()}, getClass().getClassLoader());
+                    var context = ApplicationContext.builder().classLoader(loader)
+                            .properties(settings("one", Map.of("fee.max", PraeceptaFunctions.MAX))).start()) {
+                assertThat(total(context)).containsExactly(Map.of("Total", "42"));
+            }
+        }
+    }
+
+    /** The spelling that Spring Boot takes, for one: it is no list, neither an empty one nor what it says. */
+    @Test
+    void a_key_that_micronaut_does_not_read_as_the_setting_is_no_list_and_is_reported() {
+        for (var key : List.of("PRAECEPTA_EXTERNALFUNCTIONS", "PRAECEPTA_EXTERNAL_FUNCTIONS")) {
+            var variables = new MapPropertySource("env", Map.of(key, PraeceptaFunctions.MAX)) {
+                @Override
+                public PropertyConvention getConvention() {
+                    return PropertyConvention.ENVIRONMENT_VARIABLE;
+                }
+            };
+            try (var context = ApplicationContext.builder().properties(settings("one", Map.of())).propertySources(variables).start()) {
+                var read = key.contains("L_F");
+                assertThat(context.getBean(Decisions.class).names()).hasSize(read ? 2 : 1);
+                assertThat(messages()).filteredOn(line -> line.contains("Models may call")).hasSize(read ? 1 : 0);
+            }
+        }
+        assertThat(messages()).containsOnlyOnce("Micronaut does not read PRAECEPTA_EXTERNALFUNCTIONS (set in env) as praecepta.external-functions. "
+                + "Write praecepta.external-functions, or PRAECEPTA_EXTERNAL_FUNCTIONS for an environment variable");
     }
 
     /** The bean may be a library's too, so the log names the file, which the application's owner can then see. */

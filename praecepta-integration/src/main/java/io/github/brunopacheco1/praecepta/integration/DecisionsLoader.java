@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -42,7 +43,8 @@ import io.github.brunopacheco1.praecepta.integration.TableLocations.Location;
  * <li>{@code <prefix>.external-functions: '<entry>' is not a Java function: ...}, and an entry that the application does not
  * provide ({@link #externalFunctions(List, Supplier)});</li>
  * <li>{@code <prefix>.external-functions is set in more than one part of the class path: ...}
- * ({@link #externalFunctionsSetIn});</li>
+ * ({@link #externalFunctionsSetIn}), or {@code ... is set in <file>, which is in an archive and takes the place of ...}
+ * ({@link #externalFunctionsTakenFrom});</li>
  * <li>{@code <prefix>.locations is set but names no location};</li>
  * <li>{@code Location '<pattern>': ...}, for a malformed pattern ({@link Location#parse});</li>
  * <li>{@code <pattern>: no DMN file matches this location}, for a location set explicitly that finds nothing
@@ -72,8 +74,8 @@ public final class DecisionsLoader {
          * One line: {@code Loaded 2 decision(s) from 1 DMN file(s): Discount, Fee}, or that none were found; then one
          * line per DMN file whose decision tables are loaded alone because its model uses what Praecepta does not
          * evaluate: {@code rules/fees.dmn: its decision tables are loaded alone, without its decision requirements
-         * graph, which uses what Praecepta does not evaluate: ...}. With a list of Java functions, also one line that names
-         * them and says where the setting is, after the first.
+         * graph, which uses what Praecepta does not evaluate: ...}. If that is a Java function and there is no list, the line
+         * names the setting. With a list, also one line that names the functions and says where the setting is, after the first.
          */
         void info(String message);
 
@@ -91,11 +93,14 @@ public final class DecisionsLoader {
     private final List<TableSource> declared = new ArrayList<>();
     private final List<String> declaredProblems = new ArrayList<>();
     private @Nullable ExternalFunctions functions;
+    private @Nullable ExternalFunctions functionsProvided;
     private boolean functionsOfBean;
     private List<String> functionProblems = List.of();
     private @Nullable String notProvided;
     private List<String> functionFiles = List.of();
     private List<String> functionPlaces = List.of();
+    private @Nullable String functionsFrom;
+    private Supplier<@Nullable String> application = () -> null;
 
     /**
      * @param prefix    the settings' prefix, as messages name them: {@code praecepta}, {@code quarkus.praecepta}
@@ -127,6 +132,7 @@ public final class DecisionsLoader {
      */
     public DecisionsLoader externalFunctions(@Nullable ExternalFunctions listed) {
         functions = listed;
+        functionsProvided = null;
         functionsOfBean = false;
         functionProblems = List.of();
         notProvided = null;
@@ -151,12 +157,12 @@ public final class DecisionsLoader {
      */
     public DecisionsLoader externalFunctions(@Nullable List<String> setting, Supplier<@Nullable ExternalFunctions> provided) {
         externalFunctions(null);
+        functionsOfBean = true;
         if (setting == null) {
             return this;
         }
         var problems = new ArrayList<String>();
         functions = listed(setting, provided, problems);
-        functionsOfBean = true;
         functionProblems = problems;
         return this;
     }
@@ -176,14 +182,56 @@ public final class DecisionsLoader {
         return this;
     }
 
+    /**
+     * Says which of the places given to {@link #externalFunctionsSetIn} the whole list comes from, for a framework that knows
+     * the order in which they count. The log and the problems then name that one. If it is a file in an archive, which may be
+     * a dependency's, no other place may set the list, or it is a problem that {@link #load} lists: a dependency would take
+     * the place of what the application set. Another place, such as an environment variable, may take the place of a file.
+     *
+     * @param place       the place that counts, as {@link #externalFunctionsSetIn} names it
+     * @param application gives the URL of a file that is the application's, such as its main class: what is in the same archive
+     *                    is the application's too. Null if it is not known. It is asked only if it matters
+     */
+    public DecisionsLoader externalFunctionsTakenFrom(String place, Supplier<@Nullable String> application) {
+        functionsFrom = place;
+        this.application = application;
+        return this;
+    }
+
     /** That a dependency sets the list beside the application, if one does. */
     private Optional<String> severalLists() {
-        // the URL of a file in an archive is that of the archive, "!/" and the path in it; directories are the application's
-        var archives = functionFiles.stream().map(file -> file.substring(0, Math.max(0, file.lastIndexOf("!/")))).distinct().count();
-        return functions == null || archives < 2 ? Optional.empty()
-                : Optional.of(("%s is set in more than one part of the class path: %s. What a dependency sets must not change which Java functions "
-                        + "models may call: set it in the application's own configuration alone")
-                        .formatted(functionsSetting(), String.join(", ", functionFiles)));
+        if (functions == null) {
+            return Optional.empty();
+        }
+        String problem;
+        if (functionFiles.stream().map(DecisionsLoader::archive).distinct().count() > 1) {
+            problem = "%s is set in more than one part of the class path: %s".formatted(functionsSetting(), String.join(", ", functionFiles));
+        } else if (functionsFrom != null && functionFiles.contains(functionsFrom) && functionPlaces.size() > functionFiles.size()
+                && !isApplications(functionsFrom)) {
+            problem = "%s is set in %s, which is in an archive and takes the place of the list set in %s".formatted(functionsSetting(), functionsFrom,
+                    functionPlaces.stream().filter(place -> !functionFiles.contains(place)).collect(Collectors.joining(", ")));
+        } else {
+            return Optional.empty();
+        }
+        return Optional.of(problem + ". What a dependency sets must not change which Java functions models may call: set it in the application's "
+                + "own configuration alone");
+    }
+
+    /** The URL of the archive that a file is in, which is before the last {@code !/}; empty for one in a directory. */
+    private static String archive(String file) {
+        return file.substring(0, Math.max(0, file.lastIndexOf("!/")));
+    }
+
+    /** Whether a file is known to be the application's: one in a directory, as in a build, or in the archive of the application's class. */
+    private boolean isApplications(String file) {
+        var archive = archive(file);
+        var own = archive.isEmpty() ? null : application.get();
+        return archive.isEmpty() || own != null && archive.equals(archive(own));
+    }
+
+    /** The place that sets the list, or those that do where it is not known which counts; empty if none is known. */
+    private String functionsPlace() {
+        return functionsFrom != null ? functionsFrom : String.join(", ", functionPlaces);
     }
 
     /** The functions of a setting, adding to {@code problems} the entries that are wrong or that the application does not provide. */
@@ -213,6 +261,7 @@ public final class DecisionsLoader {
     private ExternalFunctions provided(List<String> names, Supplier<@Nullable ExternalFunctions> provided, List<String> problems) {
         var provides = ask(provided, problems);
         var calls = Objects.requireNonNullElseGet(provides, () -> ExternalFunctions.builder().build());
+        functionsProvided = calls;
         var missing = names.stream().filter(name -> !calls.names().contains(name)).toList();
         if (missing.isEmpty()) {
             return calls.only(names);
@@ -243,8 +292,8 @@ public final class DecisionsLoader {
      * dependency lists.
      */
     private Optional<String> notProvided() {
-        var places = functionPlaces.isEmpty() ? "" : ". The list is set in " + String.join(", ", functionPlaces);
-        return Optional.ofNullable(notProvided).map(problem -> problem + places);
+        var place = functionsPlace().isEmpty() ? "" : ". The list is set in " + functionsPlace();
+        return Optional.ofNullable(notProvided).map(problem -> problem + place);
     }
 
     /** What to add a function to, for the models to call it: also to what the application's bean has, if it has the calls. */
@@ -276,12 +325,15 @@ public final class DecisionsLoader {
         var sources = sources(finder, patterns, problems);
         var decisions = Decisions.empty();
         problems.addAll(functionProblems);
-        severalLists().or(this::notProvided).ifPresent(problems::add);
+        var several = severalLists();
+        several.or(this::notProvided).ifPresent(problems::add);
+        // where it is not clear whose list counts, no model is a problem for a function that is not on the one that does
+        var listed = several.isPresent() && functionsProvided != null ? functionsProvided : functions;
         var fallbacks = new ArrayList<String>();
         var warnings = new ArrayList<String>();
         try {
             // the issues are logged below, through the framework's logger, once each: not by the engines too
-            decisions = Decisions.load(sources.values(), severity, functions,
+            decisions = Decisions.load(sources.values(), severity, listed,
                     new Decisions.Reporting(false, fallbacks::add, warnings::add, functionsSetting(), whereToAdd(), prefix + ".fail-on NONE"));
         } catch (DecisionsException e) {
             problems.addAll(e.problems());
@@ -341,7 +393,7 @@ public final class DecisionsLoader {
         if (listed != null) {
             var allowed = listed.names().isEmpty() ? "Models may call no Java function: %s is empty".formatted(functionsSetting())
                     : "Models may call the Java functions of %s: %s".formatted(functionsSetting(), String.join(", ", listed.names()));
-            log.info(functionPlaces.isEmpty() ? allowed : "%s (set in %s)".formatted(allowed, String.join(", ", functionPlaces)));
+            log.info(functionsPlace().isEmpty() ? allowed : "%s (set in %s)".formatted(allowed, functionsPlace()));
         }
     }
 

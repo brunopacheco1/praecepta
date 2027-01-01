@@ -251,10 +251,31 @@ public final class Decisions {
             if (functions == null) {
                 return "";
             }
-            var allow = unlisted ? "%n  To let models call a Java function, add it to %s.".formatted(reporting.add()) : "";
+            var allow = unlisted ? "%n  %s.".formatted(toAllow()) : "";
             return !isTablesWithoutList(source) ? allow : allow + ("%n  The file is checked as a decision requirements graph, and not only as "
                     + "its decision tables, because of %s; with %s, what can be evaluated is loaded.")
                             .formatted(reporting.functions(), reporting.noFailure());
+        }
+
+        /** How to let models call a Java function. */
+        private String toAllow() {
+            return "To let models call a Java function, add it to " + reporting.add();
+        }
+
+        /**
+         * What follows the line logged of a file whose tables are read alone: how to allow a Java function, if the file is one
+         * that a list, even an empty one, has read as a model. So nobody has to find in the documents what the setting is.
+         */
+        private String toReadWithList(TableSource source) {
+            if (functions == null) {
+                try (var dmn = source.opener().open()) {
+                    DmnReader.readModel(dmn, imports, ExternalFunctions.builder().build());
+                    return ". " + toAllow();
+                } catch (IOException | RuntimeException e) {
+                    return ""; // it uses something else too, which its own line names
+                }
+            }
+            return "";
         }
 
         /** Whether a file that is read as a model with a list of Java functions has its decision tables read alone without one. */
@@ -424,7 +445,8 @@ public final class Decisions {
         if (tables.isEmpty()) {
             return Read.failed(source, unsupported.getMessage());
         }
-        return new Read(source, tables, null, fallbackMessage(source.location(), unsupported), null, null, problems);
+        return new Read(source, tables, null, fallbackMessage(source.location(), unsupported) + loading.toReadWithList(source), null, null,
+                problems);
     }
 
     /**

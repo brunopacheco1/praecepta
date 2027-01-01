@@ -63,7 +63,7 @@ public class PraeceptaFactory {
     /** The type of the engine beans: {@code PraeceptaEngine<Map<String, String>, Map<String, String>>}. */
     public static final Argument<PraeceptaEngine<Map<String, String>, Map<String, String>>> ENGINE = engineType();
 
-    private static final Logger LOG = LoggerFactory.getLogger(PraeceptaFactory.class);
+    static final Logger LOG = LoggerFactory.getLogger(PraeceptaFactory.class);
 
     /**
      * Loads the decisions and registers an engine bean per decision table. Created first among the context-scoped

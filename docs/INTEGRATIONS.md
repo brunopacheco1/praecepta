@@ -380,7 +380,7 @@ praecepta.external-functions=java.lang.Math.max(double,double),com.acme.Fraud.sc
 
 | The setting | What models may call |
 |---|---|
-| is not set | Nothing, as before. A file that defines a function in Java loads its decision tables alone, and the log says that the application has listed no Java functions. |
+| is not set | Nothing, as before. A file that defines a function in Java loads its decision tables alone, and the log says so and names the setting. |
 | is empty | Nothing. |
 | lists functions | Those, and no others. |
 
@@ -390,7 +390,10 @@ praecepta.external-functions=java.lang.Math.max(double,double),com.acme.Fraud.sc
   decisions that need the function fail, when they are evaluated.
 - **Every model loaded can call every function listed**, so
   [choose them for that](GUIDE.md#java-functions-a-model-calls): fast, without side effects, and written for decisions.
-- **The log names the functions** and the places that set the list, in one INFO line.
+- **The log names the functions** and the place that sets the list, in one INFO line.
+- **What the list is for:** a model must not choose which code runs. It is no defence against a dependency, which is on the
+  class path and runs code of its own anyway. What is said below of a list that a dependency sets is there so that none
+  changes yours by accident and unseen.
 - **Typed decisions** that a build plugin compiled call the functions of the plugin's own list. This setting does not apply to
   them.
 - **Native executables** are not tested with Java functions yet.
@@ -439,15 +442,28 @@ calls it, and in the setting, which allows it. Only a function in both can run.
 - **Without a build plugin**, write the calls yourself, with [`ExternalFunctions.builder()`](GUIDE.md#java-functions-a-model-calls).
 - **Two modules with functions each:** declare one bean that adds both, with `ExternalFunctions.builder().addAll(...)`.
   Two beans stop the startup, unless one is `@Primary`.
-- **A dependency cannot change your list.** Spring Boot and Micronaut read settings from files of any jar on the class
-  path: a library's `config/application.properties` comes before your `application.properties` in Spring Boot, and
-  Micronaut reads `application.yml` of one jar and `application.properties` of another. So the application does not start if
-  two parts of the class path set the list, such as your jar and a library's. Set it in your own files alone, as many as
-  you like (`application-prod.yml`), or outside the class path. Files in directories, as in a build, count as your own. The
-  check cannot see your list where you set none, or where a library's file of the same name comes first on the class path:
-  then the library's list counts, still only for functions that your bean provides, and the log line names its file. In a native
-  executable the check cannot tell one jar from another: Spring AOT makes it when it processes the application, and for
-  Micronaut it is made where the application or its tests run on the JVM.
+- **The whole list comes from one place**, the one that your framework gives precedence, whether it sets a text or entries by
+  index. Lists are never merged, also where Micronaut would: a shorter list in `application-prod.yml` shortens the list. The
+  log names the place.
+- **A list in a dependency does not replace yours unseen.** Spring Boot and Micronaut read settings from files of any jar on
+  the class path: a library's `config/application.properties` comes before your `application.properties` in Spring Boot, and
+  Micronaut reads `application.yml` of one jar and `application.properties` of another. So the application does not start, and
+  names the places:
+  - if two parts of the class path set the list, such as your jar and a library's. Set it in your own files alone, as many as
+    you like (`application-prod.yml`). Files in directories, as in a build, count as your own;
+  - or if the list comes from a file in a jar and is set in any other place too, which the jar's file hides, such as
+    `@PropertySource` or the default properties of Spring Boot. The jar with your `@SpringBootApplication` class is your own.
+
+  What you set outside the class path before such a file is your choice, and is taken: an environment variable, a system
+  property, the command line, an external file.
+- **What this does not see:** a library that is the only one to set the list, or whose file has the name of yours and comes
+  first on the class path. Its list counts then, still only for functions that your bean provides, and the log names its file.
+  So it does in Micronaut before a list in `config/` of the working directory, which Micronaut gives less weight than the class
+  path. In a native executable no jar can be told from another: Spring AOT makes the check when it processes the application,
+  and for Micronaut it is made where the application or its tests run on the JVM.
+- **A placeholder** in the list, such as `${fraud.functions}`, works as in any setting. What it stands for may come from
+  another place, a library's file included, and the log names the place of the list, not of that value. Write the functions
+  out where that matters.
 
 **Spring Boot.** The tables are read while beans are being registered, before any bean exists. So the `@Bean` method is
 `static` (in Kotlin, in a companion object, with `@JvmStatic`) and has no parameters: otherwise the startup stops and says so.
@@ -455,7 +471,9 @@ A bean registered as an object or through a supplier works too. To replace the f
 `@Primary @Bean`: `@TestBean` and `@MockitoBean` replace the bean after the models were read, which stops the startup. Spring
 AOT checks the models with the setting and the bean, without calling a function, and the application reads both when it starts.
 
-**Micronaut.** In a test, replace the bean with `@Primary` or `@Replaces`.
+**Micronaut.** In a test, replace the bean with `@Primary` or `@Replaces`. As an environment variable the setting is
+`PRAECEPTA_EXTERNAL_FUNCTIONS`, in Spring Boot too. Micronaut does not read Spring Boot's other spelling,
+`PRAECEPTA_EXTERNALFUNCTIONS`: the log warns of it, and it is no list.
 
 #### Java functions in Quarkus
 In Quarkus the setting is all it takes, in the application's `application.properties`. It also applies to the DMN files under

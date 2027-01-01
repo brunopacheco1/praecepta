@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -118,17 +119,24 @@ class JavaFunctionsTest {
     // ---- without a list ---------------------------------------------------------------------------
 
     @Test
-    void without_a_list_files_load_and_are_logged_as_before() {
+    void without_a_list_files_load_as_before_and_the_log_says_where_to_list_their_functions() {
+        var toAllow = ". To let models call a Java function, add it to praecepta.external-functions";
         var decisions = load(loader("WARNING", file("good", table("Good")), file("rated", RATE, table("Tier")), file("unused", ABS, table("Other"))));
         assertThat(decisions.names()).containsExactly("Good", "Other", "Tier");
         assertThat(decisions.models()).isEmpty();
         assertThat(decisions.evaluate("Tier", Map.of("Age", "3"))).containsExactly(Map.of("out", "any"));
         assertThat(infos).containsExactly("Loaded 3 decision(s) from 3 DMN file(s): Good, Other, Tier",
                 "rated.dmn: its decision tables are loaded alone, without its decision requirements graph, which uses what Praecepta does "
-                        + "not evaluate: " + IN_FEEL,
+                        + "not evaluate: " + IN_FEEL + toAllow,
                 "unused.dmn: its decision tables are loaded alone, without its decision requirements graph, which uses what Praecepta does "
-                        + "not evaluate: " + BOXED);
+                        + "not evaluate: " + BOXED + toAllow);
         assertThat(warnings).isEmpty();
+
+        // an integration whose application has a bean names both places, and what a list does not change is not told to be listed
+        var pmml = file("pmml", RATE.replaceAll("\\{java: \\{[^}]*}}", "{pmml: {document: \"a\", model: \"b\"}}"), table("Tier"));
+        load(loader("WARNING", file("rated", RATE, table("Good")), pmml).externalFunctions(null, NOT_ASKED));
+        assertThat(infos).hasSize(3).anySatisfy(line -> assertThat(line).startsWith("rated.dmn: ").endsWith(toAllow + ", and to externalFunctions of "
+                + "the Maven or Gradle plugin, which writes its call")).anySatisfy(line -> assertThat(line).startsWith("pmml.dmn: ").endsWith(IN_FEEL));
     }
 
     @Test
@@ -373,7 +381,8 @@ class JavaFunctionsTest {
     void without_the_setting_the_application_s_functions_are_not_asked_for() {
         var loader = loader("ERROR", file("rated", RATE, table("Tier")));
         assertThat(load(loader.externalFunctions(null, NOT_ASKED)).names()).containsExactly("Tier");
-        assertThat(infos).hasSize(2).last().asString().endsWith(IN_FEEL);
+        assertThat(infos).hasSize(2).last().asString().endsWith(IN_FEEL + ". To let models call a Java function, add it to "
+                + "praecepta.external-functions, and to externalFunctions of the Maven or Gradle plugin, which writes its call");
     }
 
     @Test
@@ -495,6 +504,11 @@ class JavaFunctionsTest {
                     + LIBRARY + "config/application.properties, " + own + "application.yml. What a dependency sets must not change which Java "
                     + "functions models may call: set it in the application's own configuration alone");
         }
+        // it is the one problem, whatever the models would need of the list that counts
+        var narrower = loader("ERROR", file("rate", RATE)).externalFunctions(List.of("java.lang.Math.sqrt(double)"),
+                () -> ExternalFunctions.builder().addAll(abs()).add("java.lang.Math.sqrt(double)", arguments -> 0.0).build())
+                .externalFunctionsSetIn(List.of(LIBRARY + "a.yml", DIRECTORY + "a.yml"), List.of());
+        assertThat(problems(() -> load(narrower))).singleElement().asString().contains("is set in more than one part");
         // without the setting there is no list to change
         var unset = loader("ERROR", file("good", table("Good"))).externalFunctions(null, NOT_ASKED)
                 .externalFunctionsSetIn(List.of(LIBRARY + "a.yml", DIRECTORY + "a.yml"), List.of());
@@ -517,6 +531,40 @@ class JavaFunctionsTest {
         var two = one.externalFunctionsSetIn(List.of(library, DIRECTORY + "application.yml"), List.of());
         assertThat(problems(() -> load(two))).singleElement().asString()
                 .startsWith("praecepta.external-functions is set in more than one part of the class path: " + library);
+    }
+
+    private DecisionsLoader listing(List<String> setting, List<String> files, List<String> elsewhere, String from, String application) {
+        return loader("ERROR", file("good", table("Good"))).externalFunctions(setting, this::abs).externalFunctionsSetIn(files, elsewhere)
+                .externalFunctionsTakenFrom(from, () -> application);
+    }
+
+    @Test
+    void the_place_that_counts_is_the_one_that_is_named() {
+        var library = LIBRARY + "application.properties";
+        load(listing(List.of(ABS_ENTRY), List.of(library), List.of("an environment variable"), "an environment variable", null));
+        assertThat(infos).last().asString().endsWith("java.lang.Math.abs(double) (set in an environment variable)");
+
+        var other = listing(List.of("a.B.c()"), List.of(library), List.of("an environment variable"), "an environment variable", null);
+        assertThat(problems(() -> load(other))).singleElement().asString().endsWith(". The list is set in an environment variable");
+
+        var files = List.of(DIRECTORY + "application-prod.yml", DIRECTORY + "application.yml");
+        load(listing(List.of(ABS_ENTRY), files, List.of("the defaults"), files.getFirst(), null));
+        assertThat(infos).last().asString().endsWith(" (set in " + files.getFirst() + ")");
+    }
+
+    /** A library's file may hide a list that is in no file, or in one that the framework does not say the place of. */
+    @Test
+    void a_file_in_an_archive_that_takes_the_place_of_another_list_is_a_problem_unless_it_is_the_application_s() {
+        var library = LIBRARY + "application.yml";
+        for (var application : Arrays.asList(null, NESTED + "app/Main.class", DIRECTORY + "app/Main.class")) {
+            var loader = listing(List.of(ABS_ENTRY), List.of(library), List.of("the defaults", "a file"), library, application);
+            assertThat(problems(() -> load(loader))).containsExactly("praecepta.external-functions is set in " + library + ", which is in an archive "
+                    + "and takes the place of the list set in the defaults, a file. What a dependency sets must not change which Java functions "
+                    + "models may call: set it in the application's own configuration alone");
+        }
+        load(listing(List.of(ABS_ENTRY), List.of(NESTED + "a.yml"), List.of("the defaults"), NESTED + "a.yml", NESTED + "app/Main.class"));
+        load(listing(List.of(ABS_ENTRY), List.of(library), List.of(), library, null));
+        assertThat(infos).last().asString().endsWith(" (set in " + library + ")");
     }
 
     @Test

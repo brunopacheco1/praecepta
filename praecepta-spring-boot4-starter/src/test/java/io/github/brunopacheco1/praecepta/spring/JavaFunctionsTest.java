@@ -26,9 +26,11 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -40,10 +42,15 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.core.io.support.ResourcePropertySource;
 import org.springframework.test.context.TestContextManager;
 import org.springframework.test.context.bean.override.convention.TestBean;
 
@@ -402,6 +409,104 @@ class JavaFunctionsTest {
             }
             Files.delete(directory.resolve("library.jar"));
         }
+    }
+
+    /** As an application of the class that main runs, whose archive is the application's. */
+    @EnableAutoConfiguration
+    @Import(Application.class)
+    static class Enabled {
+    }
+
+    private static ApplicationContextInitializer<ConfigurableApplicationContext> source(MapPropertySource source) {
+        return context -> context.getEnvironment().getPropertySources().addLast(source);
+    }
+
+    /** A source that is not in a file, or whose file Spring does not name, may come after a library's. */
+    @Test
+    void a_library_s_file_before_any_other_list_stops_the_startup(@TempDir Path directory) throws IOException {
+        var both = SETTING + "=" + PraeceptaFunctions.MAX + "," + PraeceptaFunctions.MIN;
+        var library = jar(directory.resolve("library.jar"), Map.of("application.properties", both));
+        directory(directory.resolve("lists"), "functions.properties", LIST);
+        try (var loader = new URLClassLoader(new URL[] {library, directory.resolve("lists").toUri().toURL()}, getClass().getClassLoader())) {
+            var annotated = new ResourcePropertySource("classpath:functions.properties", loader);
+            for (var source : List.of(annotated, new MapPropertySource("later", Map.of(SETTING + "[0]", PraeceptaFunctions.MAX)))) {
+                for (var configuration : List.of(Application.class, Enabled.class)) {
+                    assertThat(problems(on(loader, configuration).initializers(source(source)))).singleElement().asString()
+                            .startsWith("praecepta.external-functions is set in jar:file:")
+                            .contains("library.jar!/application.properties, which is in "
+                                    + "an archive and takes the place of the list set in ", source.getName(), "a dependency");
+                }
+            }
+            assertThat(problems(on(loader, Application.class).properties(LIST))).singleElement().asString().contains("defaultProperties");
+        }
+    }
+
+    /** As {@code java -cp application.jar:library.jar}: the file is in the archive of the class with {@code @SpringBootApplication}. */
+    @Test
+    void a_file_in_the_application_s_own_archive_may_come_before_another_list(@TempDir Path directory, CapturedOutput output) throws Exception {
+        var file = Enabled.class.getName().replace('.', '/') + ".class";
+        var archive = directory.resolve("application.jar");
+        try (var out = new ZipOutputStream(Files.newOutputStream(archive)); var in = getClass().getClassLoader().getResourceAsStream(file)) {
+            out.putNextEntry(new ZipEntry(file));
+            in.transferTo(out);
+            out.putNextEntry(new ZipEntry("application.properties"));
+            out.write(LIST.getBytes(StandardCharsets.UTF_8));
+            out.closeEntry();
+        }
+        try (var loader = new URLClassLoader(new URL[] {archive.toUri().toURL()}, getClass().getClassLoader()) {
+            @Override
+            protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                return name.equals(Enabled.class.getName()) && findLoadedClass(name) == null ? findClass(name) : super.loadClass(name, resolve);
+            }
+
+            @Override
+            public URL getResource(String name) {
+                return name.equals(file) ? findResource(name) : super.getResource(name);
+            }
+        }; var context = on(loader, loader.loadClass(Enabled.class.getName())).properties(SETTING + "=").run()) {
+            assertThat(total(context)).containsExactly(Map.of("Total", "42"));
+        }
+        assertThat(output).contains(PraeceptaFunctions.MAX + " (set in jar:file:").contains("application.jar!/application.properties)");
+    }
+
+    /** What is set outside the class path is the operator's choice. Spring looks up the first spelling, but lists it under another name. */
+    @ParameterizedTest
+    @ValueSource(strings = {"PRAECEPTA_EXTERNAL_FUNCTIONS", "PRAECEPTA_EXTERNALFUNCTIONS", "PRAECEPTA_EXTERNAL_FUNCTIONS_0"})
+    void an_environment_variable_takes_the_place_of_a_file_and_is_named(String variable, @TempDir Path directory, CapturedOutput output)
+            throws IOException {
+        var library = jar(directory.resolve("library.jar"), Map.of("application.properties", SETTING + "=" + PraeceptaFunctions.MIN));
+        for (var urls : List.of(new URL[0], new URL[] {library})) {
+            try (var loader = new URLClassLoader(urls, getClass().getClassLoader());
+                    var context = on(loader, Application.class).initializers(variable(variable, PraeceptaFunctions.MAX)).run()) {
+                assertThat(total(context)).containsExactly(Map.of("Total", "42"));
+            }
+            assertThat(output.getAll().lines().filter(line -> line.contains("Models may call"))).last().asString()
+                    .endsWith(PraeceptaFunctions.MAX + " (set in \"" + variable + "\" from property source \"systemEnvironment\")");
+        }
+        try (var loader = new URLClassLoader(new URL[] {library}, getClass().getClassLoader())) {
+            var unknown = on(loader, Application.class).initializers(variable(variable, PraeceptaFunctions.MAX + ",a.B.c()"));
+            assertThat(problems(unknown)).singleElement().asString()
+                    .endsWith("The list is set in \"" + variable + "\" from property source \"systemEnvironment\"");
+        }
+    }
+
+    private static ApplicationContextInitializer<ConfigurableApplicationContext> variable(String name, String value) {
+        return context -> context.getEnvironment().getPropertySources().replace(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                new SystemEnvironmentPropertySource(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, Map.of(name, value)));
+    }
+
+    /** A profile's file replaces the whole list, and it alone is named. */
+    @Test
+    void the_list_of_a_profile_replaces_a_longer_one(@TempDir Path directory, CapturedOutput output) throws IOException {
+        directory(directory, "application.properties", SETTING + "[0]=" + PraeceptaFunctions.MIN + "\n" + SETTING + "[1]=" + PraeceptaFunctions.MAX);
+        var own = directory(directory, "application-prod.properties", "fee.max=" + PraeceptaFunctions.MAX + "\n" + SETTING + "[0]=${fee.max}");
+        try (var loader = new URLClassLoader(new URL[] {own}, getClass().getClassLoader());
+                var context = on(loader, Application.class).profiles("prod").run()) {
+            assertThat(total(context)).containsExactly(Map.of("Total", "42"));
+        }
+        assertThat(output.getAll().lines().filter(line -> line.contains("Models may call"))).singleElement().asString()
+                .contains("external-functions: " + PraeceptaFunctions.MAX + " (set in file:").endsWith("/application-prod.properties)")
+                .doesNotContain("/application.properties");
     }
 
     /** The bean may be a library's too, so the log names the file, which the application's owner can then see. */
