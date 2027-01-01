@@ -639,14 +639,14 @@ class Camunda7ConverterTest {
         var conversion = convert(model(literal("A", "a", "", function + "(v)")));
         assertThat(conversion.dmn()).contains("<text>" + function + "(v)</text>");
         assertThat(conversion.isComplete()).isFalse();
-        assertThat(conversion.changes()).contains("NOT CONVERTED: decision 'A': calls '" + function + "', no function of DMN, which makes it null "
-                + "here: Camunda 7 may have it, or your application");
+        assertThat(conversion.changes()).contains("NOT CONVERTED: decision 'A': calls '" + function + "', no function of DMN, which gives null "
+                + "or an error here: Camunda 7 may have it, or your application");
     }
 
     @Test
     void such_a_function_in_an_input_entry_is_reported_with_its_rule() {
         assertThat(convert(model(table("A", input("v", "string"), output("r", ""), rule(List.of("\"a\", trim(?) = \"b\""), "1")))).changes())
-                .contains("NOT CONVERTED: decision 'A', rule 1, input 1 'v': calls 'trim', no function of DMN, which makes it null here: "
+                .contains("NOT CONVERTED: decision 'A', rule 1, input 1 'v': calls 'trim', no function of DMN, which gives null or an error here: "
                         + "Camunda 7 may "
                         + "have it, or your application");
     }

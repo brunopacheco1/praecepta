@@ -158,7 +158,8 @@ final class Requirements {
         for (var part : tests == null ? List.of(text) : tests.tests()) {
             var expression = Cells.expression(part, scope);
             (expression == null ? List.<String>of() : expression.uninvocable()).forEach(function -> changes.notConverted(place.where(),
-                    "calls " + quoted(function) + ", no function of DMN, which makes it null here: Camunda 7 may have it, or your application"));
+                    "calls " + quoted(function) + ", no function of DMN, which gives null or an error here: Camunda 7 may have it, or your "
+                            + "application"));
         }
         if (FeelText.isName(text) && !place.tests()) {
             variables.add(text);
