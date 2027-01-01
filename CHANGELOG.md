@@ -63,7 +63,8 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
     durations to `javax.xml.datatype.Duration`, exactly or not at all
     ([case 49](docs/DMN-CONFORMANCE.md#49-a-date-a-time-or-a-duration-for-a-java-function)).
   - What a function returns, and an evaluation that it starts, count against the limits of the evaluation that calls it.
-    Where such an evaluation goes beyond them, the function's result is not used: it is null, with an error.
+    Where such an evaluation goes beyond them, or overflows the thread's stack, the function's result is not used: it is
+    null, with an error.
   - Still rejected with a list: functions in PMML, a class or method signature that is not a string literal, and a
     function in Java in a decision table's own text.
   - `DmnWriter` writes these models back as they were.

@@ -1255,6 +1255,9 @@ sealed interface Node {
                 if (e instanceof Error error && !(e instanceof LinkageError || e instanceof StackOverflowError)) {
                     throw error;
                 }
+                if (e instanceof StackOverflowError) {
+                    env.beyondLimits(); // of the functions whose own rules called this one: what the stack holds is a limit they share
+                }
                 if (e instanceof InterruptedException) {
                     Thread.currentThread().interrupt();
                 }

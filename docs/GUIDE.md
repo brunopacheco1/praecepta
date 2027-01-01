@@ -415,9 +415,9 @@ passes to a function that recurses. Any other `Error`, such as an `OutOfMemoryEr
 caller of the evaluation.
 
 **Rules within a function.** A function may evaluate rules itself. On the same thread, such an evaluation shares the
-[limits](DMN-CONFORMANCE.md#23-limits-of-one-evaluation) of the one that calls the function. Where it reaches one,
-the function's result is not used: the value is null, with an error that names the function, and so it is for every function
-being called at the time. An evaluation on another thread has limits of its own, and Praecepta does not know that
+[limits](DMN-CONFORMANCE.md#23-limits-of-one-evaluation) of the one that calls the function, and the thread's stack. Where
+it reaches one, or a regular expression or a listed function within it overflows the stack, the function's result is not
+used: the value is null, with an error that names the function, and so it is for every function being called at the time. An evaluation on another thread has limits of its own, and Praecepta does not know that
 it reached them. So a function that evaluates rules should check their errors
 (`DecisionGraph.evaluateWithErrors`, `FeelExpression.evaluate(values, errors)`): a null from rules that failed is no
 answer. It should not keep a result that came with errors for later calls either.

@@ -653,8 +653,9 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
     or an array passed to one or returned by it, is a step; what a function returns counts its characters; and an
     evaluation that the function starts on the same thread counts against the one that called it. Where that evaluation
     goes beyond the nesting, the steps or the characters, the function's result is not used, as it may rest on a null that
-    only the limit gave: the invocation is null, with an error that names the function. The time and the memory a function
-    takes itself are not limited.
+    only the limit gave: the invocation is null, with an error that names the function. So it is where that evaluation has
+    a null because the thread's stack overflowed, which the two share too: in a regular expression over a long text or with
+    deep groups, or in another listed function. The time and the memory a function takes itself are not limited.
   - Beyond the steps or the characters, the evaluation stops, and its value is null, with an error; beyond the nesting
     of function bodies, the invocation that goes beyond it is null, with an error.
   - Each evaluation has limits of its own: a literal expression's, each of a decision table's cells and output
@@ -665,7 +666,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   Camunda gives null; Praecepta stops at 800 levels, with an error). A string of 2,000,000 characters is within every
   engine's reach. Praecepta keeps its limits, so that a model of a few characters cannot hold a thread or its memory
   ([security assurance](SECURITY-ASSURANCE.md)).
-- **Pinned by** `ConformanceCasesTest.case_23_an_evaluation_beyond_its_limits_is_null`, and `FeelLimitsTest`.
+- **Pinned by** `ConformanceCasesTest.case_23_an_evaluation_beyond_its_limits_is_null`, `FeelLimitsTest`, and, for Java
+  functions, `ExternalInvocationTest`.
 - **Upstream.** An issue for the DMN RTF is drafted for the maintainer to post.
 
 ## 24. A unary test that does not name `?` and gives a boolean

@@ -280,10 +280,11 @@ final class Env implements FeelValues.Budget {
 
     /**
      * Calls a Java function in this evaluation, as {@link #embedding} evaluates an embedded expression. Where an evaluation
-     * that the function started is refused a level of nesting, or stops at the limit of steps or characters, the value is
-     * null, with an error, whatever the function makes of that: it may not see it, and a model could otherwise change the
-     * answer of the application's own rules by calling the function near a limit. Every function being called at the time
-     * gives null so, as the result of each may rest on that of the one it called.
+     * that the function started is refused a level of nesting, stops at the limit of steps or characters, or has a value
+     * that is null because the thread's stack overflowed ({@link #beyondLimits}), the value is null, with an error, whatever
+     * the function makes of that: it may not see it, and a model could otherwise change the answer of the application's own
+     * rules by calling the function near a limit, or deep in the stack. Every function being called at the time gives null
+     * so, as the result of each may rest on that of the one it called.
      *
      * @param function   the function, for the message
      * @param evaluation calls it
@@ -314,8 +315,12 @@ final class Env implements FeelValues.Budget {
                 "the Java function %s evaluated rules beyond the limits of the evaluation that calls it: its result is not used".formatted(function));
     }
 
-    /** Notes, for each Java function being called that is not this evaluation's own, that it is beyond a limit they share. */
-    private void beyondLimits() {
+    /**
+     * Notes, for each Java function being called that is not this evaluation's own, that it is beyond a limit they share, as
+     * the thread's stack is one: whatever makes a {@link StackOverflowError} null, which would be none with more stack, calls
+     * this first.
+     */
+    void beyondLimits() {
         for (var call = CALLING.get(); call != null; call = call.outer) {
             call.beyondLimits |= call.caller != shared;
         }

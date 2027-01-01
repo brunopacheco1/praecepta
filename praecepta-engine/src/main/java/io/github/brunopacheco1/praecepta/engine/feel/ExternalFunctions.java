@@ -65,9 +65,10 @@ import org.jspecify.annotations.Nullable;
  * <p><b>Errors and limits.</b> An exception the function throws gives null with an error, as do a {@link LinkageError} and
  * a {@link StackOverflowError}. Any other {@link Error} reaches the caller of the evaluation. What the function returns,
  * and an evaluation that it starts on the same thread, count against the limits of the evaluation that calls it. Where such
- * an evaluation goes beyond them, the function's result is not used, as it may rest on a null that only the limit gave:
- * the invocation is null, with an error that names the function. A function that evaluates rules itself should check their
- * errors, and not keep a result that came with any: a null from rules that failed is no answer.
+ * an evaluation goes beyond them, or has a null because a regular expression or another listed function overflowed the
+ * thread's stack, which it shares too, the function's result is not used, as it may rest on a null that only the limit
+ * gave: the invocation is null, with an error that names the function. A function that evaluates rules itself should check
+ * their errors, and not keep a result that came with any: a null from rules that failed is no answer.
  *
  * <p>A function runs with the application's permissions, and the model chooses its arguments. So list functions written
  * for decisions, which are fast, thread-safe and without side effects, rather than general tools.

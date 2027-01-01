@@ -20,15 +20,19 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.IntFunction;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -321,7 +325,7 @@ class ExternalInvocationTest {
     }
 
     @Test
-    void two_functions_that_differ_late_in_a_long_signature_are_both_named() {
+    void two_functions_that_differ_late_in_a_textsignature_are_both_named() {
         var same = "check(" + "java.lang.String,".repeat(4);
         var text = new ArrayList<String>();
         for (var signature : List.of(same + "int)", same + "java.util.List)", same + "int)")) {
@@ -376,7 +380,7 @@ class ExternalInvocationTest {
     }
 
     @Test
-    void characters_that_cannot_be_seen_do_not_reach_a_message_and_long_names_are_cut() {
+    void characters_that_cannot_be_seen_do_not_reach_a_message_and_textnames_are_cut() {
         var hidden = "a\\n1\\u00852\\u20283\\u20294\\u202E5\\u200B6\\uD8007\\uDC008\\u0000";
         var text = "(%s)()".formatted(java("function()", hidden, hidden + "\\U01F600()"));
         var clean = "a\uFFFD1\uFFFD2\uFFFD3\uFFFD4\uFFFD5\uFFFD6\uFFFD7\uFFFD8\uFFFD";
@@ -860,6 +864,90 @@ class ExternalInvocationTest {
         assertThat(refused).as("depths at which the function is called and its rules are not evaluated").hasSizeGreaterThan(10);
     }
 
+    /** Rules of the application's own, which are true, but null where the stack does not hold them, and what they read at each size. */
+    private static Stream<Arguments> rulesThatTakeStack() {
+        IntFunction<String> text = size -> "a".repeat(size) + "!";
+        var depth = One.of(a -> depth((int) a[0]) > 0, "int");
+        return Stream.of(
+                Arguments.of("a match", parse("matches(t, \"(a|b)*!\")", null, "t"), text),
+                Arguments.of("a replacement", parse("replace(t, \"(a|b)*!\", \"x\") = \"x\"", null, "t"), text),
+                Arguments.of("a split", parse("split(t, \"(a|b)*!\") = [\"\", \"\"]", null, "t"), text),
+                // Java's regular expressions report a pattern that overflows the stack as one that is no pattern
+                Arguments.of("a pattern", parse("matches(\"a\", t)", null, "t"),
+                        (IntFunction<String>) size -> "(".repeat(size) + "a" + ")".repeat(size)),
+                Arguments.of("a listed function", parse("(%s)(t)".formatted(depth.definition()), depth.functions(), "t"),
+                        (IntFunction<Integer>) size -> size));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("rulesThatTakeStack")
+    void a_model_cannot_change_what_a_function_answers_by_calling_it_near_the_end_of_the_stack(String name, FeelExpression blocked,
+            IntFunction<Object> size) throws InterruptedException {
+        var given = new AtomicReference<Object>();
+        var allowed = One.of(a -> !Boolean.TRUE.equals(blocked.evaluate(any -> given.get())));
+        var wrong = new ArrayList<String>();
+        var refusedForTheDepthAlone = new AtomicInteger();
+
+        onStack(512, () -> {
+            boolean fits = true;
+            // the JIT makes the frames smaller as it goes, so each size is tried at once at both depths, up to one that fits at none
+            for (int n = 50; fits; n += 1 + n / 40) {
+                given.set(size.apply(n));
+                fits = isAnswered(allowed, 0, n, wrong);
+                if (!isAnswered(allowed, 100, n, wrong) && fits) {
+                    refusedForTheDepthAlone.incrementAndGet();
+                }
+            }
+        });
+
+        assertThat(wrong).isEmpty();
+        assertThat(refusedForTheDepthAlone).as("sizes that fit unless the model calls the function within its recursion").hasPositiveValue();
+    }
+
+    /** Whether the function gives its right answer, false, at that depth; all but that, or null with an error that names it, is wrong. */
+    private static boolean isAnswered(One allowed, int depth, int size, List<String> wrong) {
+        var reported = new ArrayList<String>();
+        var value = parse(within(depth, allowed), allowed.functions()).evaluate(name -> null, reported::add);
+        // the stack may end in the rules' own FEEL too, which the function then throws
+        boolean refused = value == null && reported.size() == 1
+                && List.of(beyondLimits("a.B.f()"), "the Java function a.B.f() threw java.lang.StackOverflowError").contains(reported.getFirst());
+        if (!refused && !(Boolean.FALSE.equals(value) && reported.isEmpty())) {
+            wrong.add("size %d at depth %d: %s %s".formatted(size, depth, value, reported));
+        }
+        return Boolean.FALSE.equals(value);
+    }
+
+    /** Runs a task on a thread whose stack has that many KiB, and expects it to throw nothing. */
+    private static void onStack(int size, Runnable task) throws InterruptedException {
+        var thrown = new AtomicReference<Throwable>();
+        var thread = new Thread(null, task, "stack of " + size, size * 1024L);
+        thread.setUncaughtExceptionHandler((any, e) -> thrown.set(e));
+        thread.start();
+        thread.join();
+        assertThat(thrown).hasNullValue();
+    }
+
+    @Test
+    void every_function_on_the_way_to_rules_beyond_the_stack_gives_null_and_rules_outside_a_function_only_their_own_error() {
+        var text = "a".repeat(1_000_000) + "!";
+        var blocked = FeelExpression.parse("matches(t, \"(a|b)*!\")", List.of("t"));
+        var functions = new AtomicReference<ExternalFunctions>();
+        var call = "(%s)()".formatted(java("function()", "a.B", "%s()"));
+        functions.set(ExternalFunctions.builder()
+                .add("a.B.outer()", a -> parse(call.formatted("inner"), functions.get()).evaluate(name -> null) == null)
+                .add("a.B.inner()", a -> blocked.evaluate(name -> text) == null)
+                .add("a.B.other()", a -> true)
+                .build());
+
+        assertThat(evaluate("[%s, %s]".formatted(call.formatted("outer"), call.formatted("other")), functions.get()))
+                .isEqualTo(java.util.Arrays.asList(null, true));
+        assertThat(errors).containsExactly(beyondLimits("a.B.outer()"));
+        errors.clear();
+        assertThat(blocked.evaluate(name -> text, errors::add)).isNull();
+        assertThat(errors).containsExactly(
+                "matches(...) takes a regular expression that matches the text without nesting deeper than the thread's stack");
+    }
+
     @Test
     void a_list_that_evaluates_rules_beyond_the_limit_when_it_is_read_is_not_used_either() {
         var endless = FeelExpression.parse("{g: function(n) g(n), r: g(1)}.r");
@@ -934,14 +1022,9 @@ class ExternalInvocationTest {
             return itself.get().evaluate(name -> null, errors::add);
         });
         itself.set(parse("(%s)()".formatted(one.definition()), one.functions()));
-        var thrown = new AtomicReference<Throwable>();
 
-        var thread = new Thread(null, () -> itself.get().evaluate(name -> null, errors::add), "small stack", stack * 1024L);
-        thread.setUncaughtExceptionHandler((any, e) -> thrown.set(e));
-        thread.start();
-        thread.join();
+        onStack(stack, () -> itself.get().evaluate(name -> null, errors::add));
 
-        assertThat(thrown).hasNullValue();
         assertThat(calls).hasValueBetween(30, 50);
         // where it stops, and then each function that evaluated it, the last one called first
         assertThat(errors.getFirst()).isEqualTo(TOO_DEEP);
