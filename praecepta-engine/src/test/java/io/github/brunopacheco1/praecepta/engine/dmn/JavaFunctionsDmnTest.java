@@ -114,6 +114,23 @@ class JavaFunctionsDmnTest {
                 .withMessage("Decision 'D': the function has two parameters named 'a'");
     }
 
+    @Test
+    void the_name_of_a_parameter_does_not_break_a_line_of_a_message_of_the_reader() {
+        var forged = "a&#10;ERROR&#x2028;forged";
+        var function = "<functionDefinition>%s" + literal("1") + "</functionDefinition>";
+        var twice = decision(function.formatted("<formalParameter name=\"%1$s\"/><formalParameter name=\"%1$s\"/>".formatted(forged)));
+        var untyped = decision(function.formatted("<formalParameter name=\"%s\" typeRef=\"tNone\"/>".formatted(forged)));
+        var invocation = decision("<invocation>" + literal("f") + "<binding><parameter name=\"" + forged + "\" typeRef=\"tNone\"/>" + literal("1")
+                + "</binding></invocation>");
+
+        assertThatExceptionOfType(InvalidDecisionTableException.class).isThrownBy(() -> read(twice, EMPTY))
+                .withMessage("Decision 'D': the function has two parameters named 'a\uFFFDERROR\uFFFDforged'");
+        for (var xml : List.of(untyped, invocation)) {
+            assertThatExceptionOfType(RuntimeException.class).isThrownBy(() -> read(xml, EMPTY))
+                    .withMessageContaining("'a\uFFFDERROR\uFFFDforged'").withMessageContaining("tNone");
+        }
+    }
+
     @ParameterizedTest
     @MethodSource("withAJavaFunction")
     void a_model_that_defines_a_java_function_is_read_with_a_list_whatever_is_on_it_and_rejected_without_one(String xml) {

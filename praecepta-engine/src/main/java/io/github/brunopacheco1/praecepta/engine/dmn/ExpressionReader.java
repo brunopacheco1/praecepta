@@ -193,7 +193,7 @@ final class ExpressionReader {
             if (parameter == null || parameterName.isEmpty()) {
                 throw new InvalidDecisionTableException(where + ": a binding of the invocation names no parameter");
             }
-            var at = "%s, binding of '%s'".formatted(where, parameterName);
+            var at = "%s, binding of '%s'".formatted(where, visible(parameterName));
             var value = expressionIn(binding);
             bindings.add(new DecisionLogic.Binding(parameterName, value == null ? null
                     : expression(value, site, typeOf(parameter.getAttribute(TYPE_REF), value, site.types(), at), at)));
@@ -214,10 +214,8 @@ final class ExpressionReader {
                     + "by design, unless the application lists it: the application has listed no Java functions").formatted(where));
         }
         if (!java && !kind.isEmpty() && !kind.equals("FEEL")) {
-            // a control character would start a line of its own in a log
             throw new UnsupportedFeatureException("%s defines a function in %s, an external function, which Praecepta does not evaluate, by design%s"
-                    .formatted(where, kind.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cs}]", "\uFFFD"),
-                            site.javaFunctions() ? "" : ": it runs no code from outside the model"));
+                    .formatted(where, visible(kind), site.javaFunctions() ? "" : ": it runs no code from outside the model"));
         }
         var parameters = new ArrayList<DecisionLogic.Parameter>();
         for (var parameter : children(function, "formalParameter")) {
@@ -226,9 +224,9 @@ final class ExpressionReader {
                 throw new InvalidDecisionTableException(where + ": a parameter of the function has no name");
             }
             if (parameters.stream().anyMatch(before -> before.name().equals(name))) {
-                throw new InvalidDecisionTableException("%s: the function has two parameters named '%s'".formatted(where, name));
+                throw new InvalidDecisionTableException("%s: the function has two parameters named '%s'".formatted(where, visible(name)));
             }
-            var parameterType = site.types().feelType(parameter.getAttribute(TYPE_REF), where + ", parameter '" + name + "'");
+            var parameterType = site.types().feelType(parameter.getAttribute(TYPE_REF), where + ", parameter '" + visible(name) + "'");
             parameters.add(new DecisionLogic.Parameter(name, parameterType));
         }
         var body = expressionIn(function);
@@ -242,6 +240,11 @@ final class ExpressionReader {
         }
         return new DecisionLogic.FunctionDefinition(parameters, expression(body, inner, typeOf("", body, site.types(), at), at), type,
                 java ? DecisionLogic.FunctionDefinition.Kind.JAVA : DecisionLogic.FunctionDefinition.Kind.FEEL);
+    }
+
+    /** A name or a kind that a model gives, for a message: with U+FFFD for what a reader would not see or would start a line in a log. */
+    private static String visible(String text) {
+        return text.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cs}]", "\uFFFD");
     }
 
     /** A relation: its columns, each of its declared type, and its rows of expressions. */
