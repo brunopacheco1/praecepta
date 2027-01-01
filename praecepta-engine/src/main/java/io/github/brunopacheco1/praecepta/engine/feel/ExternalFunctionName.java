@@ -68,7 +68,7 @@ public record ExternalFunctionName(String className, String method, List<String>
     /** The types for dates, times and durations, which {@link ExternalValues} does not convert yet. */
     private static final Set<String> TEMPORAL_TYPES = Set.of("javax.xml.datatype.XMLGregorianCalendar", "javax.xml.datatype.Duration");
 
-    private static final String ARRAY = "[]";
+    static final String ARRAY = "[]";
 
     /**
      * Checks every part against the grammar, so that no other text ever gets into a name.

@@ -32,6 +32,27 @@ import org.jspecify.annotations.Nullable;
  *         .build();
  * }</pre>
  *
+ * <p><b>Arguments.</b> Each converts to the type of its parameter:
+ * <ul>
+ * <li>a number to {@code BigDecimal} as it is; to {@code byte}, {@code short}, {@code int}, {@code long} and
+ * {@code BigInteger} only if it is whole and in the type's range; to {@code float} and {@code double} as the nearest one,
+ * unless that is infinite;</li>
+ * <li>a string to {@code String}, and one of a single {@code char} to {@code char}; a boolean to {@code boolean};</li>
+ * <li>a list to {@code List} and a context to {@code Map}, as an unmodifiable copy whose numbers are
+ * {@code BigDecimal};</li>
+ * <li>any of these to {@code Object}, as the type it has;</li>
+ * <li>a list to an array, each element as above, and a single value to an array of one, so that it may be a variable
+ * argument;</li>
+ * <li>null to null, but not for a primitive type.</li>
+ * </ul>
+ * A function is not called with an argument that does not convert: the invocation is null, with an error. Dates, times,
+ * durations, ranges and functions do not convert.
+ *
+ * <p><b>Results.</b> A {@code String} or {@code Character} becomes a string, a {@code Boolean} a boolean, a number of the
+ * types above a number of 34 digits, a {@code List} a list, a {@code Map} whose keys are strings a context, and null is
+ * null. Any other result, or one that holds another, gives null with an error: an array, a {@code NaN}, an
+ * {@code Optional} or a date of {@code java.time}. Lists and maps convert to 64 levels, one within the other.
+ *
  * <p>A function runs with the application's permissions, and the model chooses its arguments. So list functions written
  * for decisions, which are fast, thread-safe and without side effects, rather than general tools.
  *
