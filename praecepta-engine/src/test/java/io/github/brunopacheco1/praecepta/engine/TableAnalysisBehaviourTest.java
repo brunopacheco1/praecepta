@@ -71,10 +71,11 @@ class TableAnalysisBehaviourTest {
         var allowed = Map.of("x", "\"P\",\"Q\",\"R\"", "n", "[-100..100]");
         var report = engine(HitPolicy.FIRST, rules, allowed).validationReport();
         Assertions.assertThat(report).hasToString("""
-                WARNING rule 5 can never be selected
                 WARNING rule 7 can never be selected
                 WARNING no rule matches n in [-100..-5), x = "R"
-                WARNING no rule matches n in (5..10), x = "R\"""");
+                WARNING no rule matches n in (5..10), x = "R"
+                WARNING rule 5, column 'n': '> 200' holds for none of the column's input values ([-100..100]), and any other value is rejected, \
+                so the rule never matches; correct the cell or the input values""");
         Assertions.assertThat(examples(report)).containsExactly("{n=-100, x=R}", "{n=7.5, x=R}");
     }
 
@@ -120,7 +121,9 @@ class TableAnalysisBehaviourTest {
         var rules = List.of(rule(1, "out", "a", "x", "-", "n", "> 200"));
         var report = engine(HitPolicy.UNIQUE, rules, Map.of("n", "[0..100]")).validationReport();
         Assertions.assertThat(report).hasToString("""
-                WARNING no rule matches any input""");
+                WARNING no rule matches any input
+                WARNING rule 1, column 'n': '> 200' holds for none of the column's input values ([0..100]), and any other value is rejected, \
+                so the rule never matches; correct the cell or the input values""");
         Assertions.assertThat(examples(report)).containsExactly("{}");
     }
 

@@ -35,9 +35,10 @@ import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
  * <li>Overlaps are reported as rule pairs: two rules overlap exactly when some input (a missing value
  * included) matches both, and a UNIQUE (or ANY) violation occurs exactly when such a pair (with
  * different outputs) exists. The first {@link #MAX_OVERLAPS} pairs, in rule order, are reported.</li>
- * <li>A rule is unreachable under FIRST or PRIORITY when it matches no valid input, or when every input
- * it matches is also matched by a rule with a lower bit (earlier, or higher priority): a search over
- * the rule's own classes, pruned as soon as a candidate covers what is left.</li>
+ * <li>A rule is unreachable under FIRST or PRIORITY when every input it matches is also matched by a rule
+ * with a lower bit (earlier, or higher priority): a search over the rule's own classes, pruned as soon as a
+ * candidate covers what is left. One that matches no valid input at all has a cell that matches none, which
+ * {@link UnmatchableCells} reports instead, under every hit policy.</li>
  * <li>Rules with cells that compare with another input match inputs known only when evaluating, so
  * they take part only as rules that may be unreachable themselves (judged on their other cells).</li>
  * <li>Gaps are regions of declared input values that no rule matches. They are only searched when
@@ -201,13 +202,13 @@ final class TableAnalysis {
     }
 
     /**
-     * Whether the rule owning {@code bit} matches no valid input at all, or only inputs that rules with a lower bit
-     * match too; not if a column holding lists makes that too costly to decide.
+     * Whether the rule owning {@code bit} matches only inputs that rules with a lower bit match too; not if it matches
+     * no valid input at all ({@link UnmatchableCells}), nor if a column holding lists makes that too costly to decide.
      */
     private boolean isUnreachable(int bit) {
         var candidates = overlapping(bit);
         if (!BitsetIndex.get(candidates, bit)) {
-            return true; // matches no valid input at all
+            return false; // matches no valid input at all: its cell that matches none is reported
         }
         // only rules with a lower bit win over this one, and only rules matching what the index sees
         BitsetIndex.and(candidates, BitsetIndex.below(index.words(), bit));

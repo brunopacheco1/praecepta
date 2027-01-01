@@ -139,7 +139,7 @@ flowchart TB
     subgraph engine["praecepta-engine"]
         tengine["<b>Table engine</b><br/>PraeceptaEngine, TableColumns,<br/>DeferredCells, ComputedOutputs,<br/>HitPolicies, TableExpressions"]
         index["<b>Bitset index</b><br/>BitsetIndex, ColumnIndex, ListColumn,<br/>Masks, PrimitiveKeys, OpenIntervals"]
-        analysis["<b>Table analysis</b><br/>TableAnalysis, ListAnalysis,<br/>Completeness, ValidationReport"]
+        analysis["<b>Table analysis</b><br/>TableAnalysis, ListAnalysis,<br/>UnmatchableCells, Completeness,<br/>ValidationReport"]
         dgraph["<b>Decision graph</b><br/>DecisionGraph, GraphAnalysis and its phases,<br/>GraphNodes, GraphValues, ImportedModels"]
         feel["<b>FEEL</b> (feel)<br/>CellParser, FeelUnaryTests, FeelExpression,<br/>FeelLexer, FeelParser, Node,<br/>BuiltInFunctions"]
         dmn["<b>DMN XML</b> (dmn)<br/>DmnReader, DmnWriter<br/>and their readers and writers"]
@@ -170,7 +170,7 @@ flowchart TB
 |---|---|
 | Table engine | Builds one decision table into an immutable engine and evaluates it. Applies the hit policy and the aggregation. |
 | Bitset index | Maps each column value to the set of rules that accept it, and intersects the sets. See [the bitset index](#the-bitset-index). |
-| Table analysis | Finds overlaps, conflicts, unreachable rules, gaps and unreachable defaults when the engine is built. |
+| Table analysis | Finds overlaps, conflicts, unreachable rules, cells that match no value, gaps and unreachable defaults when the engine is built. |
 | Decision graph | Resolves the requirements of a model, checks them, orders the decisions and evaluates them. |
 | FEEL | Parses cells into unary tests, and FEEL text into a tree of nodes that it types and evaluates. Holds the built-in functions. |
 | DMN XML | Reads DMN 1.1 to 1.5 into the model, and writes the model as DMN. Uses the JDK's XML parser with DTDs and external entities off. |
@@ -183,7 +183,7 @@ way:
 |---|---|---|
 | an engine is built from a table | `PraeceptaEngine`'s constructor | `TableColumns` (types, cells, order), `HitPolicies` (bit order, aggregation), `ComputedOutputs` |
 | an input is evaluated | `PraeceptaEngine.evaluate` | `BitsetIndex.match`, `ColumnIndex.maskFor`, `DeferredCells` |
-| a table is analysed | `TableAnalysis` | `ListAnalysis`, `Completeness` |
+| a table is analysed | `TableAnalysis` | `ListAnalysis`, `UnmatchableCells`, `Completeness` |
 | a graph is checked | `GraphAnalysis`'s constructor, which lists the phases | `GraphRequirements`, `GraphCycles`, `GraphTypes`, `TableReadChecks`, `GraphBlocking` |
 | a decision of a graph is evaluated | `DecisionGraph.evaluate` | `GraphNodes`, `GraphValues` |
 | a DMN file is read | `DmnReader` | `ModelReader`, `TableReader`, `RuleReader`, `ExpressionReader`, `ItemDefinitions`, `DmnXml` |

@@ -67,7 +67,10 @@ public record ValidationReport(List<Issue> issues) {
     }
 
     public enum Kind {
-        /** No input ever selects this rule: earlier or higher-priority rules always win (FIRST, PRIORITY). */
+        /**
+         * No input ever selects this rule: earlier or higher-priority rules match every input it matches (FIRST, PRIORITY).
+         * A rule that matches no input at all is an {@link #UNMATCHABLE_CELL} instead.
+         */
         UNREACHABLE_RULE(Severity.WARNING),
         /**
          * Two rules that some inputs match together (UNIQUE): evaluating those inputs raises a violation. At most 100
@@ -160,7 +163,16 @@ public record ValidationReport(List<Issue> issues) {
          * do not combine, or it gives values of another type than its output's; the rule is evaluated, the output null,
          * and the issue names the rule ({@code ruleIds}) and the output.
          */
-        ALWAYS_NULL(Severity.WARNING);
+        ALWAYS_NULL(Severity.WARNING),
+        /**
+         * A cell of a decision table that matches no value of its column, whatever the hit policy, so that its rule is lost:
+         * one that holds for none of the column's declared input values, such as {@code "MULTI"} where they are
+         * {@code "FAST","SMALL"}, as a value outside them is rejected, or for no value at all, such as
+         * {@code < time("00:00:00")}. A cell that a missing value satisfies, which every column takes, is not reported. The
+         * table is evaluated all the same. {@code ruleIds} names the rule; the detail names it, the column and the cell,
+         * and says why.
+         */
+        UNMATCHABLE_CELL(Severity.WARNING);
 
         private final Severity severity;
 
@@ -182,8 +194,8 @@ public record ValidationReport(List<Issue> issues) {
      *                ({@link Kind#DECISION_CYCLE}, {@link Kind#MISSING_REQUIREMENT}, {@link Kind#TYPE_MISMATCH},
      *                {@link Kind#UNSUPPORTED_FEATURE}, {@link Kind#INVALID_EXPRESSION}, {@link Kind#CONFLICTING_TYPE_REF},
      *                {@link Kind#INVALID_NAME}, {@link Kind#ALWAYS_NULL}), what is
-     *                found, naming the decision. Null
-     *                otherwise.
+     *                found, naming the decision; for a cell that matches no value ({@link Kind#UNMATCHABLE_CELL}), the
+     *                rule, the column, the cell and why. Null otherwise.
      * @param example for gaps, one concrete uncovered input (columns not mentioned: any value).
      *                Empty otherwise.
      */
@@ -216,7 +228,7 @@ public record ValidationReport(List<Issue> issues) {
                         + "(a complete table declares no default output: DMN 1.5, 10.3.2.10)";
                 case DECISION_CYCLE, MISSING_REQUIREMENT, TYPE_MISMATCH, UNSUPPORTED_FEATURE, INVALID_EXPRESSION, CONFLICTING_TYPE_REF,
                         INVALID_NAME -> "ERROR " + detail;
-                case ALWAYS_NULL -> "WARNING " + detail;
+                case ALWAYS_NULL, UNMATCHABLE_CELL -> "WARNING " + detail;
             };
         }
     }

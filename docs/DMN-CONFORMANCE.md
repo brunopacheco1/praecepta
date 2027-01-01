@@ -170,11 +170,15 @@ see [the end](#how-a-null-result-is-returned).
   value outside them.
 - **TCK.** No test.
 - **Praecepta.** Such a value throws `InvalidInputException` before any rule is matched. A missing value
-  is always allowed.
+  is always allowed. So a cell that holds for none of the input values (`"c"` in a column of `"a","b"`) never
+  matches, under any hit policy. The table is evaluated all the same, and its report has a WARNING
+  (`UNMATCHABLE_CELL`) that names the rule, the column and the cell. Correct the cell, or add its value to the input
+  values. `not("c")` is not reported: every input value satisfies it.
 - **Other engines.** Camunda and Drools ignore input values: `"c"` in a column of `"a","b"` matches `-`. Praecepta
   keeps its check: the input values are "a list of unary tests that must be satisfied by the corresponding input"
   (8.2.4), and a value that does not satisfy them is an error of the input, not a value to decide on.
-- **Pinned by** `ConformanceCasesTest.case_02_a_value_outside_the_input_values_throws`.
+- **Pinned by** `ConformanceCasesTest.case_02_a_value_outside_the_input_values_throws`, and `UnmatchableCellsTest` for
+  the report.
 
 ## 3. An interval whose ends are inputs that are missing or out of order
 - **DMN 1.5.** 10.3.2.7: the endpoints "must be ordered such that range start <= range end", without saying

@@ -117,8 +117,8 @@ public final class PraeceptaEngine<I, O> {
      * Where to look, in this class and the package-private classes around it.
      *
      * How an engine is built: the constructor, a numbered sequence. TableColumns types the columns and parses their
-     * cells, HitPolicies orders the rules' bits, ColumnIndex and BitsetIndex index the rules, and TableAnalysis
-     * validates the table.
+     * cells, HitPolicies orders the rules' bits, ColumnIndex and BitsetIndex index the rules, and TableAnalysis and
+     * UnmatchableCells validate the table.
      *
      * How an input is evaluated: evaluate(...). BitsetIndex.match intersects one mask per column
      * (ColumnIndex.maskFor), keepVariableMatches applies the cells the index leaves to evaluation (DeferredCells),
@@ -242,9 +242,9 @@ public final class PraeceptaEngine<I, O> {
         computedByBit = new ComputedOutputs[ruleCount];
         ruleOutputByBit = new PraeceptaOutput[ruleCount];
         idByBit = new Integer[ruleCount];
-        var outputIssues = new ArrayList<Issue>();
+        var tableIssues = new ArrayList<Issue>();
         readsInputs = fillOutputsByBit(rules, bitToRule, new ComputedOutputs.Context(evaluationOrder, columns.lists(), expressions,
-                nameTypes, builder.tableOutputTypes, builder.untypedOutputs, outputIssues));
+                nameTypes, builder.tableOutputTypes, builder.untypedOutputs, tableIssues));
 
         // 5. what the hit policy needs to choose among the matching rules
         // with outputs that read inputs, ANY compares the outputs of each evaluation instead
@@ -271,6 +271,7 @@ public final class PraeceptaEngine<I, O> {
         hasVariableCells = !BitsetIndex.isEmpty(variableRules);
 
         // 7. the static analysis
+        tableIssues.addAll(UnmatchableCells.find(rules, columns, index));
         // a rule that tests a computed column tests the columns it is computed from, which the index sees as unrelated
         var unanalysed = DeferredCells.computedColumnRules(builder.feelCells ? columns.cells().keySet() : columns.computed().keySet(),
                 columns.cells(), bitToRule, variableRules);
@@ -278,9 +279,9 @@ public final class PraeceptaEngine<I, O> {
         var table = builder.table;
         var conflict = table == null ? null : table.typeRefConflict();
         if (table != null && conflict != null) {
-            outputIssues.add(ValidationReport.conflictingTypeRef(table.name(), conflict));
+            tableIssues.add(ValidationReport.conflictingTypeRef(table.name(), conflict));
         }
-        var analysed = analyse(index, rules, hitPolicy, unanalysed, numericOutputs, builder.defaultOutput != null, outputIssues);
+        var analysed = analyse(index, rules, hitPolicy, unanalysed, numericOutputs, builder.defaultOutput != null, tableIssues);
         report = enforce(analysed, builder.failOn, builder.logValidationReport);
     }
 
@@ -750,10 +751,10 @@ public final class PraeceptaEngine<I, O> {
 
     /** Runs the static analysis: its findings, and those of the output entries, most severe first. */
     private static ValidationReport analyse(BitsetIndex index, List<Praeceptum> rules, HitPolicy hitPolicy, long[] variableRules,
-            Set<String> numericOutputs, boolean hasDefaultOutput, List<Issue> outputIssues) {
+            Set<String> numericOutputs, boolean hasDefaultOutput, List<Issue> tableIssues) {
         var analysed = new ArrayList<>(
                 TableAnalysis.analyse(index, rules, hitPolicy, variableRules, output -> OutputText.comparable(output, numericOutputs)));
-        analysed.addAll(outputIssues);
+        analysed.addAll(tableIssues);
         if (hasDefaultOutput) {
             // DMN 1.5, 10.3.2.10: "A complete decision table SHALL NOT specify a default output value"
             var seen = index.allRules();

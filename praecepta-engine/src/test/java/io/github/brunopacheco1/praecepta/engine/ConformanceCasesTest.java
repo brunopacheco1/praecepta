@@ -338,15 +338,19 @@ class ConformanceCasesTest {
 
     // ---- tables ---------------------------------------------------------------------------------
 
-    /** Case 2: a value outside a column's input values throws; a missing one is allowed. */
+    /** Case 2: a value outside a column's input values throws; a missing one is allowed. A cell that only such a value satisfies is reported. */
     @Test
     void case_02_a_value_outside_the_input_values_throws() {
         var graph = graph(input("s", "string") + table("FIRST", column("s", "string", "\"a\",\"b\""), "<output/>",
-                rule("-", "\"any\""), "s"));
+                rule("\"c\"", "\"lost\"") + rule("-", "\"any\""), "s"));
 
         var outside = inputs("s", "c");
         assertThatThrownBy(() -> graph.evaluate("t", outside)).isInstanceOf(InvalidInputException.class);
         assertThat(graph.evaluate("t", inputs("s", null))).isEqualTo("any");
+        assertThat(graph.validationReport("t").issues()).singleElement().satisfies(issue -> {
+            assertThat(issue.kind()).isEqualTo(ValidationReport.Kind.UNMATCHABLE_CELL);
+            assertThat(issue.ruleIds()).containsExactly(1);
+        });
     }
 
     /** Case 7: a {@code null} default beside output values is a default; any other default outside them is rejected. */

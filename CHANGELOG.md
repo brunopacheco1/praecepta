@@ -11,6 +11,18 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 
 ## [Unreleased]
 
+### Added
+- **A cell that can match no value of its column is a WARNING** (`UNMATCHABLE_CELL`) of its table's validation report,
+  under every hit policy. Until now such a rule was lost in silence, but under FIRST and PRIORITY. It is a cell that
+  holds for none of the column's declared input values, such as `"MULTI"` where they are `"FAST","SMALL"` (a value
+  outside them is rejected), or for no value at all, such as `< time("00:00:00")`. The issue names the rule, the column
+  and the cell, and says how to correct it. **Upgrade notes:** evaluation is unchanged, and nothing fails at
+  `failOn = ERROR`, the default of the build plugins and the framework integrations, which log the warning. At
+  `failOn = WARNING`, a build or an application whose tables have such a cell now fails: correct the cell or the input
+  values. A rule of a FIRST or PRIORITY table that matches no valid input is now an `UNMATCHABLE_CELL`, no longer an
+  `UNREACHABLE_RULE`, which means only that other rules match all its inputs. A `switch` over
+  `ValidationReport.Kind` without a `default` must handle the new kind.
+
 ## [0.17.0] - 2027-01-01
 
 A release of dependency updates: `praecepta-loader` depends on Apache POI 6.0.1, and the framework modules are built and
