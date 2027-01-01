@@ -5,6 +5,9 @@
  */
 package io.github.brunopacheco1.praecepta.tck;
 
+import org.jspecify.annotations.Nullable;
+
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.tck.TckSuite.Check;
 
 /**
@@ -39,7 +42,17 @@ final class TckRunner {
         }
     }
 
-    private final GraphEvaluator evaluator = new GraphEvaluator();
+    private final GraphEvaluator evaluator;
+
+    /** Runs the kit as its results are published: with the Java functions that the kit's model of them calls. */
+    TckRunner() {
+        this(GraphEvaluator.KIT_FUNCTIONS);
+    }
+
+    /** @param functions the Java functions the kit's models may call, or null for no list */
+    TckRunner(@Nullable ExternalFunctions functions) {
+        evaluator = new GraphEvaluator(functions);
+    }
 
     /** Evaluates a node and scores it; an evaluation that throws fails the node, not the run. */
     Outcome run(Check check) {

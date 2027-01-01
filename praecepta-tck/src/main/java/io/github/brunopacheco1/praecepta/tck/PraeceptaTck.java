@@ -9,6 +9,10 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
+
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
+
 /**
  * Runs test files of the <a href="https://github.com/dmn-tck/tck">DMN Technology Compatibility Kit</a> against
  * Praecepta, and scores each test case as the kit's results site does. It is how Praecepta runs the kit in its own
@@ -19,7 +23,11 @@ import java.util.Objects;
  * of its directory that it imports, and compared with the value the test file expects. A test case is
  * {@link Verdict#SUCCESS} when every one of its result nodes passes, {@link Verdict#ERROR} when at least one fails,
  * and {@link Verdict#IGNORED} when none fails and at least one is of a model that uses what Praecepta rejects by
- * design: an external function (Java, PMML).
+ * design: an external function in PMML.
+ *
+ * <p>Praecepta calls only the Java functions that an application lists. This run is an application that lists the
+ * functions of {@code java.lang} that the kit's model of Java functions, {@code 0076-feel-external-java}, calls: overloads
+ * of {@code Math.max}, {@code Math.cos}, the {@code valueOf} of several classes and {@code String.format}.
  *
  * <p>An instance keeps every model it reads, so that the test files of one model read it once. It is not safe for
  * use by several threads at once.
@@ -64,11 +72,16 @@ public final class PraeceptaTck {
         }
     }
 
-    private final TckRunner runner = new TckRunner();
+    private final TckRunner runner;
 
     /** A runner with no model read yet. */
     public PraeceptaTck() {
-        // models are read on first use
+        runner = new TckRunner(); // models are read on first use
+    }
+
+    /** As {@link #PraeceptaTck()}, with another list of Java functions, or none. */
+    PraeceptaTck(@Nullable ExternalFunctions functions) {
+        runner = new TckRunner(functions);
     }
 
     /**

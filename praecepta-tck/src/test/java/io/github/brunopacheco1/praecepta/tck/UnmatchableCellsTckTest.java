@@ -22,7 +22,7 @@ class UnmatchableCellsTckTest {
 
     @Test
     void no_model_of_the_kit_has_a_cell_that_matches_no_value() throws IOException {
-        var graphs = new GraphEvaluator();
+        var graphs = new GraphEvaluator(GraphEvaluator.KIT_FUNCTIONS);
         var issues = new ArrayList<Issue>();
         int reports = 0;
         try (Stream<Path> files = Files.walk(VendoredKit.root())) {

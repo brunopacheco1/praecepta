@@ -17,8 +17,10 @@ This document states Praecepta's [conformance claim](#conformance-claim), then r
 
 ## Conformance claim
 **Praecepta is based on DMN 1.5.** It implements clauses 6 to 10 but for three features, which it rejects:
-externally defined functions (Java and PMML), for security ([#250](https://github.com/brunopacheco1/praecepta/issues/250)); imported values (`importedValues`); and
-imports of anything but a DMN model. So it makes no claim of conformance at any of DMN 1.5's Conformance Levels.
+functions in PMML; imported values (`importedValues`); and imports of anything but a DMN model. Functions in Java, the
+other kind of externally defined function, it calls only where the application lists them, for security
+([#250](https://github.com/brunopacheco1/praecepta/issues/250)). So it makes no claim of conformance at any of DMN 1.5's
+Conformance Levels.
 
 The statement is made for Praecepta 1.0 and applies from that release on. 1.0 is not released: it waits for a test with
 a real use case ([#162](https://github.com/brunopacheco1/praecepta/issues/162)). Until then, the statement describes the
@@ -44,7 +46,8 @@ its own run ([releasing](RELEASING.md#releasing-a-version)).
     default output values, and the tables' static analysis.
   - Clause 9 (S-FEEL), and clause 10 (Expression language): the whole of FEEL with every built-in function (10.3.4),
     and every boxed expression (10.2 and 10.5): contexts, function definitions in FEEL, lists, relations,
-    conditionals, filters and iterators.
+    conditionals, filters and iterators. Function definitions in Java (10.3.2.13.3, 10.5.3), for the functions the
+    application lists; dates, times and durations are not passed to them yet.
   - Clause 2.2: Praecepta draws no diagrams, so 2.2.1, which binds "An implementation that creates and displays
     decision model diagrams", does not apply to it; it gives each element DMN's meaning (2.2.2), as the evidence
     below checks; and 2.2.3 asks for "some mechanism by which values of that attribute or property can be created and
@@ -53,14 +56,16 @@ its own run ([releasing](RELEASING.md#releasing-a-version)).
 - **The evidence.** `praecepta-tck` runs the [DMN TCK](https://github.com/dmn-tck/tck) in every build: every model of
   compliance levels 2 and 3 at the commit
   [`83608b1`](https://github.com/dmn-tck/tck/tree/83608b156ec261462f55d9826ea11bc44f3d9c7d).
-  **3,518 of 3,545 result nodes pass (99.2 %).** Failed: 9. Not supported: 18.
+  **3,536 of 3,545 result nodes pass (99.7 %).** Failed: 9. Not supported: 0.
   [praecepta-tck/RESULTS.md](../praecepta-tck/RESULTS.md) lists every model, and the build fails when it no longer
   matches the run. The [DMN TCK results site](https://dmn-tck.github.io/tck/) counts test cases instead of result
   nodes: the results of Praecepta 0.16.0, 3,412 of 3,439 test cases successful, 9 in error and 18 ignored, are
   submitted to it in [dmn-tck/tck#764](https://github.com/dmn-tck/tck/pull/764), with the kit's own runner for Praecepta
   (`runners/dmn-tck-runner-praecepta`), which reproduces them
-  ([#149](https://github.com/brunopacheco1/praecepta/issues/149)). The 18 nodes not supported are the kit's model of
-  external functions, `0076-feel-external-java`. The kit has no model of imported values or of a non-DMN import.
+  ([#149](https://github.com/brunopacheco1/praecepta/issues/149)). The 18 ignored there are the kit's model of
+  functions in Java, `0076-feel-external-java`, which passes now: the run lists the 12 functions of `java.lang` that
+  the model calls ([how](../praecepta-tck/README.md#java-functions)). Without a list 3,518 pass and those 18 are not
+  supported. The kit has no model of functions in PMML, of imported values or of a non-DMN import.
 - **The 9 failures are not deviations.** They are loan payments, which the kit states to about 15 digits, several of
   them off in their last digits. FEEL's numbers have 34 significant digits (10.3.2.3.1), and Praecepta's payments
   have them: a 50-digit computation, Camunda and Drools all give Praecepta's value
@@ -70,17 +75,20 @@ its own run ([releasing](RELEASING.md#releasing-a-version)).
   unchanged.
 - **What it does not implement** ([known deviations](#known-deviations)). Praecepta rejects each when it reads the
   model, naming it (`UnsupportedFeatureException`):
-  - **Externally defined functions**, for security ([#250](https://github.com/brunopacheco1/praecepta/issues/250)): a boxed function of kind Java or PMML (10.2.1.7,
-    10.5.3) and a FEEL function definition that is `external` (10.3.2.13.3). Praecepta runs no code from outside the
-    model it evaluates. A PMML import, which brings the PMML functions a model invokes, belongs here too.
+  - **Functions in PMML** ([#254](https://github.com/brunopacheco1/praecepta/issues/254)): a boxed function of kind PMML
+    (10.2.1.7, 10.5.3) and a FEEL function definition that is `external` with `pmml` (10.3.2.13.3). A PMML import, which
+    brings the functions a model invokes, belongs here too.
+  - **Functions in Java without the application's list** ([#250](https://github.com/brunopacheco1/praecepta/issues/250)).
+    With a list, a model that defines one is read, and only the functions on the list run.
   - **Imported values**: a literal expression's `importedValues` (7.3.5)
     ([#245](https://github.com/brunopacheco1/praecepta/issues/245)).
   - **Imports of anything but a DMN model** (6.3.3, 7.3.3), such as an XML Schema that item definitions take their
     types from ([#246](https://github.com/brunopacheco1/praecepta/issues/246)).
 - **Toward a conformance claim.** A claim of Conformance Level 2 needs imported values (#245) and non-DMN imports
-  (#246), which clauses 6 and 7 hold. Conformance Level 3 is not possible while external functions are rejected, as
-  clause 10 holds them, Java and PMML. Each of the three is planned after 1.0 in the narrow form a threat review
-  allows ([threats and risks](SECURITY-ASSURANCE.md#threats-and-risks)), PMML aside, which is undecided ([#254](https://github.com/brunopacheco1/praecepta/issues/254)).
+  (#246), which clauses 6 and 7 hold; both are planned after 1.0 in the narrow form a threat review allows
+  ([threats and risks](SECURITY-ASSURANCE.md#threats-and-risks)). Conformance Level 3 is not possible while functions
+  in PMML are rejected, as clause 10 holds them, which is undecided
+  ([#254](https://github.com/brunopacheco1/praecepta/issues/254)).
 - **The open cases.** Where DMN 1.5 contradicts itself or says nothing, and the TCK has no test, neither source
   decides, so Praecepta's behaviour is no deviation. The [open cases](#open-cases) record it case by case, with what
   Camunda and Drools do and the test that pins it ([#214](https://github.com/brunopacheco1/praecepta/issues/214)).
@@ -155,6 +163,7 @@ is 7.24).
 | 45 | [An output entry that is a list or a context](#45-an-output-entry-that-is-a-list-or-a-context) | decided by DMN 1.5 for the value; open for a literal among lists |
 | 46 | [Two inputs that read the same value](#46-two-inputs-that-read-the-same-value) | open; each tests it, as in Camunda 7 |
 | 47 | [Equal outputs under ANY](#47-equal-outputs-under-any) | open; values that no column type holds are compared as FEEL's `=` compares them |
+| 48 | [An argument that a Java function does not take](#48-an-argument-that-a-java-function-does-not-take) | Praecepta's choice for security; the specification's text is still to be checked |
 
 How Praecepta returns DMN's null result is a choice of representation, not of semantics:
 see [the end](#how-a-null-result-is-returned).
@@ -570,7 +579,9 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   comparison of values FEEL does not order, an invocation of what is not a function or with the wrong arguments, an
   invocation that names an argument twice, `instance of` a type FEEL does not have, the limits of case 23. An index
   beyond a list is null without an error, as the TCK has it. `and`, `or`, `if` and `instance of` a type FEEL has
-  report no error, as FEEL defines them for every value. Neither does the condition of a filter of an empty list,
+  report no error, as FEEL defines them for every value. A Java function that throws, an argument it does not take
+  ([case 48](#48-an-argument-that-a-java-function-does-not-take)) and a result FEEL has no type for are errors too.
+  Neither does the condition of a filter of an empty list,
   which tests no element. Praecepta reports a test's null (`5 in (null..10]`), which the TCK leaves open: it reports
   an error where the value is null, and that only matters where null is the value. A decision table's output
   entries report their errors as a literal expression does. Its input entries report none: a cell FEEL gives null
@@ -635,6 +646,10 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
     all; the steps that make other values bound them. An error's message quotes a string by its first 64
     characters, and is built only where errors are reported. One evaluation reports at most 100 errors, then one
     that counts the others.
+  - **Java functions** count too, where the application lists them: each call, and each element of a list, a context
+    or an array passed to one or returned by it, is a step; what a function returns counts its characters; and an
+    evaluation that the function starts on the same thread counts against the one that called it. The time and the
+    memory a function takes itself are not limited.
   - Beyond the steps or the characters, the evaluation stops, and its value is null, with an error; beyond the nesting
     of function bodies, the invocation that goes beyond it is null, with an error.
   - Each evaluation has limits of its own: a literal expression's, each of a decision table's cells and output
@@ -1100,29 +1115,59 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   with 10. Drools rejects `[1.0]` with `[1]`.
 - **Pinned by** `ConformanceCasesTest.case_47_any_compares_values_as_feel_does`, and `ListOutputsTest`.
 
+## 48. An argument that a Java function does not take
+- **DMN 1.5.** A function defined in Java is called with its arguments converted to the types of the method signature
+  (10.3.2.13.3). What becomes of an argument that does not convert is for that section to say; Praecepta's choice was
+  made without its text at hand, and is to be checked against it.
+- **TCK.** `0076-feel-external-java`'s `literal_007_a` passes the string `"abc"` to `String.valueOf(char)`, and expects
+  an error, which is null. It does not show whether the function is called, with null in the argument's place.
+- **Praecepta.** The function is not called, and the invocation is null, with an error that names the function, the
+  parameter and the value. That holds for a value of another type, a number that is not whole or not in range for a
+  parameter of a whole number type (`1.5` or `3000000000` for an `int`), and null for a parameter of a primitive type.
+  A parameter of any other type takes null. Calling the function with null in the argument's place would be the unsafe
+  choice: a check such as `isBlocked(null)` could answer "no". FEEL's own functions are not called with a wrong argument
+  either (10.3.2.9.4).
+- **Other engines.** Not compared.
+- **Pinned by** `ConformanceCasesTest.case_48_a_java_function_is_not_called_with_an_argument_it_does_not_take`, and
+  `ExternalInvocationTest`.
+
 ## Known deviations
 Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports or documents each where it shows.
-Three are left, and the [conformance claim](#conformance-claim) lists them as what Praecepta does not implement: external
-functions, for security; imported values; and imports of anything but a DMN model.
+Three are left, and the [conformance claim](#conformance-claim) lists them as what Praecepta does not implement:
+external functions, but for the Java functions an application lists, for security; imported values; and imports of
+anything but a DMN model.
 A literal expression's own `typeRef` that differs from its decision's was a known deviation until
 [#213](https://github.com/brunopacheco1/praecepta/issues/213); it is reported now
 ([case 40](#40-logic-that-declares-another-type-than-its-decision)).
 
-- **External functions are not evaluated, by design.** DMN 1.5 lets a model define a function in Java or PMML. The
-  model does so in FEEL
+- **Only the Java functions that the application lists are called, and functions in PMML are rejected, by design.** DMN
+  1.5 lets a model define a function in Java or PMML. The model does so in FEEL
   (`function(d1, d2) external {java: {class: "java.lang.Math", method signature: "max(double,double)"}}`, 10.3.2.13.3)
-  or as a boxed function definition of kind `Java` or `PMML` (10.2.1.7, 10.5.3). The TCK's `0076-feel-external-java`
-  invokes static methods of `java.lang` classes that way (18 result nodes, all Java, none PMML). Praecepta runs no
-  code from outside the model it evaluates: evaluating a DMN file must not reach the class path, the file system or
-  anything else of the application around it, whatever the file says ([security assurance](SECURITY-ASSURANCE.md)). A
-  list of classes deemed safe would be a judgement each application would have to trust. So Praecepta rejects a model
-  that defines an external function when it reads it (an `UnsupportedFeatureException`), or, for a literal expression
-  of a graph built in code, reports it (`UNSUPPORTED_FEATURE`). The TCK's 18 nodes are not supported. A PMML import
-  is rejected with the other non-DMN imports, below. Supporting Java functions safely means functions the
-  application registers in code, which the model's names are only compared with, never reflection or class loading
-  ([#250](https://github.com/brunopacheco1/praecepta/issues/250), planned after 1.0); [threats and risks](SECURITY-ASSURANCE.md#threats-and-risks) has why, with the remote code executions other
-  engines had. PMML is undecided ([#254](https://github.com/brunopacheco1/praecepta/issues/254)). Until then Praecepta can claim no Conformance Level 3
-  ([conformance claim](#conformance-claim)).
+  or as a boxed function definition of kind `Java` or `PMML` (10.2.1.7, 10.5.3). Evaluating a DMN file must not reach
+  the class path, the file system or anything else of the application around it, whatever the file says
+  ([security assurance](SECURITY-ASSURANCE.md)). So the application decides which Java functions models may call
+  ([#250](https://github.com/brunopacheco1/praecepta/issues/250)):
+  - **Only functions on the list run.** The application adds each in code (`ExternalFunctions`), named by class, method
+    and parameter types. An empty list allows none, and there is no wildcard. What a model writes is compared with the
+    list, and never used to find a class or a method ([how to](GUIDE.md#java-functions-a-model-calls)).
+  - **Without a list**, Praecepta rejects a model that defines a function in Java when it reads it (an
+    `UnsupportedFeatureException`), or, for a graph built in code, reports it (`UNSUPPORTED_FEATURE`).
+  - **With a list, where DMN gives null, Praecepta does not evaluate the decision.** A decision that needs a function that
+    is not on the list is an ERROR (`EXTERNAL_FUNCTION`), and evaluating it throws, as for every other error of a model.
+    The other decisions are evaluated. Where only a business knowledge model that no decision needs defines the function,
+    it is a WARNING (`UNUSED_EXTERNAL_FUNCTION`). In FEEL evaluated without a model, the invocation is null with an error,
+    as DMN has it.
+  - **Rejected with a list too:** a function in PMML; a class or a method signature that is not a string literal; and
+    a function in Java in a decision table's own text (a cell, an input expression, an output entry or a default output),
+    some of which is evaluated while the model is read. A table may invoke a function that a business knowledge model
+    defines.
+  - **Dates, times and durations do not convert yet**, either way, and nor do ranges and functions. Each gives null with
+    an error.
+
+  PMML is undecided ([#254](https://github.com/brunopacheco1/praecepta/issues/254)), and a PMML import is rejected with the
+  other non-DMN imports, below. Until then Praecepta can claim no Conformance Level 3
+  ([conformance claim](#conformance-claim)). [Threats and risks](SECURITY-ASSURANCE.md#threats-and-risks) has why, with the
+  remote code executions other engines had.
 - **Imported values are not read** ([#245](https://github.com/brunopacheco1/praecepta/issues/245)). A literal
   expression may take its value from an imported document through `importedValues` (7.3.5). Praecepta rejects such a
   model when it reads it (`UnsupportedFeatureException`: `... imports values (importedValues), which Praecepta does

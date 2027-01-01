@@ -101,7 +101,8 @@ class TckExportTest {
         assertThat(text).isEqualTo("""
                 instructions.url=https://github.com/brunopacheco1/praecepta/blob/main/praecepta-tck/README.md
                 last.update=2026-03-09
-                product.comment=A DMN 1.5 engine for Java. It rejects external functions (Java, PMML) by design.
+                product.comment=A DMN 1.5 engine for Java. It calls only the Java functions an application lists, as this run \
+                lists those of 0076-feel-external-java, and rejects functions in PMML.
                 product.name=Praecepta
                 product.url=https://bruno.pacheco.lu/praecepta/
                 product.version=1.2.3

@@ -16,6 +16,8 @@ import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
+import io.github.brunopacheco1.praecepta.tck.TckRunner.Outcome;
 import io.github.brunopacheco1.praecepta.tck.TckRunner.Status;
 import io.github.brunopacheco1.praecepta.tck.TckSuite.Check;
 import io.github.brunopacheco1.praecepta.tck.TckSuite.Invocable;
@@ -28,7 +30,7 @@ class GraphEvaluatorTest {
     private static final Path OFFERS = resource("/graphs/offers.dmn");
     private static final Path EXTERNAL = resource("/graphs/external.dmn");
 
-    private final GraphEvaluator graphs = new GraphEvaluator();
+    private final GraphEvaluator graphs = new GraphEvaluator(GraphEvaluator.KIT_FUNCTIONS);
     private final TckRunner runner = new TckRunner();
 
     @Test
@@ -69,14 +71,34 @@ class GraphEvaluatorTest {
     }
 
     @Test
-    void a_model_with_an_external_function_is_not_supported_whatever_the_node_and_the_reason_is_the_readers() {
-        // Max is an external function, so readModel rejects the model; Band and Label do not use it
+    void without_a_list_a_model_with_a_java_function_is_not_supported_whatever_the_node_and_the_reason_is_the_readers() {
+        // Max is a function in Java, so readModel rejects the model; Band and Label do not use it
+        var none = new TckRunner(null);
         for (var decision : List.of("Band", "Label", "Max")) {
-            var outcome = runner.run(check(EXTERNAL, decision, Map.of("Score", new TckValue.Simple("decimal", "750")), "A"));
+            var outcome = none.run(check(EXTERNAL, decision, Map.of("Score", new TckValue.Simple("decimal", "750")), "A"));
 
             assertThat(outcome.status()).as(decision).isEqualTo(Status.UNSUPPORTED);
             assertThat(outcome.detail()).as(decision).contains("'Max'", "an external function", "which Praecepta does not evaluate, by design");
         }
+    }
+
+    @Test
+    void with_a_list_the_decisions_that_need_no_unlisted_function_are_evaluated_and_one_that_does_is_an_error_if_the_kit_expects_one() {
+        var score = Map.<String, TckValue>of("Score", new TckValue.Simple("decimal", "750"));
+        var empty = new TckRunner(ExternalFunctions.builder().build());
+
+        assertThat(empty.run(check(EXTERNAL, "Band", score, "A"))).isEqualTo(Outcome.PASSED);
+        assertThat(empty.run(check(EXTERNAL, "Label", score, "Band A"))).isEqualTo(Outcome.PASSED);
+        var max = empty.run(check(EXTERNAL, "Max", score, "A"));
+        assertThat(max.status()).as("the kit expects a value").isEqualTo(Status.FAILED);
+        assertThat(max.detail()).contains("java.lang.Math.max(double,double)", "which the application has not registered");
+        assertThat(empty.run(expectsError("Max", score))).as("the kit expects an error").isEqualTo(Outcome.PASSED);
+        assertThat(empty.run(expectsError("Band", score)).status()).as("an unlisted function elsewhere in the model").isEqualTo(Status.FAILED);
+        assertThat(runner.run(expectsError("Max", score)).status()).as("the function is on the kit's list").isEqualTo(Status.FAILED);
+    }
+
+    private static Check expectsError(String decision, Map<String, TckValue> inputs) {
+        return new Check("graphs", "graphs-test-01.xml", "001", Invocable.DECISION, "", decision, EXTERNAL, inputs, TckValue.NIL, true);
     }
 
     @Test

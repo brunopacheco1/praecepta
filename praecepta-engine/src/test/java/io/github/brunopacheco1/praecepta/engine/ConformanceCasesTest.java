@@ -21,6 +21,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,6 +38,7 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationExc
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
@@ -615,6 +617,34 @@ class ConformanceCasesTest {
                 .isEqualTo(Map.of("a", new BigDecimal("1.0"), "b", BigDecimal.valueOf(2)));
         var different = graph(any.formatted("\"10\"", "10"));
         assertThatThrownBy(() -> different.evaluate("t", inputs("x", BigDecimal.ONE))).isInstanceOf(HitPolicyViolationException.class);
+    }
+
+    /** Case 48: an argument that does not convert is an error; null is not put in its place. */
+    @Test
+    void case_48_a_java_function_is_not_called_with_an_argument_it_does_not_take() {
+        var calls = new AtomicInteger();
+        var functions = ExternalFunctions.builder().add("a.B.isBlocked(java.lang.String,int)", a -> {
+            calls.incrementAndGet();
+            return a[0] != null;
+        }).build();
+        var model = DEFINITIONS.formatted("""
+                <decision id="D" name="D"><knowledgeRequirement><requiredKnowledge href="#is"/></knowledgeRequirement>
+                  <literalExpression><text>is(%s)</text></literalExpression></decision>
+                <businessKnowledgeModel id="is" name="is"><variable name="is"/><encapsulatedLogic><formalParameter name="a"/>
+                  <formalParameter name="b"/><literalExpression><text>(function(s, n) external {java: {class: "a.B",
+                    method signature: "isBlocked(java.lang.String, int)"}})(a, b)</text></literalExpression></encapsulatedLogic>
+                </businessKnowledgeModel>""");
+
+        for (var arguments : List.of("1, 1", "\"x\", 1.5", "\"x\", 3000000000", "\"x\", \"1\"", "\"x\", null")) {
+            var dmn = new ByteArrayInputStream(model.formatted(arguments).getBytes(StandardCharsets.UTF_8));
+            var outcome = DecisionGraph.read(dmn, functions).evaluateWithErrors("D", Map.of());
+            assertThat(outcome.value()).as(arguments).isNull();
+            assertThat(outcome.errorsOf("D")).as(arguments).singleElement().asString()
+                    .contains("of the Java function a.B.isBlocked(java.lang.String,int) does not take");
+        }
+        assertThat(calls).as("never called").hasValue(0);
+        var missing = new ByteArrayInputStream(model.formatted("null, 1").getBytes(StandardCharsets.UTF_8));
+        assertThat(DecisionGraph.read(missing, functions).evaluate("D", Map.of())).as("null for a parameter that takes it").isEqualTo(false);
     }
 
     @Test
