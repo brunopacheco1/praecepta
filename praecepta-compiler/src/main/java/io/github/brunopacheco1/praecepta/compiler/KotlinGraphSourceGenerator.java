@@ -81,13 +81,16 @@ final class KotlinGraphSourceGenerator {
 
             """;
 
+    /** The Java functions that models may call, with a list of them ({@link ExternalFunctionSources}). */
+    private static final String FUNCTIONS = ExternalFunctionSources.CLASS_NAME + ".functions()";
+
     /** How the model object builds its graph: from its DMN resource alone. */
     private static final String BUILD = """
                 private fun build(): ${Graph} {
                     val dmn = ${Model}::class.java.getResourceAsStream(RESOURCE)
                         ?: throw kotlin.IllegalStateException("Missing resource $RESOURCE next to " + ${Model}::class.java.name)
                     try {
-                        return dmn.use { ${Graph}.read(it) }
+                        return dmn.use { ${Graph}.read(it${functions}) }
                     } catch (e: java.io.IOException) {
                         throw java.io.UncheckedIOException(e)
                     }
@@ -101,10 +104,10 @@ final class KotlinGraphSourceGenerator {
                     val imports = mapOf(${imports})
                     try {
                         return open(RESOURCE).use { dmn ->
-                            val model = io.github.brunopacheco1.praecepta.engine.dmn.DmnReader.readModel(dmn) { namespace, _ ->
+                            val model = io.github.brunopacheco1.praecepta.engine.dmn.DmnReader.readModel(dmn${resolver} { namespace, _ ->
                                 imports[namespace]?.let { open(it) }
-                            }
-                            ${Graph}.builder().model(model).build()
+                            }${functions}
+                            ${Graph}.builder()${allowed}.model(model).build()
                         }
                     } catch (e: java.io.IOException) {
                         throw java.io.UncheckedIOException(e)
@@ -209,12 +212,15 @@ final class KotlinGraphSourceGenerator {
     private final List<String> fileHeader;
     private final GraphModel model;
     private final String modelClass;
+    /** Whether models may call listed Java functions, which the model object then gives its graph. */
+    private final boolean functions;
 
     /** @param options the package, the tool named in the files and the file header; Kotlin has no options of its own yet */
     KotlinGraphSourceGenerator(CompilerOptions options, GraphModel model) {
         this.packageName = options.packageName();
         this.generator = options.generator();
         this.fileHeader = Generator.headerLines(options.fileHeader(), options.setting("fileHeader"));
+        this.functions = options.externalFunctions() != null;
         this.model = model;
         this.modelClass = model.modelClass();
     }
@@ -255,12 +261,15 @@ final class KotlinGraphSourceGenerator {
     /** How the model object builds its graph, reading the resources of the models its model imports, if any. */
     private String build() {
         if (model.imports().isEmpty()) {
-            return fill(BUILD, Map.of());
+            return fill(BUILD, Map.of("functions", functions ? ", " + FUNCTIONS : ""));
         }
         var entries = new StringJoiner(", ");
         model.imports().forEach((namespace, resource) -> entries.add(KotlinSyntax.stringLiteral(namespace) + " to "
                 + KotlinSyntax.stringLiteral(resource)));
-        return fill(BUILD_WITH_IMPORTS, Map.of("imports", entries.toString()));
+        // the resolver is the last argument without the functions, and then follows the parentheses
+        return fill(BUILD_WITH_IMPORTS, Map.of("imports", entries.toString(), "resolver", functions ? "," : ")",
+                "functions", functions ? ", " + FUNCTIONS + ")" : "",
+                "allowed", functions ? ".externalFunctions(" + FUNCTIONS + ")" : ""));
     }
 
     // ---- a decision's classes ---------------------------------------------------------------------

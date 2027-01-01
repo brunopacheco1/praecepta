@@ -71,7 +71,10 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
     (`ExternalFunctionList`), and `ExternalFunctionSources` writes `PraeceptaFunctions`, a Java class that calls each
     listed method directly; `ExternalFunctionCheck` checks that the compiled class calls the methods listed, each a static
     one, as Java would call another overload, or a method of an object such as a Kotlin companion, for one that does not
-    exist. **The build plugins and the framework integrations have no setting for the list yet**, and work as before.
+    exist. With a list, even an empty one, `TableCompiler` compiles a DMN file that defines a function in Java as any
+    other, where without one it compiles the file's decision table alone or rejects the file. So a file may become a graph,
+    with other classes, and an unlisted function that a decision needs fails the build as any ERROR does. The message says
+    so, and what to change. No function runs in a build. **The build plugins and the framework integrations have no setting for the list yet**, and work as before.
 
   **Upgrade notes:** the record `DecisionLogic.FunctionDefinition` has a fourth component, its `kind` (FEEL or JAVA), so a
   record pattern must name it; the constructor with three stays, for FEEL. The record `CompilerOptions` has a tenth

@@ -9,18 +9,21 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.OutputStrategy;
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
@@ -46,6 +49,12 @@ import io.github.brunopacheco1.praecepta.loader.excel.ExcelLoader;
  * every decision of the model, each with an input record of the input data it needs and a class whose
  * {@code evaluate} evaluates it through the model's {@code DecisionGraph}, held by a model class ({@code CreditModel}).
  * Any other source compiles as before.
+ *
+ * <p>With a list of the Java functions that models may call ({@link CompilerOptions#externalFunctions()}), a DMN source
+ * that defines one is read too, where without it its decision table is compiled alone. Its graph then reports the functions
+ * that are not on the list: an ERROR for one that a decision needs, and a WARNING for any other, which a source compiled as a
+ * table reports too. The generated model class gives its graph the functions of {@code PraeceptaFunctions}, so write that class
+ * as well ({@link ExternalFunctionSources}).
  *
  * <pre>{@code
  * var options = CompilerOptions.of("com.acme.pricing", "praecepta-gradle-plugin").withFailOn(Severity.WARNING);
@@ -83,21 +92,30 @@ public final class TableCompiler {
             throw new IllegalArgumentException("Every %s needs a %s".formatted(options.setting("table"), options.setting("source")));
         }
         try {
-            return compileSource(definition, source, options);
+            var compiled = compileSource(definition, source, options);
+            checkClassNames(compiled, options);
+            return compiled;
         } catch (InvalidDecisionTableException e) {
             throw new IllegalArgumentException(e.getMessage(), e);
         }
     }
 
     private static CompiledTable compileSource(TableDefinition definition, Path source, CompilerOptions options) {
-        var model = graphModel(definition, source, options);
-        if (model != null) {
-            return GraphCompiler.compile(definition, source, model, options);
+        var read = readModel(definition, source, options);
+        if (read != null && read.graph()) {
+            try {
+                return GraphCompiler.compile(definition, source, read.model(), options);
+            } catch (IllegalArgumentException e) {
+                throw GraphCompiler.explained(e, read.model(), source, definition.decision(), options);
+            }
         }
         var table = load(definition, source, options);
         var name = definition.name();
         var className = JavaNames.type(name != null ? name : table.name());
         var report = validate(table, options.failOn());
+        if (read != null) {
+            report = withUnlistedFunctions(report, read.model(), source, definition.decision(), options);
+        }
         var dmn = DmnWriter.write(table);
         var generator = Generator.of(options.language());
         var sources = generator.table(new TableModel(className, table, fileName(source), generator), options);
@@ -105,16 +123,47 @@ public final class TableCompiler {
                 options.language());
     }
 
+    /** Fails for a class that would take the name of the one that calls the Java functions, which is written beside it. */
+    private static void checkClassNames(CompiledTable compiled, CompilerOptions options) {
+        if (options.externalFunctions() != null && compiled.classNames().contains(ExternalFunctionSources.CLASS_NAME)) {
+            throw new IllegalArgumentException("%s '%s' generates the class %s, which calls the Java functions of %s; rename it".formatted(
+                    compiled.table() != null ? "Table" : "Decision model", compiled.className(), ExternalFunctionSources.CLASS_NAME,
+                    options.setting("externalFunctions")));
+        }
+    }
+
+    /**
+     * A table's report with the Java functions its model defines that the options' list does not have, which no table needs
+     * ({@link GraphCompiler#unlistedFunctions}): the table's own where there are none.
+     *
+     * @throws IllegalArgumentException if one is at least as severe as the options' {@code failOn}
+     */
+    private static ValidationReport withUnlistedFunctions(ValidationReport report, DecisionModel model, Path source, @Nullable String decision,
+            CompilerOptions options) {
+        var functions = GraphCompiler.unlistedFunctions(model, source, options);
+        if (functions.isEmpty()) {
+            return report;
+        }
+        var failOn = options.failOn();
+        var failing = failOn == null ? List.<Issue>of() : functions.stream().filter(issue -> issue.severity().compareTo(failOn) >= 0).toList();
+        if (!failing.isEmpty()) {
+            throw GraphCompiler.explained(new IllegalArgumentException("Decision model '%s' has %d validation issue(s) at %s or above:%n%s"
+                    .formatted(model.name(), failing.size(), failOn, new ValidationReport(failing))), model, source, decision, options);
+        }
+        return new ValidationReport(Stream.concat(report.issues().stream(), functions.stream())
+                .sorted(Comparator.comparing(Issue::severity).reversed()).toList());
+    }
+
     // ---- loading ----------------------------------------------------------------------------------
 
-    /** The decision model of a DMN source to compile as a graph; null for every other source, compiled as a table. */
-    private static @Nullable DecisionModel graphModel(TableDefinition definition, Path file, CompilerOptions options) {
+    /** The decision model of a DMN source; null for every other source, and for one that is not a model, compiled as a table. */
+    private static GraphCompiler.@Nullable Read readModel(TableDefinition definition, Path file, CompilerOptions options) {
         if (!extension(file).equals("dmn") || !Files.isRegularFile(file)) {
             return null;
         }
         checkDmnDefinition(definition, options);
         try {
-            return GraphCompiler.model(Files.readAllBytes(file), definition.decision(), file.toString(), options);
+            return GraphCompiler.read(Files.readAllBytes(file), definition.decision(), file.toString(), options);
         } catch (IOException e) {
             throw new IllegalArgumentException("Cannot read table source " + file + ": " + e.getMessage(), e);
         }

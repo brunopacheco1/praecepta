@@ -43,7 +43,9 @@ import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
  *                     are set and {@code language} is not {@code KOTLIN}
  * @param externalFunctions the Java functions that models may call, which {@link ExternalFunctionSources} writes the calls
  *                     of; null, the default, for no list. Only the functions on the list can run, an empty list allows
- *                     none, and there is no wildcard: an entry names one method with its parameter types
+ *                     none, and there is no wildcard: an entry names one method with its parameter types. With a list, even an
+ *                     empty one, a DMN source that defines a function in Java is compiled as any other ({@link TableCompiler}),
+ *                     and the class generated for a decision model names {@code PraeceptaFunctions}
  */
 public record CompilerOptions(String packageName, @Nullable Severity failOn, @Nullable String fileHeader, String generator,
         UnaryOperator<String> settingNames, Consumer<String> log, Language language, @Nullable JavaOptions java,

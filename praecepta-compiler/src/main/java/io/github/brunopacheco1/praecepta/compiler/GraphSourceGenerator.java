@@ -120,6 +120,9 @@ final class GraphSourceGenerator {
 
             """;
 
+    /** The Java functions that models may call, with a list of them ({@link ExternalFunctionSources}). */
+    private static final String FUNCTIONS = ExternalFunctionSources.CLASS_NAME + ".functions()";
+
     /** How the model class builds its graph: from its DMN resource alone. */
     private static final String BUILD = """
                 private static ${Graph} build() {
@@ -127,7 +130,7 @@ final class GraphSourceGenerator {
                         if (dmn == null) {
                             throw new java.lang.IllegalStateException("Missing resource " + RESOURCE + " next to " + ${Model}.class.getName());
                         }
-                        return ${Graph}.read(dmn);
+                        return ${Graph}.read(dmn${functions});
                     } catch (java.io.IOException e) {
                         throw new java.io.UncheckedIOException(e);
                     }
@@ -141,8 +144,8 @@ final class GraphSourceGenerator {
                     var imports = java.util.Map.of(${imports});
                     try (var dmn = open(RESOURCE)) {
                         var model = io.github.brunopacheco1.praecepta.engine.dmn.DmnReader.readModel(dmn,
-                                (namespace, location) -> imports.containsKey(namespace) ? open(imports.get(namespace)) : null);
-                        return ${Graph}.builder().model(model).build();
+                                (namespace, location) -> imports.containsKey(namespace) ? open(imports.get(namespace)) : null${functions});
+                        return ${Graph}.builder()${allowed}.model(model).build();
                     } catch (java.io.IOException e) {
                         throw new java.io.UncheckedIOException(e);
                     }
@@ -252,6 +255,8 @@ final class GraphSourceGenerator {
     private final String modelClass;
     /** Whether the generated files carry JSpecify's nullness annotations ({@link JavaOptions#nullMarked}). */
     private final boolean nullMarked;
+    /** Whether models may call listed Java functions, which the model class then gives its graph. */
+    private final boolean functions;
 
     /** @param options the package, the tool named in the files, the file header and the {@link JavaOptions} */
     GraphSourceGenerator(CompilerOptions options, GraphModel model) {
@@ -259,19 +264,22 @@ final class GraphSourceGenerator {
         this.generator = options.generator();
         this.fileHeader = Generator.headerLines(options.fileHeader(), options.setting("fileHeader"));
         this.nullMarked = options.javaOptions().nullMarked();
+        this.functions = options.externalFunctions() != null;
         this.model = model;
         this.modelClass = model.modelClass();
     }
 
     /** How the model class builds its graph, reading the resources of the models its model imports, if any. */
     private String build() {
+        var argument = functions ? ", " + FUNCTIONS : "";
         if (model.imports().isEmpty()) {
-            return fill(BUILD, Map.of(MODEL_SLOT, modelClass));
+            return fill(BUILD, Map.of(MODEL_SLOT, modelClass, "functions", argument));
         }
         var entries = new StringJoiner(", ");
         model.imports().forEach((namespace, resource) -> entries.add(SourceGenerator.stringLiteral(namespace) + ", "
                 + SourceGenerator.stringLiteral(resource)));
-        return fill(BUILD_WITH_IMPORTS, Map.of(MODEL_SLOT, modelClass, "imports", entries.toString()));
+        return fill(BUILD_WITH_IMPORTS, Map.of(MODEL_SLOT, modelClass, "imports", entries.toString(), "functions", argument,
+                "allowed", functions ? ".externalFunctions(" + FUNCTIONS + ")" : ""));
     }
 
     /** The generated sources by class name: the model class, then for each decision its input, output and class. */

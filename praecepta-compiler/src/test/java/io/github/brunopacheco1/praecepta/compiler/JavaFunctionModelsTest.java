@@ -9,14 +9,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
+import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
 
 /** Models that define functions in Java, compiled without a list of the functions models may call, and with one. */
@@ -78,11 +88,15 @@ class JavaFunctionModelsTest {
 
     /** A model of an input data {@code Age} and these elements. */
     private Path model(String file, String... elements) throws IOException {
+        return definitions(file, "Rated", "n", "", String.join("", elements));
+    }
+
+    private Path definitions(String file, String name, String namespace, String imports, String elements) throws IOException {
         return Files.writeString(directory.resolve(file), """
-                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="d" name="Rated" namespace="n">
-                  <inputData id="age" name="Age"><variable name="Age" typeRef="number"/></inputData>
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="d" name="%s" namespace="%s">
+                %s  <inputData id="age" name="Age"><variable name="Age" typeRef="number"/></inputData>
                 %s</definitions>
-                """.formatted(String.join("", elements)));
+                """.formatted(name, namespace, imports, elements));
     }
 
     private CompilerOptions options() {
@@ -125,5 +139,252 @@ class JavaFunctionModelsTest {
         assertThatIllegalArgumentException().isThrownBy(() -> TableCompiler.compile(wrong, options()))
                 .withMessage("Decision model 'Rated' has 1 validation issue(s) at ERROR or above:%n%s".formatted(WRONG_ISSUE));
         assertThat(lines).isEmpty();
+    }
+
+    // ---- with a list --------------------------------------------------------------------------------
+
+    private static final String LISTED = "java.lang.Math.abs(double)";
+
+    private static final String UNLISTED_RATE = "ERROR decision 'Rate' defines the Java function java.lang.Math.abs(double) with 1 parameter(s), "
+            + "which the application has not registered";
+    private static final String UNUSED_ABS = "WARNING business knowledge model 'Abs' defines the Java function java.lang.Math.abs(double) with "
+            + "1 parameter(s), which the application has not registered; no decision needs it";
+
+    private CompilerOptions listing(String... functions) {
+        return options().withExternalFunctions(ExternalFunctionList.of(List.of(functions)));
+    }
+
+    /** What a failure says of the list: how to allow a function, and why the file is checked as a graph. */
+    private static String add() {
+        return "%nTo let models call a Java function, add it to <externalFunctions>.".formatted();
+    }
+
+    private static String asGraph(Path file) {
+        return "%n%s is checked as a decision requirements graph, and not only as its decision table, because <externalFunctions> is set"
+                .formatted(file);
+    }
+
+    @ParameterizedTest
+    @EnumSource(Language.class)
+    void a_listed_function_makes_the_file_a_graph_whose_classes_call_it(Language language) throws IOException {
+        var file = model("rated.dmn", RATE, TIER);
+        var compiled = TableCompiler.compile(TableDefinition.dmn(file), listing(LISTED).withLanguage(language));
+        assertThat(compiled.className()).isEqualTo("RatedModel");
+        assertThat(compiled.sources()).containsOnlyKeys("RatedModel", "RateInput", "Rate", "TierInput", "Tier", "RatedModelDecisions");
+        assertThat(compiled.report().issues()).isEmpty();
+        assertThat(compiled.dmn()).contains("external {java: {class: \"java.lang.Math\", method signature: \"abs(double)\"}}");
+        assertThat(lines).isEmpty();
+    }
+
+    /** Only how the model class builds its graph differs, for a model without functions too: the list may change, and not the model. */
+    @ParameterizedTest
+    @CsvSource({"credit, JAVA", "imports, JAVA", "kotlin-credit, KOTLIN", "kotlin-imports, KOTLIN", "fees, JAVA", "kotlin-fees, KOTLIN"})
+    void a_list_changes_only_how_a_model_class_builds_its_graph(String golden, Language language) {
+        var table = GeneratedSourcesGoldenTest.tables().stream().filter(arguments -> arguments.get()[0].equals(golden))
+                .findFirst().orElseThrow().get();
+        var without = TableCompiler.compile((TableDefinition) table[1], options().withLanguage(language));
+        var with = TableCompiler.compile((TableDefinition) table[1], options().withLanguage(language)
+                .withExternalFunctions(ExternalFunctionList.of(List.of())));
+        var changed = new HashMap<>(without.sources());
+        changed.computeIfPresent(without.className(), (name, source) -> source
+                .replace("DecisionGraph.read(dmn)", "DecisionGraph.read(dmn, PraeceptaFunctions.functions())")
+                .replace("DecisionGraph.read(it)", "DecisionGraph.read(it, PraeceptaFunctions.functions())")
+                .replace("open(imports.get(namespace)) : null)", "open(imports.get(namespace)) : null, PraeceptaFunctions.functions())")
+                .replace("readModel(dmn) { namespace, _ ->", "readModel(dmn, { namespace, _ ->")
+                .replace("?.let { open(it) }\n                }", "?.let { open(it) }\n                }, PraeceptaFunctions.functions())")
+                .replace("DecisionGraph.builder().model(", "DecisionGraph.builder().externalFunctions(PraeceptaFunctions.functions()).model("));
+        assertThat(with.sources()).isEqualTo(changed);
+        assertThat(with.sources().equals(without.sources())).as("a table is the same").isEqualTo(golden.endsWith("fees"));
+        assertThat(with.dmn()).isEqualTo(without.dmn());
+        assertThat(with.imports()).isEqualTo(without.imports());
+    }
+
+    /** The application's function, which counts its calls: none is made while a model is compiled, or its graph is built. */
+    private static final String COUNTED = """
+            package app;
+
+            public final class Counted {
+                public static int calls;
+
+                public static double twice(double value) {
+                    calls++;
+                    return 2 * value;
+                }
+            }
+            """;
+
+    @ParameterizedTest
+    @CsvSource({"JAVA, false", "JAVA, true", "KOTLIN, false"})
+    void the_compiled_classes_call_the_listed_function_when_a_decision_is_evaluated(Language language, boolean nullMarked) throws Exception {
+        var library = "https://example.com/library";
+        definitions("library.dmn", "Library", library, "", ABS.replace("java.lang.Math", "app.Counted").replace("abs(double)", "twice(double)"));
+        var importing = definitions("main.dmn", "Main", "https://example.com/main", """
+                  <import name="lib" namespace="%s" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
+                """.formatted(library), """
+                  <decision id="imported" name="Imported"><variable name="Imported" typeRef="number"/>
+                    <informationRequirement><requiredInput href="#age"/></informationRequirement>
+                    <knowledgeRequirement><requiredKnowledge href="%s#abs"/></knowledgeRequirement>
+                    <literalExpression><text>lib.Abs(Age)</text></literalExpression>
+                  </decision>
+                """.formatted(library));
+        var rated = model("rated.dmn", RATE.replace("java.lang.Math", "app.Counted").replace("abs(double)", "twice(double)"), TIER);
+
+        var options = listing("app.Counted.twice(double)").withLanguage(language);
+        if (language == Language.JAVA) {
+            options = options.withJava(new JavaOptions(nullMarked));
+        }
+        var classes = Files.createDirectories(directory.resolve("classes"));
+        var classPath = List.of(NullMarkedClasses.engine(), NullMarkedClasses.jspecify(), classes);
+        NullMarkedClasses.javac(classPath, classes, List.of(Files.writeString(directory.resolve("Counted.java"), COUNTED).toString()));
+        NullMarkedClasses.javac(classPath, classes, List.of(ExternalFunctionSources.write(directory.resolve("generated"), options).toString()));
+        var sources = new ArrayList<String>();
+        for (var compiled : List.of(TableCompiler.compile(TableDefinition.dmn(rated), options),
+                TableCompiler.compile(TableDefinition.dmn(importing), options))) {
+            compiled.write(directory.resolve("generated"), classes).stream().map(Path::toString).filter(name -> !name.endsWith(".dmn"))
+                    .forEach(sources::add);
+        }
+        if (language == Language.JAVA) {
+            NullMarkedClasses.javac(classPath, classes, sources);
+        } else {
+            KotlinGeneratedSourcesTest.kotlinc(classPath, classes, sources);
+        }
+
+        try (var loader = new URLClassLoader(new URL[] {classes.toUri().toURL()}, JavaFunctionModelsTest.class.getClassLoader())) {
+            var calls = loader.loadClass("app.Counted").getField("calls");
+            for (var model : List.of("RatedModel", "MainModel")) {
+                Class.forName(PACKAGE + "." + model, true, loader);
+            }
+            assertThat(calls.getInt(null)).as("calls while the graphs are built").isZero();
+            var rate = TypedCheck.provided(loader, PACKAGE + ".RatedModelDecisions").getFirst();
+            assertThat(rate.evaluate(loader, PACKAGE + ".RateInput", BigDecimal.TEN)).isEqualTo(new BigDecimal(20));
+            var imported = TypedCheck.provided(loader, PACKAGE + ".MainModelDecisions").getFirst();
+            assertThat(imported.evaluate(loader, PACKAGE + ".ImportedInput", BigDecimal.ONE)).isEqualTo(new BigDecimal(2));
+            assertThat(calls.getInt(null)).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void an_unlisted_function_that_a_decision_needs_fails_the_build_and_the_message_says_what_the_list_changed() throws IOException {
+        var file = model("rated.dmn", RATE, TIER);
+        var definition = TableDefinition.dmn(file);
+        for (var options : List.of(listing(), listing("java.lang.Math.abs(int)"))) {
+            assertThatIllegalArgumentException().isThrownBy(() -> TableCompiler.compile(definition, options))
+                    .withMessage("Decision model 'Rated' has 1 validation issue(s) at ERROR or above:%n".formatted() + UNLISTED_RATE + add()
+                            + asGraph(file) + "; with <failOn> NONE, what can be evaluated is compiled.")
+                    .withCauseInstanceOf(InvalidDecisionTableException.class);
+        }
+        // the decisions that do not need it
+        var compiled = TableCompiler.compile(definition, listing().withFailOn(null));
+        assertThat(compiled.sources()).containsOnlyKeys("RatedModel", "TierInput", "Tier", "RatedModelDecisions");
+        assertThat(compiled.report()).hasToString(UNLISTED_RATE);
+        assertThat(lines).isEmpty();
+    }
+
+    /** A file without a table was rejected without a list too, so the list explains nothing but how to allow the function. */
+    @Test
+    void a_failure_says_only_what_the_list_has_to_do_with_it() throws IOException {
+        var rate = TableDefinition.dmn(model("rate.dmn", RATE));
+        assertThatIllegalArgumentException().isThrownBy(() -> TableCompiler.compile(rate, listing().withFailOn(null)))
+                .withMessage("Decision model 'Rated': none of its decisions can be evaluated:%n".formatted() + UNLISTED_RATE + add());
+
+        // an error the file had no graph to have without the list
+        var file = model("wrong.dmn", RATE, TIER, WRONG);
+        assertThatIllegalArgumentException().isThrownBy(() -> TableCompiler.compile(TableDefinition.dmn(file), listing(LISTED)))
+                .withMessage("Decision model 'Rated' has 1 validation issue(s) at ERROR or above:%n".formatted() + WRONG_ISSUE + asGraph(file)
+                        + "; with <failOn> NONE, what can be evaluated is compiled.");
+
+        // one it has in any case
+        var wrong = TableDefinition.dmn(model("wrong.dmn", TIER, WRONG));
+        assertThatIllegalArgumentException().isThrownBy(() -> TableCompiler.compile(wrong, listing(LISTED)))
+                .withMessage("Decision model 'Rated' has 1 validation issue(s) at ERROR or above:%n".formatted() + WRONG_ISSUE);
+    }
+
+    @Test
+    void an_unused_function_of_a_file_that_needs_no_graph_is_a_warning() throws IOException {
+        var file = model("unused.dmn", ABS, TIER);
+        var definition = TableDefinition.dmn(file);
+        var compiled = TableCompiler.compile(definition, listing());
+        assertThat(compiled.classNames()).containsExactly("Tier", "TierInput", "TierOutput", "TierDecisions");
+        assertThat(compiled.report()).hasToString(UNUSED_ABS);
+        assertThat(compiled.reports()).isEqualTo(Map.of("Tier", compiled.report()));
+        assertThat(compiled.sources()).isEqualTo(TableCompiler.compile(definition, options()).sources());
+        assertThat(compiled.dmn()).doesNotContain("java");
+
+        lines.clear();
+        assertThat(TableCompiler.compile(definition, listing(LISTED)).report().issues()).isEmpty();
+        assertThatIllegalArgumentException().isThrownBy(() -> TableCompiler.compile(definition, listing().withFailOn(Severity.WARNING)))
+                .withMessage("Decision model 'Rated' has 1 validation issue(s) at WARNING or above:%n".formatted() + UNUSED_ABS + add()
+                        + asGraph(file) + "; with <failOn> NONE, what can be evaluated is compiled.");
+        assertThat(TableCompiler.compile(definition, listing().withFailOn(null)).report()).hasToString(UNUSED_ABS);
+        assertThat(lines).isEmpty();
+    }
+
+    /** The table's own warnings come with the function's, the errors first. */
+    @Test
+    void a_named_table_is_compiled_alone_and_reports_the_functions_of_its_file() throws IOException {
+        var lost = TIER.replace("&gt;= 65", "-");
+        var file = model("rated.dmn", RATE, lost);
+        var definition = new TableDefinition(file, null, "Tier", null, null, List.of(), List.of());
+        assertThatIllegalArgumentException().isThrownBy(() -> TableCompiler.compile(definition, listing()))
+                .withMessage("Decision model 'Rated' has 1 validation issue(s) at ERROR or above:%n".formatted() + UNLISTED_RATE + add()
+                        + asGraph(file) + "; with <failOn> NONE, what can be evaluated is compiled.");
+        var compiled = TableCompiler.compile(definition, listing().withFailOn(null));
+        assertThat(compiled.table()).isNotNull();
+        assertThat(compiled.report()).hasToString(UNLISTED_RATE + "\nWARNING rule 2 can never be selected");
+        assertThat(TableCompiler.compile(definition, listing(LISTED)).report()).hasToString("WARNING rule 2 can never be selected");
+    }
+
+    @Test
+    void what_stays_rejected_has_its_table_compiled_alone_with_a_list_too() throws IOException {
+        var pmml = model("pmml.dmn", RATE.replace(JAVA, "{pmml: {document: \"a\", model: \"b\"}}"), TIER);
+        assertThat(TableCompiler.compile(TableDefinition.dmn(pmml), listing(LISTED)).className()).isEqualTo("Tier");
+        assertThat(lines).containsExactly(pmml + ": its decision table is compiled alone, without its decision requirements graph, which uses "
+                + "what Praecepta does not evaluate: " + IN_FEEL + "; a function in Java gives its 'class' and its 'method signature', each as a "
+                + "string literal, and nothing else");
+
+        // a function in the table's own text
+        var cell = TableDefinition.dmn(model("cell.dmn", TIER.replace("&gt;= 65", "&gt; (function(x) external " + JAVA + ")(65)")));
+        assertThatIllegalArgumentException().isThrownBy(() -> TableCompiler.compile(cell, listing(LISTED)))
+                .withMessageContaining("an external function (Java or PMML), which Praecepta does not evaluate, by design")
+                .withCauseInstanceOf(UnsupportedFeatureException.class);
+    }
+
+    /** A table compiled alone never needed the other tables of its file, so one that is not valid must not fail it now. */
+    @Test
+    void a_file_whose_graph_cannot_be_built_is_logged() throws IOException {
+        var broken = TIER.replace("\"tier\"", "\"broken\"").replace("\"Tier\"", "\"Broken\"").replace("FIRST", "PRIORITY");
+        var file = model("broken.dmn", TIER, broken);
+        var definition = new TableDefinition(file, null, "Tier", null, null, List.of(), List.of());
+        assertThat(TableCompiler.compile(definition, listing(LISTED)).className()).isEqualTo("Tier");
+        assertThat(lines).singleElement().asString().startsWith(file + ": whether it defines Java functions that <externalFunctions> does not "
+                + "list is not checked, because its decision requirements graph cannot be built: ");
+        lines.clear();
+        assertThat(TableCompiler.compile(definition, options()).className()).isEqualTo("Tier");
+        assertThat(lines).isEmpty();
+    }
+
+    @Test
+    void no_other_class_takes_the_name_of_the_class_that_calls_the_functions() throws IOException {
+        var table = new TableDefinition(model("tier.dmn", TIER), "Praecepta Functions", null, null, null, List.of(), List.of());
+        assertThat(TableCompiler.compile(table, options()).className()).isEqualTo("PraeceptaFunctions");
+        assertThatIllegalArgumentException().isThrownBy(() -> TableCompiler.compile(table, listing(LISTED)))
+                .withMessage("Table 'PraeceptaFunctions' generates the class PraeceptaFunctions, which calls the Java functions of "
+                        + "<externalFunctions>; rename it");
+        var decision = TableDefinition.dmn(model("rate.dmn", RATE.replace("\"Rate\"", "\"Praecepta Functions\"")));
+        assertThatIllegalArgumentException().isThrownBy(() -> TableCompiler.compile(decision, listing(LISTED)))
+                .withMessage("Decision model 'RatedModel' generates the class PraeceptaFunctions, which calls the Java functions of "
+                        + "<externalFunctions>; rename it");
+
+        // a class nested in the model class would hide it there
+        var nested = TableDefinition.dmn(model("nested.dmn", """
+                  <itemDefinition name="tLoan"><itemComponent name="years"><typeRef>number</typeRef></itemComponent></itemDefinition>
+                  <inputData id="loan" name="Praecepta Functions"><variable name="Praecepta Functions" typeRef="tLoan"/></inputData>
+                  <decision id="years" name="Years">
+                    <informationRequirement><requiredInput href="#loan"/></informationRequirement>
+                    <literalExpression><text>Praecepta Functions.years</text></literalExpression>
+                  </decision>
+                """));
+        assertThat(TableCompiler.compile(nested, options()).sources().get("RatedModel")).contains("public record PraeceptaFunctions(");
+        assertThat(TableCompiler.compile(nested, listing(LISTED)).sources().get("RatedModel")).contains("public record PraeceptaFunctionsValue(");
     }
 }

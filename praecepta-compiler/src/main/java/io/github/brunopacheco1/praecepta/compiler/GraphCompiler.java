@@ -13,11 +13,15 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnWriter;
@@ -33,24 +37,37 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureExc
  */
 final class GraphCompiler {
 
+    /** The setting of the list of Java functions, as messages name it. */
+    private static final String FUNCTIONS = "externalFunctions";
+
     private GraphCompiler() {
     }
 
     /**
-     * The model to compile as a graph, or null to compile the source as a table: one whose decisions do not need a
-     * graph and whose table reads alone, or that Praecepta does not evaluate as a graph (it uses what Praecepta does not evaluate, or is not a
-     * well-formed decision model, as a DMN file of tables never had to be) but whose table reads alone, as before. A
+     * A DMN source read as a decision model.
+     *
+     * @param model the model
+     * @param graph whether it compiles as a graph; false for one whose decisions do not need it and whose table reads alone
+     */
+    record Read(DecisionModel model, boolean graph) {
+    }
+
+    /**
+     * Reads the source as a model, to compile as a graph or as a table; null to compile it as a table because Praecepta does
+     * not evaluate it as a graph (it uses what Praecepta does not evaluate, or is not a
+     * well-formed decision model, as a DMN file of tables never had to be) but its table reads alone, as before. A
      * table compiled alone because the model uses what Praecepta does not evaluate is logged ({@link CompilerOptions#log()},
-     * {@link #fallbackMessage}).
+     * {@link #fallbackMessage}). With a list of Java functions ({@link CompilerOptions#externalFunctions()}), a model that
+     * defines one is read, whatever the list has on it.
      *
      * @param source the source's path, as the line logged names it
      * @throws InvalidDecisionTableException if the model uses what Praecepta does not evaluate, or is not well formed,
      *                                       naming why, and its table cannot be read alone either
      */
-    static @Nullable DecisionModel model(byte[] dmn, @Nullable String decision, String source, CompilerOptions options) {
+    static @Nullable Read read(byte[] dmn, @Nullable String decision, String source, CompilerOptions options) {
         DecisionModel model;
         try {
-            model = DmnReader.readModel(new ByteArrayInputStream(dmn), imports(Path.of(source).toAbsolutePath().getParent()));
+            model = readModel(dmn, source, options.externalFunctions());
         } catch (UnsupportedFeatureException e) {
             if (!readsAlone(dmn, decision)) {
                 throw e;
@@ -63,11 +80,16 @@ final class GraphCompiler {
             }
             return null;
         }
-        if (decision == null) {
-            // a table of several must be named, which reading it alone says
-            return model.needsGraph() || model.decisions().size() == 1 && !readsAlone(dmn, null) ? model : null;
-        }
-        return model.decision(decision).filter(named -> named.needsGraph() || !readsAlone(dmn, decision)).isPresent() ? model : null;
+        // a table of several must be named, which reading it alone says
+        boolean graph = decision == null ? model.needsGraph() || model.decisions().size() == 1 && !readsAlone(dmn, null)
+                : model.decision(decision).filter(named -> named.needsGraph() || !readsAlone(dmn, decision)).isPresent();
+        return new Read(model, graph);
+    }
+
+    /** Reads a model and those it imports beside it, with the calls of no function: none runs in a build. */
+    private static DecisionModel readModel(byte[] dmn, String source, @Nullable ExternalFunctionList functions) {
+        return DmnReader.readModel(new ByteArrayInputStream(dmn), imports(Path.of(source).toAbsolutePath().getParent()),
+                functions == null ? null : functions.uncalled());
     }
 
     /**
@@ -153,7 +175,7 @@ final class GraphCompiler {
         var imports = Imports.of(naming.modelClass(), model);
         var generator = Generator.of(options.language());
         var sources = generator.graph(new GraphModel(graph, source.getFileName().toString(), naming.modelClass(), naming.decisionClasses(),
-                imports.resources(), generator), options);
+                imports.resources(), generator, options.externalFunctions() != null), options);
         var reports = new LinkedHashMap<String, ValidationReport>();
         reports.put(naming.modelClass(), graph.validationReport());
         naming.decisionClasses().forEach((decision, className) -> reports.put(className, graph.validationReport(decision)));
@@ -163,7 +185,9 @@ final class GraphCompiler {
 
     /** The model's graph, failing at the options' severity; a model the graph rejects is a compile error. */
     private static DecisionGraph graph(DecisionModel model, CompilerOptions options) {
-        var builder = DecisionGraph.builder().model(model).logValidationReport(false);
+        var functions = options.externalFunctions();
+        var builder = DecisionGraph.builder().model(model).logValidationReport(false)
+                .externalFunctions(functions == null ? null : functions.uncalled());
         var failOn = options.failOn();
         if (failOn != null) {
             builder.failOn(failOn);
@@ -172,6 +196,79 @@ final class GraphCompiler {
             return builder.build();
         } catch (RuntimeException e) {
             throw new IllegalArgumentException(e.getMessage(), e);
+        }
+    }
+
+    /**
+     * The Java functions a model defines that the options' list does not have: an ERROR for each that a decision needs, and
+     * a WARNING for each other. Its graph is built for them alone, as a model compiled as a table needs none: what else the
+     * graph reports does not concern the table. None without a list. One line is logged where the graph cannot be built, as
+     * for a file that holds another table that is not valid.
+     */
+    static List<Issue> unlistedFunctions(DecisionModel model, Path source, CompilerOptions options) {
+        if (options.externalFunctions() == null) {
+            return List.of();
+        }
+        try {
+            return unlistedFunctions(model, options);
+        } catch (IllegalArgumentException e) {
+            options.log().accept(("%s: whether it defines Java functions that %s does not list is not checked, because its decision "
+                    + "requirements graph cannot be built: %s").formatted(source, options.setting(FUNCTIONS), e.getMessage()));
+            return List.of();
+        }
+    }
+
+    private static List<Issue> unlistedFunctions(DecisionModel model, CompilerOptions options) {
+        return graph(model, options.withFailOn(null)).validationReport().issues().stream()
+                .filter(issue -> issue.kind() == Kind.EXTERNAL_FUNCTION || issue.kind() == Kind.UNUSED_EXTERNAL_FUNCTION).toList();
+    }
+
+    /**
+     * A failure to compile a model with a list of Java functions, with what the list has to do with it: how to allow a
+     * function that is not on it, and that the source would have its table compiled alone without a list, which is how a
+     * build that set one may find an error in a file it compiled before. The same failure without a list, or where the
+     * list has nothing to do with it.
+     */
+    static IllegalArgumentException explained(IllegalArgumentException failure, DecisionModel model, Path source, @Nullable String decision,
+            CompilerOptions options) {
+        if (options.externalFunctions() == null) {
+            return failure;
+        }
+        var failOn = options.failOn();
+        var message = new StringBuilder(String.valueOf(failure.getMessage()));
+        if (failsFor(model, options)) {
+            message.append("%nTo let models call a Java function, add it to %s.".formatted(options.setting(FUNCTIONS)));
+        }
+        if (isTableWithoutList(source, decision)) {
+            message.append("%n%s is checked as a decision requirements graph, and not only as its decision table, because %s is set"
+                    .formatted(source, options.setting(FUNCTIONS)))
+                    .append(failOn == null ? "." : "; with %s NONE, what can be evaluated is compiled.".formatted(options.setting("failOn")));
+        }
+        return new IllegalArgumentException(message.toString(), Objects.requireNonNullElse(failure.getCause(), failure));
+    }
+
+    /** Whether a function that is not on the list is among what fails a model, or is why its decisions cannot be evaluated. */
+    private static boolean failsFor(DecisionModel model, CompilerOptions options) {
+        var failOn = Objects.requireNonNullElse(options.failOn(), Severity.ERROR);
+        try {
+            return unlistedFunctions(model, options).stream().anyMatch(issue -> issue.severity().compareTo(failOn) >= 0);
+        } catch (IllegalArgumentException e) {
+            return false; // the graph cannot be built, which is the failure
+        }
+    }
+
+    /** Whether a source that compiles as a graph with a list has its decision table compiled alone without one. */
+    private static boolean isTableWithoutList(Path source, @Nullable String decision) {
+        try {
+            var dmn = Files.readAllBytes(source);
+            try {
+                readModel(dmn, source.toString(), null);
+                return false;
+            } catch (UnsupportedFeatureException e) {
+                return readsAlone(dmn, decision);
+            }
+        } catch (IOException e) {
+            return false; // it was read before: nothing to add to the failure
         }
     }
 

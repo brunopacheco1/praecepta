@@ -53,21 +53,25 @@ final class GraphModel {
     private final Map<String, String> decisionClasses;
     private final Map<String, String> imports;
     private final Generator naming;
+    private final boolean callsFunctions;
 
     /**
      * @param modelClass      the model class's name
      * @param decisionClasses the decisions to generate classes for, in order, each with its class's name
      * @param imports         the DMN resources of the models the model imports, relative to the model class, by namespace
      * @param naming          the generator, which names the members and says which names a nested type must not take
+     * @param callsFunctions  whether the model class names {@link ExternalFunctionSources#CLASS_NAME}, whose name a class
+     *                        nested in it must then not take
      */
     GraphModel(DecisionGraph graph, String sourceFile, String modelClass, Map<String, String> decisionClasses,
-            Map<String, String> imports, Generator naming) {
+            Map<String, String> imports, Generator naming, boolean callsFunctions) {
         this.graph = graph;
         this.sourceFile = sourceFile;
         this.modelClass = modelClass;
         this.decisionClasses = new LinkedHashMap<>(decisionClasses);
         this.imports = new LinkedHashMap<>(imports);
         this.naming = naming;
+        this.callsFunctions = callsFunctions;
     }
 
     /** The source file's name: {@code chain.dmn}. */
@@ -354,12 +358,13 @@ final class GraphModel {
 
     /**
      * A nested class's name, which differs from the classes it is nested in, as Java requires, and from the names the
-     * language reserves ({@link Generator#reservedTypeNames()}).
+     * language reserves ({@link Generator#reservedTypeNames()}) or the model class refers to.
      */
     private String nested(String name, List<String> enclosing) {
         var reserved = naming.reservedTypeNames();
         var nested = new StringBuilder(name);
-        while (enclosing.contains(nested.toString()) || reserved.contains(nested.toString())) {
+        while (enclosing.contains(nested.toString()) || reserved.contains(nested.toString())
+                || callsFunctions && ExternalFunctionSources.CLASS_NAME.contentEquals(nested)) {
             nested.append("Value");
         }
         return nested.toString();

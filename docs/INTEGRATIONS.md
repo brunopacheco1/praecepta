@@ -561,7 +561,9 @@ PraeceptaEngine<Map<String, String>, Map<String, String>> engine = decisions.eng
 
 To write a build-tool integration, use `praecepta-compiler`: `TableCompiler.compile` takes a
 `TableDefinition` and `CompilerOptions`, and returns a `CompiledTable` that writes the DMN resource and
-the Java sources. The Javadoc of [praecepta-compiler](https://bruno.pacheco.lu/praecepta/api/compiler/)
+the Java sources. For models that call [Java functions](GUIDE.md#java-functions-a-model-calls), give the options a list
+(`withExternalFunctions(ExternalFunctionList.of(entries))`), write `PraeceptaFunctions` with `ExternalFunctionSources`, as the
+generated model classes use it, and check the compiled class with `ExternalFunctionCheck`. The Javadoc of [praecepta-compiler](https://bruno.pacheco.lu/praecepta/api/compiler/)
 and [praecepta-integration](https://bruno.pacheco.lu/praecepta/api/integration/) has the details.
 
 ## Kotlin DSL

@@ -201,15 +201,22 @@ class KotlinGeneratedSourcesTest {
             files.add(program.toString());
         }
         var classes = Files.createDirectories(directory.resolve("classes"));
+        kotlinc(List.of(NullMarkedClasses.engine(), classes), classes, files);
+        return classes;
+    }
+
+    /** Compiles Kotlin sources against a class path and Kotlin's standard library, with every warning an error; fails on any diagnostic. */
+    static void kotlinc(List<Path> classPath, Path classes, List<String> files) throws URISyntaxException {
+        var libraries = new ArrayList<>(classPath);
+        libraries.add(codeSource(kotlin.Unit.class));
         var arguments = new ArrayList<>(List.of("-no-stdlib", "-no-reflect", "-jvm-target", "21", "-Werror",
-                "-classpath", NullMarkedClasses.join(List.of(NullMarkedClasses.engine(), codeSource(kotlin.Unit.class), classes)),
+                "-classpath", NullMarkedClasses.join(libraries),
                 "-d", classes.toString()));
         arguments.addAll(files);
         var output = new ByteArrayOutputStream();
         var status = kotlinc(arguments, output);
         Assertions.assertThat(output.toString(StandardCharsets.UTF_8)).as("the Kotlin compiler's messages").isEmpty();
         Assertions.assertThat(status).as("the Kotlin compiler's exit code").isEqualTo(ExitCode.OK);
-        return classes;
     }
 
     private static Path codeSource(Class<?> type) throws URISyntaxException {
