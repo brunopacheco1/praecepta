@@ -42,26 +42,30 @@ final class ExpressionReader {
     private static final Set<String> BOXED_EXPRESSIONS =
             Set.of("context", "invocation", "functionDefinition", "relation", "list", "conditional", "for", "every", "some", "filter");
 
+    /** The {@code kind} of a function definition in Java. */
+    static final String JAVA = "Java";
+
     private ExpressionReader() {
     }
 
     /**
      * Where a part of a boxed expression is read: the model's item definitions and the types of its elements, the names
      * its enclosing constructs bind, with their declared types (a context's entries, a function's parameters, an
-     * iterator's variable), which a decision table within reads and types its columns by, and the name such a table takes.
+     * iterator's variable), which a decision table within reads and types its columns by, the name such a table takes, and
+     * whether the application gives a list of Java functions, without which a function definition in Java is rejected.
      */
-    record Site(ItemDefinitions types, ModelTypes model, Map<String, FeelType> locals, String name) {
+    record Site(ItemDefinitions types, ModelTypes model, Map<String, FeelType> locals, String name, boolean javaFunctions) {
 
         /** The site within a construct that binds {@code local}, of {@code type}. */
         Site with(String local, FeelType type) {
             var inner = new LinkedHashMap<>(locals);
             inner.put(local, type);
-            return new Site(types, model, inner, name);
+            return new Site(types, model, inner, name, javaFunctions);
         }
 
         /** The site where a table takes {@code tableName}. */
         Site named(String tableName) {
-            return new Site(types, model, locals, tableName);
+            return new Site(types, model, locals, tableName, javaFunctions);
         }
     }
 
@@ -198,15 +202,20 @@ final class ExpressionReader {
     }
 
     /**
-     * A boxed function definition in FEEL: its formal parameters, of their declared types, and its body. One in Java or
-     * PMML is an external function, which Praecepta does not evaluate, by design (docs/DMN-CONFORMANCE.md, known
-     * deviations).
+     * A boxed function definition: its formal parameters, of their declared types, and its body. One in Java is read only
+     * where the application gives a list of Java functions, whatever it has on it; one in PMML never is, by design
+     * (docs/DMN-CONFORMANCE.md, known deviations).
      */
     static DecisionLogic functionDefinition(Element function, Site site, FeelType type, String where) {
         var kind = function.getAttribute("kind").strip();
-        if (!kind.isEmpty() && !kind.equals("FEEL")) {
-            throw new UnsupportedFeatureException(("%s defines a function in %s, an external function, which Praecepta does not "
-                    + "evaluate, by design: it runs no code from outside the model").formatted(where, kind));
+        boolean java = kind.equals(JAVA);
+        if (java && !site.javaFunctions()) {
+            throw new UnsupportedFeatureException(("%s defines a function in Java, an external function, which Praecepta does not evaluate, "
+                    + "by design, unless the application lists it: the application has listed no Java functions").formatted(where));
+        }
+        if (!java && !kind.isEmpty() && !kind.equals("FEEL")) {
+            throw new UnsupportedFeatureException("%s defines a function in %s, an external function, which Praecepta does not evaluate, by design"
+                    .formatted(where, kind));
         }
         var parameters = new ArrayList<DecisionLogic.Parameter>();
         for (var parameter : children(function, "formalParameter")) {
@@ -226,7 +235,8 @@ final class ExpressionReader {
         for (var parameter : parameters) {
             inner = inner.with(parameter.name(), parameter.type());
         }
-        return new DecisionLogic.FunctionDefinition(parameters, expression(body, inner, typeOf("", body, site.types(), at), at), type);
+        return new DecisionLogic.FunctionDefinition(parameters, expression(body, inner, typeOf("", body, site.types(), at), at), type,
+                java ? DecisionLogic.FunctionDefinition.Kind.JAVA : DecisionLogic.FunctionDefinition.Kind.FEEL);
     }
 
     /** A relation: its columns, each of its declared type, and its rows of expressions. */

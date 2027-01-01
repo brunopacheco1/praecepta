@@ -21,6 +21,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
 import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
 
 /**
@@ -53,7 +54,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
  * values), or any other FEEL expression (DMN 1.5, chapter 10), kept as written in
  * {@link PraeceptaOutput#expressions()}, which the engine parses, types and evaluates; every hit policy; SUM, MIN, MAX
  * and COUNT aggregation. An entry or input expression that defines an external function is rejected with an
- * {@link UnsupportedFeatureException}, as Praecepta runs no code from outside the model, by design; anything else
+ * {@link UnsupportedFeatureException}, by design, whatever Java functions the application lists; anything else
  * Praecepta does not read with an {@link InvalidDecisionTableException} naming the decision, rule and column. Rules are
  * numbered from 1 in table order.
  *
@@ -113,7 +114,7 @@ public final class DmnReader {
      * their information and knowledge requirements and their logic, and its business knowledge models, with their
      * knowledge requirements and their logic, a function definition. Logic is a decision table (read as
      * {@link #read(InputStream, String)} reads it), a literal expression in FEEL ({@link DecisionLogic.LiteralExpression}),
-     * or a boxed expression (DMN 1.5, 10.2: a context, an invocation, a function definition in FEEL, a relation, a list, a
+     * or a boxed expression (DMN 1.5, 10.2: a context, an invocation, a function definition, a relation, a list, a
      * conditional, an iterator {@code for}, {@code some} or {@code every}, a filter), whose parts are in turn any of these,
      * a decision table among them (named after the context entry, or the business knowledge model, that holds it, else
      * its decision). Each part is of the type it, or the variable of the context entry or binding that holds it,
@@ -145,8 +146,9 @@ public final class DmnReader {
      * function item among them is a function type, and one with neither a base type nor components is any type.
      *
      * <p>What Praecepta does not evaluate or read is rejected with an {@link UnsupportedFeatureException} that names the
-     * element: an external function (in FEEL, or a boxed function definition in Java or PMML), by design, as Praecepta
-     * runs no code from outside the model; the values a literal expression imports ({@code importedValues}); and an
+     * element: an external function (in FEEL, or a boxed function definition in Java or PMML), by design, unless it is
+     * in Java and the application lists the Java functions its models may call ({@link #readModel(InputStream,
+     * ImportResolver, ExternalFunctions)}); the values a literal expression imports ({@code importedValues}); and an
      * import, as this method reads a model alone ({@link #readModel(InputStream, ImportResolver)} reads it with the
      * models it imports).
      *
@@ -189,7 +191,28 @@ public final class DmnReader {
      *                                       that imports it in turn, or imports anything but a DMN model
      */
     public static DecisionModel readModel(InputStream dmn, @Nullable ImportResolver imports) {
-        return ModelReader.read(DmnXml.parseModel(dmn), imports);
+        return readModel(dmn, imports, null);
+    }
+
+    /**
+     * Reads a whole decision model, as {@link #readModel(InputStream, ImportResolver)} does, for an application that lists
+     * the Java functions its models may call (DMN 1.5, 10.3.2.13.3). With a list, even an empty one, a model that defines
+     * a function in Java is read, in FEEL ({@code function(a, b) external {java: {class: "...", method signature:
+     * "..."}}}) and as a boxed function definition of {@code kind="Java"}; without one it is rejected. Whether the
+     * function is on the list takes no part in the reading: {@code DecisionGraph}, given the same list, reports one that
+     * is not. No Java function is called, and no class or method is looked up.
+     *
+     * <p>Still rejected with a list: a function in PMML; one in Java that gives its class and its method signature
+     * otherwise than as two string literals; and one that a decision table's own text defines (its cells, input
+     * expressions, output entries and default outputs), which may invoke a function that a business knowledge model
+     * defines, as any other.
+     *
+     * @param imports   finds the models imported; null to reject a model that imports another
+     * @param functions the Java functions the models may call; null for no list, which rejects a model that defines one
+     * @throws InvalidDecisionTableException if a model cannot be read, or uses what Praecepta does not evaluate or read
+     */
+    public static DecisionModel readModel(InputStream dmn, @Nullable ImportResolver imports, @Nullable ExternalFunctions functions) {
+        return ModelReader.read(DmnXml.parseModel(dmn), imports, functions);
     }
 
     /**

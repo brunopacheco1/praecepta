@@ -318,6 +318,69 @@ class ExternalInvocationTest {
         assertThat(FeelValues.printable("x".repeat(62) + "\uD83D\uDE00y")).isEqualTo("x".repeat(62) + "\uD83D\uDE00…");
     }
 
+    // ---- boxed function definitions ---------------------------------------------------------------------
+
+    private static final FeelType NUMBER = FeelType.of(ColumnType.NUMBER);
+    private static final FeelType STRING = FeelType.of(ColumnType.STRING);
+
+    /** A boxed function of a number and {@code name}, in Java, of a declared type, and the names it gives, each of a type. */
+    private static DecisionLogic.FunctionDefinition boxed(FeelType type, FeelType mappingType, FeelType nameType, String className,
+            String signature) {
+        var names = List.of(new DecisionLogic.ContextEntry("class", new DecisionLogic.LiteralExpression("\"" + className + "\"", nameType)),
+                new DecisionLogic.ContextEntry("method signature", new DecisionLogic.LiteralExpression("\"" + signature + "\"", nameType)));
+        return new DecisionLogic.FunctionDefinition(
+                List.of(new DecisionLogic.Parameter("a", NUMBER), new DecisionLogic.Parameter("b", FeelType.ANY)),
+                new DecisionLogic.Context(names, null, mappingType), type, DecisionLogic.FunctionDefinition.Kind.JAVA);
+    }
+
+    /** What {@code result} gives with {@code f} bound to a boxed function. */
+    private static FeelExpression invoking(DecisionLogic.FunctionDefinition function, String result, ExternalFunctions functions) {
+        var context = new DecisionLogic.Context(List.of(new DecisionLogic.ContextEntry("f", function)),
+                new DecisionLogic.LiteralExpression(result, FeelType.ANY), FeelType.ANY);
+        return FeelExpression.compose(context, FeelExpression.scope(List.of(), Map.of()).externalFunctions(functions));
+    }
+
+    @Test
+    void a_boxed_java_function_is_called_and_bound_to_the_types_it_declares() {
+        var any = boxed(FeelType.ANY, FeelType.ANY, FeelType.ANY, "java.lang.Math", "max(int, int)");
+        assertThat(invoking(any, "f(1, 2)", JAVA_LANG).evaluate(name -> null, errors::add)).isEqualTo(number("2"));
+        assertThat(invoking(any, "f(b: 1, a: [3])", JAVA_LANG).evaluate(name -> null, errors::add)).isEqualTo(number("3"));
+        assertThat(errors).isEmpty();
+        assertThat(invoking(any, "f(\"x\", 2)", JAVA_LANG).evaluate(name -> null, errors::add)).isNull();
+        assertThat(errors).containsExactly("argument \"x\" is not a number");
+
+        var listed = new FeelType.FunctionOf(List.of(NUMBER, NUMBER), new FeelType.ListOf(NUMBER));
+        assertThat(invoking(boxed(listed, FeelType.ANY, FeelType.ANY, "java.lang.Math", "max(int,int)"), "f(1, 2)", JAVA_LANG)
+                .evaluate(name -> null)).as("bound to the result's type").isEqualTo(List.of(number("2")));
+    }
+
+    @Test
+    void the_types_that_the_names_of_a_boxed_java_function_declare_do_not_matter() {
+        var mapping = new FeelType.Context(Map.of("class", STRING));
+        for (var function : List.of(boxed(FeelType.ANY, FeelType.ANY, STRING, "java.lang.Math", "max(int,int)"),
+                boxed(FeelType.ANY, mapping, FeelType.ANY, "java.lang.Math", "max(int,int)"),
+                boxed(FeelType.ANY, mapping, STRING, "java.lang.Math", "max(int,int)"))) {
+            assertThat(invoking(function, "f(1, 2)", JAVA_LANG).evaluate(name -> null)).isEqualTo(number("2"));
+        }
+    }
+
+    @Test
+    void a_boxed_java_function_that_is_not_on_the_list_cannot_be_called_and_without_a_list_is_not_evaluated() {
+        var function = boxed(FeelType.ANY, FeelType.ANY, FeelType.ANY, "a.B", "f(int,int)");
+        var message = "the Java function a.B.f(int,int) with 2 parameter(s)" + NOT_REGISTERED;
+
+        var listed = invoking(function, "f(1, 2)", JAVA_LANG);
+        assertThat(listed.uncallableFunctions()).containsExactly(message);
+        assertThat(listed.unsupported()).isEmpty();
+        assertThat(listed.evaluate(name -> null, errors::add)).isNull();
+        assertThat(errors).containsExactly(message + ": not called");
+
+        var unlisted = invoking(function, "f(1, 2)", null);
+        assertThat(unlisted.uncallableFunctions()).isEmpty();
+        assertThat(unlisted.unsupported()).containsExactly(UNSUPPORTED);
+        assertThat(unlisted.evaluate(name -> null)).isNull();
+    }
+
     // ---- what stays rejected ----------------------------------------------------------------------------
 
     private static final FeelExpression.Unsupported UNSUPPORTED = new FeelExpression.Unsupported("an external function (Java or PMML)");

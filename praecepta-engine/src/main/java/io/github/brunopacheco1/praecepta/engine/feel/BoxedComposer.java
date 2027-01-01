@@ -150,7 +150,7 @@ final class BoxedComposer {
         return new Node.Invocation(callee, arguments, names);
     }
 
-    /** A function definition: its body in the scope of its parameters. */
+    /** A function definition: its body in the scope of its parameters, or the Java function that its body names. */
     private Node function(DecisionLogic.FunctionDefinition function, List<String> locals, String where) {
         var inner = new ArrayList<>(locals);
         var names = new ArrayList<String>();
@@ -160,13 +160,32 @@ final class BoxedComposer {
             names.add(parameter.name());
             types.add(parameter.type());
         }
-        var bodyNode = node(function.body(), List.copyOf(inner), false, where + " in the function's body");
+        boolean java = function.kind() == DecisionLogic.FunctionDefinition.Kind.JAVA;
+        var bodyNode = node(function.body(), java ? locals : List.copyOf(inner), false, where + " in the function's body");
+        if (java) {
+            var functions = scope.functions;
+            var external = functions == null ? null : Node.External.of(withoutTypes(bodyNode), names, functions);
+            if (external == null) {
+                unsupported.add(FeelExpression.Unsupported.EXTERNAL_FUNCTION);
+                return new Node.Unsupported(FeelExpression.Unsupported.EXTERNAL_FUNCTION, List.of(bodyNode));
+            }
+            bodyNode = external;
+        }
         if (function.type() instanceof FeelType.FunctionOf(var declared, var result) && !(result instanceof FeelType.Any)) {
             // its value is bound to the output type of the function type declared for it, as a decision
             // service's is (the TCK's 1157-implicit-conversions: a number into a list of one)
             bodyNode = new Node.Bound(bodyNode, result);
         }
         return new Node.FunctionDefinition(names, types, bodyNode, FeelParser.depthOf(bodyNode));
+    }
+
+    /** A context of which a part, or the whole, declares a type, without the binding to it: the names of a Java function are text. */
+    private static Node withoutTypes(Node context) {
+        var plain = context instanceof Node.Bound(var value, var type) ? value : context;
+        if (!(plain instanceof Node.ContextLiteral(var keys, var values))) {
+            return plain;
+        }
+        return new Node.ContextLiteral(keys, values.stream().map(entry -> entry instanceof Node.Bound(var value, var type) ? value : entry).toList());
     }
 
     /** A relation: a list of contexts, one per row, each cell bound to the type its column declares unless it declares its own. */

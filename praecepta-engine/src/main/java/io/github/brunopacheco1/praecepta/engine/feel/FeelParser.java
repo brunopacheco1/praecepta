@@ -1224,9 +1224,8 @@ final class FeelParser {
                     return functionOf(parameters, parameterTypes, java, unknown);
                 }
                 // Praecepta runs no code that the application does not list (docs/DMN-CONFORMANCE.md, known deviations)
-                var what = new FeelExpression.Unsupported("an external function (Java or PMML)");
-                unsupported.add(what);
-                return new Node.Unsupported(what, List.of(mapping));
+                unsupported.add(FeelExpression.Unsupported.EXTERNAL_FUNCTION);
+                return new Node.Unsupported(FeelExpression.Unsupported.EXTERNAL_FUNCTION, List.of(mapping));
             }
             locals.push(new Names(parameters));
             try {

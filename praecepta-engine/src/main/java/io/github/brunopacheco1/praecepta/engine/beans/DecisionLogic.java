@@ -88,8 +88,9 @@ public sealed interface DecisionLogic {
      * as {@code "Hello " + Full Name}, {@code if Applicant.age >= 18 then "adult" else "minor"} or
      * {@code Orders[amount > 100].customer}. The names it reads are those of the decision's information requirements, and
      * the business knowledge models it requires, and the graph parses it with them in scope, as FEEL's names may hold
-     * spaces, keywords and numbers ({@code decision A 2.1}). FEEL's built-in functions are evaluated; a decision that
-     * defines an external function is reported as not evaluated, by design.
+     * spaces, keywords and numbers ({@code decision A 2.1}). FEEL's built-in functions are evaluated, and so are the
+     * functions it defines, but for an external function, unless it is a Java function that the application lists ({@link
+     * io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions}): it is reported as not evaluated.
      *
      * <p>Whether it is FEEL depends on the names in scope where it is, so it is checked there: {@code DmnReader} rejects a
      * model whose expressions are not FEEL with the names their elements may read, and {@code DecisionGraph} reports one
@@ -207,20 +208,40 @@ public sealed interface DecisionLogic {
     }
 
     /**
-     * A boxed function definition (DMN 1.5, 10.2.3 and 10.3.2.13), in FEEL: its value is a function of its parameters
-     * whose body is evaluated in the scope it is defined in, with the parameters bound to the arguments, each to its
-     * declared type. A business knowledge model's logic is one. Functions in Java or PMML are external functions, which
-     * Praecepta does not evaluate, by design: they are rejected when read.
+     * A boxed function definition (DMN 1.5, 10.2.3 and 10.3.2.13): its value is a function of its parameters, each bound
+     * to its declared type. A business knowledge model's logic is one. The body of a function in FEEL is evaluated in the
+     * scope it is defined in, with the parameters bound to the arguments. The body of a function in Java is a context with
+     * the entries {@code class} and {@code method signature}, each a string literal, which name the Java function to call;
+     * only one that the application lists is called ({@link
+     * io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions}), and without such a list {@code DmnReader} rejects
+     * the definition. There is no kind for a function in PMML, which Praecepta does not evaluate, by design: it is
+     * rejected when read.
      *
      * @param parameters its formal parameters, of distinct names
      * @param body       its body
      * @param type       the type the model declares for its value (a function type), or any type
+     * @param kind       the language of its body
      */
-    record FunctionDefinition(List<Parameter> parameters, DecisionLogic body, FeelType type) implements DecisionLogic {
+    record FunctionDefinition(List<Parameter> parameters, DecisionLogic body, FeelType type, Kind kind) implements DecisionLogic {
+
+        /** The language that a function's body is in, the {@code kind} of its definition (DMN 1.5, 10.2.3). */
+        public enum Kind {
+            /** The body is an expression: {@code kind="FEEL"}, or none. */
+            FEEL,
+            /** The body names a Java function: {@code kind="Java"}. */
+            JAVA
+        }
+
+        /** A function in FEEL. */
+        public FunctionDefinition(List<Parameter> parameters, DecisionLogic body, FeelType type) {
+            this(parameters, body, type, Kind.FEEL);
+        }
+
         public FunctionDefinition {
             parameters = List.copyOf(parameters);
             Objects.requireNonNull(body, "body");
             Objects.requireNonNull(type, "type");
+            Objects.requireNonNull(kind, "kind");
             var names = new HashSet<String>();
             for (var parameter : parameters) {
                 if (!names.add(parameter.name())) {

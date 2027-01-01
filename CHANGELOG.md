@@ -50,8 +50,11 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   argument or result that does not convert give null with an error, and `FeelExpression.uncallableFunctions` names
   the functions that are not on the list. What a function returns, and an evaluation that it starts, count against the
   limits of the evaluation that calls it. Dates, times and durations are not passed to Java functions yet.
-  **Decision models do not use the list yet:** a model with a Java function is rejected as before, and no build plugin
-  has the setting. **Upgrade note:** the record `CompilerOptions` has a tenth component; its other constructors stay.
+  `DmnReader.readModel(dmn, imports, functions)` reads a model that defines functions in Java, and `DmnWriter` writes it.
+  **Decision graphs do not use the list yet:** a model with a Java function is rejected as before, and no build plugin
+  has the setting. **Upgrade notes:** the record `DecisionLogic.FunctionDefinition` has a fourth component, its `kind`
+  (FEEL or JAVA), so a record pattern must name it; the constructor with three stays, for FEEL. The record
+  `CompilerOptions` has a tenth component; its other constructors stay.
 
 ### Fixed
 - **`?` in a comparison or an interval after `in`**, as in a cell `100 in (> ?)` or `5 in [?..10]`, is the value the cell

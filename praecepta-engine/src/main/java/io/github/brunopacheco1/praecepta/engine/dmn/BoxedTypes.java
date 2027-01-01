@@ -65,7 +65,7 @@ final class BoxedTypes {
             }
             case DecisionLogic.Invocation(var function, var bindings, var type) ->
                     bindings.stream().filter(binding -> binding.value() != null).forEach(binding -> declare(binding.value(), false, where));
-            case DecisionLogic.FunctionDefinition(var parameters, var body, var type) -> {
+            case DecisionLogic.FunctionDefinition(var parameters, var body, var type, var kind) -> {
                 parameters.forEach(parameter -> declare(parameter.type(), where));
                 declare(body, false, where);
             }

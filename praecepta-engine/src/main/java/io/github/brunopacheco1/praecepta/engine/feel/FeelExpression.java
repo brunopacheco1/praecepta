@@ -90,6 +90,10 @@ public final class FeelExpression {
      * @param feature what it is: {@code an external function (Java or PMML)}
      */
     public record Unsupported(String feature) {
+
+        /** A function in Java or PMML that Praecepta does not evaluate. */
+        static final Unsupported EXTERNAL_FUNCTION = new Unsupported("an external function (Java or PMML)");
+
         public Unsupported {
             java.util.Objects.requireNonNull(feature, "feature");
         }
