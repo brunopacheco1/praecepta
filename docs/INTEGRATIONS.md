@@ -486,12 +486,16 @@ In Quarkus the setting is all it takes, in the application's `application.proper
 - **The list is fixed when the application is built.** Changing it takes a new build; dev mode builds again when the list or
   a listed class changes. To change a result in a test, replace what the listed method calls.
 - **Only your application can set the list.** Quarkus reads settings from the files of every jar. The build fails if one
-  outside your application sets the list or adds to it, and names the file. Accepted are the files in your application's
-  resources (in a test, the test's too), `.env` and `config/` where you build, system properties, environment variables and
-  the build tool's properties, such as those of `pom.xml`. An expression such as `${functions}` is not accepted, as a
-  dependency could set what it stands for.
+  outside your application sets the list or adds to it, and names the file. Another module of your project is outside too.
+  Accepted are the files in your application's resources (in a test, the test's too), `.env` and `config/` where you build,
+  system properties, environment variables and the build tool's properties, such as those of `pom.xml`. An expression such as
+  `${functions}` is not accepted, as a dependency could set what it stands for.
+- **The whole list comes from one place**, the one that Quarkus gives precedence, and in one file from the active profile's
+  properties before the others. So an empty list for `%prod`, or a shorter one, takes the place of the whole list, whether
+  either is a text or entries by index. Lists are never merged, though Quarkus merges entries by index. The log names the place.
 - **In YAML**, write an empty list as `external-functions: ""`. Quarkus does not see a key without a value, nor `[]` in
-  Quarkus 4: that is no list, and allows no function either.
+  Quarkus 4. That is no list: alone it allows no function, but under `"%prod"` it leaves the list that you set for every
+  profile.
 - **When the tables are read.** With a list, even an empty one, the application reads the DMN when it starts, in a native
   executable too, rather than while the image is built.
 

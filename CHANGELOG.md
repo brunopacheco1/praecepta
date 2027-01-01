@@ -86,8 +86,9 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   - **Quarkus (3 and 4) has the setting `quarkus.praecepta.external-functions`**, read when the application is built
     ([how](docs/INTEGRATIONS.md#java-functions-in-quarkus)). The build finds each method in its class file, writes a direct
     call to it into the application, and fails if there is no such public static method or the application cannot use its
-    class. It also fails if a dependency's configuration file sets the list, or an entry of it. With the setting, even an
-    empty one, the tables are read when the application starts, in a native executable too.
+    class. It also fails if a dependency's configuration file sets the list, or an entry of it. The whole list comes from the
+    one place that counts, which the log names, so an empty or shorter list of a profile replaces the one for every profile.
+    With the setting, even an empty one, the tables are read when the application starts, in a native executable too.
   - **Without these settings, builds and applications work as before.** In a framework application, the line logged of a file
     whose tables are loaded alone for a Java function now names the setting. With a list, even an empty one, a DMN file that
     defines a function in Java is compiled or loaded as any other, where without it only its decision tables are, or the file is

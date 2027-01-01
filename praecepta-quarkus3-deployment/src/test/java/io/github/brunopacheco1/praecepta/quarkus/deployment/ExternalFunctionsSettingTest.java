@@ -5,6 +5,7 @@
  */
 package io.github.brunopacheco1.praecepta.quarkus.deployment;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -40,7 +41,7 @@ class ExternalFunctionsSettingTest {
     private static List<String> names(Map<String, String> application) {
         var setting = read(application);
         Assertions.assertThat(setting.problems()).isEmpty();
-        Assertions.assertThat(setting.sources()).containsExactly("the build tool's properties");
+        Assertions.assertThat(setting.source()).isEqualTo("the build tool's properties");
         return setting.wellFormed().stream().map(ExternalFunctionName::toString).toList();
     }
 
@@ -67,6 +68,73 @@ class ExternalFunctionsSettingTest {
         Assertions.assertThat(names(Map.of("%prod." + NAME, MIN, NAME, MAX))).containsExactly(MIN);
         Assertions.assertThat(names(Map.of(NAME, "com.acme.Fraud$Rules.score(java.lang.Object[])")))
                 .containsExactly("com.acme.Fraud$Rules.score(java.lang.Object[])");
+    }
+
+    /** Quarkus puts the entries by index together from every place, and prefers them to a text: here the whole list is the profile's. */
+    @Test
+    void a_profile_s_list_takes_the_place_of_the_whole_list() {
+        // a YAML file's list is there by index, and in Quarkus 3 as a text too
+        var properties = Map.of(NAME + "[0]", MAX, NAME + "[1]", MIN);
+        var yaml = new HashMap<>(properties);
+        yaml.put(NAME, "java.lang.Math.max(double\\,double),java.lang.Math.min(double\\,double)");
+        for (var file : List.of(Map.of(NAME, MAX + "," + MIN), properties, yaml)) {
+            Assertions.assertThat(names(file)).containsExactly(MAX, MIN);
+            Assertions.assertThat(names(with(file, "%prod." + NAME, ""))).isEmpty();
+            Assertions.assertThat(names(with(file, "%prod." + NAME + "[0]", ""))).isEmpty();
+            Assertions.assertThat(names(with(file, "%prod." + NAME, MIN))).containsExactly(MIN);
+            Assertions.assertThat(names(with(file, "%prod." + NAME + "[0]", MIN))).containsExactly(MIN);
+            Assertions.assertThat(names(with(file, "%prod." + NAME + "[1]", MAX))).containsExactly(MAX);
+            Assertions.assertThat(names(with(file, "%staging." + NAME, ""))).containsExactly(MAX, MIN);
+        }
+    }
+
+    private static Map<String, String> with(Map<String, String> file, String key, String value) {
+        var all = new HashMap<>(file);
+        all.put(key, value);
+        return all;
+    }
+
+    /** The profile that Quarkus is given last counts first. */
+    @Test
+    void with_more_than_one_profile_the_list_is_that_of_the_first_to_count() {
+        var file = Map.of(NAME, MAX + "," + MIN, "%prod." + NAME + "[0]", MAX, "%prod." + NAME + "[1]", MIN, "%eu." + NAME, "");
+        for (var emptied : List.of(true, false)) {
+            var config = new SmallRyeConfigBuilder().addDefaultInterceptors().withProfile(emptied ? "prod,eu" : "eu,prod")
+                    .withSources(new PropertiesConfigSource(file, "Build system", 250)).build();
+            Assertions.assertThat(ExternalFunctionsSetting.read(config, OWN).orElseThrow().wellFormed()).hasSize(emptied ? 0 : 2);
+        }
+    }
+
+    /** An empty text says none, so it is never outdone by entries beside it, in a file that says both. */
+    @Test
+    void an_empty_text_counts_before_entries_of_the_same_place() {
+        Assertions.assertThat(names(Map.of(NAME, "", NAME + "[0]", MAX))).isEmpty();
+        Assertions.assertThat(names(Map.of(NAME, MAX, NAME + "[0]", MIN))).containsExactly(MIN);
+    }
+
+    /** As a system property or a file of the active profile has it, over the application's file. */
+    @Test
+    void the_whole_list_comes_from_the_place_that_counts() {
+        var byIndex = Map.of(NAME + "[0]", MAX, NAME + "[1]", MIN);
+        var text = Map.of(NAME, MAX + "," + MIN);
+        for (var below : List.of(byIndex, text, Map.of("%prod." + NAME, MAX), Map.of(NAME + "[1]", "${functions}"))) {
+            for (var above : List.of(Map.of(NAME, ""), Map.of(NAME + "[0]", ""), Map.of("%prod." + NAME, " "))) {
+                Assertions.assertThat(namesOfTheFirst(above, below)).isEmpty();
+            }
+            for (var above : List.of(Map.of(NAME, MIN), Map.of(NAME + "[0]", MIN), Map.of(NAME + "[1]", MIN), Map.of("%prod." + NAME + "[3]", MIN))) {
+                Assertions.assertThat(namesOfTheFirst(above, below)).containsExactly(MIN);
+            }
+        }
+    }
+
+    private static List<String> namesOfTheFirst(Map<String, String> first, Map<String, String> second) {
+        var config = new SmallRyeConfigBuilder().addDefaultInterceptors().withProfile("prod")
+                .withSources(new PropertiesConfigSource(first, "Runtime Properties", 250), new PropertiesConfigSource(second, "Build system", 250))
+                .build();
+        var setting = ExternalFunctionsSetting.read(config, OWN).orElseThrow();
+        Assertions.assertThat(setting.problems()).isEmpty();
+        Assertions.assertThat(setting.source()).isEqualTo("the build tool's runtime properties");
+        return setting.wellFormed().stream().map(ExternalFunctionName::toString).toList();
     }
 
     @Test
