@@ -11,11 +11,13 @@ for, so a 👍 or a comment on an issue moves it up. [GOVERNANCE.md](../GOVERNAN
 project decides. The [changelog](../CHANGELOG.md) lists what each release brought.
 
 ## Where it stands
-Praecepta implements DMN 1.5 but for three features it rejects: external functions, by design for now
-([#250](https://github.com/brunopacheco1/praecepta/issues/250)), imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN models
-([#246](https://github.com/brunopacheco1/praecepta/issues/246)); [what it implements](DMN-CONFORMANCE.md#conformance-claim)
-lists the rest by clause. It passes 3,518 of the 3,545 checks of the DMN TCK ([results](../praecepta-tck/RESULTS.md)),
-and its results are submitted to the [DMN TCK results site](https://dmn-tck.github.io/tck/) with the kit's own runner for
+Praecepta implements DMN 1.5 but for three features it rejects: functions in PMML, by design for now
+([#254](https://github.com/brunopacheco1/praecepta/issues/254)), imported values ([#245](https://github.com/brunopacheco1/praecepta/issues/245)) and imports of anything but DMN models
+([#246](https://github.com/brunopacheco1/praecepta/issues/246)). Functions in Java it calls only where the application lists them
+([#250](https://github.com/brunopacheco1/praecepta/issues/250), not released yet);
+[what it implements](DMN-CONFORMANCE.md#conformance-claim)
+lists the rest by clause. It passes 3,536 of the 3,545 checks of the DMN TCK ([results](../praecepta-tck/RESULTS.md)), 18 of
+them with a list of the Java functions the kit calls, and its results are submitted to the [DMN TCK results site](https://dmn-tck.github.io/tck/) with the kit's own runner for
 Praecepta, so that anyone can reproduce them. It has modules for
 Spring Boot 4, Micronaut 4 and 5, and Quarkus 3 and 4, a Kotlin DSL and Kotlin code from its build plugins, and the
 [performance report](https://bruno.pacheco.lu/praecepta/performance/) compares it with Camunda 8 and Drools, and its
@@ -40,7 +42,7 @@ With 1.0 come a stable API, after which breaking changes wait for a major versio
 [statement of what Praecepta implements of DMN 1.5](DMN-CONFORMANCE.md#conformance-claim): that it is based on DMN
 1.5, with every clause it implements and the TCK's evidence, and what it does not implement. 1.0 claims no conformance level:
 imported values and XML Schema imports, which Level 2 needs, come after it ([1.4](#14-what-a-model-may-reach)), and
-Level 3 is not possible while external functions are rejected.
+Level 3 is not possible while functions in PMML are rejected ([1.5](#15-pmml)).
 
 ## After 1.0
 What waits for real use cases. The tooling of 1.1 and 1.2 is marked as technical debt.
@@ -58,14 +60,16 @@ of Oracle GraalVM's G1 native images, which macOS cannot build ([#243](https://g
 The residual risks the threat review found in what Praecepta does today
 ([threats and risks](SECURITY-ASSURANCE.md#threats-and-risks)): a test that reading DMN never follows a URL in the
 document ([#255](https://github.com/brunopacheco1/praecepta/issues/255)), the build plugins resolving an import only to a file of its kind ([#256](https://github.com/brunopacheco1/praecepta/issues/256)), a way
-for framework applications to keep models loaded together from importing one another ([#257](https://github.com/brunopacheco1/praecepta/issues/257)), and
-architecture tests that enforce "no reflection, network, file or process access" ([#258](https://github.com/brunopacheco1/praecepta/issues/258)).
+for framework applications to keep models loaded together from importing one another ([#257](https://github.com/brunopacheco1/praecepta/issues/257)).
+The architecture test that enforces "no reflection, network, file or process access" ([#258](https://github.com/brunopacheco1/praecepta/issues/258)) is
+done, for the next release.
 
 ### 1.4: what a model may reach
-Each in the narrowest form the threat review allows. The resolver is told the import's type, so existing resolvers
+Each in the narrowest form the threat review allows. Java functions, which the application lists and adds in code, never
+found by reflection, are done in the engine, for the next release ([#250](https://github.com/brunopacheco1/praecepta/issues/250)). To come are the setting for that list in
+the build plugins, and then in the framework integrations ([#260](https://github.com/brunopacheco1/praecepta/issues/260)). The resolver is told the import's type, so existing resolvers
 never serve new kinds of documents ([#259](https://github.com/brunopacheco1/praecepta/issues/259)). Imported values, as text taken from a DMN model the resolver
-returns ([#245](https://github.com/brunopacheco1/praecepta/issues/245)). Java external functions, as functions the application registers in code, never by
-reflection ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), then in the framework integrations ([#260](https://github.com/brunopacheco1/praecepta/issues/260)). XML Schema imports, as a small subset
+returns ([#245](https://github.com/brunopacheco1/praecepta/issues/245)). XML Schema imports, as a small subset
 read by Praecepta's own reader ([#246](https://github.com/brunopacheco1/praecepta/issues/246)).
 
 ### 1.5: PMML

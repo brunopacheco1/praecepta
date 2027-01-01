@@ -53,6 +53,13 @@ import org.jspecify.annotations.Nullable;
  * null. Any other result, or one that holds another, gives null with an error: an array, a {@code NaN}, an
  * {@code Optional} or a date of {@code java.time}. Lists and maps convert to 64 levels, one within the other.
  *
+ * <p><b>Errors and limits.</b> An exception the function throws gives null with an error, as do a {@link LinkageError} and
+ * a {@link StackOverflowError}. Any other {@link Error} reaches the caller of the evaluation. What the function returns,
+ * and an evaluation that it starts on the same thread, count against the limits of the evaluation that calls it. Where such
+ * an evaluation goes beyond them, the function's result is not used, as it may rest on a null that only the limit gave:
+ * the invocation is null, with an error that names the function. A function that evaluates rules itself should check their
+ * errors, and not keep a result that came with any: a null from rules that failed is no answer.
+ *
  * <p>A function runs with the application's permissions, and the model chooses its arguments. So list functions written
  * for decisions, which are fast, thread-safe and without side effects, rather than general tools.
  *
@@ -65,7 +72,10 @@ public final class ExternalFunctions {
     public interface Call {
         /**
          * Calls the function. A list or map it returns is copied before the call ends. An exception it throws gives null
-         * with an error, as for a function of FEEL that fails.
+         * with an error, as for a function of FEEL that fails. So do a {@link LinkageError}, as where the class called is
+         * not there, and a {@link StackOverflowError}, which a model can cause by what it passes to a function that
+         * recurses. Any other {@link Error}, such as an {@link OutOfMemoryError} or an {@link AssertionError}, reaches the
+         * caller of the evaluation.
          *
          * @param arguments one for each parameter of the entry, converted to its type; null only for a parameter that is
          *                  not of a primitive type

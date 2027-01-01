@@ -579,8 +579,10 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   comparison of values FEEL does not order, an invocation of what is not a function or with the wrong arguments, an
   invocation that names an argument twice, `instance of` a type FEEL does not have, the limits of case 23. An index
   beyond a list is null without an error, as the TCK has it. `and`, `or`, `if` and `instance of` a type FEEL has
-  report no error, as FEEL defines them for every value. A Java function that throws, an argument it does not take
-  ([case 48](#48-an-argument-that-a-java-function-does-not-take)) and a result FEEL has no type for are errors too.
+  report no error, as FEEL defines them for every value. A Java function that throws an exception, a `LinkageError` or a
+  `StackOverflowError`, an argument it does not take
+  ([case 48](#48-an-argument-that-a-java-function-does-not-take)) and a result FEEL has no type for are errors too; any
+  other `Error` a Java function throws reaches the caller of the evaluation.
   Neither does the condition of a filter of an empty list,
   which tests no element. Praecepta reports a test's null (`5 in (null..10]`), which the TCK leaves open: it reports
   an error where the value is null, and that only matters where null is the value. A decision table's output
@@ -648,8 +650,10 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
     that counts the others.
   - **Java functions** count too, where the application lists them: each call, and each element of a list, a context
     or an array passed to one or returned by it, is a step; what a function returns counts its characters; and an
-    evaluation that the function starts on the same thread counts against the one that called it. The time and the
-    memory a function takes itself are not limited.
+    evaluation that the function starts on the same thread counts against the one that called it. Where that evaluation
+    goes beyond the nesting, the steps or the characters, the function's result is not used, as it may rest on a null that
+    only the limit gave: the invocation is null, with an error that names the function. The time and the memory a function
+    takes itself are not limited.
   - Beyond the steps or the characters, the evaluation stops, and its value is null, with an error; beyond the nesting
     of function bodies, the invocation that goes beyond it is null, with an error.
   - Each evaluation has limits of its own: a literal expression's, each of a decision table's cells and output
@@ -1163,6 +1167,11 @@ A literal expression's own `typeRef` that differs from its decision's was a know
     defines.
   - **Dates, times and durations do not convert yet**, either way, and nor do ranges and functions. Each gives null with
     an error.
+  - **A function marked as Java in Drools' namespace is read as FEEL.** DMN 1.1 has no `kind` attribute, so Drools wrote
+    its own in files of that version: `drools:kind="J"` for Java, `"P"` for PMML (namespace
+    `http://www.drools.org/kie/dmn/1.1`). Praecepta does not read it. The function is then one in FEEL that gives a context
+    of a class name and a method signature, with a list or without one: no Java runs, no issue says so, and `DmnWriter`
+    writes the model without a kind. Write `kind="Java"`, with the namespace of DMN 1.2 or later, for a list to apply.
 
   PMML is undecided ([#254](https://github.com/brunopacheco1/praecepta/issues/254)), and a PMML import is rejected with the
   other non-DMN imports, below. Until then Praecepta can claim no Conformance Level 3

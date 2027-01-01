@@ -374,7 +374,8 @@ The build plugins and the framework integrations have no setting for the list ye
 `com.acme.Fraud$Rules.check(java.util.List,java.lang.Object[])`. A nested class follows a `$`, and a method's variable
 arguments are an array. Spaces do not count. The model writes the class and the signature with a comma alone or a comma
 and one space, and an array as `java.lang.Object[]` or `[Ljava.lang.Object;`. Any other spelling is a function that is
-not on the list, and the ERROR shows the model's text.
+not on the list, and the ERROR shows the model's text: each of the two up to 512 characters, a control character as
+`�`.
 
 **Values.** A parameter has one of these types, or is an array of one of them:
 
@@ -391,9 +392,21 @@ not on the list, and the ERROR shows the model's text.
 
 Null is passed as null, but not to a primitive type. The result converts back the same way; a list or a map is copied.
 Dates, times, durations, ranges and functions do not convert yet, nor does a result such as an `Optional`, an array or a
-`NaN`. In each of these cases, and where the function throws, the value is null with an error; an argument that does not
-convert means that the function is not called
-([case 48](DMN-CONFORMANCE.md#48-an-argument-that-a-java-function-does-not-take)).
+`NaN`. In each of these cases the value is null with an error; an argument that does not convert means that the function
+is not called ([case 48](DMN-CONFORMANCE.md#48-an-argument-that-a-java-function-does-not-take)).
+
+**What a function throws.** An exception gives null with an error that names its class, and not its message. So does a
+`LinkageError`, as where the function's class is not there, and a `StackOverflowError`, which a model can cause by what it
+passes to a function that recurses. Any other `Error`, such as an `OutOfMemoryError` or an `AssertionError`, reaches the
+caller of the evaluation.
+
+**Rules within a function.** A function may evaluate rules itself. On the same thread, such an evaluation shares the
+[limits](DMN-CONFORMANCE.md#23-limits-of-one-evaluation) of the one that calls the function. Where it reaches one,
+the function's result is not used: the value is null, with an error that names the function, and so it is for every function
+being called at the time. An evaluation on another thread has limits of its own, and Praecepta does not know that
+it reached them. So a function that evaluates rules should check their errors
+(`DecisionGraph.evaluateWithErrors`, `FeelExpression.evaluate(values, errors)`): a null from rules that failed is no
+answer. It should not keep a result that came with errors for later calls either.
 
 **What to list.** A listed function runs with your application's permissions, and the model chooses its arguments. List
 functions written for your decisions, not general tools: `System.getProperty` would give a model your secrets, and

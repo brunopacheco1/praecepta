@@ -29,6 +29,9 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   values. A rule of a FIRST or PRIORITY table that matches no valid input is now an `UNMATCHABLE_CELL`, no longer an
   `UNREACHABLE_RULE`, which means only that other rules match all its inputs. A `switch` over
   `ValidationReport.Kind` without a `default` must handle the new kind.
+- **Messages show no control characters of a value they quote.** In FEEL's error messages, a line break or another
+  character that cannot be seen in a quoted string is `�`, so that a value cannot forge a line of a log. Values are
+  unchanged, those of `string` included.
 - **`DmnReader.importedNamespaces`** gives the namespaces a DMN file imports, also where the model cannot be read.
 - **The build enforces "no reflection, network, file or process access"**
   ([#258](https://github.com/brunopacheco1/praecepta/issues/258)), which the
@@ -44,14 +47,18 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   `DmnReader.readModel(dmn, imports, functions)` and `DecisionGraph.builder().externalFunctions(functions)`; for FEEL
   alone, `FeelExpression.Scope.externalFunctions`. **Only functions on the list run, an empty list allows none, and there
   is no wildcard.** The names a model gives are compared with the list, never used to find a class or a method.
-  **Without a list nothing changes:** a model that defines a function in Java is rejected when it is read.
+  **Without a list nothing changes but one message:** a model that defines a function in Java is rejected when it is read,
+  and for a boxed one the sentence now ends `by design, unless the application lists it: the application has listed no Java
+  functions`, in place of `by design: it runs no code from outside the model`.
   - With a list, a decision that needs a function that is not on it is an ERROR (`EXTERNAL_FUNCTION`) and cannot be
     evaluated; the others can. Where only a business knowledge model that no decision needs defines it, it is a WARNING
     (`UNUSED_EXTERNAL_FUNCTION`).
   - An argument that does not convert to the parameter's type gives null with an error, and the function is not called
-    ([case 48](docs/DMN-CONFORMANCE.md#48-an-argument-that-a-java-function-does-not-take)). So do a function that throws
-    and a result FEEL has no type for. What a function returns, and an evaluation that it starts, count against the limits
-    of the evaluation that calls it. Dates, times and durations are not passed to Java functions yet.
+    ([case 48](docs/DMN-CONFORMANCE.md#48-an-argument-that-a-java-function-does-not-take)). So do a result FEEL has no
+    type for and a function that throws an exception, a `LinkageError` or a `StackOverflowError`; any other `Error` reaches
+    the caller. Dates, times and durations are not passed to Java functions yet.
+  - What a function returns, and an evaluation that it starts, count against the limits of the evaluation that calls it.
+    Where such an evaluation goes beyond them, the function's result is not used: it is null, with an error.
   - Still rejected with a list: functions in PMML, a class or method signature that is not a string literal, and a
     function in Java in a decision table's own text.
   - `DmnWriter` writes these models back as they were.
@@ -67,6 +74,10 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   new kinds.
 
 ### Fixed
+- **The build plugins reject a `packageName` that is not a package name.** One such as `../../evil` had them write the
+  generated files outside the output directory. It may be empty, or Java identifiers between dots; `CompilerOptions`
+  checks it, for tables, graphs and the class of Java functions, in Java and in Kotlin. Every name that is a package of
+  either language is still taken.
 - **`?` in a comparison or an interval after `in`**, as in a cell `100 in (> ?)` or `5 in [?..10]`, is the value the cell
   tests. It was the value before `in`, so such a cell never matched. In a boolean expression, `100 in (? > 5)`, it is
   still the value before `in`. In a literal expression, where nothing tests a value, it is now reported as a missing
