@@ -501,6 +501,24 @@ class JavaFunctionsTest {
         assertThat(load(unset).names()).containsExactly("Good");
     }
 
+    /** A dependency's file may take the place of the application's: then nobody should provide what it lists without seeing so. */
+    @Test
+    void an_entry_that_the_application_does_not_provide_is_a_problem_that_says_where_the_list_is_set() {
+        var property = List.of("java.lang.System.getProperty(java.lang.String)");
+        var library = LIBRARY + "application.properties";
+        var one = loader("ERROR", file("good", table("Good"))).externalFunctions(property, this::abs)
+                .externalFunctionsSetIn(List.of(library), List.of());
+        assertThat(problems(() -> load(one))).singleElement().asString()
+                .startsWith("praecepta.external-functions lists what the application's ExternalFunctions bean does not provide: "
+                        + property.getFirst())
+                .endsWith(", or add it to the bean. The list is set in " + library);
+
+        // where the application sets it too, that is what is wrong
+        var two = one.externalFunctionsSetIn(List.of(library, DIRECTORY + "application.yml"), List.of());
+        assertThat(problems(() -> load(two))).singleElement().asString()
+                .startsWith("praecepta.external-functions is set in more than one part of the class path: " + library);
+    }
+
     @Test
     void a_model_read_with_functions_is_built_with_them() throws IOException {
         DecisionModel model;

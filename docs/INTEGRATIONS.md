@@ -434,8 +434,8 @@ calls it, and in the setting, which allows it. Only a function in both can run.
   bean holds. A bean alone could come from any library on the class path, so it allows nothing: without the setting, or with an
   empty one, it is not asked for. So changing the setting without a build can take functions away, and never adds one that the
   application does not hold.
-- **If the bean lacks a function that the setting lists**, the application does not start, and the message names it. What else
-  the bean provides cannot be called.
+- **If the bean lacks a function that the setting lists**, the application does not start, and the message names it and the
+  places that set the list. What else the bean provides cannot be called.
 - **Without a build plugin**, write the calls yourself, with [`ExternalFunctions.builder()`](GUIDE.md#java-functions-a-model-calls).
 - **Two modules with functions each:** declare one bean that adds both, with `ExternalFunctions.builder().addAll(...)`.
   Two beans stop the startup, unless one is `@Primary`.

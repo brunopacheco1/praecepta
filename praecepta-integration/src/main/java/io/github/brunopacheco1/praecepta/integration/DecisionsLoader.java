@@ -93,6 +93,7 @@ public final class DecisionsLoader {
     private @Nullable ExternalFunctions functions;
     private boolean functionsOfBean;
     private List<String> functionProblems = List.of();
+    private @Nullable String notProvided;
     private List<String> functionFiles = List.of();
     private List<String> functionPlaces = List.of();
 
@@ -128,6 +129,7 @@ public final class DecisionsLoader {
         functions = listed;
         functionsOfBean = false;
         functionProblems = List.of();
+        notProvided = null;
         return this;
     }
 
@@ -207,7 +209,7 @@ public final class DecisionsLoader {
         }
     }
 
-    /** The functions listed, adding to {@code problems} those that the application does not provide. */
+    /** The functions listed, keeping in {@link #notProvided} those that the application does not provide, unless there is a problem with it. */
     private ExternalFunctions provided(List<String> names, Supplier<@Nullable ExternalFunctions> provided, List<String> problems) {
         var provides = ask(provided, problems);
         var calls = Objects.requireNonNullElseGet(provides, () -> ExternalFunctions.builder().build());
@@ -216,12 +218,12 @@ public final class DecisionsLoader {
             return calls.only(names);
         }
         if (problems.isEmpty()) {
-            problems.add((provides == null
+            notProvided = (provides == null
                     ? "%s lists what no bean of type ExternalFunctions provides: %s. List it in externalFunctions of the Maven or Gradle "
                             + "plugin too, and declare a bean that returns PraeceptaFunctions.functions()"
                     : "%s lists what the application's ExternalFunctions bean does not provide: %s. List it in externalFunctions of the Maven "
                             + "or Gradle plugin too, if the bean returns PraeceptaFunctions.functions(), or add it to the bean")
-                    .formatted(functionsSetting(), String.join(", ", missing)));
+                    .formatted(functionsSetting(), String.join(", ", missing));
         }
         // loading fails for it: it is on the list all the same, so that no model is a problem for calling it
         var listed = ExternalFunctions.builder().addAll(calls.only(names.stream().filter(calls.names()::contains).toList()));
@@ -233,6 +235,16 @@ public final class DecisionsLoader {
 
     private String functionsSetting() {
         return prefix + ".external-functions";
+    }
+
+    /**
+     * That the application does not provide a function, and where the setting that lists it is: a dependency's file may have
+     * taken the place of the application's. Where several set it, that is the one problem, so that nobody provides what a
+     * dependency lists.
+     */
+    private Optional<String> notProvided() {
+        var places = functionPlaces.isEmpty() ? "" : ". The list is set in " + String.join(", ", functionPlaces);
+        return Optional.ofNullable(notProvided).map(problem -> problem + places);
     }
 
     /** What to add a function to, for the models to call it: also to what the application's bean has, if it has the calls. */
@@ -264,7 +276,7 @@ public final class DecisionsLoader {
         var sources = sources(finder, patterns, problems);
         var decisions = Decisions.empty();
         problems.addAll(functionProblems);
-        severalLists().ifPresent(problems::add);
+        severalLists().or(this::notProvided).ifPresent(problems::add);
         var fallbacks = new ArrayList<String>();
         var warnings = new ArrayList<String>();
         try {

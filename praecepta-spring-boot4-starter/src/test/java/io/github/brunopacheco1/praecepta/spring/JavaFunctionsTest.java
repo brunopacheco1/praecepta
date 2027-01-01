@@ -287,14 +287,15 @@ class JavaFunctionsTest {
 
     @Test
     void an_entry_that_no_bean_provides_or_that_is_malformed_stops_the_startup_with_every_other_problem(CapturedOutput output) {
+        var place = ". The list is set in \"praecepta.external-functions\" from property source \"defaultProperties\"";
         var advice = ". List it in externalFunctions of the Maven or Gradle plugin too, ";
         assertThat(problems(application(NoBean.class, LIST))).containsExactly(
                 "praecepta.external-functions lists what no bean of type ExternalFunctions provides: " + PraeceptaFunctions.MAX + advice
-                        + "and declare a bean that returns PraeceptaFunctions.functions()");
+                        + "and declare a bean that returns PraeceptaFunctions.functions()" + place);
         assertThat(output).contains("APPLICATION FAILED TO START", "- praecepta.external-functions lists what no bean");
         assertThat(problems(application(Application.class, LIST + ",a.B.c()"))).containsExactly(
                 "praecepta.external-functions lists what the application's ExternalFunctions bean does not provide: a.B.c()" + advice
-                        + "if the bean returns PraeceptaFunctions.functions(), or add it to the bean");
+                        + "if the bean returns PraeceptaFunctions.functions(), or add it to the bean" + place);
         assertThat(problems(application(Application.class, LIST + ",java.lang.Math.*", "praecepta.fail-on=never"))).hasSize(2)
                 .first().asString().startsWith("praecepta.fail-on must be ");
     }
