@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
+import javax.xml.datatype.Duration;
+import javax.xml.datatype.XMLGregorianCalendar;
+
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -23,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  * subclass of {@code BigDecimal} included, reaches FEEL. Lists and contexts are copied, each way, so that neither side
  * sees what the other does to them later; each element, entry and array element is a step of the evaluation, those of an
  * array counted before it is made, and the characters of the strings that a function returns count against its limit.
- * Dates, times and durations do not convert yet.
+ * {@link ExternalTemporals} converts dates, times and durations.
  */
 final class ExternalValues {
 
@@ -35,6 +38,9 @@ final class ExternalValues {
 
     /** How deep lists and contexts may be within one another, which also stops a list that contains itself. */
     private static final int MAX_LEVELS = 64;
+
+    private static final String CALENDAR = "javax.xml.datatype.XMLGregorianCalendar";
+    private static final String DURATION = "javax.xml.datatype.Duration";
 
     private ExternalValues() {
     }
@@ -95,6 +101,8 @@ final class ExternalValues {
             // a caller's own number may be 1E+999999999, whose digits would fill the memory
             case "java.math.BigInteger" -> value instanceof BigDecimal number && FeelNumbers.isDecimal128(number)
                     ? exact(number, BigDecimal::toBigIntegerExact) : NOT_CONVERTED;
+            case CALENDAR -> ExternalTemporals.toJava(value) instanceof XMLGregorianCalendar calendar ? calendar : NOT_CONVERTED;
+            case DURATION -> ExternalTemporals.toJava(value) instanceof Duration duration ? duration : NOT_CONVERTED;
             case "java.util.List" -> value instanceof List ? copy(value, ExternalValues::argument, env, 1) : NOT_CONVERTED;
             case "java.util.Map" -> value instanceof Map ? copy(value, ExternalValues::argument, env, 1) : NOT_CONVERTED;
             default -> copy(value, ExternalValues::argument, env, 1); // java.lang.Object: of the type the value has
@@ -113,7 +121,8 @@ final class ExternalValues {
     /** A value that is no list and no context, as it is in a list, in a map or for a parameter of the type Object. */
     private static Object argument(Object given) {
         var value = FeelNumbers.normalise(given);
-        return value instanceof BigDecimal || value instanceof String || value instanceof Boolean ? value : NOT_CONVERTED;
+        return value instanceof BigDecimal || value instanceof String || value instanceof Boolean ? value
+                : ExternalTemporals.toJava(value);
     }
 
     /** An array of exactly that type, made without reflection. */
@@ -138,6 +147,8 @@ final class ExternalValues {
             case "java.lang.String" -> new String[size];
             case "java.math.BigDecimal" -> new BigDecimal[size];
             case "java.math.BigInteger" -> new BigInteger[size];
+            case CALENDAR -> new XMLGregorianCalendar[size];
+            case DURATION -> new Duration[size];
             case "java.util.List" -> new List<?>[size];
             case "java.util.Map" -> new Map<?, ?>[size];
             default -> new Object[size];
@@ -180,6 +191,8 @@ final class ExternalValues {
             case Double number -> number(number);
             case BigInteger number -> number(plain(number));
             case BigDecimal number -> number(plain(number));
+            case XMLGregorianCalendar calendar -> ExternalTemporals.toFeel(calendar);
+            case Duration duration -> ExternalTemporals.toFeel(duration);
             default -> NOT_CONVERTED;
         };
     }
@@ -188,13 +201,13 @@ final class ExternalValues {
      * The number as an object of the JDK's class itself: one of a subclass, which the application may write, would have
      * FEEL's arithmetic run that class's code outside the call. Reading it here runs it within.
      */
-    private static BigDecimal plain(BigDecimal number) {
+    static BigDecimal plain(BigDecimal number) {
         var unscaled = number.unscaledValue();
         return number.getClass() == BigDecimal.class && unscaled.getClass() == BigInteger.class ? number
                 : new BigDecimal(plain(unscaled), number.scale());
     }
 
-    private static BigInteger plain(BigInteger number) {
+    static BigInteger plain(BigInteger number) {
         return number.getClass() == BigInteger.class ? number : new BigInteger(number.toByteArray());
     }
 

@@ -26,6 +26,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
+import javax.xml.datatype.DatatypeFactory;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,6 +43,7 @@ class ExternalValuesTest {
 
     private static final BigDecimal ONE = BigDecimal.ONE;
     private static final Object NONE = ExternalValues.NOT_CONVERTED;
+    private static final DatatypeFactory XML = DatatypeFactory.newDefaultInstance();
 
     private final List<String> errors = new ArrayList<>();
     private final Env env = Env.detached(errors::add);
@@ -83,6 +86,8 @@ class ExternalValuesTest {
                 Arguments.of("java.lang.Object", "abc", "abc"),
                 Arguments.of("java.math.BigDecimal", number("1.50"), number("1.50")),
                 Arguments.of("java.math.BigInteger", three, BigInteger.valueOf(3)),
+                Arguments.of("javax.xml.datatype.XMLGregorianCalendar", LocalDate.EPOCH, XML.newXMLGregorianCalendar("1970-01-01")),
+                Arguments.of("javax.xml.datatype.Duration", Duration.ofHours(1), XML.newDuration("P0DT1H0M0S")),
                 Arguments.of("java.util.List", List.of(ONE, "a"), List.of(ONE, "a")),
                 Arguments.of("java.util.Map", Map.of("a", ONE), Map.of("a", ONE)));
     }
@@ -215,10 +220,10 @@ class ExternalValuesTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"java.lang.Object", "java.lang.Object[]", "java.lang.String"})
-    void a_date_a_duration_a_range_and_a_function_do_not_convert(String type) {
+    void a_range_and_a_function_do_not_convert(String type) {
         var function = FeelExpression.parse("function(x) x").evaluate(name -> null);
         var range = FeelExpression.parse("[1..2]").evaluate(name -> null);
-        for (var value : List.of(LocalDate.EPOCH, Duration.ofDays(1), new YearsAndMonths(1), function, range)) {
+        for (var value : List.of(function, range)) {
             assertThat(toJava(value, type)).as("%s", value).isSameAs(NONE);
             assertThat(toJava(List.of(List.of(value)), type)).as("within a list: %s", value).isSameAs(NONE);
             assertThat(toJava(Map.of("a", value), type)).as("within a context: %s", value).isSameAs(NONE);

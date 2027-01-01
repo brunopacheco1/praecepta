@@ -494,13 +494,13 @@ class ExternalInvocationTest {
         for (var argument : List.of("\"x\"", "1.5", "null", "3000000000")) {
             assertThat(call(one, "1, " + argument)).isNull();
         }
-        assertThat(call(one, "@\"2027-01-01\", 1")).isNull();
+        assertThat(call(one, "[1..2], 1")).isNull();
         assertThat(errors).containsExactly(
                 "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take \"x\"",
                 "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take 1.5",
                 "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take null",
                 "parameter 2 of the Java function a.B.f(java.lang.Object,int) does not take 3000000000",
-                "parameter 1 of the Java function a.B.f(java.lang.Object,int) does not take 2027-01-01");
+                "parameter 1 of the Java function a.B.f(java.lang.Object,int) does not take [1..2]");
         assertThat(calls).hasValue(0);
         assertThat(call(one, "null, 1")).isEqualTo(number("1"));
     }

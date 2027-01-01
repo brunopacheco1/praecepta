@@ -33,11 +33,11 @@ import org.jspecify.annotations.Nullable;
  * element  = boolean byte short char int long float double
  *          | java.lang. Boolean Byte Short Character Integer Long Float Double String Object
  *          | java.math. BigDecimal BigInteger
+ *          | javax.xml.datatype. XMLGregorianCalendar Duration
  *          | java.util. List Map
  * </pre>
  * An array may also be written as Java names its class, {@code [Ljava.lang.Object;} or {@code [D}: that is another
- * spelling of the same entry. The last parameter of a method with variable arguments is an array. Dates, times and
- * durations are not passed to Java functions yet, so the types of {@code javax.xml.datatype} are an error of their own.
+ * spelling of the same entry. The last parameter of a method with variable arguments is an array.
  *
  * <p>A name only names: no class is loaded, and whether the method exists is not checked here.
  *
@@ -63,10 +63,7 @@ public record ExternalFunctionName(String className, String method, List<String>
     static final List<String> TYPES = List.of("boolean", "byte", "short", "char", "int", "long", "float", "double",
             "java.lang.Boolean", "java.lang.Byte", "java.lang.Short", "java.lang.Character", "java.lang.Integer", "java.lang.Long",
             "java.lang.Float", "java.lang.Double", "java.lang.String", "java.lang.Object", "java.math.BigDecimal", "java.math.BigInteger",
-            "java.util.List", "java.util.Map");
-
-    /** The types for dates, times and durations, which {@link ExternalValues} does not convert yet. */
-    private static final Set<String> TEMPORAL_TYPES = Set.of("javax.xml.datatype.XMLGregorianCalendar", "javax.xml.datatype.Duration");
+            "javax.xml.datatype.XMLGregorianCalendar", "javax.xml.datatype.Duration", "java.util.List", "java.util.Map");
 
     static final String ARRAY = "[]";
 
@@ -196,10 +193,6 @@ public record ExternalFunctionName(String className, String method, List<String>
             element = PRIMITIVES.getOrDefault(written.substring(1), "");
         } else {
             array = "";
-        }
-        if (TEMPORAL_TYPES.contains(element)) {
-            throw new IllegalArgumentException(("the parameter type '%s' is not supported yet: Praecepta does not pass dates, times and "
-                    + "durations to Java functions").formatted(written));
         }
         if (!TYPES.contains(element)) {
             throw new IllegalArgumentException(("no FEEL value converts to the parameter type '%s'; the types are %s, "

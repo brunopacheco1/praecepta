@@ -47,7 +47,7 @@ its own run ([releasing](RELEASING.md#releasing-a-version)).
   - Clause 9 (S-FEEL), and clause 10 (Expression language): the whole of FEEL with every built-in function (10.3.4),
     and every boxed expression (10.2 and 10.5): contexts, function definitions in FEEL, lists, relations,
     conditionals, filters and iterators. Function definitions in Java (10.3.2.13.3, 10.5.3), for the functions the
-    application lists; dates, times and durations are not passed to them yet.
+    application lists.
   - Clause 2.2: Praecepta draws no diagrams, so 2.2.1, which binds "An implementation that creates and displays
     decision model diagrams", does not apply to it; it gives each element DMN's meaning (2.2.2), as the evidence
     below checks; and 2.2.3 asks for "some mechanism by which values of that attribute or property can be created and
@@ -164,6 +164,7 @@ is 7.24).
 | 46 | [Two inputs that read the same value](#46-two-inputs-that-read-the-same-value) | open; each tests it, as in Camunda 7 |
 | 47 | [Equal outputs under ANY](#47-equal-outputs-under-any) | open; values that no column type holds are compared as FEEL's `=` compares them |
 | 48 | [An argument that a Java function does not take](#48-an-argument-that-a-java-function-does-not-take) | Praecepta's choice for security; the specification's text is still to be checked |
+| 49 | [A date, a time or a duration for a Java function](#49-a-date-a-time-or-a-duration-for-a-java-function) | decided by DMN 1.5 (Table 47) for the types; open for a value only one side has, Praecepta's choice, not compared |
 
 How Praecepta returns DMN's null result is a choice of representation, not of semantics:
 see [the end](#how-a-null-result-is-returned).
@@ -1135,6 +1136,31 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **Pinned by** `ConformanceCasesTest.case_48_a_java_function_is_not_called_with_an_argument_it_does_not_take`, and
   `ExternalInvocationTest`.
 
+## 49. A date, a time or a duration for a Java function
+- **DMN 1.5.** Table 47 (10.3.2.12) maps a date, a time and a date and time to
+  `javax.xml.datatype.XMLGregorianCalendar`, and a duration of either kind to `javax.xml.datatype.Duration`. 10.3.2.3.6
+  lets a date and time in a time zone be converted to its form with an offset. What becomes of a value that only FEEL or
+  only the Java class has is not said, but for 10.3.2.13.3's rule that what does not convert is null
+  ([case 48](#48-an-argument-that-a-java-function-does-not-take)).
+- **TCK.** `0076-feel-external-java` passes only numbers and strings.
+- **Praecepta.** Each field is the same on both sides, so a value without an offset stays without one. A value without an
+  exact counterpart does not convert, and nothing is cut.
+  - **To Java.** A date and time in a named zone has the offset of that zone at that moment, and loses the zone's name. Not
+    converted: a time in a zone whose offset changes, as it has no offset without a date; an offset with seconds or beyond
+    14 hours, as some zones once had; and the year 0, which XML Schema 1.0 does not have.
+  - **To FEEL.** A calendar converts if exactly the fields of a date, of a time or of both are set. Not converted: a part
+    of a date, such as a year or a month and a day; a date with an offset, which FEEL's dates do not have (10.3.2.3.5); a
+    second of 60; decimals of a second beyond the ninth, but for zeros; the year 0, and years beyond those of FEEL. The
+    JDK reads `24:00:00` as the start of the next day, as FEEL does
+    ([case 19](#19-hour-24-in-a-time-and-a-date-and-time)).
+  - **Durations.** FEEL has two kinds, with years and months or with days to seconds (10.3.2.3.7, 10.3.2.3.8). A Java
+    duration with fields of both kinds set does not convert, also where those of one are 0: which kind it is would then
+    depend on its value. `DatatypeFactory.newDuration(long)` makes such durations.
+  - **Other classes**, such as those of `java.time`, are not in Table 47 and do not convert.
+- **Other engines.** Not compared.
+- **Pinned by** `ConformanceCasesTest.case_49_a_date_time_or_duration_converts_exactly_or_not_at_all`, and
+  `ExternalTemporalsTest`.
+
 ## Known deviations
 Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports or documents each where it shows.
 Three are left, and the [conformance claim](#conformance-claim) lists them as what Praecepta does not implement:
@@ -1165,8 +1191,9 @@ A literal expression's own `typeRef` that differs from its decision's was a know
     a function in Java in a decision table's own text (a cell, an input expression, an output entry or a default output),
     some of which is evaluated while the model is read. A table may invoke a function that a business knowledge model
     defines.
-  - **Dates, times and durations do not convert yet**, either way, and nor do ranges and functions. Each gives null with
-    an error.
+  - **Values convert as Table 47 has it** (10.3.2.12), dates, times and durations included
+    ([case 49](#49-a-date-a-time-or-a-duration-for-a-java-function)). It maps no range and no function, so these do not
+    convert.
   - **A function marked as Java in Drools' namespace is read as FEEL.** DMN 1.1 has no `kind` attribute, so Drools wrote
     its own in files of that version: `drools:kind="J"` for Java, `"P"` for PMML (namespace
     `http://www.drools.org/kie/dmn/1.1`). Praecepta does not read it. The function is then one in FEEL that gives a context

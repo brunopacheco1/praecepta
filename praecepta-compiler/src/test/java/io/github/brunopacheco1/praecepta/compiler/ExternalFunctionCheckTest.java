@@ -48,7 +48,8 @@ class ExternalFunctionCheckTest {
 
     @Test
     void inherited_interface_nested_array_and_varargs_methods_pass() throws IOException {
-        assertThat(problems("app.Fees.inherited(int)", "app.Shape.sides(java.lang.String)", "app.Fees$Rules.twice(int)", "app.Fees.sum(double[])",
+        assertThat(problems("app.Fees.due(javax.xml.datatype.XMLGregorianCalendar,javax.xml.datatype.Duration[])",
+                "app.Fees.inherited(int)", "app.Shape.sides(java.lang.String)", "app.Fees$Rules.twice(int)", "app.Fees.sum(double[])",
                 "app.Fees.charge(java.lang.Object[])", "app.Fees.charge(double)", "java.lang.String.format(java.lang.String,[Ljava.lang.Object;)",
                 "app.Fees.total(java.util.List,java.util.Map)")).isEmpty();
     }

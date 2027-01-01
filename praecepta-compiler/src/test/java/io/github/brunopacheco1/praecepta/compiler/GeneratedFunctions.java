@@ -49,6 +49,13 @@ final class GeneratedFunctions {
                     return "any " + value;
                 }
 
+                public static javax.xml.datatype.XMLGregorianCalendar due(javax.xml.datatype.XMLGregorianCalendar from,
+                        javax.xml.datatype.Duration[] terms) {
+                    var due = (javax.xml.datatype.XMLGregorianCalendar) from.clone();
+                    java.util.Arrays.stream(terms).forEach(due::add);
+                    return due;
+                }
+
                 public static String checked(boolean fail) throws java.io.IOException {
                     if (fail) {
                         throw new java.io.IOException("checked");

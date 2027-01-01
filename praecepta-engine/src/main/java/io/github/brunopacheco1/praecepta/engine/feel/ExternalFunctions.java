@@ -38,6 +38,10 @@ import org.jspecify.annotations.Nullable;
  * {@code BigInteger} only if it is whole and in the type's range; to {@code float} and {@code double} as the nearest one,
  * unless that is infinite;</li>
  * <li>a string to {@code String}, and one of a single {@code char} to {@code char}; a boolean to {@code boolean};</li>
+ * <li>a date, a time and a date and time to {@code javax.xml.datatype.XMLGregorianCalendar}, and both durations to
+ * {@code javax.xml.datatype.Duration} (DMN 1.5, Table 47), field for field, if the class has the value: a calendar has no
+ * time in a zone whose offset changes, no offset with seconds or beyond 14 hours, and no year 0. A date and time in a named
+ * zone has the offset of that moment. Each call gets objects of its own;</li>
  * <li>a list to {@code List} and a context to {@code Map}, as an unmodifiable copy whose numbers are
  * {@code BigDecimal};</li>
  * <li>any of these to {@code Object}, as the type it has;</li>
@@ -45,13 +49,15 @@ import org.jspecify.annotations.Nullable;
  * argument;</li>
  * <li>null to null, but not for a primitive type.</li>
  * </ul>
- * A function is not called with an argument that does not convert: the invocation is null, with an error. Dates, times,
- * durations, ranges and functions do not convert.
+ * A function is not called with an argument that does not convert: the invocation is null, with an error. Ranges
+ * and functions do not convert.
  *
  * <p><b>Results.</b> A {@code String} or {@code Character} becomes a string, a {@code Boolean} a boolean, a number of the
- * types above a number of 34 digits, a {@code List} a list, a {@code Map} whose keys are strings a context, and null is
- * null. Any other result, or one that holds another, gives null with an error: an array, a {@code NaN}, an
- * {@code Optional} or a date of {@code java.time}. Lists and maps convert to 64 levels, one within the other.
+ * types above a number of 34 digits, a calendar the date, the time or the date and time of its
+ * fields, a {@code javax.xml.datatype.Duration} of years and months or of days to seconds a duration, a {@code List} a list,
+ * a {@code Map} whose keys are strings a context, and null is null. Any other result, or one that holds another, gives null
+ * with an error: an array, a {@code NaN}, an {@code Optional}, a date of {@code java.time}, a calendar of a year alone, a
+ * date with an offset, or a second with more than 9 decimals. Lists and maps convert to 64 levels, one within the other.
  *
  * <p><b>Errors and limits.</b> An exception the function throws gives null with an error, as do a {@link LinkageError} and
  * a {@link StackOverflowError}. Any other {@link Error} reaches the caller of the evaluation. What the function returns,

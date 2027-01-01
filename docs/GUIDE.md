@@ -386,14 +386,23 @@ not on the list, and the ERROR shows the model's text: each of the two up to 512
 | `BigDecimal` | A number |
 | `char`, `Character`; `String` | A string of one character; a string |
 | `boolean`, `Boolean` | A boolean |
+| `javax.xml.datatype.XMLGregorianCalendar` | A date, a time, or a date and time |
+| `javax.xml.datatype.Duration` | A duration of either kind |
 | `java.util.List`; `java.util.Map` | A list; a context. Both are copies that cannot be changed, their numbers `BigDecimal` |
 | `Object` | Any of these values |
 | An array | A list, or a single value as an array of one |
 
 Null is passed as null, but not to a primitive type. The result converts back the same way; a list or a map is copied.
-Dates, times, durations, ranges and functions do not convert yet, nor does a result such as an `Optional`, an array or a
-`NaN`. In each of these cases the value is null with an error; an argument that does not convert means that the function
+Ranges and functions do not convert, nor does a result such as an `Optional`, an array, a `NaN` or a date of `java.time`.
+In each of these cases the value is null with an error; an argument that does not convert means that the function
 is not called ([case 48](DMN-CONFORMANCE.md#48-an-argument-that-a-java-function-does-not-take)).
+
+**Dates, times and durations** are of the two classes that DMN 1.5 names (10.3.2.12, Table 47), and convert exactly or
+not at all ([case 49](DMN-CONFORMANCE.md#49-a-date-a-time-or-a-duration-for-a-java-function)). A date and time in a named
+zone is passed with the offset of that moment; a time in such a zone has no offset and does not convert. A function may
+change a calendar it is given: each call gets its own. Make a result with `DatatypeFactory.newDefaultInstance()`, and a
+duration from its fields, as in `newDuration(true, null, null, days, hours, minutes, seconds)`. `newDuration(long)` sets
+the years and months too, so its value does not convert.
 
 **What a function throws.** An exception gives null with an error that names its class, and not its message. So does a
 `LinkageError`, as where the function's class is not there, and a `StackOverflowError`, which a model can cause by what it

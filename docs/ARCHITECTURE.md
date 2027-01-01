@@ -467,7 +467,7 @@ For what a feature means, follow the links to the specification and the TCK. The
 | Business knowledge models | 6.3 | `0009-invocation-arithmetic`, `0038-dt-on-bkm-explicit-params` | `GraphNodes` |
 | Decision services | 6.3 | `0085-decision-services` | `DecisionGraph.evaluateService` |
 | Imports | 6.3.3 | `0086-import`, `1160-multiple-imports` | `ModelReader`, `ImportedModels` |
-| External functions | 10.3.2.13.3 | `0076-feel-external-java` | In Java: `ExternalFunctions`, `ExternalFunctionName`, `ExternalValues`, `Node.External`. PMML: rejected by design |
+| External functions | 10.3.2.13.3 | `0076-feel-external-java` | In Java: `ExternalFunctions`, `ExternalFunctionName`, `ExternalValues`, `ExternalTemporals`, `Node.External`. PMML: rejected by design |
 
 Where DMN 1.5 and the TCK leave a case open, [DMN-CONFORMANCE.md](DMN-CONFORMANCE.md) records what
 Praecepta does.

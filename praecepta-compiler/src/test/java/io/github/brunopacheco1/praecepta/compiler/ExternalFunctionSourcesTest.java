@@ -20,6 +20,9 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
+import javax.xml.datatype.DatatypeFactory;
+import javax.xml.datatype.Duration;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -137,7 +140,8 @@ class ExternalFunctionSourcesTest {
         var functions = functions(options("java.lang.Math.max(double,double)", "app.Fees.charge(double)", "app.Fees.charge(java.lang.Object[])",
                 "app.Fees.total(java.util.List,java.util.Map)", "app.Fees.sum(double[])", "app.Fees.any(java.lang.Object)", "app.Fees.old(int)",
                 "app.Fees.going(int)", "app.Fees$Rules.twice(int)", "app.Fees.inherited(int)", "app.Fees.checked(boolean)",
-                "app.Shape.sides(java.lang.String)").withJava(new JavaOptions(nullMarked)));
+                "app.Shape.sides(java.lang.String)",
+                "app.Fees.due(javax.xml.datatype.XMLGregorianCalendar,javax.xml.datatype.Duration[])").withJava(new JavaOptions(nullMarked)));
 
         assertThat(call(functions, "java.lang.Math", "max(double, double)", 1.0, 2.0)).isEqualTo(2.0);
         assertThat(call(functions, "app.Fees", "charge(double)", 1.5)).isEqualTo("double 1.5");
@@ -148,6 +152,10 @@ class ExternalFunctionSourcesTest {
         assertThat(call(functions, "app.Fees$Rules", "twice(int)", 4)).isEqualTo(8);
         assertThat(call(functions, "app.Fees", "inherited(int)", 4)).isEqualTo(5);
         assertThat(call(functions, "app.Shape", "sides(java.lang.String)", "abc")).isEqualTo(3);
+        var xml = DatatypeFactory.newDefaultInstance();
+        assertThat(call(functions, "app.Fees", "due(javax.xml.datatype.XMLGregorianCalendar, [Ljavax.xml.datatype.Duration;)",
+                xml.newXMLGregorianCalendar("2027-01-31"), new Duration[] {xml.newDuration("P1M"), xml.newDuration("P1D")}))
+                .isEqualTo(xml.newXMLGregorianCalendar("2027-03-01"));
         assertThatExceptionOfType(IOException.class).isThrownBy(() -> call(functions, "app.Fees", "checked(boolean)", true));
     }
 

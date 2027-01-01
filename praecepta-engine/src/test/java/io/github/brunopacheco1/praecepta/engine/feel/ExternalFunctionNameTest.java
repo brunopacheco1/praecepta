@@ -133,12 +133,13 @@ class ExternalFunctionNameTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"javax.xml.datatype.XMLGregorianCalendar", "javax.xml.datatype.Duration", "javax.xml.datatype.Duration[]",
-            "[Ljavax.xml.datatype.XMLGregorianCalendar;"})
-    void dates_times_and_durations_are_not_passed_to_java_yet(String type) {
-        assertThatIllegalArgumentException().isThrownBy(() -> ExternalFunctionName.parse("a.B.c(java.lang.String," + type + ")"))
-                .withMessage("'a.B.c(java.lang.String,%s)' is not a Java function: the parameter type '%s' is not supported yet: "
-                        .formatted(type, type) + "Praecepta does not pass dates, times and durations to Java functions");
+    @CsvSource(delimiter = '|', value = {
+            "javax.xml.datatype.XMLGregorianCalendar     | javax.xml.datatype.XMLGregorianCalendar",
+            "javax.xml.datatype.Duration                 | javax.xml.datatype.Duration",
+            "javax.xml.datatype.Duration[]               | javax.xml.datatype.Duration[]",
+            "[Ljavax.xml.datatype.XMLGregorianCalendar;  | javax.xml.datatype.XMLGregorianCalendar[]"})
+    void the_types_of_table_47_for_dates_times_and_durations_are_accepted(String written, String type) {
+        assertThat(ExternalFunctionName.parse("a.B.c(java.lang.String," + written + ")").parameterTypes()).containsExactly("java.lang.String", type);
     }
 
     @Test

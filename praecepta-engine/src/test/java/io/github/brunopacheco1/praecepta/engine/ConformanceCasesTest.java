@@ -18,10 +18,13 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import javax.xml.datatype.DatatypeFactory;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -645,6 +648,37 @@ class ConformanceCasesTest {
         assertThat(calls).as("never called").hasValue(0);
         var missing = new ByteArrayInputStream(model.formatted("null, 1").getBytes(StandardCharsets.UTF_8));
         assertThat(DecisionGraph.read(missing, functions).evaluate("D", Map.of())).as("null for a parameter that takes it").isEqualTo(false);
+    }
+
+    /** Case 49: dates, times and durations convert as Table 47 has it where both sides have the value, and are never cut. */
+    @Test
+    void case_49_a_date_time_or_duration_converts_exactly_or_not_at_all() {
+        var xml = DatatypeFactory.newDefaultInstance();
+        var functions = ExternalFunctions.builder().add("a.B.text(java.lang.Object)", a -> a[0] == null ? "none" : a[0].toString())
+                .add("a.B.date(java.lang.String)", a -> xml.newXMLGregorianCalendar((String) a[0]))
+                .add("a.B.duration(java.lang.String)", a -> xml.newDuration((String) a[0])).build();
+        var entry = "%s: function(x) external {java: {class: \"a.B\", method signature: \"%s\"}}, ";
+        var context = "{" + entry.formatted("text", "text(java.lang.Object)") + entry.formatted("date", "date(java.lang.String)")
+                + entry.formatted("span", "duration(java.lang.String)");
+        var scope = FeelExpression.scope(List.of(), Map.of()).externalFunctions(functions);
+
+        var converted = FeelExpression.parse(context + """
+                r: [text(@"2027-01-31"), text(@"10:30:00"), text(@"2027-07-31T10:30:00@Europe/Paris"), text(@"PT36H"), text(@"P14M"),
+                    date("2027-01-31"), date("2027-01-31T10:30:00Z"), date("2027-12-31T24:00:00"), span("PT36H"), span("P14M")]}.r""", scope);
+        var errors = new ArrayList<String>();
+        assertThat(converted.evaluate(name -> null, errors::add)).isEqualTo(FeelExpression.parse("""
+                ["2027-01-31", "10:30:00", "2027-07-31T10:30:00+02:00", "P1DT12H0M0S", "P1Y2M",
+                 @"2027-01-31", @"2027-01-31T10:30:00Z", @"2028-01-01T00:00:00", @"P1DT12H", @"P1Y2M"]""").evaluate(name -> null));
+        assertThat(errors).isEmpty();
+
+        for (var call : List.of("text(@\"10:30:00@Europe/Paris\")", "text(@\"1800-01-01T00:00:00@Europe/Paris\")", "text(@\"0000-01-01\")",
+                "date(\"2027\")", "date(\"2027-01-31Z\")", "date(\"10:30:00.0000000001\")", "date(\"1000000000-01-01\")",
+                "span(\"P1M1D\")", "span(\"P0Y0M0DT1H0M0S\")")) {
+            errors.clear();
+            FeelExpression.parse(context + "r: " + call + "}.r", scope).evaluate(name -> null, errors::add);
+            assertThat(errors).as(call).singleElement().asString()
+                    .contains(call.startsWith("text") ? "does not take" : "gave a value FEEL has no type for");
+        }
     }
 
     @Test

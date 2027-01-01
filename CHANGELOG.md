@@ -56,7 +56,10 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   - An argument that does not convert to the parameter's type gives null with an error, and the function is not called
     ([case 48](docs/DMN-CONFORMANCE.md#48-an-argument-that-a-java-function-does-not-take)). So do a result FEEL has no
     type for and a function that throws an exception, a `LinkageError` or a `StackOverflowError`; any other `Error` reaches
-    the caller. Dates, times and durations are not passed to Java functions yet.
+    the caller.
+  - Values convert as DMN 1.5's Table 47 has it: a date, a time and a date and time to `XMLGregorianCalendar`, and both
+    durations to `javax.xml.datatype.Duration`, exactly or not at all
+    ([case 49](docs/DMN-CONFORMANCE.md#49-a-date-a-time-or-a-duration-for-a-java-function)).
   - What a function returns, and an evaluation that it starts, count against the limits of the evaluation that calls it.
     Where such an evaluation goes beyond them, the function's result is not used: it is null, with an error.
   - Still rejected with a list: functions in PMML, a class or method signature that is not a string literal, and a

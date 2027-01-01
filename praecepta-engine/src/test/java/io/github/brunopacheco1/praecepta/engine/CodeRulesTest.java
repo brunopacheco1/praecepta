@@ -43,6 +43,7 @@ import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
 import javax.net.ssl.SSLSocketFactory;
+import javax.xml.datatype.DatatypeFactory;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -92,12 +93,17 @@ class CodeRulesTest {
             "java.util.ServiceLoader", "java.util.ResourceBundle", "java.util.ListResourceBundle", "java.util.PropertyResourceBundle",
             "java.util.Formatter", "java.util.Scanner");
 
-    /** Single types of other packages: streams and buffers that read what they are given, generic types, and the DOM that a model is read into. */
+    /**
+     * Single types of other packages: streams and buffers that read what they are given, generic types, the DOM that a model
+     * is read into, and the dates and durations that Java functions take.
+     */
     private static final Set<String> TYPES = Set.of("java.io.InputStream", "java.io.BufferedInputStream", "java.io.ByteArrayInputStream",
             "java.io.DataInputStream", "java.io.Reader", "java.io.BufferedReader", "java.io.InputStreamReader", "java.io.IOException",
             "java.io.EOFException", "java.io.FileNotFoundException", "java.io.UncheckedIOException", "java.io.UTFDataFormatException",
             "java.nio.ByteBuffer", "java.nio.BufferUnderflowException",
             "java.lang.reflect.Type", "java.lang.reflect.ParameterizedType", "java.lang.reflect.TypeVariable",
+            "javax.xml.datatype.XMLGregorianCalendar", "javax.xml.datatype.Duration", "javax.xml.datatype.DatatypeConstants",
+            "javax.xml.datatype.DatatypeConstants$Field",
             "javax.xml.XMLConstants", "javax.xml.parsers.ParserConfigurationException", "org.xml.sax.SAXException",
             "org.w3c.dom.Document", "org.w3c.dom.Element", "org.w3c.dom.Node", "org.w3c.dom.NodeList");
 
@@ -109,7 +115,8 @@ class CodeRulesTest {
             System.class, Set.of("arraycopy", "getLogger", "identityHashCode"),
             DocumentBuilderFactory.class, Set.of("newDefaultInstance", "newDocumentBuilder", "setAttribute", "setExpandEntityReferences",
                     "setFeature", "setNamespaceAware", "setXIncludeAware"),
-            DocumentBuilder.class, Set.of("parse(java.io.InputStream)"));
+            DocumentBuilder.class, Set.of("parse(java.io.InputStream)"),
+            DatatypeFactory.class, Set.of("newDefaultInstance", "newDuration", "newXMLGregorianCalendar"));
 
     /**
      * A class that may use more, by a pattern of its name (the classes nested in it included).
@@ -222,7 +229,8 @@ class CodeRulesTest {
                         "java.lang.invoke.MethodHandles$Lookup", "java.lang.invoke.MethodHandle", "java.lang.invoke.MethodType",
                         "java.lang.reflect.Constructor", "java.lang.reflect.Method", "java.lang.reflect.Proxy")),
                 Arguments.of(CodeByName.class, Set.of("java.lang.Class.forName", "java.lang.ClassLoader.loadClass", "java.util.ResourceBundle",
-                        "java.util.ServiceLoader", "javax.xml.parsers.DocumentBuilderFactory.newInstance", "java.lang.System.load")),
+                        "java.util.ServiceLoader", "javax.xml.parsers.DocumentBuilderFactory.newInstance",
+                        "javax.xml.datatype.DatatypeFactory.newInstance", "java.lang.System.load")),
                 Arguments.of(CodeByAMethodReference.class, Set.of("java.lang.Class.forName")),
                 Arguments.of(DefinesAClass.class, Set.of("java.lang.ClassLoader.<init>", "java.lang.ClassLoader.defineClass")),
                 Arguments.of(Network.class, Set.of("java.net.URI", "java.net.URL", "java.nio.channels.SocketChannel",
@@ -275,6 +283,10 @@ class CodeRulesTest {
 
         static Object ofAParser(String name) {
             return DocumentBuilderFactory.newInstance(name, null);
+        }
+
+        static Object ofADatatypeFactory() throws Exception {
+            return DatatypeFactory.newInstance();
         }
 
         static void ofALibrary(String file) {
