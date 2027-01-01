@@ -239,6 +239,83 @@ class UnmatchableCellsTest {
         assertThat(graph.evaluate("t", Map.of("x", "A", "u", Map.of("code", "A")))).isEqualTo(List.of(BigDecimal.ONE));
     }
 
+    private static final String DECLARE_X = "; a column without a typeRef, over a value of unknown type, is read as strings: "
+            + "declare the typeRef of 'x' if its values are not strings";
+
+    /**
+     * A column that declares no typeRef, over a value of unknown type, is read as strings, so its cells are judged so: the
+     * message names the remedy, as the modeller wrote no "string".
+     */
+    @Test
+    void a_column_read_as_strings_for_want_of_a_type_is_told_to_declare_it() {
+        var rows = ConformanceCasesTest.rule("? &gt; 5", "1") + ConformanceCasesTest.rule("[1,2]", "2")
+                + ConformanceCasesTest.rule("count(?)", "3");
+        var table = table("COLLECT", column("x", "", null), "<output/>", rows, "x");
+        var graph = graph(input("x", null) + table);
+        var details = graph.validationReport("t").issues(Kind.UNMATCHABLE_CELL).stream().map(Issue::detail).toList();
+        assertThat(details).hasSize(3).satisfiesExactly(
+                comparison -> assertThat(comparison).isEqualTo("rule 1, column 'x': '? > 5' matches no value of the column: it compares values of "
+                        + "types FEEL does not compare, so it is never true (DMN 1.5, Tables 53 and 54)" + DECLARE_X),
+                list -> assertThat(list).isEqualTo("rule 2, column 'x': '[1,2]' matches no value of the column: it gives a list<number>, which "
+                        + "FEEL compares with no string (DMN 1.5, 7.3.2)" + DECLARE_X),
+                // a number whatever '?' is: no typeRef helps
+                number -> assertThat(number).contains("gives a number").doesNotContain("typeRef"));
+        assertThatThrownBy(() -> graph.evaluate("t", Map.of("x", 10))).hasMessageContaining("is not a string");
+        // the remedy works
+        var declared = graph(input("x", null) + table("COLLECT", column("x", "number", null), "<output/>", rows, "x"));
+        assertThat(declared.evaluate("t", Map.of("x", 10))).isEqualTo(List.of(BigDecimal.ONE));
+        // the input data's type, number, types the column; a string one shows that the values are strings
+        assertThat(graph(input("x", "number") + table).validationReport("t").issues(Kind.UNMATCHABLE_CELL)).extracting(Issue::ruleIds)
+                .containsExactly(List.of(3));
+        assertThat(graph(input("x", "string") + table).validationReport("t").issues(Kind.UNMATCHABLE_CELL)).hasSize(3)
+                .allSatisfy(issue -> assertThat(issue.detail()).doesNotContain("typeRef"));
+    }
+
+    /** As in a graph: a table a knowledge model holds, one read alone, and a column computed from what has no type. */
+    @Test
+    void the_remedy_for_a_column_without_a_type_is_named_wherever_its_table_is() {
+        var rows = ConformanceCasesTest.rule("? &gt; 5", "1");
+        var knowledge = graph("""
+                <businessKnowledgeModel id="f" name="f"><encapsulatedLogic><formalParameter name="x"/>
+                  <decisionTable hitPolicy="COLLECT">%s<output/>%s</decisionTable></encapsulatedLogic></businessKnowledgeModel>"""
+                .formatted(column("x", "", null), rows));
+        assertThat(knowledge.validationReport("f").issues(Kind.UNMATCHABLE_CELL)).singleElement().asString().endsWith(DECLARE_X);
+
+        var alone = "<definitions xmlns=\"https://www.omg.org/spec/DMN/20230324/MODEL/\" id=\"m\" name=\"M\" namespace=\"n\">"
+                + table("COLLECT", column("x", "", null), "<output/>", rows) + "</definitions>";
+        var read = DmnReader.read(new ByteArrayInputStream(alone.getBytes(StandardCharsets.UTF_8)));
+        var builder = PraeceptaEngine.<Map<String, String>, Map<String, String>>builder().table(read)
+                .inputs(PraeceptaInput::new).output(PraeceptaOutput::values).logValidationReport(false);
+        assertThat(builder.build().validationReport().issues(Kind.UNMATCHABLE_CELL)).singleElement().asString().endsWith(DECLARE_X);
+        // a type given in code is declared
+        var typed = builder.columnType("x", ColumnType.STRING).build();
+        assertThat(typed.validationReport().issues(Kind.UNMATCHABLE_CELL)).singleElement().asString().doesNotContain("typeRef");
+
+        var computed = graph(input("x", null) + input("s", "string") + table("COLLECT", column("x.code", "", null) + column("[x][1]", "", null)
+                + column("upper case(s)", "", null), "<output/>", ConformanceCasesTest.rule("? &gt; 5", "? &gt; 5", "? &gt; 5", "1"), "x", "s"));
+        assertThat(computed.validationReport("t").issues(Kind.UNMATCHABLE_CELL)).extracting(Issue::detail).satisfiesExactlyInAnyOrder(
+                path -> assertThat(path).startsWith("rule 1, column 'x.code'").contains("declare the typeRef of 'x.code'"),
+                expression -> assertThat(expression).startsWith("rule 1, column '[x][1]'").contains("declare the typeRef of '[x][1]'"),
+                string -> assertThat(string).startsWith("rule 1, column 'upper case(s)'").doesNotContain("typeRef"));
+    }
+
+    /** The column without a type may be one the cell reads, not its own. */
+    @Test
+    void the_remedy_names_the_column_without_a_type_that_a_cell_reads() {
+        var graph = graph(input("n", "number") + input("u", null) + table("COLLECT", column("n", "number", null) + column("u", "", null),
+                "<output/>", ConformanceCasesTest.rule("? &gt; u", "-", "1"), "n", "u"));
+        assertThat(graph.validationReport("t").issues(Kind.UNMATCHABLE_CELL)).singleElement().asString()
+                .startsWith("WARNING rule 1, column 'n': '? > u' ").contains("declare the typeRef of 'u' if its values are not strings");
+
+        // u has no type of its own: another decision's column reads it as strings, for this table too
+        var elsewhere = graph(input("n", "number") + input("u", null) + table("COLLECT", column("n", "number", null), "<output/>",
+                ConformanceCasesTest.rule("? &gt; u", "1"), "n", "u")
+                + table("COLLECT", column("u", "", null), "<output/>", ConformanceCasesTest.rule("-", "1"), "u")
+                        .replace("id=\"t\" name=\"t\"><variable name=\"t\"", "id=\"s\" name=\"s\"><variable name=\"s\""));
+        assertThat(elsewhere.validationReport("t").issues(Kind.UNMATCHABLE_CELL)).singleElement().asString()
+                .contains("declare the typeRef of 'u' if its values are not strings");
+    }
+
     /**
      * The type a graph works out for a decision is not sure: {@code xs[i]} is typed as a list where {@code i} has no type, and
      * as an element where it is a number, but is the other for a number, and for a missing {@code i}. So a cell that reads a

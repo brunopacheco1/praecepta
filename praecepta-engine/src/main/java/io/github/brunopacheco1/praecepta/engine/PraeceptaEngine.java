@@ -272,7 +272,8 @@ public final class PraeceptaEngine<I, O> {
         hasVariableCells = !BitsetIndex.isEmpty(variableRules);
 
         // 7. the static analysis
-        tableIssues.addAll(UnmatchableCells.find(rules, columns, index, builder.checkedInputTypes));
+        tableIssues.addAll(UnmatchableCells.find(rules, columns, index, builder.checkedInputTypes,
+                columns.assumedStrings(builder, nameTypes)));
         // a rule that tests a computed column tests the columns it is computed from, which the index sees as unrelated
         var unanalysed = DeferredCells.computedColumnRules(builder.feelCells ? columns.cells().keySet() : columns.computed().keySet(),
                 columns.cells(), bitToRule, variableRules);
@@ -828,6 +829,8 @@ public final class PraeceptaEngine<I, O> {
         final Map<String, String> allowedValues = new LinkedHashMap<>();
         /** Column types of a {@link #table(DecisionTable)}, checked against the bindings. */
         @Nullable Map<String, ColumnType> tableTypes;
+        /** The names a graph's table reads whose values its model gives no type; null for a table that is in no graph. */
+        @Nullable Set<String> untypedValues;
         /** Output column types of a {@link #table(DecisionTable)}: its number outputs are compared by value. */
         Map<String, ColumnType> tableOutputTypes = Map.of();
         /** With {@link #inputs(InputStrategy)}: the inputs that hold lists. */
@@ -1191,6 +1194,12 @@ public final class PraeceptaEngine<I, O> {
          */
         Builder<I, O> valueInput(String column, ColumnType type, boolean list, Function<? super I, ? extends @Nullable Object> extractor) {
             return bind(column, type, extractor, null, Zoning.EITHER, list);
+        }
+
+        /** For {@link DecisionGraph}: the names the table reads whose values have no type but the one a table reads them with. */
+        Builder<I, O> untypedValues(Set<String> names) {
+            this.untypedValues = Set.copyOf(names);
+            return this;
         }
 
         /**

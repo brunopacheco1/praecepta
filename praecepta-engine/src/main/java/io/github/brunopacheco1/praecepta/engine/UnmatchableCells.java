@@ -9,7 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
@@ -29,7 +32,9 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
  * a boolean the input is compared with (docs/DMN-CONFORMANCE.md, case 24). A missing value may still satisfy it, so the
  * issue does not say that the rule never matches. It reads only types that every value is sure to have: those of the
  * table's columns, and of the input data a graph gives it, which are checked when they are read. The type a graph works out
- * for a decision is not one of them: a filter {@code xs[i]} may give a list where an element was expected.
+ * for a decision is not one of them: a filter {@code xs[i]} may give a list where an element was expected. A column that
+ * declares no type, over a value of unknown type, is read as strings, so its cells are judged so too; where another type
+ * would let the cell match, the issue says to declare it.
  */
 final class UnmatchableCells {
 
@@ -52,10 +57,12 @@ final class UnmatchableCells {
      * The cells of a table that match no value of their column, one issue each, in rule order.
      *
      * @param givenTypes the types of the values a graph gives the table's FEEL, of those whose every value is of its type
+     * @param assumed    the names read as strings that may declare no type ({@link TableColumns#assumedStrings})
      */
-    static List<Issue> find(List<Praeceptum> rules, TableColumns columns, BitsetIndex index, Map<String, FeelType> givenTypes) {
+    static List<Issue> find(List<Praeceptum> rules, TableColumns columns, BitsetIndex index, Map<String, FeelType> givenTypes,
+            Set<String> assumed) {
         var cells = new UnmatchableCells(rules, columns, index);
-        cells.findByType(givenTypes);
+        cells.findByType(givenTypes, assumed);
         for (int c = 0; c < index.columnCount(); c++) {
             cells.findIn(index.column(c));
         }
@@ -78,7 +85,7 @@ final class UnmatchableCells {
     }
 
     /** Reports the cells in the full FEEL language whose types show that no value of their column satisfies them. */
-    private void findByType(Map<String, FeelType> givenTypes) {
+    private void findByType(Map<String, FeelType> givenTypes, Set<String> assumed) {
         if (!columns.expressions().hasCells()) {
             return;
         }
@@ -86,12 +93,28 @@ final class UnmatchableCells {
         for (int r = 0; r < rules.size(); r++) {
             for (var entry : columns.expressions().cells(r).entrySet()) {
                 var column = entry.getKey();
-                var reason = entry.getValue().mismatch(columns.type(column), names::get);
+                var tests = entry.getValue();
+                var reason = tests.mismatch(columns.type(column), names::get);
                 if (reason != null) {
-                    add(r, column, entry.getValue().text(), "matches no value of the column: " + reason);
+                    add(r, column, tests.text(), "matches no value of the column: " + reason + typeToDeclare(column, tests, names, assumed));
                 }
             }
         }
+    }
+
+    /**
+     * What to declare where a cell matches no value only because a column that may declare no type, its own or one it reads,
+     * is read as strings; empty where no other type would let it match.
+     */
+    private String typeToDeclare(String column, FeelUnaryTests tests, Map<String, FeelType> names, Set<String> assumed) {
+        var read = Stream.concat(Stream.of(column), tests.names().stream()).distinct().filter(assumed::contains).toList();
+        if (read.isEmpty() || tests.mismatch(assumed.contains(column) ? FeelType.ANY : columns.type(column),
+                name -> assumed.contains(name) ? FeelType.ANY : names.get(name)) != null) {
+            return "";
+        }
+        var untyped = read.stream().map(name -> "'" + shortened(name) + "'").collect(Collectors.joining(" or "));
+        return ("; a column without a typeRef, over a value of unknown type, is read as strings: declare the typeRef of %s "
+                + "if its values are not strings").formatted(untyped);
     }
 
     private void add(int rule, String column, String cell, String reason) {

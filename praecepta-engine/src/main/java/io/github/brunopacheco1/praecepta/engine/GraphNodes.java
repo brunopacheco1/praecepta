@@ -82,10 +82,29 @@ final class GraphNodes {
      * @param names      where each name it reads is, among the slots it is given (a name it cannot read is missing)
      * @param properties its columns that read a property of a date, time or duration
      * @param listed     the inputs its cells compare with whose values are lists, though the table reads single values
-     * @param inputSlots the number of slots of input data, which come first and whose values are checked to be of their type
+     * @param inputTypes the types the input data declare, by slot, which come first and whose values are checked to be of
+     *                   their type: the one declared, or the one the tables that read an input data of no type read it with
      */
     record Reading(TableReads reads, Map<String, Resolution> names, Map<String, GraphAnalysis.PropertyColumn> properties,
-            Set<String> listed, int inputSlots) {
+            Set<String> listed, List<FeelType> inputTypes) {
+
+        /** Whether a slot is an input data's. */
+        boolean isInput(Resolution resolution) {
+            return resolution.slot() < inputTypes.size();
+        }
+
+        /** The names whose values the model gives no type, though a table that reads one may give it its column's. */
+        Set<String> untyped() {
+            var untyped = new HashSet<String>();
+            names.forEach((name, resolution) -> {
+                var type = isInput(resolution) && resolution.path().length == 0 ? inputTypes.get(resolution.slot()) : resolution.type();
+                if (type == null || type instanceof FeelType.Any) {
+                    untyped.add(name);
+                }
+            });
+            untyped.removeAll(properties.keySet());
+            return untyped;
+        }
     }
 
     /** A decision table, evaluated by a {@link PraeceptaEngine} whose inputs are the graph's slots. */
@@ -109,7 +128,8 @@ final class GraphNodes {
          */
         TableNode(DecisionTable table, GraphAnalysis analysis, int d, FeelType declared, boolean log) {
             this(table, new Reading(analysis.tableReads[d], analysis.reads.get(d), analysis.propertyColumns.get(d),
-                    analysis.listedNamedInputs.get(d), analysis.slots.inputCount), analysis.bindings[d], declared, analysis.model.types(), log);
+                    analysis.listedNamedInputs.get(d), analysis.model.inputData().stream().map(DecisionModel.InputData::type).toList()),
+                    analysis.bindings[d], declared, analysis.model.types(), log);
         }
 
         /**
@@ -140,6 +160,7 @@ final class GraphNodes {
                         .output(new TableOutputs(table.outputs()))
                         .types(types)
                         .parsed(reads.parsed())
+                        .untypedValues(reading.untyped())
                         .logValidationReport(log);
                 bindColumns(builder, reads, names, properties, lists);
                 bindExpressions(builder, reading);
@@ -175,7 +196,7 @@ final class GraphNodes {
                     builder.expressionInput(name, FeelType.ANY, false, values -> null); // no requirement provides it: reported
                 } else {
                     var type = resolution.type();
-                    builder.expressionInput(name, type == null ? FeelType.ANY : type, resolution.slot() < reading.inputSlots(),
+                    builder.expressionInput(name, type == null ? FeelType.ANY : type, reading.isInput(resolution),
                             reader(resolution));
                 }
             }
@@ -315,7 +336,7 @@ final class GraphNodes {
             keys = keyList.toArray(String[]::new);
             names = List.copyOf(reads.names());
             var declared = site.table().type();
-            node = new TableNode(table, new Reading(reads, resolutions, Map.of(), Set.of(), 0),
+            node = new TableNode(table, new Reading(reads, resolutions, Map.of(), Set.of(), List.of()),
                     GraphValues.Binding.AS_IS, declared, site.types(), log);
             type = declared instanceof FeelType.Any ? GraphTypes.tableType(table) : declared;
         }

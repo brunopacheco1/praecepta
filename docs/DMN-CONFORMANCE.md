@@ -648,8 +648,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   same WARNING reports any cell whose types show that no value of the column satisfies it: a value, a list or a
   range of another type (`upper case(kind)`, `[1, 2]`), and a test that compares `?` with one (`? = 5`) or gives no
   boolean. It does not say that the rule never matches: a cell that is null equals a missing input (`n > 5` where both are
-  missing). A cell that reads something whose type is not known, such as an input data without a type, a decision or a
-  filter's value, is reported only for what it gives whatever that value is.
+  missing). A cell that reads something whose type is not known, such as a decision, a filter's value or an input data
+  without a type that no column reads, is reported only for what it gives whatever that value is. A column without a
+  `typeRef` over a value of unknown type is not such a case: it is read as strings (a graph rejects the number `10` for
+  it), so its cells are judged as those of a string column, and `? > 5` and `[1, 2]` are reported. The warning then
+  says to declare the column's `typeRef`.
 - **Pinned by** `ConformanceCasesTest.case_24_a_condition_that_does_not_name_the_input_is_compared_with_it`, and
   `CellTypesTest` and `UnmatchableCellsTest` for the report.
 

@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -412,5 +413,31 @@ record TableColumns(Map<String, ColumnType> types, Set<String> lists, TableExpre
         var checked = new HashMap<>(given);
         types.keySet().stream().filter(name -> !computed.containsKey(name)).forEach(name -> checked.put(name, type(name)));
         return checked;
+    }
+
+    /**
+     * The columns of the builder's {@linkplain Builder#table table}, and the values a graph gives beside them, that are read
+     * as strings though nothing but a table shows that they are: a column that declares no type, over a value of unknown
+     * type, is among them, and is no different there from one that declares a string. None for a table without cells in the
+     * full FEEL language.
+     *
+     * @param nameTypes the {@link #nameTypes}
+     */
+    Set<String> assumedStrings(Builder<?, ?> builder, Map<String, FeelType> nameTypes) {
+        if (builder.tableTypes == null || !expressions.hasCells()) {
+            return Set.of();
+        }
+        var string = FeelType.of(ColumnType.STRING);
+        var untyped = builder.untypedValues;
+        return Stream.concat(builder.tableTypes.keySet().stream(), builder.expressionInputs.keySet().stream())
+                .filter(name -> string.equals(nameTypes.get(name)))
+                .filter(name -> {
+                    var expression = computed.get(name);
+                    if (expression != null) {
+                        return !expression.type(nameTypes::get).equals(string);
+                    }
+                    return untyped == null ? !builder.columnTypes.containsKey(name) : untyped.contains(name);
+                })
+                .collect(Collectors.toUnmodifiableSet());
     }
 }

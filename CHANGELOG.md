@@ -20,8 +20,10 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   not boolean, which DMN 1.5 compares with the input
   ([case 24](docs/DMN-CONFORMANCE.md#24-a-unary-test-that-does-not-name--and-gives-a-boolean)), a value, a list or a
   range of another type, or a test that compares `?` with one. The issue names the rule, the column and the cell, and says
-  why and how to correct it; a cell that reads a value of unknown type is not reported. `FeelUnaryTests.mismatch` gives
-  the reason for one cell. **Upgrade notes:** evaluation is unchanged, and nothing fails at
+  why and how to correct it. Where a cell reads a value of unknown type, such as a decision, it is reported only for what
+  it gives whatever that value is. A column without a `typeRef`, over a value of unknown type, is read as strings, so
+  `? > 5` in it is reported, and the issue says to declare its `typeRef`. `FeelUnaryTests.mismatch` gives the reason for
+  one cell. **Upgrade notes:** evaluation is unchanged, and nothing fails at
   `failOn = ERROR`, the default of the build plugins and the framework integrations, which log the warning. At
   `failOn = WARNING`, a build or an application whose tables have such a cell now fails: correct the cell or the input
   values. A rule of a FIRST or PRIORITY table that matches no valid input is now an `UNMATCHABLE_CELL`, no longer an

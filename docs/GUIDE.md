@@ -208,7 +208,10 @@ Limits of the analysis:
   and intervals.
 - A rule whose cell is a FEEL test beyond literals, comparisons and intervals (such as `> Limit * 2`)
   is never counted as overlapping or hiding another rule, and its table is not searched for gaps. Such a cell is
-  an `UNMATCHABLE_CELL` only where its types show it. A cell that reads a value of unknown type is not reported.
+  an `UNMATCHABLE_CELL` only where its types show it. Where a cell reads a value of unknown type, such as a decision,
+  only what it gives whatever that value is can show it.
+- A column without a `typeRef`, over a value of unknown type, is read as strings, and its cells are judged so: `? > 5`
+  in it is an `UNMATCHABLE_CELL`. Declare its `typeRef`, as the warning says.
 - The report lists the first 100 overlapping pairs and the first 100 gaps.
 
 **A condition in a cell.** DMN compares a cell's value with the input. So `kind = "A"` in a column of strings is a
