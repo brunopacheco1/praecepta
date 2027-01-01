@@ -127,7 +127,7 @@ public final class Camunda7Converter {
                 try {
                     graph.evaluate(name, Map.of()); // which evaluates nothing, but says why
                 } catch (InvalidDecisionTableException e) {
-                    changes.notConverted(decision, String.valueOf(e.getMessage()));
+                    changes.notConverted(decision, String.valueOf(e.getMessage()).replace("Decision '" + name + "' cannot", "cannot"));
                 }
             }
         }

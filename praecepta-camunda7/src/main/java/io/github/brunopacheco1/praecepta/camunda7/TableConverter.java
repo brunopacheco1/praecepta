@@ -82,6 +82,7 @@ final class TableConverter {
             output(o);
         }
         for (int i = 0; i < inputs.size(); i++) {
+            quantifiers(i);
             input(i, paths);
         }
     }
@@ -448,6 +449,20 @@ final class TableConverter {
         return readsVariable ? Cells.bound(variable, FeelText.embedded(source), named) : named;
     }
 
+    private String entryName(int rule, int input) {
+        return decision + ", rule " + (rule + 1) + ", " + inputName(inputs.get(input), input);
+    }
+
+    private void quantifiers(int i) {
+        for (int r = 0; r < inputEntries.size(); r++) {
+            var entry = i < inputEntries.get(r).size() ? text(inputEntries.get(r).get(i)) : "";
+            if (FeelText.readsInputWithinQuantifier(entry)) {
+                changes.notConverted(entryName(r, i), quoted(entry) + " reads the input only if the list has an element: where it has none, "
+                        + "Camunda 7 compares the value of the entry with the input");
+            }
+        }
+    }
+
     private void conditions(int i, @Nullable String alias) {
         for (int r = 0; r < inputEntries.size(); r++) {
             if (i >= inputEntries.get(r).size()) {
@@ -458,7 +473,7 @@ final class TableConverter {
             var written = cells.withConditions(entry, alias);
             if (!written.equals(entry)) {
                 setText(element, written);
-                changes.changed(decision + ", rule " + (r + 1) + ", " + inputName(inputs.get(i), i), "the condition " + quoted(entry)
+                changes.changed(entryName(r, i), "the condition " + quoted(entry)
                         + " is now satisfied when it is true, as in Camunda 7; DMN compares its value with the input");
             }
         }

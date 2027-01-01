@@ -148,6 +148,11 @@ final class FeelText {
         return tokens(text).stream().anyMatch(token -> token.kind() == Kind.WORD && token.is(word));
     }
 
+    /** Whether the text holds {@code ?} after {@code satisfies}, where FEEL evaluates it only for a list with an element. */
+    static boolean readsInputWithinQuantifier(String text) {
+        return text.contains("satisfies") && tokens(text).stream().dropWhile(token -> !token.is("satisfies")).anyMatch(token -> token.is("?"));
+    }
+
     /** The text with every occurrence of a word, outside strings and comments, replaced. */
     static String withWord(String text, String word, String replacement) {
         return mapped(text, token -> token.kind() == Kind.WORD && token.is(word) ? replacement : token.text());

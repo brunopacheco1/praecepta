@@ -923,6 +923,24 @@ class Camunda7ConverterTest {
 
     // ---- what is not converted ------------------------------------------------------------------------
 
+    /**
+     * Camunda 7 compares the value of an entry that did not come to read {@code ?} with the input: of no element at all,
+     * {@code some} is false, which a false input is.
+     */
+    @Test
+    void a_quantifier_that_may_not_come_to_read_the_input_is_reported() {
+        for (var entry : List.of("some i in l satisfies i = ?", "not(every i in l satisfies ? > i)")) {
+            for (var type : List.of("boolean", "")) {
+                var dmn = model(table("A", input("v", type), output("r", ""), rule(List.of(entry), "1"), rule(List.of("x"), "1")));
+                assertThat(convert(dmn).changes()).contains("NOT CONVERTED: decision 'A', rule 1, input 1 'v': '" + entry + "' reads the input "
+                        + "only if the list has an element: where it has none, Camunda 7 compares the value of the entry with the input");
+            }
+        }
+        for (var entry : List.of("some i in ? satisfies i = 1", "some i in l satisfies i = v", "\"satisfies\" = ?")) {
+            assertThat(convert(model(table("A", input("v", "string"), output("r", ""), rule(List.of(entry), "1")))).isComplete()).isTrue();
+        }
+    }
+
     private static final String NO_FUNCTION = "no function of DMN, which gives null or an error here: the result differs if Camunda 7 has it, or "
             + "your application, and may still agree if neither does";
 
@@ -993,6 +1011,7 @@ class Camunda7ConverterTest {
                     .isNotEqualTo(graph.canEvaluate(decision));
         }
         assertThat(graph.canEvaluate("A")).isFalse();
+        assertThat(conversion.changes()).anyMatch(line -> line.startsWith("NOT CONVERTED: decision 'A': cannot be evaluated: "));
         assertThat(graph.canEvaluate("D")).isTrue();
     }
 
