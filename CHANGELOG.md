@@ -44,7 +44,8 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   run, an empty list allows none, and there is no wildcard. In the compiler, `CompilerOptions.externalFunctions` takes
   the same list from a build's configuration (`ExternalFunctionList`), and `ExternalFunctionSources` writes
   `PraeceptaFunctions`, a Java class that calls each listed method directly; `ExternalFunctionCheck` checks that the
-  compiled class calls the methods listed, as Java would call another overload for one that does not exist. **The engine
+  compiled class calls the methods listed, each a static one, as Java would call another overload, or a method of an
+  object such as a Kotlin companion, for one that does not exist. **The engine
   does not call them yet:** a model with a Java function is rejected as before, and no build plugin has the setting.
   **Upgrade note:** the record `CompilerOptions` has a tenth component; its other constructors stay.
 

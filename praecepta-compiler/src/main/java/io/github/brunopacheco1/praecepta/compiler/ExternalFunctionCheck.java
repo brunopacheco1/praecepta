@@ -9,6 +9,9 @@ import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.io.UTFDataFormatException;
+import java.nio.BufferUnderflowException;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -16,6 +19,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
@@ -24,14 +28,19 @@ import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctionName;
 /**
  * Checks that the compiled {@code PraeceptaFunctions} ({@link ExternalFunctionSources}) calls the methods on the list, as
  * <b>only the functions on the list can run</b>. Java's own rules are laxer: for {@code java.lang.Math.sqrt(int)}, which
- * does not exist, the compiler calls {@code sqrt(double)} without a word.
+ * does not exist, the compiler calls {@code sqrt(double)} without a word, and {@code com.acme.Fraud$Rules.score(int)} may
+ * be a method of an object that the class {@code Fraud} holds in a field named {@code Rules}. That is what a companion
+ * object in Kotlin is: give its function {@code @JvmStatic}, and list it as {@code com.acme.Fraud.score(int)}.
  *
- * <p>A class file names every method it calls with the exact types of its parameters. This reads them from that one
- * file (Java Virtual Machine Specification, 4.4), and loads no class.
+ * <p>The code of a class names every method it calls with the exact types of its parameters, and calls a static one by
+ * an instruction of its own. This reads both from that one file (Java Virtual Machine Specification, 4 and 6.5), and
+ * loads no class. What that file does not say is whether a method is {@code public}: one that is not, in the package of
+ * {@code PraeceptaFunctions}, passes.
  */
 public final class ExternalFunctionCheck {
 
     private static final int MAGIC = 0xCAFEBABE;
+    private static final int INVOKESTATIC = 184;
 
     private static final Map<String, String> PRIMITIVES = Map.of("boolean", "Z", "byte", "B", "short", "S", "char", "C", "int", "I",
             "long", "J", "float", "F", "double", "D");
@@ -63,48 +72,57 @@ public final class ExternalFunctionCheck {
      * @throws IOException if the file cannot be read, or is not a class file
      */
     public static List<String> problems(Path classFile, ExternalFunctionList functions) throws IOException {
-        var called = calledMethods(classFile);
+        var called = read(classFile).staticCalls();
         return functions.functions().stream().filter(function -> !called.contains(Method.of(function)))
-                .map(function -> "%s: %s has no public static method %s with exactly these parameter types, so Java would call another method"
+                .map(function -> "%s: %s has no static method %s with exactly these parameter types, so Java would call another method"
                         .formatted(function, function.className(), function.method()))
                 .toList();
     }
 
-    /** Every method the code of a class calls or refers to. */
-    static Set<Method> calledMethods(Path classFile) throws IOException {
+    /** Every method a class refers to, called or not. */
+    static Set<Method> methods(Path classFile) throws IOException {
+        return read(classFile).methods();
+    }
+
+    private static ClassFile read(Path classFile) throws IOException {
         try (var in = new DataInputStream(new BufferedInputStream(Files.newInputStream(classFile)))) {
             if (in.readInt() != MAGIC) {
                 throw new IOException("Not a class file: " + classFile);
             }
             in.readInt(); // the version
-            return new ConstantPool(in).methods();
-        } catch (EOFException e) {
+            return new ClassFile(in);
+        } catch (EOFException | UTFDataFormatException | IndexOutOfBoundsException | IllegalArgumentException | BufferUnderflowException e) {
             throw new IOException("Not a class file: " + classFile, e);
         }
     }
 
-    /** The constants of a class file, which its methods' code refers to by their index. */
-    private static final class ConstantPool {
+    /** What a class file says of the methods its code calls. */
+    private static final class ClassFile {
 
         private final @Nullable String[] texts;
         /** The first and second index that a constant holds. */
         private final int[] first;
         private final int[] second;
         private final List<Integer> methods = new ArrayList<>();
+        private final Set<Method> staticCalls = new HashSet<>();
 
-        ConstantPool(DataInputStream in) throws IOException {
+        ClassFile(DataInputStream in) throws IOException {
             int count = in.readUnsignedShort();
             texts = new String[count];
             first = new int[count];
             second = new int[count];
             int index = 1;
             while (index < count) {
-                index += read(in, index);
+                index += readConstant(in, index);
             }
+            in.skipNBytes(6); // the access flags, the class and its superclass
+            in.skipNBytes(2L * in.readUnsignedShort()); // the interfaces
+            readMembers(in); // the fields
+            readMembers(in); // the methods
         }
 
         /** Reads one constant and returns how many indexes it takes. */
-        private int read(DataInputStream in, int index) throws IOException {
+        private int readConstant(DataInputStream in, int index) throws IOException {
             int tag = in.readUnsignedByte();
             switch (tag) {
                 case 1 -> texts[index] = in.readUTF();
@@ -127,14 +145,60 @@ public final class ExternalFunctionCheck {
             return tag == 5 || tag == 6 ? 2 : 1;
         }
 
-        Set<Method> methods() {
-            var called = new HashSet<Method>();
-            for (int method : methods) {
-                int nameAndType = second[method];
-                var descriptor = text(second[nameAndType]);
-                called.add(new Method(text(first[first[method]]), text(first[nameAndType]), descriptor.substring(0, descriptor.indexOf(')') + 1)));
+        /** Reads the fields or the methods, and the calls in their code, which only methods have. */
+        private void readMembers(DataInputStream in) throws IOException {
+            for (int members = in.readUnsignedShort(); members > 0; members--) {
+                in.skipNBytes(6); // the access flags, the name and the descriptor
+                for (int attributes = in.readUnsignedShort(); attributes > 0; attributes--) {
+                    boolean code = text(in.readUnsignedShort()).equals("Code");
+                    var attribute = ByteBuffer.wrap(in.readNBytes(in.readInt()));
+                    if (code) {
+                        attribute.getInt(); // the sizes of the stack and the local variables
+                        int length = attribute.getInt();
+                        readCode(attribute.slice(attribute.position(), length));
+                    }
+                }
             }
-            return called;
+        }
+
+        private void readCode(ByteBuffer code) throws IOException {
+            while (code.hasRemaining()) {
+                int instruction = Byte.toUnsignedInt(code.get());
+                int operands = operands(instruction);
+                if (instruction == INVOKESTATIC) {
+                    staticCalls.add(method(Short.toUnsignedInt(code.getShort(code.position()))));
+                }
+                code.position(code.position() + operands);
+            }
+        }
+
+        /** How many bytes follow an instruction. */
+        private static int operands(int instruction) throws IOException {
+            return switch (instruction) {
+                case 16, 18, 21, 22, 23, 24, 25, 54, 55, 56, 57, 58, 169, 188 -> 1; // bipush, ldc, loads and stores, ret, newarray
+                case 17, 19, 20, 132 -> 2; // sipush, ldc_w, ldc2_w, iinc
+                case 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 198, 199 -> 2; // jumps
+                case 178, 179, 180, 181, 182, 183, INVOKESTATIC, 187, 189, 192, 193 -> 2; // fields, calls, new, anewarray, casts
+                case 197 -> 3; // multianewarray
+                case 185, 186, 200, 201 -> 4; // invokeinterface, invokedynamic, goto_w, jsr_w
+                case 170, 171, 196 -> // tableswitch, lookupswitch, wide: of variable length
+                    throw new IOException("Not the class PraeceptaFunctions, which has no instruction " + instruction);
+                default -> 0;
+            };
+        }
+
+        Set<Method> methods() {
+            return methods.stream().map(this::method).collect(Collectors.toSet());
+        }
+
+        Set<Method> staticCalls() {
+            return staticCalls;
+        }
+
+        private Method method(int index) {
+            int nameAndType = second[index];
+            var descriptor = text(second[nameAndType]);
+            return new Method(text(first[first[index]]), text(first[nameAndType]), descriptor.substring(0, descriptor.indexOf(')') + 1));
         }
 
         private String text(int index) {

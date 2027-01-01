@@ -22,12 +22,12 @@ import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
  * <p>Reading a list loads no class and checks no method: {@link ExternalFunctionSources} writes the calls in Java, so that
  * the compiler does, and {@link ExternalFunctionCheck} checks that they call the methods listed.
  *
- * @param functions the entries, in their order
+ * @param functions the entries, in their order; one that is there twice counts once
  */
 public record ExternalFunctionList(List<ExternalFunctionName> functions) {
 
     public ExternalFunctionList {
-        functions = List.copyOf(functions);
+        functions = functions.stream().distinct().toList();
     }
 
     /**

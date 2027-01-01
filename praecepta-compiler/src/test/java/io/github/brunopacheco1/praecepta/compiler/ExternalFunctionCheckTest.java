@@ -57,12 +57,20 @@ class ExternalFunctionCheckTest {
     void a_method_that_java_replaced_by_another_overload_is_found() throws IOException {
         assertThat(problems("java.lang.Math.sqrt(int)", "app.Fees.charge(double)", "app.Fees.charge(long)", "app.Fees.charge(java.lang.String)",
                 "java.lang.Math.sqrt(double)")).containsExactly(
-                        "java.lang.Math.sqrt(int): java.lang.Math has no public static method sqrt with exactly these parameter types, "
+                        "java.lang.Math.sqrt(int): java.lang.Math has no static method sqrt with exactly these parameter types, "
                                 + "so Java would call another method",
-                        "app.Fees.charge(long): app.Fees has no public static method charge with exactly these parameter types, "
+                        "app.Fees.charge(long): app.Fees has no static method charge with exactly these parameter types, "
                                 + "so Java would call another method",
-                        "app.Fees.charge(java.lang.String): app.Fees has no public static method charge with exactly these parameter types, "
+                        "app.Fees.charge(java.lang.String): app.Fees has no static method charge with exactly these parameter types, "
                                 + "so Java would call another method");
+    }
+
+    /** The class {@code app.Score.Companion} and the field of that name are written alike, and Java takes the field. */
+    @Test
+    void a_method_of_an_object_such_as_a_companion_is_found() throws IOException {
+        assertThat(problems("app.Score$Companion.total(int)", "app.Score.total(int)")).containsExactly(
+                "app.Score$Companion.total(int): app.Score$Companion has no static method total with exactly these parameter types, "
+                        + "so Java would call another method");
     }
 
     /** Nothing in the generated class could call anything else, by reflection or otherwise: this is all it refers to. */
@@ -72,7 +80,7 @@ class ExternalFunctionCheckTest {
         var metafactory = "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;"
                 + "Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)";
 
-        assertThat(ExternalFunctionCheck.calledMethods(compiled(options("java.lang.Math.max(double,double)", "app.Shape.sides(java.lang.String)"))))
+        assertThat(ExternalFunctionCheck.methods(compiled(options("java.lang.Math.max(double,double)", "app.Shape.sides(java.lang.String)"))))
                 .filteredOn(method -> !method.className().equals("com/acme/pricing/PraeceptaFunctions"))
                 .containsExactlyInAnyOrder(new Method("java/lang/Math", "max", "(DD)"), new Method("app/Shape", "sides", "(Ljava/lang/String;)"),
                         new Method(feel, "builder", "()"), new Method(feel + "$Builder", "build", "()"),
@@ -96,24 +104,33 @@ class ExternalFunctionCheckTest {
         assertThat(ExternalFunctionCheck.problems(classFile, longer)).singleElement().asString().startsWith("java.lang.Math.cbrt(double): ");
     }
 
-    /** The class file format's other constants: a long and a double take two indexes each, and a method may be referred to by a handle. */
+    /**
+     * The class file format's other constants, of which a long and a double take two indexes each, and instructions of
+     * every length. A method that is only referred to by a handle is not called.
+     */
     @Test
-    void a_class_file_with_every_kind_of_constant_is_read() throws IOException {
+    void a_class_file_with_other_constants_and_instructions_is_read() throws IOException {
         var source = Files.writeString(directory.resolve("Constants.java"), """
                 public class Constants {
                     static final Object[] VALUES = {1L << 40, 2.5, 3.5f, 1 << 20, "text", Constants.class};
                     static double run(long value) {
-                        Runnable runnable = System::nanoTime;
+                        Runnable runnable = System::currentTimeMillis;
                         runnable.run();
-                        return value * 12345678901L + 0.1 + Math.sqrt(2.5 + value);
+                        int sum = 1000;
+                        for (int i = 20; i < new int[30][40][50].length; i += 3) {
+                            sum += runnable instanceof Comparable ? 1 : ((Object) runnable).hashCode() + new int[9].length;
+                        }
+                        return value * 12345678901L + 0.1 + Math.sqrt(2.5 + value) + sum + System.nanoTime();
                     }
                 }
                 """);
         NullMarkedClasses.javac(List.of(directory), directory, List.of(source.toString()));
 
         assertThat(ExternalFunctionCheck.problems(directory.resolve("Constants.class"),
-                ExternalFunctionList.of(List.of("java.lang.Math.sqrt(double)", "java.lang.System.nanoTime()", "java.lang.Math.sqrt(float)"))))
-                .singleElement().asString().startsWith("java.lang.Math.sqrt(float): ");
+                ExternalFunctionList.of(List.of("java.lang.Math.sqrt(double)", "java.lang.System.nanoTime()", "java.lang.Math.sqrt(float)",
+                        "java.lang.System.currentTimeMillis()"))))
+                .extracting(problem -> problem.substring(0, problem.indexOf(':')))
+                .containsExactly("java.lang.Math.sqrt(float)", "java.lang.System.currentTimeMillis()");
     }
 
     @Test
@@ -131,5 +148,44 @@ class ExternalFunctionCheckTest {
         assertThatIOException().isThrownBy(() -> ExternalFunctionCheck.problems(unknown, list)).withMessageContaining("constant 99");
         assertThatIOException().isThrownBy(() -> ExternalFunctionCheck.problems(directory.resolve("None.class"), list))
                 .isInstanceOf(NoSuchFileException.class);
+    }
+
+    /** Whatever is damaged, the plugins get an answer or an {@link IOException}: constants outside the pool, lengths below zero. */
+    @Test
+    void a_damaged_class_file_throws_nothing_but_an_io_exception() throws IOException {
+        var options = options("java.lang.Math.max(double,double)");
+        var bytes = Files.readAllBytes(compiled(options));
+        var file = directory.resolve("Damaged.class");
+        int unreadable = 0;
+        for (int i = 4; i < bytes.length; i++) {
+            var damaged = bytes.clone();
+            damaged[i] = (byte) 0xFF;
+            Files.write(file, damaged);
+            try {
+                ExternalFunctionCheck.problems(file, options.externalFunctions());
+            } catch (IOException e) {
+                unreadable++;
+            }
+        }
+        assertThat(unreadable).isPositive();
+    }
+
+    @Test
+    void a_class_with_a_switch_is_not_the_generated_one() throws IOException {
+        var source = Files.writeString(directory.resolve("Switch.java"), """
+                public class Switch {
+                    static int run(int value) {
+                        switch (value) {
+                            case 1: return 2;
+                            default: return 3;
+                        }
+                    }
+                }
+                """);
+        NullMarkedClasses.javac(List.of(directory), directory, List.of(source.toString()));
+
+        var empty = ExternalFunctionList.of(List.of());
+        assertThatIOException().isThrownBy(() -> ExternalFunctionCheck.problems(directory.resolve("Switch.class"), empty))
+                .withMessageStartingWith("Not the class PraeceptaFunctions");
     }
 }

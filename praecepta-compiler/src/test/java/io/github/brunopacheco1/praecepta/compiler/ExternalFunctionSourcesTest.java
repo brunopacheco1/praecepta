@@ -40,6 +40,8 @@ class ExternalFunctionSourcesTest {
         var list = ExternalFunctionList.of(List.of("java.lang.Math.max(double, double)", "a.B.c()", "a.B.c()"));
 
         assertThat(list.functions()).extracting(Object::toString).containsExactly("java.lang.Math.max(double,double)", "a.B.c()");
+        var function = list.functions().get(1);
+        assertThat(new ExternalFunctionList(List.of(function, function)).uncalled().names()).containsExactly("a.B.c()");
         assertThat(ExternalFunctionList.of(List.of()).functions()).isEmpty();
         assertThatIllegalArgumentException().isThrownBy(() -> ExternalFunctionList.of(List.of("java.lang.Math.*", "a.B.c()", "Math.max(int,int)")))
                 .withMessageContainingAll("'java.lang.Math.*' is not a Java function", "'Math.max(int,int)' is not a Java function");

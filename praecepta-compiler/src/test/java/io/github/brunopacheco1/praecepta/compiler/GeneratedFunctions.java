@@ -86,6 +86,25 @@ final class GeneratedFunctions {
             }
             """;
 
+    /** What Kotlin makes of a class with a companion object, whose function {@code total} is {@code @JvmStatic}. */
+    private static final String SCORE = """
+            package app;
+
+            public final class Score {
+                public static final Companion Companion = new Companion();
+
+                public static int total(int value) {
+                    return Companion.total(value);
+                }
+
+                public static final class Companion {
+                    public int total(int value) {
+                        return 3 * value;
+                    }
+                }
+            }
+            """;
+
     private GeneratedFunctions() {
     }
 
@@ -99,7 +118,7 @@ final class GeneratedFunctions {
         var classes = Files.createDirectories(directory.resolve("classes"));
         var app = Files.createDirectories(directory.resolve("app"));
         var files = List.of(Files.writeString(app.resolve("Base.java"), BASE), Files.writeString(app.resolve("Fees.java"), FEES),
-                Files.writeString(app.resolve("Shape.java"), SHAPE));
+                Files.writeString(app.resolve("Shape.java"), SHAPE), Files.writeString(app.resolve("Score.java"), SCORE));
         NullMarkedClasses.javac(List.of(classes), classes, files.stream().map(Path::toString).toList());
         var functions = ExternalFunctionSources.write(directory.resolve("generated"), options);
         NullMarkedClasses.javac(List.of(NullMarkedClasses.engine(), NullMarkedClasses.jspecify(), classes), classes, List.of(functions.toString()));
