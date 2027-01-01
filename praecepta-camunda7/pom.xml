@@ -48,6 +48,13 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- the converted files as the framework integrations load them -->
+            <groupId>io.github.brunopacheco1</groupId>
+            <artifactId>praecepta-integration</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>com.code-intelligence</groupId>
             <artifactId>jazzer-junit</artifactId>
             <scope>test</scope>

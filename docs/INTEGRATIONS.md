@@ -632,12 +632,13 @@ var source = TableSource.of("fee.dmn", conversion.dmn().getBytes(StandardCharset
 var decisions = Decisions.load(List.of(source), Severity.ERROR);
 ```
 
-A file whose decisions are all tables that require no other is loaded as tables alone, here, by the build plugins and by the
-frameworks. Such a table has no components of a structured input for an expression (`customer.vip or customer.employee`,
-`customer.age > 17`), and takes data that only a condition in an entry reads (`amount > 5`) for a value of that input's type
-([case 25](DMN-CONFORMANCE.md#25-names-a-table-read-alone-does-not-have)). Where that differs the rules do not match, and no issue
-says so. Evaluate such a file through its [`DecisionGraph`](GUIDE.md#decision-requirement-graphs), which reads both as Camunda 7
-does.
+Declare the types of the file's input data, above all of those that the converter adds: it knows their names, not their types.
+The framework modules take values as text, and read them by these types, of which the classes of the build plugins are too. With
+`amount` declared a `number`, and `customer` a structure, the tables that read `amount > 5`, `customer.age > 17` or
+`customer.vip or customer.employee` give Camunda 7's results, in a file of one table as well
+([a table that needs its model](#a-table-that-needs-its-model)). Without a type, `customer.age` is text, and so is an `amount`
+that an entry of a `string` input reads: the rule then does not match, and no issue says so.
+[`DecisionGraph`](GUIDE.md#decision-requirement-graphs) takes Java values, and needs no types.
 
 The module needs only the engine, and is a JPMS module, `io.github.brunopacheco1.praecepta.camunda7`.
 

@@ -360,6 +360,9 @@ What differs all the same, and no line says, since it depends on the values you 
 - **Values Camunda 7 rejects.** Where it ends with an error, the converted file goes on: with null for the text `x` in an
   integer output, and with a value where DMN's wider type has one. An `integer` or `long` may be `5.5`, an `integer` also a number
   above 2,147,483,647, and the text `"1e3"` is 1000; a date given for a `date` is midnight of that day.
+- **Rules that overlap** in a table of hit policy `UNIQUE`, or `ANY` with other outputs, are an error of the
+  [validation report](#validation), for which the build plugins and the framework modules reject the file, unless you set them
+  not to. Camunda 7 evaluates it, and fails only for values that two rules match.
 - **FEEL's rules.** `date("2020-01-31") + duration("P1M")` is null, as there is no 31 February, where Camunda 7 gives the
   month's last day. A single value is taken for a list of one, and the other way round (`count("x")` is 1), where Camunda 7
   gives null. A list is in another only as one of its elements: `[1, 2] in ([1, 2])` is true in Camunda 7 alone. A date and
@@ -374,8 +377,9 @@ a huge one. A file made to be slow can still take minutes, here or in the engine
 the files of strangers should set its own limits on size, time and memory.
 
 Read the lines before you commit the file. A name that a line declares as input data may be a misspelt one, which Camunda 7
-read as null. What stays compatible between versions is the method and the command, not the DMN they write or the
-wording of the lines.
+read as null. If it is not, declare its type too, which the converter does not know: the framework modules take values as text,
+and [read them by these types](INTEGRATIONS.md#files-from-camunda-7). What stays compatible between versions is the method and
+the command, not the DMN they write or the wording of the lines.
 
 ## Decision requirement graphs
 A DMN model whose decisions require other decisions is a decision requirement graph (DMN 1.5,
