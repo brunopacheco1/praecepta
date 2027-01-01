@@ -786,4 +786,25 @@ class FeelExpressionTest {
         // Table 51: < or =, > or =
         assertFeel(expression, expected);
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "duration(s)", "date(s)", "time(s)", "date and time(s)", "number(s, \",\", \".\")", "range(s)", "@\"P1\\nERROR forged\"",
+        "matches(\"a\", regex)", "matches(\"a\", \"a\", s)", "replace(\"a\", regex, s)", "replace(\"a\", \"a\", \"$x\\nERROR forged\")",
+        "replace(\"a\", optional, s)", "split(s, regex)", "split(s, optional)", "matches(\"a\", \"[\\\\1\\nERROR forged]\")",
+        "context([{key: s, value: 1}, {key: s, value: 1}])", "s + 1", "-s", "abs(s)", "c < 1", "{f: function(x: number) x, r: f(s)}.r", "[s] < [1]",
+    })
+    void an_error_has_no_line_of_its_own_from_a_value_it_quotes(String expression) {
+        Map<String, Object> values = Map.of("s", "P1\nERROR forged\u2028\u202E", "regex", "[a\nERROR forged", "optional", "(a\nERROR forged)?",
+                "c", Map.of("k\nERROR forged", BigDecimal.ONE));
+        var errors = new ArrayList<String>();
+
+        assertThat(FeelExpression.parse(expression, values.keySet()).evaluate(values::get, errors::add)).isNull();
+        assertThat(errors).isNotEmpty().allSatisfy(error -> assertThat(error).doesNotContainPattern("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]"));
+    }
+
+    @Test
+    void an_error_shows_where_a_character_it_leaves_out_was() {
+        assertThat(errors("date(\"P1\\nERROR \\U01F40E\")")).containsExactly("date(...) gives no value: invalid date 'P1\uFFFDERROR \uD83D\uDC0E'");
+    }
 }

@@ -29,9 +29,9 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   values. A rule of a FIRST or PRIORITY table that matches no valid input is now an `UNMATCHABLE_CELL`, no longer an
   `UNREACHABLE_RULE`, which means only that other rules match all its inputs. A `switch` over
   `ValidationReport.Kind` without a `default` must handle the new kind.
-- **Messages show no control characters of a value they quote.** In FEEL's error messages, a line break or another
-  character that cannot be seen in a quoted string is `�`, so that a value cannot forge a line of a log. Values are
-  unchanged, those of `string` included.
+- **The errors of evaluating FEEL hold no control characters.** In the errors that evaluating FEEL reports, a line break
+  or another character that cannot be seen is `�`, whatever value or text of the model they quote, so that it cannot forge
+  a line of a log. Values are unchanged, those of `string` included.
 - **`DmnReader.importedNamespaces`** gives the namespaces a DMN file imports, also where the model cannot be read.
 - **The build enforces "no reflection, network, file or process access"**
   ([#258](https://github.com/brunopacheco1/praecepta/issues/258)), which the

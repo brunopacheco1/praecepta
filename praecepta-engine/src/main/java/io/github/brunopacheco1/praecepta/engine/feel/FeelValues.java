@@ -495,7 +495,7 @@ final class FeelValues {
      * A text with each character that a reader would not see, or that would start a line of its own in a log, as U+FFFD:
      * control and format characters, line and paragraph separators, and half of a surrogate pair.
      */
-    private static String visible(String text) {
+    static String visible(String text) {
         return UNSEEN.matcher(text).replaceAll("\uFFFD");
     }
 

@@ -366,23 +366,20 @@ final class Env implements FeelValues.Budget {
         return shared.errors != null && !quiet;
     }
 
-    /** Reports an error (DMN 1.5, 10.3.2.16), and gives null, FEEL's value for it. */
+    /** Reports an error (DMN 1.5, 10.3.2.16), as {@link #error(Supplier)} does, and gives null, FEEL's value for it. */
     @Nullable Object error(String message) {
-        var sink = shared.errors;
-        if (sink != null && !quiet && ++shared.errorCount <= MAX_ERRORS) {
-            sink.accept(message);
-        }
-        return null;
+        return error(() -> message);
     }
 
     /**
      * Reports an error whose message is built only if it is reported: where errors are, and fewer than
-     * {@link #MAX_ERRORS} have been; gives null.
+     * {@link #MAX_ERRORS} have been; gives null. Whatever a message quotes, a listener gets it {@linkplain
+     * FeelValues#visible visible}, so that no value or name of a model starts a line of its own in a log.
      */
     @Nullable Object error(Supplier<String> message) {
         var sink = shared.errors;
         if (sink != null && !quiet && ++shared.errorCount <= MAX_ERRORS) {
-            sink.accept(message.get());
+            sink.accept(FeelValues.visible(message.get()));
         }
         return null;
     }
