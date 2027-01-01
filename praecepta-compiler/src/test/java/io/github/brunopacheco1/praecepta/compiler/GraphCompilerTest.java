@@ -506,6 +506,10 @@ class GraphCompilerTest {
                     <knowledgeRequirement><requiredKnowledge href="https://example.com/lib#both"/></knowledgeRequirement>
                     <knowledgeRequirement><requiredKnowledge href="https://example.com/lib#via"/></knowledgeRequirement>
                     <literalExpression><text>Lib.Both(x: n).twice * 100 + Lib.Via(p: n)</text></literalExpression></decision>
+                  <decision id="e" name="E"><variable name="E"/>
+                    <informationRequirement><requiredInput href="#n"/></informationRequirement>
+                    <knowledgeRequirement><requiredKnowledge href="https://example.com/lib#both"/></knowledgeRequirement>
+                    <literalExpression><text>Lib.Both(n)</text></literalExpression></decision>
                 </definitions>""");
 
         var result = compile(TableDefinition.dmn(main), Severity.ERROR);
@@ -514,6 +518,12 @@ class GraphCompilerTest {
             var input = loader.loadClass(PACKAGE + ".DInput");
             var three = input.getDeclaredConstructors()[0].newInstance(new BigDecimal(3));
             Assertions.assertThat(loader.loadClass(PACKAGE + ".D").getMethod("evaluate", input).invoke(null, three)).isEqualTo(new BigDecimal(604));
+
+            var eInput = loader.loadClass(PACKAGE + ".EInput");
+            var all = loader.loadClass(PACKAGE + ".E").getMethod("evaluate", eInput)
+                    .invoke(null, eInput.getDeclaredConstructors()[0].newInstance(new BigDecimal(3)));
+            Assertions.assertThat(all).as("the components are named as the service's own model names its outputs")
+                    .hasToString("EOutput[twice=6, next=4]");
         }
     }
 

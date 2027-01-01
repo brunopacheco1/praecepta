@@ -49,10 +49,17 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   of such a service as its graph names them (`Lib.x`), so these invocations were null, with an error, and so was a call
   by name inside the library itself. They now have the names the service's own model gives them
   ([conformance case 37](docs/DMN-CONFORMANCE.md#37-what-a-decision-service-evaluates-and-in-what-order-it-takes-its-arguments)).
-  Positional invocations, and services of the model itself, are unchanged. **Upgrade note:** `evaluateService` on an
-  imported service now takes and gives those names too, as its Javadoc says. Code that gives `Lib.x`, or reads
-  `Lib.twice` from the outcome, must drop the import's name: an argument under the old name is ignored, and its
-  parameter is null.
+  Services of the model itself are unchanged, and so is a positional invocation of an imported service with one output.
+  **Upgrade note:** drop the import's name from the parameters and outputs of an imported service wherever one is named:
+  - **In models:** a boxed invocation whose parameter is named `Lib.x`, the one form by name that worked, is now null,
+    with an error. A service with several
+    outputs, also invoked by position, gives `{twice: 6, less: 2}` in place of `{Lib.twice: 6, Lib.less: 2}`, so
+    `get value(Lib.Multi(3, 1), "Lib.twice")` is now null. No validation report says either.
+  - **In what a decision gives:** where a decision's value is such a context, its entries have the new names in
+    `DecisionGraph.evaluate` and `type`, in `Decisions.evaluate` and so in the framework integrations' maps, and in the
+    components of the generated classes (`twice`), whose callers must be changed and compiled again.
+  - **In `evaluateService`** on an imported service, as its Javadoc says: an argument given as `Lib.x` is ignored, and
+    its parameter is null; the outcome has `twice`, not `Lib.twice`.
 - **`evaluateService` and `invokeKnowledgeModel` take the same Java values as `evaluate`.** An `Integer` within a list
   or a map, text for a declared number or date, and a map without some of the entries its type declares made the
   argument not conform, so the result was null, with an error. They are converted now as input data are. A value that
@@ -67,7 +74,11 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   element and both models**, an `InvalidDecisionTableException` in place of an `IllegalArgumentException` that named
   neither model. A clash within an imported model is now rejected whatever the order of the imports: where the root
   model reached the library first through a named import, the clash went unseen, and a requirement of the library's
-  element read the importing model's element of that name instead.
+  element read the importing model's element of that name instead. **Upgrade note:** a model that imports another
+  without a name, and shares an element's name with it, is now rejected wherever it is imported from, even if nothing
+  reads the hidden element and 0.17.0 gave the right value. So is a model whose element has the name an import gives
+  another (`lib.amount` beside an import `lib` of a model with `amount`). Give the import a name, or another name, or
+  rename the element.
 - **The framework integrations load a model without decisions with the models that import it.** A library of business
   knowledge models, decision services or types failed `Decisions.load`, and so startup, with `no decision table`, though
   the documentation says to load a model and its imports together. It is no problem now when a model with decisions

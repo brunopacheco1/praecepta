@@ -24,6 +24,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -139,6 +141,21 @@ class InvocationArgumentsTest {
         var knowledge = graph.invokeKnowledgeModel("k", arguments);
         assertThat(knowledge.value()).as("invokeKnowledgeModel").isEqualTo(expected);
         assertThat(knowledge.errors()).isEmpty();
+    }
+
+    /** FEEL binds a number of any Java type as the number it prints as, also within a list or a context: 0.1f is 0.1. */
+    @Test
+    void an_argument_of_an_unusual_number_type_keeps_its_digits() {
+        var given = List.of(0.1f, new AtomicLong(9007199254740993L), new AtomicInteger(4));
+        var expected = List.of(number("0.1"), number("9007199254740993"), number("4"));
+        for (var type : List.of(FeelType.listOf(ColumnType.NUMBER), FeelType.ANY)) {
+            var graph = graph(type);
+            assertThat(graph.evaluateService("s", Map.of("p", given)).value()).isEqualTo(Map.of("d", expected));
+            assertThat(graph.invokeKnowledgeModel("k", Map.of("p", given)).value()).isEqualTo(expected);
+        }
+        assertThat(graph(NUMBER).evaluateService("s", Map.of("p", 0.1f)).value()).isEqualTo(Map.of("d", number("0.1")));
+        assertThat(graph(PERSON).invokeKnowledgeModel("k", Map.of("p", Map.of("age", 0.7f))).value())
+                .isEqualTo(map("age", number("0.7"), "name", null, "born", null));
     }
 
     /** Lists within one another, that many around the innermost, which is empty. */

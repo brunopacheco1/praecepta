@@ -14,9 +14,9 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
+import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
@@ -110,7 +110,8 @@ final class UnmatchableCells {
      */
     private String typeToDeclare(String column, FeelUnaryTests tests, Map<String, FeelType> names, Set<String> assumed) {
         var read = Stream.concat(Stream.of(column), tests.names().stream()).distinct().filter(assumed::contains).toList();
-        if (read.isEmpty() || tests.mismatch(FeelType.of(ColumnType.BOOLEAN), names::get) == null || tests.mismatch(assumed.contains(column) ? FeelType.ANY : columns.type(column),
+        if (read.isEmpty() || tests.mismatch(FeelType.of(ColumnType.BOOLEAN), names::get) == null
+                || tests.mismatch(assumed.contains(column) ? FeelType.ANY : columns.type(column),
                 name -> assumed.contains(name) ? FeelType.ANY : names.get(name)) != null) {
             return "";
         }

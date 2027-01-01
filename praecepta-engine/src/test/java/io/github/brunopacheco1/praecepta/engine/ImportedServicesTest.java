@@ -217,4 +217,17 @@ class ImportedServicesTest {
         assertThat(graph.canEvaluate("Path")).isFalse();
         assertThat(graph.evaluate("Named", Map.of("n", 3))).isEqualTo(number(6));
     }
+
+    /** What the upgrade note of 0.18.0 says of a positional call of several outputs: its value has the service's own names. */
+    @Test
+    void the_value_of_a_positional_call_of_several_outputs_has_the_services_own_names() {
+        var main = model("main", imported("Lib", "lib") + N
+                + decision("All", knowledge("lib", "Multi"), literal("Lib.Multi(n, 1)"))
+                + decision("Old entry", knowledge("lib", "Multi"), literal("get value(Lib.Multi(n, 1), \"Lib.twice\")")));
+        var graph = graph(main, Map.of("lib", LIB));
+
+        assertThat(graph.validationReport().issues()).as("the type of get value is known from its value only").isEmpty();
+        assertThat(graph.evaluate("All", Map.of("n", 3))).isEqualTo(Map.of("twice", number(6), "less", number(2)));
+        assertThat(graph.evaluate("Old entry", Map.of("n", 3))).isNull();
+    }
 }

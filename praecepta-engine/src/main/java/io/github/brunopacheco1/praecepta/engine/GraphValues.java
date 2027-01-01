@@ -83,7 +83,8 @@ final class GraphValues {
      * @throws InvalidInputException if FEEL has no such value: a number that is not finite, or lists and contexts nested
      *                               more than {@value #MAX_DEPTH} levels deep
      */
-    static @Nullable Object argument(@Nullable Object raw, FeelType type, String name) {
+    static @Nullable Object argument(@Nullable Object given, FeelType type, String name) {
+        var raw = printedNumbers(given, 0);
         if (raw == null) {
             return null;
         }
@@ -96,6 +97,46 @@ final class GraphValues {
         } catch (InvalidInputException notOfTheType) {
             return anyValue(raw, name, 0);
         }
+    }
+
+    /**
+     * A value whose numbers of a type {@link #number} would take through a double (a {@code Float}, an {@code AtomicLong})
+     * are the numbers they print as: FEEL binds {@code 0.1f} as 0.1, not as 0.10000000149011612. What nests deeper than
+     * {@link #MAX_DEPTH} is left as it is, to be rejected.
+     */
+    private static @Nullable Object printedNumbers(@Nullable Object raw, int depth) {
+        return switch (raw) {
+            case null -> null;
+            case Number number -> printed(number);
+            case Collection<?> collection when depth <= MAX_DEPTH -> {
+                var values = new ArrayList<@Nullable Object>(collection.size());
+                collection.forEach(item -> values.add(printedNumbers(item, depth + 1)));
+                yield values;
+            }
+            case Map<?, ?> map when depth <= MAX_DEPTH -> {
+                var values = new LinkedHashMap<@Nullable Object, @Nullable Object>();
+                map.forEach((key, value) -> values.put(key, printedNumbers(value, depth + 1)));
+                yield values;
+            }
+            default -> raw;
+        };
+    }
+
+    private static Number printed(Number number) {
+        return switch (number) {
+            case BigDecimal decimal -> decimal;
+            case BigInteger integer -> integer;
+            case Integer integer -> integer;
+            case Long integer -> integer;
+            case Double decimal -> decimal;
+            default -> {
+                try {
+                    yield new BigDecimal(number.toString());
+                } catch (NumberFormatException notPrintedAsANumber) {
+                    yield number;
+                }
+            }
+        };
     }
 
     /** The element of a collection of one; any other value, and a collection of one null, as it is. */
