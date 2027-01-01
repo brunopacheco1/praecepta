@@ -12,10 +12,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctionName;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.integration.TableLocations.Location;
 
 /**
@@ -33,6 +36,8 @@ import io.github.brunopacheco1.praecepta.integration.TableLocations.Location;
  * <ul>
  * <li>{@code <prefix>.fail-on must be ERROR, WARNING or NONE, not <value>}; the tables are then still loaded
  * and checked at ERROR, so their problems are listed too;</li>
+ * <li>{@code <prefix>.external-functions: '<entry>' is not a Java function: ...}, and an entry that the application does not
+ * provide ({@link #externalFunctions(List, Supplier)});</li>
  * <li>{@code <prefix>.locations is set but names no location};</li>
  * <li>{@code Location '<pattern>': ...}, for a malformed pattern ({@link Location#parse});</li>
  * <li>{@code <pattern>: no DMN file matches this location}, for a location set explicitly that finds nothing
@@ -62,13 +67,15 @@ public final class DecisionsLoader {
          * One line: {@code Loaded 2 decision(s) from 1 DMN file(s): Discount, Fee}, or that none were found; then one
          * line per DMN file whose decision tables are loaded alone because its model uses what Praecepta does not
          * evaluate: {@code rules/fees.dmn: its decision tables are loaded alone, without its decision requirements
-         * graph, which uses what Praecepta does not evaluate: ...}.
+         * graph, which uses what Praecepta does not evaluate: ...}. With a list of Java functions, also one line that names
+         * them, after the first.
          */
         void info(String message);
 
         /**
          * One line per validation issue below {@code fail-on}: {@code Discount: WARNING rule 3 can never be selected}, or of
-         * a decision requirements graph, {@code Decision model Credit: ERROR ...}.
+         * a decision requirements graph, {@code Decision model Credit: ERROR ...}; also of a model whose tables are evaluated
+         * alone, for a Java function it defines that is not on the list.
          */
         void warn(String message);
     }
@@ -78,6 +85,8 @@ public final class DecisionsLoader {
     private final @Nullable String failOn;
     private final List<TableSource> declared = new ArrayList<>();
     private final List<String> declaredProblems = new ArrayList<>();
+    private @Nullable ExternalFunctions functions;
+    private List<String> functionProblems = List.of();
 
     /**
      * @param prefix    the settings' prefix, as messages name them: {@code praecepta}, {@code quarkus.praecepta}
@@ -99,6 +108,80 @@ public final class DecisionsLoader {
         declared.addAll(sources);
         declaredProblems.addAll(problems);
         return this;
+    }
+
+    /**
+     * Sets the Java functions that the models may call ({@link Decisions#load(java.util.Collection, Severity, boolean,
+     * ExternalFunctions)}), where the framework has checked the setting itself, as the Quarkus extension does at build time.
+     * Only these can run.
+     *
+     * @param listed the functions, an empty list for none; null, the default, where the application sets no list
+     */
+    public DecisionsLoader externalFunctions(@Nullable ExternalFunctions listed) {
+        functions = listed;
+        functionProblems = List.of();
+        return this;
+    }
+
+    /**
+     * Sets the Java functions that the models may call from the {@code external-functions} setting, which is the list, and
+     * from what the application provides, which has the calls: a function runs only if it is in both. The setting's entries
+     * are only compared with those provided, so nothing is found by its name.
+     *
+     * <p>An entry that does not follow the grammar of {@link ExternalFunctionName}, and one that the application does not
+     * provide, are problems that {@link #load} lists with the others. A function provided that is not in the setting cannot
+     * be called.
+     *
+     * @param setting  the setting: its entries, which a framework may have split at the commas between an entry's
+     *                 parameters; an empty list, or blank text, allows no function; null if it is not set, and then there is
+     *                 no list, as without this call
+     * @param provided gives the functions of the application's bean, or null if it has none. It is asked only for a setting
+     *                 with entries, so a bean alone, such as one that a library brings, allows nothing
+     */
+    public DecisionsLoader externalFunctions(@Nullable List<String> setting, Supplier<@Nullable ExternalFunctions> provided) {
+        externalFunctions(null);
+        if (setting == null) {
+            return this;
+        }
+        var problems = new ArrayList<String>();
+        functions = listed(setting, provided, problems);
+        functionProblems = problems;
+        return this;
+    }
+
+    /** The functions of a setting, adding to {@code problems} the entries that are wrong or that the application does not provide. */
+    private ExternalFunctions listed(List<String> setting, Supplier<@Nullable ExternalFunctions> provided, List<String> problems) {
+        List<String> names;
+        try {
+            names = ExternalFunctionName.parseAll(setting).stream().map(ExternalFunctionName::toString).toList();
+        } catch (IllegalArgumentException e) {
+            String.valueOf(e.getMessage()).lines().forEach(problem -> problems.add(functionsSetting() + ": " + problem));
+            // loading fails for it, and calls no function: with all of them, no model is a problem for one that is listed
+            return Objects.requireNonNullElseGet(provided.get(), () -> ExternalFunctions.builder().build());
+        }
+        return names.isEmpty() ? ExternalFunctions.builder().build() : provided(names, provided.get(), problems);
+    }
+
+    /** The functions listed, adding to {@code problems} those that the application does not provide. */
+    private ExternalFunctions provided(List<String> names, @Nullable ExternalFunctions provided, List<String> problems) {
+        var calls = Objects.requireNonNullElseGet(provided, () -> ExternalFunctions.builder().build());
+        var missing = names.stream().filter(name -> !calls.names().contains(name)).toList();
+        if (missing.isEmpty()) {
+            return calls.only(names);
+        }
+        problems.add(("%s lists what %s: %s. List it in externalFunctions of the Maven or Gradle plugin too, and declare a bean that returns "
+                + "PraeceptaFunctions.functions()").formatted(functionsSetting(), provided == null ? "no bean of type ExternalFunctions provides"
+                        : "the application's ExternalFunctions bean does not provide", String.join(", ", missing)));
+        // loading fails for it: it is on the list all the same, so that no model is a problem for calling it
+        var listed = ExternalFunctions.builder().addAll(calls.only(names.stream().filter(calls.names()::contains).toList()));
+        missing.forEach(name -> listed.add(name, arguments -> {
+            throw new IllegalStateException("The application does not provide " + name);
+        }));
+        return listed.build();
+    }
+
+    private String functionsSetting() {
+        return prefix + ".external-functions";
     }
 
     /** The location patterns the settings name, in order: the default one when {@code locations} is not set. */
@@ -123,17 +206,24 @@ public final class DecisionsLoader {
         var patterns = patterns();
         var sources = sources(finder, patterns, problems);
         var decisions = Decisions.empty();
+        problems.addAll(functionProblems);
         var fallbacks = new ArrayList<String>();
+        var warnings = new ArrayList<String>();
         try {
             // the issues are logged below, through the framework's logger, once each: not by the engines too
-            decisions = Decisions.load(sources.values(), severity, false, fallbacks::add);
+            decisions = Decisions.load(sources.values(), severity, functions,
+                    new Decisions.Reporting(false, fallbacks::add, warnings::add, functionsSetting(), prefix + ".fail-on NONE"));
         } catch (DecisionsException e) {
             problems.addAll(e.problems());
         }
         if (!problems.isEmpty()) {
             throw new DecisionsException(problems);
         }
-        logLoaded(decisions, sources.size(), patterns, fallbacks, log);
+        logLoaded(decisions, sources.size(), patterns, log);
+        logFunctions(log);
+        fallbacks.forEach(log::info);
+        warnings.forEach(log::warn);
+        logIssues(decisions, log);
         return decisions;
     }
 
@@ -165,17 +255,29 @@ public final class DecisionsLoader {
         return sources;
     }
 
-    /** Logs what was loaded, the files compiled as their tables alone, and each issue below {@code fail-on}, once. */
-    private static void logLoaded(Decisions decisions, int files, List<String> patterns, List<String> fallbacks, Log log) {
+    /** Logs what was loaded. */
+    private static void logLoaded(Decisions decisions, int files, List<String> patterns, Log log) {
         if (decisions.isEmpty()) {
             log.info("No decision tables found at " + String.join(", ", patterns));
         } else {
             log.info("Loaded %d decision(s) from %d DMN file(s): %s".formatted(decisions.names().size(), files,
                     String.join(", ", decisions.names())));
         }
-        fallbacks.forEach(log::info);
+    }
+
+    /** Logs the Java functions that the models may call, where there is a list. */
+    private void logFunctions(Log log) {
+        var listed = functions;
+        if (listed != null) {
+            log.info(listed.names().isEmpty() ? "Models may call no Java function: %s is empty".formatted(functionsSetting())
+                    : "Models may call the Java functions of %s: %s".formatted(functionsSetting(), String.join(", ", listed.names())));
+        }
+    }
+
+    /** Logs each issue of a model or a decision below {@code fail-on}, once. */
+    private static void logIssues(Decisions decisions, Log log) {
         for (var model : decisions.models()) {
-            model.report().issues().forEach(issue -> log.warn("Decision model " + model.name() + ": " + issue));
+            model.report().issues().forEach(issue -> log.warn(Decisions.issueMessage(model.name(), issue)));
         }
         for (var decision : decisions.all()) {
             decision.report().issues().forEach(issue -> log.warn(decision.name() + ": " + issue));

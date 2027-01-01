@@ -26,6 +26,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
 import io.github.brunopacheco1.praecepta.engine.feel.CellSyntaxException;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLiterals;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
@@ -84,9 +85,22 @@ public final class GraphModel {
      * @throws IllegalArgumentException if one of its decision tables cannot be built into an engine
      */
     public static GraphModel of(String location, DecisionModel model, boolean logReport) {
+        return of(location, model, logReport, null);
+    }
+
+    /**
+     * As {@link #of(String, DecisionModel, boolean)}, for a model read with a list of the Java functions that it may call
+     * ({@code DmnReader.readModel(dmn, imports, functions)}). Only those on the list can run, and none does while the graph is
+     * built. The {@link #report() report} names each other one that a decision needs, an ERROR, as the decision then cannot be
+     * evaluated, and each that none needs, a WARNING.
+     *
+     * @param functions the functions, an empty list for none; null for no list, as for a model read without one
+     * @throws IllegalArgumentException if one of its decision tables cannot be built into an engine
+     */
+    public static GraphModel of(String location, DecisionModel model, boolean logReport, @Nullable ExternalFunctions functions) {
         Objects.requireNonNull(location, "location");
         try {
-            return new GraphModel(location, DecisionGraph.builder().model(model).logValidationReport(logReport).build());
+            return new GraphModel(location, DecisionGraph.builder().model(model).logValidationReport(logReport).externalFunctions(functions).build());
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("Decision model '%s': %s".formatted(model.name(), e.getMessage()), e);
         }

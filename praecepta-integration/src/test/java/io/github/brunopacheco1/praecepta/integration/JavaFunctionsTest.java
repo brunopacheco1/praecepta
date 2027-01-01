@@ -7,13 +7,28 @@ package io.github.brunopacheco1.praecepta.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
+
+import io.github.brunopacheco1.praecepta.engine.ValidationReport;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
+import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
+import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 
 /** Files that define functions in Java, loaded without a list of the functions models may call, and with one. */
 class JavaFunctionsTest {
@@ -129,5 +144,300 @@ class JavaFunctionsTest {
         assertThatExceptionOfType(DecisionsException.class).isThrownBy(() -> load(loader))
                 .satisfies(e -> assertThat(e.problems()).containsExactly(
                         "wrong.dmn: decision model 'wrong' has validation issues at ERROR or above:%n  %s".formatted(WRONG_ISSUE)));
+    }
+
+    // ---- with a list --------------------------------------------------------------------------------
+
+    private static final String ABS_ENTRY = "java.lang.Math.abs(double)";
+
+    private static final String UNLISTED_RATE = "ERROR decision 'Rate' defines the Java function java.lang.Math.abs(double) with 1 parameter(s), "
+            + "which the application has not registered";
+    private static final String UNUSED_ABS = "WARNING business knowledge model 'Abs' defines the Java function java.lang.Math.abs(double) with "
+            + "1 parameter(s), which the application has not registered; no decision needs it";
+
+    private static final ExternalFunctions NONE = ExternalFunctions.builder().build();
+
+    /** How often the listed function was called. */
+    private int calls;
+
+    private ExternalFunctions abs() {
+        return ExternalFunctions.builder().add(ABS_ENTRY, arguments -> {
+            calls++;
+            return Math.abs((double) arguments[0]);
+        }).build();
+    }
+
+    private static String failing(String file, String model, String severity, String issues) {
+        return "%s.dmn: decision model '%s' has validation issues at %s or above:%n  %s".formatted(file, model, severity, issues);
+    }
+
+    /** What a problem says of the list: how to allow a function, and why the file's tables do not load alone. */
+    private static String add(String setting) {
+        return "%n  To let models call a Java function, add it to %s.".formatted(setting);
+    }
+
+    private static String asGraph(String setting, String noFailure) {
+        return ("%n  The file is checked as a decision requirements graph, and not only as its decision tables, because of %s; with %s, what "
+                + "can be evaluated is loaded.").formatted(setting, noFailure);
+    }
+
+    private static List<String> problems(ThrowingCallable load) {
+        return catchThrowableOfType(DecisionsException.class, load).problems();
+    }
+
+    @Test
+    void a_listed_function_is_called_when_a_decision_is_evaluated_and_not_before() {
+        var decisions = load(loader("WARNING", file("good", table("Good")), file("rated", RATE, table("Tier"))).externalFunctions(abs()));
+        assertThat(decisions.names()).containsExactly("Good", "Rate", "Tier");
+        assertThat(decisions.models()).extracting(GraphModel::name).containsExactly("rated");
+        assertThat(infos).containsExactly("Loaded 3 decision(s) from 2 DMN file(s): Good, Rate, Tier",
+                "Models may call the Java functions of praecepta.external-functions: java.lang.Math.abs(double)");
+        assertThat(warnings).isEmpty();
+        assertThat(calls).isZero();
+        assertThat(decisions.evaluate("Rate", Map.of("Age", "-3"))).containsExactly(Map.of("Rate", "3"));
+        assertThat(calls).isOne();
+        assertThat(decisions.evaluate("Tier", Map.of("Age", "3"))).containsExactly(Map.of("out", "any"));
+    }
+
+    /** One file that loads in any case, and one that loads without a list, as its table alone. */
+    @Test
+    void an_unlisted_function_that_a_decision_needs_stops_an_application_that_sets_a_list() {
+        var files = new TableSource[] {file("good", table("Good")), file("rated", RATE, table("Tier"))};
+        assertThat(load(loader("ERROR", files)).names()).containsExactly("Good", "Tier");
+
+        var setting = "praecepta.external-functions";
+        assertThat(problems(() -> load(loader("ERROR", files).externalFunctions(NONE)))).containsExactly(
+                failing("rated", "rated", "ERROR", UNLISTED_RATE) + add(setting) + asGraph(setting, "praecepta.fail-on NONE"));
+
+        var decisions = load(loader("NONE", files).externalFunctions(NONE));
+        assertThat(decisions.names()).containsExactly("Good", "Rate", "Tier");
+        assertThat(infos).containsExactly("Loaded 3 decision(s) from 2 DMN file(s): Good, Rate, Tier",
+                "Models may call no Java function: praecepta.external-functions is empty");
+        assertThat(warnings).containsExactly("Decision model rated: " + UNLISTED_RATE);
+        assertThat(decisions.evaluate("Good", Map.of("Age", "3"))).containsExactly(Map.of("out", "any"));
+        assertThat(decisions.evaluate("Tier", Map.of("Age", "3"))).containsExactly(Map.of("out", "any"));
+        assertThatExceptionOfType(InvalidDecisionTableException.class).isThrownBy(() -> decisions.evaluate("Rate", Map.of("Age", "3")))
+                .withMessageContaining("the Java function java.lang.Math.abs(double) with 1 parameter(s), which the application has not registered");
+    }
+
+    @Test
+    void a_problem_says_only_what_the_list_has_to_do_with_it() {
+        var setting = "praecepta.external-functions";
+        assertThat(problems(() -> load(loader("ERROR", file("rate", RATE), file("wrong", WRONG, table("Tier")), file("both", RATE, WRONG,
+                table("Other"))).externalFunctions(abs())))).contains(
+                        failing("wrong", "wrong", "ERROR", WRONG_ISSUE),
+                        failing("both", "both", "ERROR", WRONG_ISSUE) + asGraph(setting, "praecepta.fail-on NONE"));
+        // without a table, the file was rejected without a list too
+        assertThat(problems(() -> load(loader("ERROR", file("rate", RATE)).externalFunctions(NONE)))).containsExactly(
+                failing("rate", "rate", "ERROR", UNLISTED_RATE) + add(setting));
+    }
+
+    @Test
+    void an_unused_function_of_a_file_whose_tables_are_evaluated_alone_is_a_warning() {
+        var unused = file("unused", ABS, table("Tier"));
+        var decisions = load(loader("ERROR", unused).externalFunctions(NONE));
+        assertThat(decisions.models()).isEmpty();
+        assertThat(decisions.engine("Tier")).isNotNull();
+        assertThat(decisions.get("Tier").report().issues()).isEmpty();
+        assertThat(infos).hasSize(2);
+        assertThat(warnings).containsExactly("Decision model unused: " + UNUSED_ABS);
+
+        load(loader("WARNING", unused).externalFunctions(abs()));
+        assertThat(warnings).isEmpty();
+
+        var setting = "praecepta.external-functions";
+        assertThat(problems(() -> load(loader("WARNING", unused).externalFunctions(NONE)))).containsExactly(
+                failing("unused", "unused", "WARNING", UNUSED_ABS) + add(setting) + asGraph(setting, "praecepta.fail-on NONE"));
+    }
+
+    /** What the graph of such a file reports besides, as that a decision reads what it does not require, is no issue of its tables. */
+    @Test
+    void the_graph_of_a_file_whose_tables_are_evaluated_alone_adds_no_other_issue_and_need_not_be_valid() {
+        var undeclared = table("Tier").replace("<informationRequirement><requiredInput href=\"#age\"/></informationRequirement>", "");
+        load(loader("WARNING", file("undeclared", undeclared)).externalFunctions(NONE));
+        assertThat(warnings).isEmpty();
+
+        // a business knowledge model whose table is not valid: nothing of the file's tables
+        var invalid = """
+                  <businessKnowledgeModel id="bad" name="Bad"><encapsulatedLogic><formalParameter name="x" typeRef="number"/>
+                    <decisionTable hitPolicy="PRIORITY">
+                      <input><inputExpression typeRef="number"><text>x</text></inputExpression></input>
+                      <output name="out" typeRef="string"/>
+                      <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"any"</text></outputEntry></rule>
+                    </decisionTable>
+                  </encapsulatedLogic></businessKnowledgeModel>
+                """;
+        var file = file("invalid", invalid, table("Tier"));
+        assertThat(load(loader("WARNING", file)).names()).containsExactly("Tier");
+        assertThat(load(loader("WARNING", file).externalFunctions(NONE)).names()).containsExactly("Tier");
+        assertThat(infos).hasSize(3).last().asString().startsWith("invalid.dmn: whether it defines Java functions that are not in "
+                + "praecepta.external-functions is not checked, because its decision requirements graph cannot be built: ");
+        assertThat(warnings).isEmpty();
+    }
+
+    /** A library of functions in Java: an importing file calls it, or needs none of it. */
+    @Test
+    void an_imported_library_s_functions_are_those_of_the_files_that_import_it() {
+        var library = file("library", ABS);
+        var imports = "<import name=\"lib\" namespace=\"https://example.com/library\" importType=\"https://www.omg.org/spec/DMN/20230324/MODEL/\"/>";
+        var calling = file("calling", imports, """
+                  <decision id="imported" name="Imported">
+                    <informationRequirement><requiredInput href="#age"/></informationRequirement>
+                    <knowledgeRequirement><requiredKnowledge href="https://example.com/library#abs"/></knowledgeRequirement>
+                    <literalExpression><text>lib.Abs(Age)</text></literalExpression>
+                  </decision>
+                """);
+        var tables = file("tables", imports, table("Tier"));
+
+        var decisions = load(loader("WARNING", library, calling, tables).externalFunctions(abs()));
+        assertThat(decisions.evaluate("Imported", Map.of("Age", "-3"))).containsExactly(Map.of("Imported", "3"));
+        assertThat(warnings).isEmpty();
+
+        load(loader("NONE", library, calling, tables).externalFunctions(NONE));
+        assertThat(warnings).hasSize(2)
+                .anySatisfy(line -> assertThat(line).startsWith("Decision model calling: ERROR business knowledge model 'lib.Abs' defines"))
+                .anySatisfy(line -> assertThat(line).startsWith("Decision model tables: WARNING business knowledge model 'lib.Abs' defines"));
+    }
+
+    @Test
+    void what_stays_rejected_has_its_tables_loaded_alone_with_a_list_too() {
+        var pmml = file("pmml", RATE.replaceAll("\\{java: \\{[^}]*}}", "{pmml: {document: \"a\", model: \"b\"}}"), table("Tier"));
+        assertThat(load(loader("ERROR", pmml).externalFunctions(abs())).names()).containsExactly("Tier");
+        assertThat(infos).last().asString().startsWith("pmml.dmn: its decision tables are loaded alone, without its decision requirements graph, "
+                + "which uses what Praecepta does not evaluate: " + IN_FEEL);
+
+        var cell = file("cell", table("Tier").replace("<text>-</text>",
+                "<text>(function(x) external {java: {class: \"java.lang.Math\", method signature: \"abs(double)\"}})(1)</text>"));
+        assertThat(problems(() -> load(loader("NONE", cell).externalFunctions(abs())))).singleElement().asString()
+                .startsWith("cell.dmn: ").contains("an external function (Java or PMML), which Praecepta does not evaluate, by design");
+    }
+
+    // ---- without a loader ---------------------------------------------------------------------------
+
+    @Test
+    void decisions_load_takes_the_list_and_names_it_in_its_problems() {
+        var files = List.of(file("rated", RATE, table("Tier")), file("unused", ABS, table("Other")));
+        var decisions = Decisions.load(files, Severity.WARNING, false, abs());
+        assertThat(decisions.evaluate("Rate", Map.of("Age", "-3"))).containsExactly(Map.of("Rate", "3"));
+        assertThat(problems(() -> Decisions.load(files, Severity.ERROR, false, NONE))).containsExactly(
+                failing("rated", "rated", "ERROR", UNLISTED_RATE) + add("the list of Java functions")
+                        + asGraph("the list of Java functions", "a null failOn"));
+        assertThat(Decisions.load(files, Severity.WARNING, false, null).names()).containsExactly("Other", "Tier");
+    }
+
+    @Test
+    void decisions_load_logs_an_unused_function_if_it_logs() {
+        var files = List.of(file("unused", ABS, table("Other")));
+        var logger = Logger.getLogger(Decisions.class.getName());
+        var records = new ArrayList<LogRecord>();
+        var handler = new Handler() {
+            @Override
+            public void publish(LogRecord logRecord) {
+                records.add(logRecord);
+            }
+
+            @Override
+            public void flush() {
+                // nothing buffered
+            }
+
+            @Override
+            public void close() {
+                // nothing to release
+            }
+        };
+        var level = logger.getLevel();
+        logger.setLevel(Level.ALL);
+        logger.addHandler(handler);
+        try {
+            Decisions.load(files, Severity.ERROR, false, NONE);
+            assertThat(records).isEmpty();
+            Decisions.load(files, Severity.ERROR, true, NONE);
+            assertThat(records).singleElement().satisfies(logged -> {
+                assertThat(logged.getLevel()).isEqualTo(Level.WARNING);
+                assertThat(logged.getMessage()).isEqualTo("Decision model unused: " + UNUSED_ABS);
+            });
+        } finally {
+            logger.removeHandler(handler);
+            logger.setLevel(level);
+        }
+    }
+
+    // ---- a setting, and what the application provides ------------------------------------------------
+
+    private static final Supplier<ExternalFunctions> NOT_ASKED = () -> {
+        throw new AssertionError("the application's functions are not asked for");
+    };
+
+    @Test
+    void without_the_setting_the_application_s_functions_are_not_asked_for() {
+        var loader = loader("ERROR", file("rated", RATE, table("Tier")));
+        assertThat(load(loader.externalFunctions(null, NOT_ASKED)).names()).containsExactly("Tier");
+        assertThat(infos).hasSize(2).last().asString().endsWith(IN_FEEL);
+    }
+
+    @Test
+    void an_empty_setting_allows_no_function_and_asks_for_none() {
+        for (var empty : List.of(List.<String>of(), List.of(""), List.of(" ", ","))) {
+            load(loader("NONE", file("rated", RATE, table("Tier"))).externalFunctions(empty, NOT_ASKED));
+            assertThat(infos).last().isEqualTo("Models may call no Java function: praecepta.external-functions is empty");
+            assertThat(warnings).containsExactly("Decision model rated: " + UNLISTED_RATE);
+        }
+    }
+
+    @Test
+    void only_a_function_that_the_setting_lists_and_the_application_provides_can_be_called() {
+        var provided = ExternalFunctions.builder().addAll(abs()).add("java.lang.Math.max(double,double)", arguments -> 0).build();
+        var rated = file("rated", RATE, table("Tier"));
+        // a framework splits the setting's text at every comma
+        var decisions = load(loader("ERROR", rated).externalFunctions(List.of("java.lang.Math.max(double", " double)", ABS_ENTRY), () -> provided));
+        assertThat(decisions.evaluate("Rate", Map.of("Age", "-3"))).containsExactly(Map.of("Rate", "3"));
+        assertThat(infos).last().isEqualTo("Models may call the Java functions of praecepta.external-functions: "
+                + "java.lang.Math.max(double,double), java.lang.Math.abs(double)");
+
+        load(loader("NONE", rated).externalFunctions(List.of("java.lang.Math.max(double,double)"), () -> provided));
+        assertThat(warnings).as("provided and not listed").containsExactly("Decision model rated: " + UNLISTED_RATE);
+    }
+
+    @Test
+    void an_entry_that_the_application_does_not_provide_is_a_problem_beside_the_others() {
+        var files = new TableSource[] {file("rated", RATE, table("Tier")), file("wrong", WRONG)};
+        var setting = List.of(ABS_ENTRY, "java.lang.Math.max(double,double)", "java.lang.Math.sqrt(double)");
+        var advice = ". List it in externalFunctions of the Maven or Gradle plugin too, and declare a bean that returns "
+                + "PraeceptaFunctions.functions()";
+        assertThat(problems(() -> load(loader("ERROR", files).externalFunctions(setting, () -> null)))).containsExactly(
+                "praecepta.external-functions lists what no bean of type ExternalFunctions provides: java.lang.Math.abs(double), "
+                        + "java.lang.Math.max(double,double), java.lang.Math.sqrt(double)" + advice,
+                failing("wrong", "wrong", "ERROR", WRONG_ISSUE));
+        assertThat(problems(() -> load(loader("NONE", files).externalFunctions(setting, this::abs)))).containsExactly(
+                "praecepta.external-functions lists what the application's ExternalFunctions bean does not provide: "
+                        + "java.lang.Math.max(double,double), java.lang.Math.sqrt(double)" + advice);
+    }
+
+    @Test
+    void a_malformed_entry_is_a_problem_beside_the_others() {
+        var loader = new DecisionsLoader("quarkus.praecepta", null, "never").declared(List.of(file("rated", RATE, table("Tier"))), List.of())
+                .externalFunctions(List.of("java.lang.Math.*", ABS_ENTRY, "max(int)"), this::abs);
+        assertThat(problems(() -> load(loader))).hasSize(3).satisfiesExactly(
+                first -> assertThat(first).startsWith("quarkus.praecepta.fail-on must be"),
+                second -> assertThat(second).startsWith("quarkus.praecepta.external-functions: 'java.lang.Math.*' is not a Java function: "),
+                third -> assertThat(third).startsWith("quarkus.praecepta.external-functions: 'max(int)' is not a Java function: "));
+        // what was set last counts
+        assertThat(load(loader("ERROR", file("good", table("Good"))).externalFunctions(List.of("max"), () -> null).externalFunctions(null)).names())
+                .containsExactly("Good");
+    }
+
+    @Test
+    void a_model_read_with_functions_is_built_with_them() throws IOException {
+        DecisionModel model;
+        try (var dmn = file("rated", RATE).opener().open()) {
+            model = DmnReader.readModel(dmn, null, NONE);
+        }
+        var graph = GraphModel.of("rated.dmn", model, false, abs());
+        assertThat(graph.report().issues()).isEmpty();
+        assertThat(graph.evaluate("Rate", Map.of("Age", "-3"))).containsExactly(Map.of("Rate", "3"));
+        assertThat(GraphModel.of("rated.dmn", model, false, NONE).report()).hasToString(UNLISTED_RATE);
+        assertThat(GraphModel.of("rated.dmn", model, false).report().issues()).extracting(ValidationReport.Issue::kind)
+                .containsExactly(ValidationReport.Kind.UNSUPPORTED_FEATURE);
     }
 }

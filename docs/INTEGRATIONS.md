@@ -559,6 +559,21 @@ PraeceptaEngine<Map<String, String>, Map<String, String>> engine = decisions.eng
 | `DecisionsLoader` | What a framework does with its settings: finds the files, loads them, logs, and words every failure alike. |
 | `DecisionsException` | Everything that went wrong while loading, as `problems()`. |
 
+**Java functions.** For models that call [Java functions](GUIDE.md#java-functions-a-model-calls), give `load` a list. Every
+model loaded may call every function on it, and no other:
+
+```java
+var decisions = Decisions.load(sources, Severity.ERROR, true, functions);      // functions: an ExternalFunctions
+```
+
+- **Without a list**, a file that defines a Java function loads its decision tables alone, or is rejected if it has none.
+- **With a list, even an empty one**, such a file loads as any other: as a decision graph, if one of its decisions calls the
+  function. A decision that needs a function that is not on the list is an ERROR, which fails loading. So files that load without a list can fail with one. With a null
+  `failOn`, every other decision can be evaluated.
+- A function that no decision needs is a WARNING if it is not on the list.
+
+`DecisionsLoader.externalFunctions` has the same for a framework's setting.
+
 To write a build-tool integration, use `praecepta-compiler`: `TableCompiler.compile` takes a
 `TableDefinition` and `CompilerOptions`, and returns a `CompiledTable` that writes the DMN resource and
 the Java sources. For models that call [Java functions](GUIDE.md#java-functions-a-model-calls), give the options a list
