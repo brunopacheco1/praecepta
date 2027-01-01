@@ -37,6 +37,7 @@ import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
+import io.quarkus.deployment.builditem.ArchiveRootBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.GeneratedResourceBuildItem;
 import io.quarkus.deployment.builditem.HotDeploymentWatchedFileBuildItem;
@@ -106,14 +107,14 @@ public class PraeceptaProcessor {
      * {@link DecisionsException}, which fails the build (and shows on dev mode's error page).
      */
     @BuildStep
-    PraeceptaTablesBuildItem validate(PraeceptaBuildTimeConfig config, ApplicationArchivesBuildItem archives,
+    PraeceptaTablesBuildItem validate(PraeceptaBuildTimeConfig config, ApplicationArchivesBuildItem archives, ArchiveRootBuildItem application,
             CurateOutcomeBuildItem curateOutcome, BuildProducer<HotDeploymentWatchedFileBuildItem> watched,
             BuildProducer<ExternalFunctionsBuildItem> functions) {
         var tables = new TreeMap<String, Table>();
         var problems = new ArrayList<String>();
         var classPath = classPath(archives, curateOutcome);
         var listed = ExternalFunctionsSetting.read(ConfigProvider.getConfig().unwrap(SmallRyeConfig.class),
-                ownConfiguration(archives, curateOutcome));
+                ownConfiguration(application, curateOutcome));
         var declared = compileDeclaredTables(config, listed.map(ExternalFunctionsSetting::list).orElse(null), projectDirectory(curateOutcome),
                 watched, problems);
         var warnings = unlistedFunctions(declared, config.failOn(), problems);
@@ -188,9 +189,12 @@ public class PraeceptaProcessor {
         }
     }
 
-    /** What sets the application's own settings: its files, in a test the test's too, and the directories it is built in. */
-    private static OwnConfiguration ownConfiguration(ApplicationArchivesBuildItem archives, CurateOutcomeBuildItem curateOutcome) {
-        return new OwnConfiguration(archives.getRootArchive().getResolvedPaths().stream().toList(),
+    /**
+     * What sets the application's own settings: its files, in a test the test's too, and the directories it is built in. The files
+     * are in directories, or in the jar that Quarkus was given; the root of {@link ApplicationArchivesBuildItem} is inside that jar.
+     */
+    private static OwnConfiguration ownConfiguration(ArchiveRootBuildItem application, CurateOutcomeBuildItem curateOutcome) {
+        return new OwnConfiguration(application.getResolvedPaths().stream().toList(),
                 List.of(projectDirectory(curateOutcome), Path.of("")));
     }
 
