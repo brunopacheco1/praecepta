@@ -112,8 +112,9 @@ Optional<DiscountOutput> discount = Discount.evaluate(new DiscountInput(Discount
 
 Settings: `packageName`, `failOn`, `fileHeader`, `language` (`JAVA` or `KOTLIN`, see
 [Kotlin](#kotlin-in-generated-code)), `skip`; `externalFunctions`, the
-[Java functions that models may call](GUIDE.md#java-functions-a-model-calls), with the goal `check-functions`; the options of one language in a block of its own, `<java>`
-(`nullMarked`, see [null safety](#null-safety-in-generated-code)) and `<kotlin>` (none yet); per table `source`,
+[Java functions that models may call](GUIDE.md#java-functions-a-model-calls), which needs the goal `check-functions` too;
+the options of one language in a block of its own, `<java>` (`nullMarked`, see
+[null safety](#null-safety-in-generated-code)) and `<kotlin>` (none yet); per table `source`,
 `name`, `decision`, `hitPolicy`, `aggregation`; per column `name`, `type`, `allowedValues`, `priority`, `list`.
 A block of a language other than `language` fails the build rather than being ignored.
 
@@ -335,7 +336,7 @@ Settings (Quarkus reads them under `quarkus.praecepta`, at build time):
 | `praecepta.locations` | `classpath*:rules/**/*.dmn` | The DMN files to load: a comma-separated list or a YAML list of patterns. `classpath:` and `classpath*:` search every class path root; `file:` searches the file system. `*` matches within a directory, `**` across directories. A class path pattern must start with a directory. |
 | `praecepta.fail-on` | `ERROR` | The validation severity that stops startup or the build: `ERROR`, `WARNING` or `NONE`. |
 | `praecepta.enabled` | `true` | Spring Boot and Micronaut: `false` turns the integration off. |
-| `praecepta.external-functions` | not set | The Java functions that models may call ([Spring Boot and Micronaut](#java-functions-in-spring-boot-and-micronaut), [Quarkus](#java-functions-in-quarkus)), a comma-separated list or a YAML list. Empty allows none. |
+| `praecepta.external-functions` | not set | The [Java functions that models may call](#java-functions-in-a-framework-application): a comma-separated list or a YAML list. Empty allows none. |
 
 **Decision graphs.** A file whose decisions require one another, or are not decision tables, loads as a
 [decision requirement graph](GUIDE.md#decision-requirement-graphs), and so does one whose tables only a model
@@ -362,67 +363,90 @@ decisions.evaluate("Payment", Map.of("Loan.principal", "600000", "Loan.rate", "0
   files it loads. A file without decisions, such as a library of business knowledge models, decision services or
   types, gives no decision. Loading fails if no file with decisions imports it.
 - A file that defines an external function loads its decision tables alone, and the integration logs one
-  INFO line that says so. Without a table, loading fails. A file whose external functions are in Java loads as a graph once
-  the application lists Java functions ([Spring Boot and Micronaut](#java-functions-in-spring-boot-and-micronaut),
-  [Quarkus](#java-functions-in-quarkus)).
+  INFO line that says so. Without a table, loading fails. If it is a function in Java,
+  [set a list](#java-functions-in-a-framework-application), and the file is loaded as any other.
 
 **Excel and CSV.** The frameworks read DMN only. Compile spreadsheets with a build plugin, and add the
 package of the DMN resources it writes to `praecepta.locations`
 (`classpath*:com/acme/pricing/*.dmn`). The Quarkus extension can also compile them itself.
 
-### Java functions in Spring Boot and Micronaut
-A model may define a [function in Java](GUIDE.md#java-functions-a-model-calls). In a Spring Boot or Micronaut
-application it can call one only if **two things name it**: the setting, which is the list, and the application's bean,
-which has the code of the calls.
+### Java functions in a framework application
+A model may define a [function in Java](GUIDE.md#java-functions-a-model-calls). The setting `praecepta.external-functions`
+(Quarkus: `quarkus.praecepta.external-functions`) lists the functions that models may call:
 
 ```properties
 praecepta.external-functions=java.lang.Math.max(double,double),com.acme.Fraud.score(java.lang.String,int)
 ```
 
-```java
-// Spring Boot, in a @Configuration class: static, and without parameters
-@Bean
-static ExternalFunctions externalFunctions() {
-    return ExternalFunctions.builder()
-            .add("java.lang.Math.max(double,double)", a -> Math.max((double) a[0], (double) a[1]))
-            .add("com.acme.Fraud.score(java.lang.String,int)", a -> Fraud.score((String) a[0], (int) a[1]))
-            .build();
-}
-
-// Micronaut, in a @Factory
-@Singleton
-ExternalFunctions externalFunctions() { ... }
-```
-
 | The setting | What models may call |
 |---|---|
-| is not set | Nothing, as before. The bean is not asked for, and a file that defines such a function loads its tables alone. |
-| is empty | Nothing. The bean is not asked for. |
-| lists functions | Those, if the bean provides each of them. If not, the application does not start. What else the bean provides cannot be called. |
+| is not set | Nothing, as before. A file that defines a function in Java loads its decision tables alone, and the log says that the application has listed no Java functions. |
+| is empty | Nothing. |
+| lists functions | Those, and no others. |
 
-- **Why in two places.** A bean alone could come from any library on the class path, so it allows nothing. The setting
-  alone is text, and Praecepta never turns text into a call: it only compares it with what the bean holds. So changing
-  the setting without a build can take functions away, and never adds one that the application does not hold.
-- **Setting a list, even an empty one, can stop an application that starts today.** A file whose tables loaded alone
-  is then checked as a graph, and a decision that needs a function that is not listed is an ERROR. It stops the startup, as
-  every ERROR does, and the other files with it. `praecepta.fail-on=NONE` loads them all; then only the decisions that
-  need the function fail, when they are evaluated.
-- **Every model loaded can call every function listed.** List fast functions without side effects, written for decisions.
-- **The log names the functions** at startup, in one INFO line, and where the setting is set.
+- **Setting a list, even an empty one, can stop an application that starts today**, or in Quarkus its build. A file whose
+  tables loaded alone is then loaded as any other, and a decision that needs a function that is not listed is an ERROR. As
+  every ERROR does, it stops the startup, the other files included. With `praecepta.fail-on=NONE` they all load, and only the
+  decisions that need the function fail, when they are evaluated.
+- **Every model loaded can call every function listed**, so
+  [choose them for that](GUIDE.md#java-functions-a-model-calls): fast, without side effects, and written for decisions.
+- **The log names the functions** and the places that set the list, in one INFO line.
+- **Typed decisions** that a build plugin compiled call the functions of the plugin's own list. This setting does not apply to
+  them.
+- **Native executables** are not tested with Java functions yet.
+
+#### Java functions in Spring Boot and Micronaut
+Name each function **in two places**: in the [build plugin](GUIDE.md#java-functions-a-model-calls), which writes the code that
+calls it, and in the setting, which allows it. Only a function in both can run.
+
+1. List it in the Maven or Gradle plugin, which generates `PraeceptaFunctions`. The plugin needs no tables for that.
+
+   ```xml
+   <executions><execution><goals><goal>generate</goal><goal>check-functions</goal></goals></execution></executions>
+   <configuration>
+     <packageName>com.acme.pricing</packageName>
+     <externalFunctions>
+       <externalFunction>java.lang.Math.max(double,double)</externalFunction>
+       <externalFunction>com.acme.Fraud.score(java.lang.String,int)</externalFunction>
+     </externalFunctions>
+   </configuration>
+   ```
+
+2. Declare one bean that returns the generated calls.
+
+   ```java
+   // Spring Boot, in a @Configuration class: static, and without parameters
+   @Bean
+   static ExternalFunctions externalFunctions() {
+       return PraeceptaFunctions.functions();
+   }
+
+   // Micronaut, in a @Factory
+   @Singleton
+   ExternalFunctions externalFunctions() {
+       return PraeceptaFunctions.functions();
+   }
+   ```
+
+3. List it in `praecepta.external-functions`.
+
+- **Why in two places.** The setting is text, and Praecepta never turns text into a call: it only compares it with what the
+  bean holds. A bean alone could come from any library on the class path, so it allows nothing: without the setting, or with an
+  empty one, it is not asked for. So changing the setting without a build can take functions away, and never adds one that the
+  application does not hold.
+- **If the bean lacks a function that the setting lists**, the application does not start, and the message names it. What else
+  the bean provides cannot be called.
+- **Without a build plugin**, write the calls yourself, with [`ExternalFunctions.builder()`](GUIDE.md#java-functions-a-model-calls).
+- **Two modules with functions each:** declare one bean that adds both, with `ExternalFunctions.builder().addAll(...)`.
+  Two beans stop the startup, unless one is `@Primary`.
 - **A dependency cannot change your list.** Spring Boot and Micronaut read settings from files of any jar on the class
   path: a library's `config/application.properties` comes before your `application.properties` in Spring Boot, and
   Micronaut reads `application.yml` of one jar and `application.properties` of another. So the application does not start if
   two parts of the class path set the list, such as your jar and a library's. Set it in your own files alone, as many as
-  you like (`application-prod.yml`), or outside the class path. Files in directories, as in a build, count as your own. Where only
-  a library sets the list, your application has none to change: the log line names the library's file. In a native
+  you like (`application-prod.yml`), or outside the class path. Files in directories, as in a build, count as your own. Where
+  only a library sets the list, your application has none to change: the log line names the library's file. In a native
   executable the check cannot tell one jar from another: Spring AOT makes it when it processes the application, and for
-  Micronaut it is made where the application or its tests run on the JVM. Java functions are not tested in native
-  executables yet.
-- **Two modules with functions each:** declare one bean that adds both, with `ExternalFunctions.builder().addAll(...)`.
-  Two beans stop the startup, unless one is `@Primary`.
-- **Generated code.** Typed decisions that a build plugin compiled call what was compiled with them; the setting does not
-  apply to them. Where `praecepta-compiler` writes the class `PraeceptaFunctions` for a list, the bean is
-  `return PraeceptaFunctions.functions();`.
+  Micronaut it is made where the application or its tests run on the JVM.
 
 **Spring Boot.** The tables are read while beans are being registered, before any bean exists. So the `@Bean` method is
 `static` (in Kotlin, in a companion object, with `@JvmStatic`) and has no parameters: otherwise the startup stops and says so.
@@ -432,18 +456,9 @@ AOT checks the models with the setting and the bean, without calling a function,
 
 **Micronaut.** In a test, replace the bean with `@Primary` or `@Replaces`.
 
-### Java functions in Quarkus
-In Quarkus the setting is all it takes, in the application's `application.properties`:
-
-```properties
-quarkus.praecepta.external-functions=java.lang.Math.max(double,double),com.acme.Fraud.score(java.lang.String,int)
-```
-
-| The setting | What models may call |
-|---|---|
-| is not set | Nothing, as before. A file that defines such a function loads its tables alone. |
-| is empty | Nothing. |
-| lists functions | Those, and no other. |
+#### Java functions in Quarkus
+In Quarkus the setting is all it takes, in the application's `application.properties`. It also applies to the DMN files under
+`quarkus.praecepta.tables`.
 
 - **The build writes the calls.** It finds each method in its class file, without loading the class, and writes a direct
   call to it into the application. It fails, with every problem listed, if a method is not there with exactly these parameter
@@ -451,23 +466,15 @@ quarkus.praecepta.external-functions=java.lang.Math.max(double,double),com.acme.
   public, or in a package the JDK keeps to itself. An inherited method counts. No listed function runs in the build.
 - **The list is fixed when the application is built.** Changing it takes a new build; dev mode builds again when the list or
   a listed class changes. To change a result in a test, replace what the listed method calls.
-- **Setting a list, even an empty one, can stop a build that works today.** A file whose tables loaded alone is then
-  checked as a graph, and a decision that needs a function that is not listed is an ERROR, which fails the build.
-  `quarkus.praecepta.fail-on=NONE` builds it all the same; then only the decisions that need the function fail, when they are
-  evaluated.
-- **Every model loaded can call every function listed**, and so can the DMN files under `quarkus.praecepta.tables`. List fast
-  functions without side effects, written for decisions.
 - **Only your application can set the list.** Quarkus reads settings from the files of every jar. The build fails if one
   outside your application sets the list or adds to it, and names the file. Accepted are the files in your application's
   resources (in a test, the test's too), `.env` and `config/` where you build, system properties, environment variables and
   the build tool's properties, such as those of `pom.xml`. An expression such as `${functions}` is not accepted, as a
-  dependency could set what it stands for. The build's log names the functions, and where they are set, in one INFO line.
+  dependency could set what it stands for.
 - **In YAML**, write an empty list as `external-functions: ""`. Quarkus does not see a key without a value, nor `[]` in
   Quarkus 4: that is no list, and allows no function either.
 - **When the tables are read.** With a list, even an empty one, the application reads the DMN when it starts, in a native
-  executable too, rather than while the image is built. Java functions are not tested in native executables yet.
-- **Generated code.** Typed decisions that a build plugin compiled call what was compiled with them; this setting does not
-  apply to them.
+  executable too, rather than while the image is built.
 
 ### Typed decisions in a framework application
 The framework modules' engines take and return maps of text. For typed inputs and outputs, compile the tables
@@ -671,27 +678,23 @@ PraeceptaEngine<Map<String, String>, Map<String, String>> engine = decisions.eng
 | `DecisionsLoader` | What a framework does with its settings: finds the files, loads them, logs, and words every failure alike. |
 | `DecisionsException` | Everything that went wrong while loading, as `problems()`. |
 
-**Java functions.** For models that call [Java functions](GUIDE.md#java-functions-a-model-calls), give `load` a list. Every
-model loaded may call every function on it, and no other:
+**Java functions.** For models that call [Java functions](GUIDE.md#java-functions-a-model-calls), give `load` the list:
 
 ```java
 var decisions = Decisions.load(sources, Severity.ERROR, true, functions);      // functions: an ExternalFunctions
 ```
 
-- **Without a list**, a file that defines a Java function loads its decision tables alone, or is rejected if it has none.
-- **With a list, even an empty one**, such a file loads as any other: as a decision graph, if one of its decisions calls the
-  function. A decision that needs a function that is not on the list is an ERROR, which fails loading. So files that load without a list can fail with one. With a null
-  `failOn`, every other decision can be evaluated.
-- A function that no decision needs is a WARNING if it is not on the list.
-
-`DecisionsLoader.externalFunctions` has the same for a framework's setting.
+What a list changes is the same [as in a framework](#java-functions-in-a-framework-application): without one, a file that
+defines such a function loads its decision tables alone; with one, even an empty one, a decision that needs an unlisted
+function fails loading, and with a null `failOn` only its own evaluation. `DecisionsLoader.externalFunctions` takes the list
+from a framework's setting.
 
 To write a build-tool integration, use `praecepta-compiler`: `TableCompiler.compile` takes a
 `TableDefinition` and `CompilerOptions`, and returns a `CompiledTable` that writes the DMN resource and
 the Java sources. For models that call [Java functions](GUIDE.md#java-functions-a-model-calls), give the options a list
 (`withExternalFunctions(ExternalFunctionList.of(entries))`), write `PraeceptaFunctions` with `ExternalFunctionSources`, as the
-generated model classes use it, and check the compiled class with `ExternalFunctionCheck`. The Javadoc of [praecepta-compiler](https://bruno.pacheco.lu/praecepta/api/compiler/)
-and [praecepta-integration](https://bruno.pacheco.lu/praecepta/api/integration/) has the details.
+generated model classes use it, and check the compiled class with `ExternalFunctionCheck`. The Javadoc of
+[praecepta-compiler](https://bruno.pacheco.lu/praecepta/api/compiler/) and [praecepta-integration](https://bruno.pacheco.lu/praecepta/api/integration/) has the details.
 
 ## Kotlin DSL
 `praecepta-kotlin` builds engines in Kotlin code, with a DSL over the engine's builder (`PraeceptaEngine.builder()`).

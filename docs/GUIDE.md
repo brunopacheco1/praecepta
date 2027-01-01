@@ -392,27 +392,26 @@ praecepta {
 
 - **`PraeceptaFunctions`**, a generated Java class in `packageName`, calls each function. The generated classes of a model use
   it. For a model your application reads itself, `PraeceptaFunctions.functions()` is the list; `tables` may then be empty.
-- **A function that does not exist as listed fails the build.** For `java.lang.Math.sqrt(int)`, Java would call
-  `sqrt(double)` without a word. In Maven the goal `check-functions` finds that, in the phase `process-classes`, and
-  `generate` fails if a list needs the goal and the build does not have it. `mvn compile` stops before that phase. In
-  Gradle every Java compilation ends with the check.
+- **A function that does not exist as listed fails the build.** Where Java finds no method to call, the compiler reports an
+  error in `PraeceptaFunctions`. Where it finds another one, as `sqrt(double)` for `java.lang.Math.sqrt(int)`, it says
+  nothing. In Maven the goal `check-functions` finds that, in the phase `process-classes`, which `mvn compile` does not
+  reach; `generate` fails if the build does not have the goal. In Gradle every Java compilation ends with the check.
 - **What a function needs:** to be `public` and `static`, and to return a value. One declared `throws Throwable` needs a
   method of your own around it.
 - **Setting a list, even an empty one, changes how files are compiled.** Without it, a file that defines a Java function has
   its decision table compiled alone, or is rejected. With it, the file is compiled as any other. It may become a
   [decision graph](#decision-requirement-graphs), with other classes, and a decision that needs an unlisted function fails
   the build, unless `failOn` is `NONE`.
-- **An empty list**, `<externalFunctions/>` or `externalFunctions = emptyList()`, allows no function. In a Maven module
-  whose parent has a list, write `<externalFunctions combine.self="override"/>`: Maven merges the two otherwise, and the build
-  fails.
+- **An empty list** is `<externalFunctions/>` or `externalFunctions = emptyList()`. In a Maven module whose parent has a
+  list, write `<externalFunctions combine.self="override"/>`: Maven merges the two otherwise, and the build fails.
 - **A function taken off the list** cannot be called after the next build, also without `mvn clean`. If you remove
   `externalFunctions` altogether, run `mvn clean`, as classes generated before may use `PraeceptaFunctions`.
 - Maven executions that write into one package need the same list. Functions written in
   [Kotlin](INTEGRATIONS.md#kotlin-in-generated-code) in the same Maven module must be compiled first.
 
 **In the frameworks** the list is a setting. [Spring Boot and Micronaut](INTEGRATIONS.md#java-functions-in-spring-boot-and-micronaut)
-take the calls from a bean, which returns what the build plugin generated; the build of a
-[Quarkus](INTEGRATIONS.md#java-functions-in-quarkus) application writes them itself.
+need each function in two places: in the build plugin, which writes the call, and in the setting, which allows it. In
+[Quarkus](INTEGRATIONS.md#java-functions-in-quarkus) the setting is all it takes.
 
 **Writing an entry.** The class with its package, the method and the parameter types in full:
 `com.acme.Fraud$Rules.check(java.util.List,java.lang.Object[])`. A nested class follows a `$`, and a method's variable
@@ -461,8 +460,8 @@ caller of the evaluation.
 **Rules within a function.** A function may evaluate rules itself. On the same thread, such an evaluation shares the
 [limits](DMN-CONFORMANCE.md#23-limits-of-one-evaluation) of the one that calls the function, and the thread's stack. Where
 it reaches one, or a regular expression or a listed function within it overflows the stack, the function's result is not
-used: the value is null, with an error that names the function, and so it is for every function being called at the time. An evaluation on another thread has limits of its own, and Praecepta does not know that
-it reached them. So a function that evaluates rules should check their errors
+used: the value is null, with an error that names the function, and so it is for every function being called at the time.
+An evaluation on another thread has limits of its own, and Praecepta does not know that it reached them. So a function that evaluates rules should check their errors
 (`DecisionGraph.evaluateWithErrors`, `FeelExpression.evaluate(values, errors)`): a null from rules that failed is no
 answer. It should not keep a result that came with errors for later calls either.
 

@@ -68,41 +68,35 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   - Still rejected with a list: functions in PMML, a class or method signature that is not a string literal, and a
     function in Java in a decision table's own text.
   - `DmnWriter` writes these models back as they were.
-  - In the compiler, `CompilerOptions.externalFunctions` takes the same list from a build's configuration
-    (`ExternalFunctionList`), and `ExternalFunctionSources` writes `PraeceptaFunctions`, a Java class that calls each
-    listed method directly; `ExternalFunctionCheck` checks that the compiled class calls the methods listed, each a static
-    one, as Java would call another overload, or a method of an object such as a Kotlin companion, for one that does not
-    exist. With a list, even an empty one, `TableCompiler` compiles a DMN file that defines a function in Java as any
-    other, where without one it compiles the file's decision table alone or rejects the file. So a file may become a graph,
-    with other classes, and an unlisted function that a decision needs fails the build as any ERROR does. The message says
-    so, and what to change. No function runs in a build.
-  - In `praecepta-integration`, `Decisions.load(sources, failOn, logReports, functions)` and `GraphModel.of` take the list.
-    `DecisionsLoader.externalFunctions` takes it from an `external-functions` setting and from what the application
-    provides: a function runs only if both have it. `externalFunctionsSetIn` says which files set it. Setting a list, even an empty one, can stop files from loading that load
-    without one: a file whose tables loaded alone becomes a graph, and a decision of it that needs an unlisted function is an
-    ERROR. The problem says so, and that `fail-on` `NONE` loads the other decisions.
-  - **In the Maven and Gradle plugins**, `externalFunctions` is the list. They generate `PraeceptaFunctions`, a Java class that
-    calls each function, in Kotlin projects too, and `tables` may then be empty. The build fails for a function that does not
-    exist as listed: in Maven through the new goal `check-functions`, which a build with a list must have, and in Gradle at the
-    end of every Java compilation. An empty list allows no function. In Maven, the next build deletes the class of a list that
-    was removed or moved to another package, two executions with other lists for one package fail the build, and so does an
-    empty list that Maven merged with a parent pom's. **Without the setting, the plugins work as before**
-    ([guide](docs/GUIDE.md#java-functions-a-model-calls)).
-  - **Spring Boot and Micronaut (4 and 5) have the setting `praecepta.external-functions`**, which is the list; the application's
-    bean of type `ExternalFunctions` has the calls, and only a function in both can run
-    ([how](docs/INTEGRATIONS.md#java-functions-in-spring-boot-and-micronaut)). Without the setting nothing changes, and the bean
-    is not asked for, so a library that brings one allows nothing. An entry that the bean lacks stops the startup, as do two
-    beans and, in Spring Boot, a `@Bean` method that is not static or has parameters, each with a message that says what to do.
-    The application does not start either where a dependency's configuration file sets the list beside the application's: Spring
-    Boot and Micronaut would let it replace the application's list, or add to it. One log line names the functions and where
-    they are listed. Spring AOT is supported.
+  - **The Maven and Gradle plugins have the setting `externalFunctions`**, which is the list
+    ([how](docs/GUIDE.md#java-functions-a-model-calls)). They generate `PraeceptaFunctions`, a Java class that calls each
+    function, in Kotlin projects too, and `tables` may then be empty. The build fails for a function that does not exist as
+    listed: in Maven through the new goal `check-functions`, which a build with a list must have, and in Gradle at the end of
+    every Java compilation. In Maven, the next build deletes the class of a list that was removed or moved to another
+    package. Two executions with different lists for one package fail the build, and so does an empty list that Maven merged
+    with a parent pom's.
+  - **Spring Boot and Micronaut (4 and 5) have the setting `praecepta.external-functions`**, which is the list; the
+    application's bean of type `ExternalFunctions` has the calls, such as those the build plugin wrote, and only a function in
+    both can run ([how](docs/INTEGRATIONS.md#java-functions-in-spring-boot-and-micronaut)). Without the setting the bean is not
+    asked for, so a library that brings one allows nothing. An entry that the bean lacks stops the startup, as do two beans
+    and, in Spring Boot, a `@Bean` method that is not static or has parameters. So does a dependency's configuration file that
+    sets the list beside the application's, which Spring Boot and Micronaut would let replace it or add to it. Each message
+    says what to do. Spring AOT is supported.
   - **Quarkus (3 and 4) has the setting `quarkus.praecepta.external-functions`**, read when the application is built
     ([how](docs/INTEGRATIONS.md#java-functions-in-quarkus)). The build finds each method in its class file, writes a direct
     call to it into the application, and fails if there is no such public static method or the application cannot use its
-    class. It also fails if the list, or an entry of it, is set by a dependency's configuration file rather than the
-    application's. Without the setting nothing changes. With one, even an empty one, the tables are read when the application
-    starts, in a native executable too. A Java function that a file under `quarkus.praecepta.tables` defines and nothing
-    lists is reported, also where the file compiles as a table.
+    class. It also fails if a dependency's configuration file sets the list, or an entry of it. With the setting, even an
+    empty one, the tables are read when the application starts, in a native executable too.
+  - **Without these settings, builds and applications work as before.** With one, even an empty one, a DMN file that defines
+    a function in Java is compiled or loaded as any other, where without it only its decision tables are, or the file is
+    rejected. So it may become a graph, with other generated classes, and an unlisted function that a decision needs fails
+    the build or the startup, as any ERROR does. The message says so, and what to change; with `failOn` (`fail-on`) `NONE` the
+    other decisions are compiled or loaded. No function runs in a build.
+  - For other build tools, `CompilerOptions.externalFunctions` takes the list (`ExternalFunctionList`), `ExternalFunctionSources`
+    writes `PraeceptaFunctions`, and `ExternalFunctionCheck` checks that the compiled class calls the methods listed, as Java
+    would call another overload for one that does not exist. For other frameworks, `Decisions.load(sources, failOn, logReports,
+    functions)` and `GraphModel.of` take the list, and `DecisionsLoader.externalFunctions` takes it from a setting and from
+    what the application provides; `externalFunctionsSetIn` says which files set it.
 
   **Upgrade notes:** the record `DecisionLogic.FunctionDefinition` has a fourth component, its `kind` (FEEL or JAVA), so a
   record pattern must name it; the constructor with three stays, for FEEL. The record `CompilerOptions` has a tenth
