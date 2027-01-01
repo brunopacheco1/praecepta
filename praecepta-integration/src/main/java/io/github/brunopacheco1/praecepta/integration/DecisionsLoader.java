@@ -8,11 +8,14 @@ package io.github.brunopacheco1.praecepta.integration;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -38,6 +41,8 @@ import io.github.brunopacheco1.praecepta.integration.TableLocations.Location;
  * and checked at ERROR, so their problems are listed too;</li>
  * <li>{@code <prefix>.external-functions: '<entry>' is not a Java function: ...}, and an entry that the application does not
  * provide ({@link #externalFunctions(List, Supplier)});</li>
+ * <li>{@code <prefix>.external-functions is set in more than one part of the class path: ...}
+ * ({@link #externalFunctionsSetIn});</li>
  * <li>{@code <prefix>.locations is set but names no location};</li>
  * <li>{@code Location '<pattern>': ...}, for a malformed pattern ({@link Location#parse});</li>
  * <li>{@code <pattern>: no DMN file matches this location}, for a location set explicitly that finds nothing
@@ -68,7 +73,7 @@ public final class DecisionsLoader {
          * line per DMN file whose decision tables are loaded alone because its model uses what Praecepta does not
          * evaluate: {@code rules/fees.dmn: its decision tables are loaded alone, without its decision requirements
          * graph, which uses what Praecepta does not evaluate: ...}. With a list of Java functions, also one line that names
-         * them, after the first.
+         * them and says where the setting is, after the first.
          */
         void info(String message);
 
@@ -87,6 +92,8 @@ public final class DecisionsLoader {
     private final List<String> declaredProblems = new ArrayList<>();
     private @Nullable ExternalFunctions functions;
     private List<String> functionProblems = List.of();
+    private List<String> functionFiles = List.of();
+    private List<String> functionPlaces = List.of();
 
     /**
      * @param prefix    the settings' prefix, as messages name them: {@code praecepta}, {@code quarkus.praecepta}
@@ -136,7 +143,8 @@ public final class DecisionsLoader {
      *                 parameters; an empty list, or blank text, allows no function; null if it is not set, and then there is
      *                 no list, as without this call
      * @param provided gives the functions of the application's bean, or null if it has none. It is asked only for a setting
-     *                 with entries, so a bean alone, such as one that a library brings, allows nothing
+     *                 with entries, so a bean alone, such as one that a library brings, allows nothing. A
+     *                 {@link DecisionsException} that it throws, as where there are two such beans, adds its problems to the others
      */
     public DecisionsLoader externalFunctions(@Nullable List<String> setting, Supplier<@Nullable ExternalFunctions> provided) {
         externalFunctions(null);
@@ -149,6 +157,31 @@ public final class DecisionsLoader {
         return this;
     }
 
+    /**
+     * Says where the {@code external-functions} setting is set, for a framework that reads settings from files of every jar
+     * on the class path, so that no dependency changes unseen what the application allows. The line that names the functions
+     * says where too. A file of the application and one of a dependency that both set it are a problem that {@link #load}
+     * lists, whichever of them counts: so are any two files in different archives, or in an archive and a directory.
+     *
+     * @param classPathFiles the files of the class path that set it, as URLs
+     * @param elsewhere      the other places that set it, such as an environment variable, as the log names them
+     */
+    public DecisionsLoader externalFunctionsSetIn(Collection<String> classPathFiles, Collection<String> elsewhere) {
+        functionFiles = List.copyOf(classPathFiles);
+        functionPlaces = Stream.concat(elsewhere.stream(), classPathFiles.stream()).toList();
+        return this;
+    }
+
+    /** That a dependency sets the list beside the application, if one does. */
+    private Optional<String> severalLists() {
+        // the URL of a file in an archive is that of the archive, "!/" and the path in it; directories are the application's
+        var archives = functionFiles.stream().map(file -> file.substring(0, Math.max(0, file.lastIndexOf("!/")))).distinct().count();
+        return functions == null || archives < 2 ? Optional.empty()
+                : Optional.of(("%s is set in more than one part of the class path: %s. What a dependency sets must not change which Java functions "
+                        + "models may call: set it in the application's own configuration alone")
+                        .formatted(functionsSetting(), String.join(", ", functionFiles)));
+    }
+
     /** The functions of a setting, adding to {@code problems} the entries that are wrong or that the application does not provide. */
     private ExternalFunctions listed(List<String> setting, Supplier<@Nullable ExternalFunctions> provided, List<String> problems) {
         List<String> names;
@@ -157,21 +190,35 @@ public final class DecisionsLoader {
         } catch (IllegalArgumentException e) {
             String.valueOf(e.getMessage()).lines().forEach(problem -> problems.add(functionsSetting() + ": " + problem));
             // loading fails for it, and calls no function: with all of them, no model is a problem for one that is listed
-            return Objects.requireNonNullElseGet(provided.get(), () -> ExternalFunctions.builder().build());
+            return Objects.requireNonNullElseGet(ask(provided, problems), () -> ExternalFunctions.builder().build());
         }
-        return names.isEmpty() ? ExternalFunctions.builder().build() : provided(names, provided.get(), problems);
+        return names.isEmpty() ? ExternalFunctions.builder().build() : provided(names, provided, problems);
+    }
+
+    /** What the application provides, adding to {@code problems} what is wrong with it. */
+    private static @Nullable ExternalFunctions ask(Supplier<@Nullable ExternalFunctions> provided, List<String> problems) {
+        try {
+            return provided.get();
+        } catch (DecisionsException e) {
+            problems.addAll(e.problems());
+            return null;
+        }
     }
 
     /** The functions listed, adding to {@code problems} those that the application does not provide. */
-    private ExternalFunctions provided(List<String> names, @Nullable ExternalFunctions provided, List<String> problems) {
-        var calls = Objects.requireNonNullElseGet(provided, () -> ExternalFunctions.builder().build());
+    private ExternalFunctions provided(List<String> names, Supplier<@Nullable ExternalFunctions> provided, List<String> problems) {
+        var provides = ask(provided, problems);
+        var calls = Objects.requireNonNullElseGet(provides, () -> ExternalFunctions.builder().build());
         var missing = names.stream().filter(name -> !calls.names().contains(name)).toList();
         if (missing.isEmpty()) {
             return calls.only(names);
         }
-        problems.add(("%s lists what %s: %s. List it in externalFunctions of the Maven or Gradle plugin too, and declare a bean that returns "
-                + "PraeceptaFunctions.functions()").formatted(functionsSetting(), provided == null ? "no bean of type ExternalFunctions provides"
-                        : "the application's ExternalFunctions bean does not provide", String.join(", ", missing)));
+        if (problems.isEmpty()) {
+            problems.add(("%s lists what %s: %s. List it in externalFunctions of the Maven or Gradle plugin too, and declare a bean that returns "
+                    + "PraeceptaFunctions.functions()").formatted(functionsSetting(), provides == null
+                            ? "no bean of type ExternalFunctions provides" : "the application's ExternalFunctions bean does not provide",
+                            String.join(", ", missing)));
+        }
         // loading fails for it: it is on the list all the same, so that no model is a problem for calling it
         var listed = ExternalFunctions.builder().addAll(calls.only(names.stream().filter(calls.names()::contains).toList()));
         missing.forEach(name -> listed.add(name, arguments -> {
@@ -207,6 +254,7 @@ public final class DecisionsLoader {
         var sources = sources(finder, patterns, problems);
         var decisions = Decisions.empty();
         problems.addAll(functionProblems);
+        severalLists().ifPresent(problems::add);
         var fallbacks = new ArrayList<String>();
         var warnings = new ArrayList<String>();
         try {
@@ -269,8 +317,9 @@ public final class DecisionsLoader {
     private void logFunctions(Log log) {
         var listed = functions;
         if (listed != null) {
-            log.info(listed.names().isEmpty() ? "Models may call no Java function: %s is empty".formatted(functionsSetting())
-                    : "Models may call the Java functions of %s: %s".formatted(functionsSetting(), String.join(", ", listed.names())));
+            var allowed = listed.names().isEmpty() ? "Models may call no Java function: %s is empty".formatted(functionsSetting())
+                    : "Models may call the Java functions of %s: %s".formatted(functionsSetting(), String.join(", ", listed.names()));
+            log.info(functionPlaces.isEmpty() ? allowed : "%s (set in %s)".formatted(allowed, String.join(", ", functionPlaces)));
         }
     }
 

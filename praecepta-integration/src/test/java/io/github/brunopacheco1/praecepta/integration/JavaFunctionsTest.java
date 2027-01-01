@@ -427,6 +427,68 @@ class JavaFunctionsTest {
                 .containsExactly("Good");
     }
 
+    /** What is wrong with the application's bean itself, as that there are two, is listed like any other problem. */
+    @Test
+    void a_problem_with_the_application_s_functions_is_listed_beside_the_others() {
+        Supplier<ExternalFunctions> two = () -> {
+            throw new DecisionsException(List.of("two beans"));
+        };
+        var files = new TableSource[] {file("rated", RATE, table("Tier")), file("wrong", WRONG)};
+        assertThat(problems(() -> load(loader("ERROR", files).externalFunctions(List.of(ABS_ENTRY), two)))).containsExactly("two beans",
+                failing("wrong", "wrong", "ERROR", WRONG_ISSUE));
+        assertThat(problems(() -> load(loader("NONE", files).externalFunctions(List.of("max"), two)))).hasSize(2)
+                .first().asString().startsWith("praecepta.external-functions: 'max' is not a Java function: ");
+    }
+
+    // ---- where the setting comes from ----------------------------------------------------------------
+
+    private static final String DIRECTORY = "file:/work/app/classes/";
+    private static final String NESTED = "jar:nested:/work/app.jar/!BOOT-INF/classes/!/";
+    private static final String LIBRARY = "jar:file:/work/lib/library.jar!/";
+
+    @Test
+    void the_log_says_where_the_setting_comes_from() {
+        var allows = "Models may call the Java functions of praecepta.external-functions: java.lang.Math.abs(double)";
+        load(loader("ERROR", file("good", table("Good"))).externalFunctions(List.of(ABS_ENTRY), this::abs)
+                .externalFunctionsSetIn(List.of(LIBRARY + "application.properties"), List.of("an environment variable")));
+        assertThat(infos).last().isEqualTo(allows + " (set in an environment variable, " + LIBRARY + "application.properties)");
+
+        load(loader("ERROR", file("good", table("Good"))).externalFunctions(List.of(ABS_ENTRY), this::abs)
+                .externalFunctionsSetIn(List.of(), List.of()));
+        assertThat(infos).last().isEqualTo(allows);
+
+        load(loader("ERROR", file("good", table("Good"))).externalFunctions(List.of(), NOT_ASKED)
+                .externalFunctionsSetIn(List.of(DIRECTORY + "application.yml"), List.of()));
+        assertThat(infos).last().isEqualTo("Models may call no Java function: praecepta.external-functions is empty (set in " + DIRECTORY
+                + "application.yml)");
+    }
+
+    /** The application's files are in directories, as in a test, or in one archive. */
+    @Test
+    void an_application_may_set_the_list_in_several_files_of_its_own() {
+        for (var files : List.of(List.of(DIRECTORY + "application.yml", "file:/work/app/test-classes/application-test.yml"),
+                List.of(NESTED + "application.yml", NESTED + "config/application-prod.yml"))) {
+            var loader = loader("ERROR", file("good", table("Good"))).externalFunctions(List.of(ABS_ENTRY), this::abs)
+                    .externalFunctionsSetIn(files, List.of());
+            assertThat(load(loader).names()).containsExactly("Good");
+        }
+    }
+
+    @Test
+    void a_list_that_a_dependency_sets_beside_the_application_s_is_a_problem() {
+        for (var own : List.of(DIRECTORY, NESTED, "jar:file:/work/app.jar!/")) {
+            var loader = loader("NONE", file("good", table("Good"))).externalFunctions(List.of(ABS_ENTRY), this::abs)
+                    .externalFunctionsSetIn(List.of(LIBRARY + "config/application.properties", own + "application.yml"), List.of());
+            assertThat(problems(() -> load(loader))).containsExactly("praecepta.external-functions is set in more than one part of the class path: "
+                    + LIBRARY + "config/application.properties, " + own + "application.yml. What a dependency sets must not change which Java "
+                    + "functions models may call: set it in the application's own configuration alone");
+        }
+        // without the setting there is no list to change
+        var unset = loader("ERROR", file("good", table("Good"))).externalFunctions(null, NOT_ASKED)
+                .externalFunctionsSetIn(List.of(LIBRARY + "a.yml", DIRECTORY + "a.yml"), List.of());
+        assertThat(load(unset).names()).containsExactly("Good");
+    }
+
     @Test
     void a_model_read_with_functions_is_built_with_them() throws IOException {
         DecisionModel model;
