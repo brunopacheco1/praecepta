@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -26,7 +25,6 @@ import org.w3c.dom.Element;
 
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
-import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 
 /**
  * The decision tables HMCTS (England and Wales' courts and tribunals) configures its task management with, on Camunda 7,
@@ -128,16 +126,10 @@ public final class CourtTables {
                 continue;
             }
             fired.addAll(matching);
-            String outcome;
-            try {
-                var given = Values.comparable(rows(graph.evaluate(decision.getAttribute("name"), input), outputs));
-                outcome = expected.equals(given) ? "same"
-                        : Values.withSeconds(expected).equals(Values.withSeconds(given)) ? "same but for a time's text" : "different";
-                if (outcome.equals("different") && difference == null) {
-                    difference = "input %s, Camunda %s, Praecepta %s".formatted(input, expected, given);
-                }
-            } catch (InvalidInputException e) {
-                outcome = String.valueOf(e.getMessage()).contains("is not one of") ? "value outside the input values" : "other rejected input";
+            var comparison = Comparison.of(expected, graph, decision.getAttribute("name"), input, outputs);
+            var outcome = comparison.outcome();
+            if (outcome.equals(Comparison.DIFFERENT) && difference == null) {
+                difference = "input %s, Camunda %s, Praecepta %s".formatted(input, expected, comparison.given());
             }
             outcomes.merge(outcome, 1, Integer::sum);
         }
@@ -161,13 +153,7 @@ public final class CourtTables {
         return configuration.buildEngine();
     }
 
-    /** A table's value as Camunda gives it: a context per matching rule. */
-    private static List<?> rows(Object value, List<String> outputs) {
-        var results = value == null ? List.of() : value instanceof List<?> list ? list : List.of(value);
-        return outputs.size() > 1 ? results : results.stream().map(result -> Collections.singletonMap(outputs.getFirst(), result)).toList();
-    }
-
-    private static String oneLine(String text) {
+    static String oneLine(String text) {
         var line = String.valueOf(text).replaceAll("\\s+", " ");
         return line.length() > 1500 ? line.substring(0, 1500) + "…" : line;
     }
