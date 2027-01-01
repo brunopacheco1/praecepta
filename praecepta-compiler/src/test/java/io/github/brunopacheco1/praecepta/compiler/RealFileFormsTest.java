@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
@@ -73,6 +74,42 @@ class RealFileFormsTest {
                 </decisionTable></decision>"""));
 
         Assertions.assertThat(compiled.sources()).containsKeys("DInput", "DOutput");
+    }
+
+    private static final String CUSTOMER = """
+            <itemDefinition name="tCustomer"><itemComponent name="age"><typeRef>number</typeRef></itemComponent></itemDefinition>
+            <inputData id="c" name="customer"><variable name="customer" typeRef="tCustomer"/></inputData>
+            <decision id="d" name="D"><informationRequirement><requiredInput href="#c"/></informationRequirement><decisionTable>
+              <input><inputExpression typeRef="%s"><text>%s</text></inputExpression></input><output name="o" typeRef="string"/>
+              <rule><inputEntry><text>%s</text></inputEntry><outputEntry><text>"adult"</text></outputEntry></rule>
+            </decisionTable></decision>""";
+
+    /**
+     * One table whose FEEL reads a component of its input data is compiled through its model (docs/DMN-CONFORMANCE.md, case
+     * 25), named or not: its input is the model's, where it was one {@code Boolean customer}.
+     */
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "D")
+    void a_table_that_needs_its_model_is_compiled_with_it(String decision) throws Exception {
+        var compiled = TableCompilerTest.compile(
+                new TableDefinition(file("loan", CUSTOMER.formatted("boolean", "customer.age &gt; 17", "true")), "Loan", decision, null, null,
+                        List.of(), List.of()), PACKAGE, Severity.ERROR);
+
+        Assertions.assertThat(compiled.sources()).containsKeys("LoanModel", decision == null ? "DInput" : "LoanInput");
+        try (var loader = GeneratedClasses.compileAndLoad(compiled, out)) {
+            var customer = loader.loadClass(PACKAGE + ".LoanModel$Customer").getConstructor(BigDecimal.class).newInstance(new BigDecimal(20));
+            Assertions.assertThat(GeneratedClasses.decision(loader, PACKAGE, decision == null ? "D" : "Loan").evaluate(customer)).isEqualTo("adult");
+        }
+    }
+
+    /** One that reads the component by its path alone is compiled as it was: the component is its input in both readings. */
+    @Test
+    void a_table_that_reads_alike_alone_is_compiled_alone() throws Exception {
+        var compiled = compile(file("loan", CUSTOMER.formatted("number", "customer.age", "&gt; 17")));
+
+        Assertions.assertThat(compiled.sources().keySet()).contains("DInput", "DOutput").noneMatch(name -> name.endsWith("Model"));
+        Assertions.assertThat(compiled.sources().get("DInput")).contains("java.math.BigDecimal customerAge");
     }
 
     private static final String OPEN_TYPES = """

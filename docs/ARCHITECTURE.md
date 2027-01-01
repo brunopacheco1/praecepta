@@ -139,7 +139,7 @@ flowchart TB
     subgraph engine["praecepta-engine"]
         tengine["<b>Table engine</b><br/>PraeceptaEngine, TableColumns,<br/>DeferredCells, ComputedOutputs,<br/>HitPolicies, TableExpressions"]
         index["<b>Bitset index</b><br/>BitsetIndex, ColumnIndex, ListColumn,<br/>Masks, PrimitiveKeys, OpenIntervals"]
-        analysis["<b>Table analysis</b><br/>TableAnalysis, ListAnalysis,<br/>UnmatchableCells, Completeness,<br/>ValidationReport"]
+        analysis["<b>Table analysis</b><br/>TableAnalysis, ListAnalysis,<br/>UnmatchableCells, NullParts, Completeness,<br/>ValidationReport"]
         dgraph["<b>Decision graph</b><br/>DecisionGraph, GraphAnalysis and its phases,<br/>GraphNodes, GraphValues, ImportedModels"]
         feel["<b>FEEL</b> (feel)<br/>CellParser, FeelUnaryTests, FeelExpression,<br/>FeelLexer, FeelParser, Node,<br/>BuiltInFunctions"]
         dmn["<b>DMN XML</b> (dmn)<br/>DmnReader, DmnWriter<br/>and their readers and writers"]
@@ -183,10 +183,10 @@ way:
 |---|---|---|
 | an engine is built from a table | `PraeceptaEngine`'s constructor | `TableColumns` (types, cells, order), `HitPolicies` (bit order, aggregation), `ComputedOutputs` |
 | an input is evaluated | `PraeceptaEngine.evaluate` | `BitsetIndex.match`, `ColumnIndex.maskFor`, `DeferredCells` |
-| a table is analysed | `TableAnalysis` | `ListAnalysis`, `UnmatchableCells`, `Completeness` |
+| a table is analysed | `TableAnalysis` | `ListAnalysis`, `UnmatchableCells`, `NullParts`, `Completeness` |
 | a graph is checked | `GraphAnalysis`'s constructor, which lists the phases | `GraphRequirements`, `GraphCycles`, `GraphTypes`, `TableReadChecks`, `GraphBlocking` |
 | a decision of a graph is evaluated | `DecisionGraph.evaluate` | `GraphNodes`, `GraphValues` |
-| a DMN file is read | `DmnReader` | `ModelReader`, `TableReader`, `RuleReader`, `ExpressionReader`, `DeclaredNames`, `ItemDefinitions`, `DmnXml` |
+| a DMN file is read | `DmnReader` | `ModelReader`, `TableReader`, `RuleReader`, `ExpressionReader`, `DeclaredNames`, `AloneReading`, `ItemDefinitions`, `DmnXml` |
 | a model is written as DMN | `DmnWriter` | `TableWriter`, `ExpressionWriter`, `TypeWriter` |
 | FEEL text is parsed and evaluated | `FeelExpression` | `FeelLexer`, `FeelParser`, `Node`, `BuiltInFunctions` |
 
@@ -417,7 +417,7 @@ sequenceDiagram
     F->>DL: load(finder, log), with locations and fail-on
     DL->>TL: find the DMN files
     DL->>D: Decisions.load(sources, failOn)
-    D->>D: read each file: a graph, or tables alone
+    D->>D: read each file: a graph, or tables alone (DecisionModel.needsGraph)
     alt a problem at fail-on
         D-->>F: DecisionsException: every problem at once
     else

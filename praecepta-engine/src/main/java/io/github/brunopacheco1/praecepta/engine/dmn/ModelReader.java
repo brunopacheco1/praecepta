@@ -275,10 +275,13 @@ final class ModelReader {
         }
         var logic = logicElement(decision);
         var required = Stream.of(requiredDecisions, requiredInputs, requiredKnowledge).flatMap(List::stream).toList();
-        return new DecisionModel.Decision(name, requiredDecisions, requiredInputs, requiredKnowledge,
-                logic(decision, logic, DeclaredNames.of(types, model, name, required), where),
+        var names = DeclaredNames.of(types, model, name, required);
+        var read = logic(decision, logic, names, where);
+        return new DecisionModel.Decision(name, requiredDecisions, requiredInputs, requiredKnowledge, read,
                 // a decision table's is on the table, whose own report has it
-                logic == null || logic.getLocalName().equals(DECISION_TABLE) ? null : types.typeRefConflict(decision, logic, where));
+                logic == null || logic.getLocalName().equals(DECISION_TABLE) ? null : types.typeRefConflict(decision, logic, where),
+                read instanceof DecisionLogic.Table(var table, var type) && required.size() == requiredInputs.size()
+                        && AloneReading.differs(decision, table, names, requiredInputs));
     }
 
     /** The element of a decision's logic: its decision table, literal expression or boxed expression; null for none. */

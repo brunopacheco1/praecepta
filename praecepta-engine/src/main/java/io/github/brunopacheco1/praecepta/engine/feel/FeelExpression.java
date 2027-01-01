@@ -7,6 +7,7 @@ package io.github.brunopacheco1.praecepta.engine.feel;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -420,6 +421,25 @@ public final class FeelExpression {
      */
     public FeelType type(Function<String, @Nullable FeelType> types, @Nullable Consumer<String> nullReasons) {
         return root.type(TypeEnv.root(Objects.requireNonNull(types, "types"), nullReasons));
+    }
+
+    /**
+     * Why parts of the expression are null for every value of these types, though other types would give them a value: a
+     * component of a name that is a string, or the product of a string and a number. Each reason once; empty if the types
+     * make no part null.
+     *
+     * @param types the type of each name it reads; null for a name of unknown type
+     */
+    public List<String> nullParts(Function<String, @Nullable FeelType> types) {
+        return nullParts(List.of(root), Map.of(), types);
+    }
+
+    /** The {@link #nullParts(Function)} of parts of an expression that reads {@code bound} beside its names. */
+    static List<String> nullParts(List<Node> parts, Map<String, FeelType> bound, Function<String, @Nullable FeelType> types) {
+        var reasons = new LinkedHashSet<String>();
+        parts.forEach(part -> part.type(TypeEnv.root(types, reasons::add).with(bound)));
+        parts.forEach(part -> part.type(TypeEnv.root(name -> null, reasons::remove))); // null whatever the types
+        return List.copyOf(reasons);
     }
 
     /**

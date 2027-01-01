@@ -131,7 +131,7 @@ final class ModelTypes {
      *
      * @param declared whether to take only components that the types declare
      */
-    private static @Nullable FeelType typeAt(@Nullable FeelType type, String path, boolean declared) {
+    static @Nullable FeelType typeAt(@Nullable FeelType type, String path, boolean declared) {
         var at = type;
         for (var component : path.split("\\.")) {
             var holder = at instanceof FeelType.ListOf(var item) ? item : at;

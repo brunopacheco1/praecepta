@@ -41,7 +41,8 @@ import io.github.brunopacheco1.praecepta.loader.excel.ExcelLoader;
  * plugin and Quarkus extension) turn their configuration into a {@link TableDefinition} and write the
  * {@link CompiledTable} where their build expects it.
  *
- * <p>A DMN source whose decision requires other decisions, or is a literal expression, compiles as a decision
+ * <p>A DMN source whose decision requires other decisions, is a literal expression, or is a table that would take other
+ * inputs alone than its model declares ({@code customer.age > 17} of a structured {@code customer}), compiles as a decision
  * requirements graph instead: the decision named by {@link TableDefinition#decision()}, or, when it names none,
  * every decision of the model, each with an input record of the input data it needs and a class whose
  * {@code evaluate} evaluates it through the model's {@code DecisionGraph}, held by a model class ({@code CreditModel}).

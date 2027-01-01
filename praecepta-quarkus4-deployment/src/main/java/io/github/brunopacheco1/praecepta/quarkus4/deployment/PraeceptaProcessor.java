@@ -136,7 +136,8 @@ public class PraeceptaProcessor {
     /**
      * Writes the validated DMN into the application and registers the beans: the application's
      * {@link Decisions}, and one engine per decision table, qualified by the decision's name (a literal expression
-     * of a decision model has none: it is evaluated through {@code Decisions}, as every decision of a model is).
+     * of a decision model, or a table that only its model evaluates, has none: it is evaluated through {@code Decisions}, as every
+     * decision of a model is).
      *
      * <p>Each bean's value is a service ({@link ServiceRegistrar}, which replaces Quarkus 3's bytecode recorders),
      * started at static init: at startup on the JVM, and while the image is built for a native executable. A service's
@@ -164,14 +165,14 @@ public class PraeceptaProcessor {
 
     /**
      * A bean of each decision table's engine, qualified by the decision's name, whose value is a service of its own: a
-     * decision's name may hold any character. A literal expression of a decision model has none: it is evaluated through
-     * {@code Decisions}.
+     * decision's name may hold any character. A literal expression of a decision model, or a table that only its
+     * model evaluates, has none: it is evaluated through {@code Decisions}.
      */
     private static void mapEngines(PraeceptaTablesBuildItem validated, ServiceRegistrar services, BuildProducer<SyntheticBeanBuildItem> beans) {
         int engines = 0;
         for (var decision : validated.decisions().all()) {
             if (decision.engine() == null) {
-                continue; // a literal expression of a decision model: evaluated through Decisions
+                continue; // a literal expression, or a table only its model evaluates: evaluated through Decisions
             }
             var name = decision.name();
             // a service name of its own per engine, as a decision's name may hold any character; registered as an

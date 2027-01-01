@@ -157,7 +157,7 @@ Map&lt;String, Object&gt; described = decisions.describe();   // columns, hit po
       </figure>
       <ul class="plain">
         <li>A file whose decisions require one another, or are not decision tables, loads as a decision
-          requirement graph. Give a structured input data by its components' paths (<code>Loan.principal</code>).
+          requirement graph, and so does one whose table reads its model's input data in FEEL (<code>customer.age &gt; 17</code>). Give a structured input data by its components' paths (<code>Loan.principal</code>).
           The result is one map for a table's outputs or a context's components, the value under the decision's
           name for other logic, one map per element of a list, and no map for null.</li>
         <li>A decision table of a graph is still an engine bean, which evaluates that table alone. Other logic has

@@ -1,0 +1,63 @@
+/*
+ * SPDX-FileCopyrightText: Bruno Pacheco
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.brunopacheco1.praecepta.engine;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
+import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
+
+/**
+ * Finds the FEEL of a table evaluated alone that is null in part whatever its inputs ({@link Kind#ALWAYS_NULL}), because
+ * every input of such a table is one simple value, or a list of them: {@code customer.age > 17} reads a component, which
+ * none has (docs/DMN-CONFORMANCE.md, case 25). An output entry that is null as a whole is {@link ComputedOutputs}'s to report.
+ */
+final class NullParts {
+
+    private final Map<String, FeelType> types;
+    private final List<Issue> issues = new ArrayList<>();
+
+    private NullParts(Map<String, FeelType> types) {
+        this.types = types;
+    }
+
+    /**
+     * One issue for each input expression, input entry and output entry that is null in part, in that order.
+     *
+     * @param types the type of each name the table's FEEL reads, which every value given for it has
+     */
+    static List<Issue> find(List<Praeceptum> rules, TableColumns columns, Map<String, FeelType> types) {
+        var found = new NullParts(types);
+        var expressions = columns.expressions();
+        expressions.columns().forEach((column, expression) ->
+                found.add(List.of(), "input expression '%s'".formatted(column), expression.nullParts(types::get)));
+        for (int r = 0; r < rules.size(); r++) {
+            int rule = rules.get(r).priority();
+            expressions.cells(r).forEach((column, tests) -> found.add(List.of(rule),
+                    "rule %s, column '%s': '%s'".formatted(rule, column, tests.text()), tests.nullParts(columns.type(column), types::get)));
+            expressions.outputs(r).forEach((output, expression) -> {
+                if (!(expression.type(found.types::get) instanceof FeelType.Null)) {
+                    found.add(List.of(rule), "rule %s, output '%s': '%s'".formatted(rule, output, expression.text().strip()),
+                            expression.nullParts(types::get));
+                }
+            });
+        }
+        return found.issues;
+    }
+
+    private void add(List<Integer> rules, String where, List<String> reasons) {
+        if (!reasons.isEmpty()) {
+            issues.add(new Issue(Kind.ALWAYS_NULL, rules, ("%s is null in part whatever its inputs: %s. A table evaluated alone takes each name "
+                    + "its FEEL reads for one simple value, of the type of what reads it first; declare the input data, with its type, and require "
+                    + "it, to evaluate the table through its model")
+                    .formatted(where, reasons.getFirst()), Map.of()));
+        }
+    }
+}

@@ -6,7 +6,6 @@
 package io.github.brunopacheco1.praecepta.engine.beans;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -150,13 +149,13 @@ public record DecisionTable(
         var read = new LinkedHashMap<String, ColumnType>();
         // a column that is an expression is no name: its text would read as itself
         var scope = FeelExpression.namesScope(columns.stream().filter(CellParser::isName).toList());
-        var outputTypes = new HashMap<String, ColumnType>();
+        var outputTypes = new LinkedHashMap<String, ColumnType>();
         outputs.forEach(output -> outputTypes.put(output.name(), output.type()));
         for (var rule : rules) {
             for (var input : inputs) {
                 cellNames(rule, input, columns, scope, named, read);
             }
-            rule.output().expressions().forEach((output, text) -> namesRead(text, scope)
+            rule.output().expressions(outputTypes.keySet()).forEach((output, text) -> namesRead(text, scope)
                     .forEach(name -> read.putIfAbsent(name, outputTypes.getOrDefault(output, ColumnType.STRING))));
         }
         for (var input : inputs) {

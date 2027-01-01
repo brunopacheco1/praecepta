@@ -6,6 +6,7 @@
 package io.github.brunopacheco1.praecepta.engine.feel;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -185,6 +186,16 @@ public final class FeelUnaryTests {
      */
     public @Nullable String mismatch(FeelType value, Function<String, @Nullable FeelType> names) {
         return new CellTypes(Objects.requireNonNull(value, "value"), Objects.requireNonNull(names, "names")).mismatch(tests, negated);
+    }
+
+    /**
+     * Why parts of the tests are null for every value of these types, as {@link FeelExpression#nullParts} says it.
+     *
+     * @param value the type of the values tested, {@code ?}
+     * @param names the type of each name the tests read; null for a name of unknown type
+     */
+    public List<String> nullParts(FeelType value, Function<String, @Nullable FeelType> names) {
+        return FeelExpression.nullParts(tests.stream().map(Node.Test::expression).toList(), Map.of("?", value), names);
     }
 
     /**

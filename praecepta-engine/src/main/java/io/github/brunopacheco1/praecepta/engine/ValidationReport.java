@@ -162,7 +162,9 @@ public record ValidationReport(List<Issue> issues) {
          * contexts). The decision is evaluated, to null, and so are the decisions that require it; the detail names the
          * decision and both types. In a decision table's report, an output entry whose value is so null: its operands
          * do not combine, or it gives values of another type than its output's; the rule is evaluated, the output null,
-         * and the issue names the rule ({@code ruleIds}) and the output.
+         * and the issue names the rule ({@code ruleIds}) and the output. In the report of a table evaluated without its
+         * model, also an input expression, a cell or an output entry of which a part is so null, as it reads a component
+         * ({@code customer.age > 17}) of an input, which is one simple value there.
          */
         ALWAYS_NULL(Severity.WARNING),
         /**

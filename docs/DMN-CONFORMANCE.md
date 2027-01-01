@@ -712,10 +712,25 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   `columnType(...)` declares, else that of the column or output whose entry reads it first
   (`DecisionTable.namedInputs`). In a decision graph it is the value of the requirement it names, of that
   requirement's type, as DMN 1.5 has it.
+  - **What differs.** Alone, such an input is one simple value, so it has no components (`customer.age > 17`), it may be of
+    another type than its input data (`age between 18 and 65` reads `age` as a boolean), and a name that only the model knows
+    is several (`terms and conditions or flag`). A column without a `typeRef` holds strings. A column that reads a property
+    of a date (`birth.year`) is an input of that name.
+  - **Files.** `DmnReader.readModel` compares the two readings of each table whose decision requires input data only. Where
+    the names or the types differ, and the model has an answer, the decision needs its model
+    (`DecisionModel.Decision.needsModel`, `DecisionModel.needsGraph`), and the framework integrations and build plugins
+    evaluate the file through its graph. They read the other files' tables alone, which take the inputs the model declares.
+    A component that a column names by its path (`customer.age`) is given by that path in both. The framework integrations
+    give such a table's own engine the names and types of the model's input data, and it has none where that is not enough.
+  - **No answer from the model.** A decision that reads what it does not require, as in a file without input data, or a
+    column that declares another type than its input data, is refused by the graph. Such a table is read alone. The same
+    goes for an input data without a type, where the type the table gives it does not make its FEEL null.
+  - **Reported.** In a table evaluated alone, an input expression, a cell or an output entry of which a part is null whatever
+    its inputs is a WARNING (`ALWAYS_NULL`), as it reads a component of a simple value, or combines types FEEL does not.
 - **Other engines.** Camunda and Drools evaluate a decision table within its model only, so the case does not arise
   for them.
-- **Pinned by** `ConformanceCasesTest.case_25_a_table_read_alone_reads_a_name_it_does_not_have_as_an_input`, and
-  `VariableCellsTest`.
+- **Pinned by** `ConformanceCasesTest.case_25_a_table_read_alone_reads_a_name_it_does_not_have_as_an_input`,
+  `VariableCellsTest`, `AloneReadingTest`, and, for files, `AloneOrGraphTest` of the integration core.
 
 ## 26. A literal entry of another type than its column or output
 - **DMN 1.5.** For outputs, 8.3.3 decides: "The ith outputEntry SHALL be consistent with the typeRef of the ith

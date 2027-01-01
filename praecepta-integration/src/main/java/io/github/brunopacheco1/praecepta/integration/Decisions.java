@@ -36,9 +36,9 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureExc
  * The decisions an application loaded at startup, by name: what the Spring Boot starter, the Micronaut
  * module and the Quarkus extension register as a bean, and what their management endpoints report. Each decision
  * table of a file is a decision, evaluated alone; in a file whose decisions require other decisions, that has
- * literal expressions, or whose tables only a model types (an output of a list, a context or any type), every decision is
- * one, evaluated through the file's decision requirements graph
- * ({@link GraphModel}, {@link #models()}). Immutable and thread-safe.
+ * literal expressions, whose tables only a model types (an output of a list, a context or any type), or would take other
+ * inputs alone than it declares ({@code customer.age > 17} of a structured {@code customer}), every decision is one,
+ * evaluated through the file's decision requirements graph ({@link GraphModel}, {@link #models()}). Immutable and thread-safe.
  *
  * <pre>{@code
  * var decisions = Decisions.load(TableLocations.find(List.of("classpath:rules/*.dmn"), loader), Severity.ERROR);
@@ -79,11 +79,12 @@ public final class Decisions {
 
     /**
      * Reads every decision of every source and builds their engines. Each source is read as a decision model
-     * ({@code DmnReader.readModel}): if one of its decisions requires another decision or business knowledge, or is not
-     * a decision table, its decisions are evaluated through its decision requirements graph ({@link GraphModel}), whose
-     * validation report is checked too; otherwise each of its decision tables is a decision of its own, evaluated alone,
-     * unless its tables cannot be read so and the model evaluates them all: an output of a list, a context or any type
-     * holds what a table read alone does not.
+     * ({@code DmnReader.readModel}): if one of its decisions requires another decision or business knowledge, is not a
+     * decision table, or is one that would take other inputs alone than the model declares
+     * ({@link DecisionModel.Decision#needsModel()}), its decisions are evaluated through its decision requirements graph
+     * ({@link GraphModel}), whose validation report is checked too; otherwise each of its decision tables is a decision of
+     * its own, evaluated alone, unless its tables cannot be read so and the model evaluates them all: an output of a list, a
+     * context or any type holds what a table read alone does not.
      * The models a source imports are found among the sources, by namespace. A model without decisions, a library of
      * business knowledge models, decision services or types, gives none, and is no problem when a model with decisions
      * among the sources imports it, directly or through another; one that none imports is. A model that uses what
@@ -399,21 +400,21 @@ public final class Decisions {
     /**
      * The engine of the decision with this name, which evaluates its table alone; see {@link #get(String)}.
      *
-     * @throws NoSuchElementException if there is no decision by this name, or it has no table (a literal expression of
-     *                                a decision model)
+     * @throws NoSuchElementException if there is no decision by this name, or only its model evaluates it: it is no table, or
+     *                                one that no engine evaluates as the model does ({@link Decision#engine()})
      */
     public PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engine(String name) {
         var engine = get(name).engine();
         if (engine == null) {
-            throw new NoSuchElementException(("Decision '%s' is a literal expression, which has no engine of its own; evaluate it "
-                    + "with evaluate(\"%s\", inputData)").formatted(name, name));
+            throw new NoSuchElementException(("Decision '%s' is %s, which has no engine of its own; evaluate it with evaluate(\"%s\", inputData)")
+                    .formatted(name, get(name).table() == null ? "a literal expression" : "a table that only its model evaluates", name));
         }
         return engine;
     }
 
     /**
-     * The decision requirements graphs of the files whose decisions require other decisions, or have literal
-     * expressions, by location.
+     * The decision requirements graphs of the files whose decisions require other decisions, have literal expressions, or
+     * need their model to read their inputs, by location.
      */
     public List<GraphModel> models() {
         return models;

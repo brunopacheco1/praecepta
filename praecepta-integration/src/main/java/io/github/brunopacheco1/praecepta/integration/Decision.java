@@ -9,11 +9,13 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 
@@ -23,10 +25,12 @@ import io.github.brunopacheco1.praecepta.engine.ValidationReport;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.beans.AggregationOperator;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable.OutputColumn;
 import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaInput;
 import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
+import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLiterals;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelTemporals;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
@@ -53,13 +57,15 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
  * {@link #evaluate(Map)} evaluates it from the model's <em>input data</em>, by name, through the decisions it requires,
  * each once, giving its value as maps of text ({@link GraphModel#evaluate}). Its {@link #engine()} still evaluates its
  * table alone, from its columns, the values of the decisions it requires included; a literal expression
- * has neither table nor engine.
+ * has neither table nor engine, and a table that no engine evaluates as its model does, such as one that reads a component
+ * of its input data in FEEL ({@code customer.age > 17}), has no engine.
  *
  * @param name     the decision's name: the DMN decision's {@code name} (or {@code id}); engines are named and
  *                 injected by it
  * @param location where the decision was read from ({@link TableSource#location()})
  * @param table    the table as read; null for a decision of a model whose logic is a literal expression
- * @param engine   the table's engine, built once, immutable and thread-safe; null where {@code table} is
+ * @param engine   the table's engine, built once, immutable and thread-safe; null where {@code table} is, and for a table
+ *                 of a model that no engine evaluates alone as the model does
  * @param report   the table's static analysis (overlaps, unreachable rules, gaps); empty for a literal expression.
  *                 For a decision of a model, the analysis of its table as the graph evaluates it
  *                 ({@code DecisionGraph.validationReport(decision)}), which the build plugins check too; the issues
@@ -75,8 +81,7 @@ public record Decision(String name, String location, @Nullable DecisionTable tab
      * A decision.
      *
      * @throws NullPointerException     if a component that may not be null is
-     * @throws IllegalArgumentException if it has a table but no engine, or an engine but no table, or neither and no
-     *                                  model
+     * @throws IllegalArgumentException if it has an engine but no table, or no engine and no model
      */
     @SuppressWarnings("java:S6207") // not compact: javac drops a type argument's @Nullable from a compact one's parameters
     public Decision(String name, String location, @Nullable DecisionTable table,
@@ -85,7 +90,7 @@ public record Decision(String name, String location, @Nullable DecisionTable tab
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(location, "location");
         Objects.requireNonNull(report, "report");
-        if ((table == null) != (engine == null)) {
+        if (table == null && engine != null || table != null && engine == null && model == null) {
             throw new IllegalArgumentException("Decision '%s': a table needs its engine, and an engine its table".formatted(name));
         }
         if (table == null && model == null) {
@@ -128,27 +133,63 @@ public record Decision(String name, String location, @Nullable DecisionTable tab
      *                                  that DMN does not define for its outputs ({@link AggregationOperator#check})
      */
     public static Decision of(String location, DecisionTable table, boolean logReport) {
-        PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engine;
+        var engine = engine(table, logReport, builder -> {
+            // the types are the table's
+        });
+        return new Decision(table.name(), location, table, engine, engine.validationReport());
+    }
+
+    /** A table's map-based engine, once {@code types} gives the builder the types of inputs that the table does not. */
+    private static PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engine(DecisionTable table, boolean logReport,
+            Consumer<PraeceptaEngine.Builder<Map<String, @Nullable String>, Map<String, @Nullable String>>> types) {
         try {
             var aggregation = table.aggregation();
             if (aggregation != null) {
                 aggregation.check(table.outputs());
             }
-            engine = PraeceptaEngine.<Map<String, @Nullable String>, Map<String, @Nullable String>>builder()
+            var builder = PraeceptaEngine.<Map<String, @Nullable String>, Map<String, @Nullable String>>builder()
                     .table(table)
                     .inputs(PraeceptaInput::new)
                     .output(new MapOutput(aggregation == null ? null : table.outputs().getFirst()))
-                    .logValidationReport(logReport)
-                    .build();
+                    .logValidationReport(logReport);
+            types.accept(builder);
+            return builder.build();
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("Table '%s': %s".formatted(table.name(), e.getMessage()), e);
         }
-        return new Decision(table.name(), location, table, engine, engine.validationReport());
     }
 
     /**
-     * A decision of a decision requirements graph: its table's map-based engine, if its logic is a table, and the model,
-     * which evaluates it. Validation never fails here; {@link Decisions#load} decides what fails.
+     * The engine of a table that would take other inputs alone than its model declares
+     * ({@link DecisionModel.Decision#needsModel()}), given the names and types of the input data its decision requires; null
+     * where that is not enough, as its FEEL reads a component of one, or a list, or one's name is none to an engine ({@code Pre-tax}).
+     */
+    private static @Nullable PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engineOfModel(GraphModel model,
+            DecisionModel.Decision decision, DecisionTable table, boolean logReport) {
+        var known = new HashSet<String>();
+        table.inputs().forEach(input -> known.add(input.name()));
+        try {
+            var engine = engine(table, logReport, builder -> model.graph().inputData().forEach((name, type) -> {
+                if (!decision.requiredInputs().contains(name) || known.contains(name)) {
+                    return;
+                }
+                if (type instanceof FeelType.Simple(var simple)) {
+                    builder.columnType(name, simple);
+                    known.add(name);
+                } else if (type instanceof FeelType.ListOf(FeelType.Simple(var simple))) {
+                    builder.listColumnType(name, simple);
+                    known.add(name);
+                }
+            }));
+            return known.containsAll(engine.inputs()) && decision.requiredInputs().stream().allMatch(CellParser::isName) ? engine : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /**
+     * A decision of a decision requirements graph: its table's map-based engine, if its logic is a table that an engine
+     * evaluates as the model does, and the model, which evaluates it. Validation never fails here; {@link Decisions#load} decides what fails.
      *
      * @param logReport whether the table's engine logs its validation report; the graph's own tables log theirs as
      *                  {@link GraphModel#of} says
@@ -160,8 +201,8 @@ public record Decision(String name, String location, @Nullable DecisionTable tab
                 "Decision model '%s' has no decision named '%s'".formatted(model.name(), name)));
         if (element.logic() instanceof DecisionLogic.Table(var table, var type)) {
             // the report is the graph's analysis of the table, as the build plugins check it, so fail-on agrees with them
-            var alone = of(model.location(), table, logReport);
-            return new Decision(name, model.location(), table, alone.engine(), model.graph().validationReport(name), model);
+            var engine = element.needsModel() ? engineOfModel(model, element, table, logReport) : of(model.location(), table, logReport).engine();
+            return new Decision(name, model.location(), table, engine, model.graph().validationReport(name), model);
         }
         return new Decision(name, model.location(), null, null, model.graph().validationReport(name), model);
     }

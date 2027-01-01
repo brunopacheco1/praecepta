@@ -196,7 +196,7 @@ exact: it searches the same value classes the index uses, so it reports nothing 
 | `UNREACHABLE_RULE` | WARNING | A rule of a FIRST or PRIORITY table can never be selected: other rules match all its inputs. |
 | `UNMATCHABLE_CELL` | WARNING | A cell matches no value of its column, such as `"MULTI"` where the input values are `"FAST","SMALL"`, so its rule is lost. Reported for every hit policy. In a DMN table, also a cell whose type does not fit, such as the condition `kind = "A"` in a string column. |
 | `GAP` | WARNING | No rule matches some declared inputs. The issue gives an example. |
-| `ALWAYS_NULL` | WARNING | An output entry or a decision is null whatever its inputs, such as `"a" + 1`. |
+| `ALWAYS_NULL` | WARNING | An output entry or a decision is null whatever its inputs, such as `"a" + 1`. For a table [read without its model](#a-table-read-alone-or-with-its-model), also an input expression, a cell or an output entry of which a part is, such as `customer.age > 17`. |
 | `CONFLICTING_TYPE_REF` | ERROR | A DMN table declares a `typeRef` of another type than its decision's (DMN 1.5, 7.3.1). |
 
 A [decision graph](#decision-requirement-graphs) adds `DECISION_CYCLE`, `MISSING_REQUIREMENT`,
@@ -251,6 +251,17 @@ What a DMN table may hold:
 
 The bitset index evaluates cells made of literals, comparisons and intervals. The engine applies any
 other FEEL test to the rules the index matches.
+
+### A table read alone or with its model
+`DmnReader.read` and `readAll` give the table without its model, whose input data they do not know. Each input of such a
+table is one simple value (or a list, where its column declares one). A name that only FEEL reads, as `age` in `age > 17`,
+has the type of the column or output that reads it first, here a boolean. So a table read alone cannot give
+`customer.age > 17` the component it reads, and its validation report says so. Evaluate such a file with
+[`DecisionGraph`](#decision-requirement-graphs), which takes the input data the model declares.
+
+`DmnReader.readModel(dmn).needsGraph()` says whether a file needs it. The build plugins and the framework integrations ask
+it, and read a file's tables alone only where the model declares the same inputs
+([case 25](DMN-CONFORMANCE.md#25-names-a-table-read-alone-does-not-have)).
 
 The reader rejects what it cannot read with an error that names the decision, rule and column. It
 rejects an external function (Java or PMML) with an `UnsupportedFeatureException`: Praecepta runs no code

@@ -45,15 +45,56 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   of a decision whose table has such an input expression or cell: they change. Its column is named by the expression in
   parentheses, `(customer.vip or customer.employee)`, in messages, in `DecisionTable.inputs()` and in the management
   endpoints. Where such a table is read alone, as the framework integrations and build plugins read a file whose
-  decisions are all tables that require no other, its inputs are now those the expression reads: give `vip` and `employee` for
+  tables take the inputs its model declares, its inputs are now those the expression reads: give `vip` and `employee` for
   `vip or employee`, where the value was given under the whole text, and expect the generated input classes to change
-  alike. They cannot give a table read alone the components of a structured input that an expression reads
-  (`customer.vip`), as they could not for `customer.age > 17`: evaluate such a file through its `DecisionGraph`. A component
-  whose name holds a keyword and that no type declares was read by its name; it is now read as the expression, or rejected:
+  alike. A component whose name holds a keyword and that no type declares was read by its name; it is now read as the expression, or rejected:
   declare the type. That is so for an input data without a type (`period.days in weekend`, `customer.check in`), and also
   for a decision that gives several outputs or a boxed context, and for a boxed context's entry, whose variable needs a
   `typeRef`. An element whose whole name is the text (`days in weekend`) must be among the decision's information
   requirements. A cell such as `= a or b`, which is not FEEL, is now rejected where the file declares `a`.
+- **A file of tables that read their inputs otherwise alone than its model declares them is evaluated through its graph**
+  by the framework integrations and the build plugins
+  ([case 25](docs/DMN-CONFORMANCE.md#25-names-a-table-read-alone-does-not-have)). A file whose decisions are all tables that
+  require no other decision was read table by table, without the model's input data, and gave wrong answers, most of them
+  without an issue:
+  - `customer.age > 17` and `customer.vip or customer.employee` were never true.
+  - `age > 17` in a boolean column, as its input expression or in a cell, took the number `age` as a boolean and threw an
+    `InvalidInputException`. An output `age * 2` of no declared type was null.
+  - A name that only the model knows was read as several: `Pre-tax` as `Pre` and `tax`, `terms and conditions` as two.
+  - A column without a `typeRef` held text, so `> limit` compared numbers as text, and `? > 5` never matched.
+
+  `DmnReader.readModel` now finds such tables: `DecisionModel.Decision` has a new component, `needsModel`, which
+  `needsGraph()` takes into account. Files whose tables take the inputs the model declares are read as before, with the same
+  inputs, results and generated classes. Of 1,516 different DMN files (of public projects, the DMN TCK
+  and Praecepta), 275 were read table by table, and 8 of them are now read through their graph. **Upgrade notes**, for such
+  a file only:
+  - **`decisions.evaluate`** takes the model's input data: `customer.age`, `terms and conditions`, or `birth` where a column
+    reads `birth.year`, each of its declared type. A value under another name is not read. A rule whose only output is null
+    gives no map, where it gave one with a null, and blank text for a string is the empty string, not a missing value.
+  - **Its engine bean** takes the same input data, of their declared types, where they are simple values. Where the table's
+    FEEL reads a component (`customer.age > 17`), a list (`count(items) > 1`) or an input data such as `Pre-tax`, whose name
+    is none to an engine, the bean took the wrong inputs and is gone: `Decision.engine()` is null and `Decisions.engine(name)`
+    throws, as for a literal expression. Injecting the bean fails at startup, or in the Quarkus build: call
+    `decisions.evaluate(name, inputData)`. This holds also for such a table in a file that was read through its graph already.
+  - **Generated classes** are those of a graph: `<Model>Model`, and `<Decision>` and `<Decision>Input` named after the
+    decision, or after the table's `name` where the configuration names the `decision`. The input record holds the model's
+    input data, a structured one as a record of its own, and `evaluate` returns the decision's value, such as a `String`, in
+    place of an `Optional` or a `List` of `<Decision>Output`. There is no typed engine. Callers must be changed and compiled
+    again. The same goes for such a table that the configuration names by its `decision` in any file.
+  - **The graph's own checks apply** to every decision of the file. A decision that reads what it does not require, or an
+    input expression whose value is not of its `typeRef` (`age > 17` declared a `string`, which never matched), now fails
+    loading or the build, and the error says which.
+  - **In code**, a record pattern of `DecisionModel.Decision` needs one more part, and so does its longest constructor.
+  Where the model has no answer, as in a file without input data, or whose decision does not require what it reads, the tables
+  are still read alone. To have such a file evaluated by its model, declare the input data, with its type, and require it.
+- **FEEL that is null in part whatever its inputs, in a table evaluated alone, is a WARNING** (`ALWAYS_NULL`) of its
+  validation report: `customer.age > 17` in a file without input data, where `customer` is one simple value. It was lost in
+  silence. Only an output entry that is null as a whole was reported. `FeelExpression.nullParts` and
+  `FeelUnaryTests.nullParts` give the reasons. **Upgrade note:** evaluation is unchanged, and nothing fails at
+  `failOn = ERROR`, the default. At `failOn = WARNING`, such a file now fails.
+- **An input that only several output entries of one rule read, with outputs of different types, has the type of the first of
+  those outputs.** It had the type of any of them, which could change from one run of Java to the next, and with it the
+  values the engine took and the generated input class.
 - **The variable of a boxed `for`, `some` or `every`, and a boxed filter's `item`, have the type of the elements they run
   over**, for the decision tables within: an input expression or an output that declares no `typeRef`, such as `order.amount`, has
   the type its component declares, where an input was read as a string.

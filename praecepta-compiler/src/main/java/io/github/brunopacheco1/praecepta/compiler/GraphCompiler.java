@@ -25,11 +25,12 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableE
 import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
 
 /**
- * Compiles a DMN source whose decisions require other decisions, or are literal expressions, as a decision requirements
+ * Compiles a DMN source whose decisions need their model ({@link DecisionModel#needsGraph()}) as a decision requirements
  * graph: validates the graph as {@link DecisionGraph} does, writes the model as DMN, and generates its classes
  * ({@link GraphModel}, in the language's {@link Generator}). A DMN source compiles as a graph when the decision it
- * names requires another decision or is a literal expression, or when it names none and one of its decisions does; so does
- * one whose table only its model types, as one whose output is a list; any other compiles as a table, as before.
+ * names requires another decision, is a literal expression, or is a table that would take other inputs alone than its
+ * model declares, or when it names none and one of its decisions is such. So does one whose table only its model types,
+ * as one whose output is a list; any other compiles as a table, as before.
  */
 final class GraphCompiler {
 

@@ -33,9 +33,9 @@ import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
 /**
  * A DMN file whose decisions require one another, loaded by a framework integration: its decision requirements graph
  * ({@link DecisionGraph}, DMN 1.5, chapter 6), evaluated from maps of text, as the map-based engines of decision tables
- * are. {@link Decisions#load} loads a file as one when one of its decisions requires another decision, or is a literal
- * expression; every decision of the file is then evaluated through it ({@link Decision#evaluate}). Immutable and
- * thread-safe.
+ * are. {@link Decisions#load} loads a file as one when one of its decisions requires another decision, is a literal
+ * expression, or is a table that would take other inputs alone ({@link DecisionModel.Decision#needsModel()}); every
+ * decision of the file is then evaluated through it ({@link Decision#evaluate}). Immutable and thread-safe.
  *
  * <p><b>Input data</b> are given by name, as text, read with the type the model declares for them (or, for one it
  * declares none for, the type of the decision table columns that read it): {@code "42"}, {@code "2025-01-31"}, a list
@@ -94,8 +94,8 @@ public final class GraphModel {
 
     /**
      * Whether a model needs its graph ({@link DecisionModel#needsGraph()}): one of its decisions requires another
-     * decision, or is not a decision table. The decision tables of any other model are evaluated alone, from their
-     * columns, as each file's tables always were.
+     * decision, is not a decision table, or is one that would take other inputs alone than the model declares. The decision
+     * tables of any other model are evaluated alone, from their columns, as each file's tables always were.
      */
     public static boolean needed(DecisionModel model) {
         return model.needsGraph();

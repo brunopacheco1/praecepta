@@ -129,7 +129,8 @@ public class PraeceptaProcessor {
     /**
      * Writes the validated DMN into the application and registers the beans: the application's
      * {@link Decisions}, and one engine per decision table, qualified by the decision's name (a literal expression
-     * of a decision model has none: it is evaluated through {@code Decisions}, as every decision of a model is).
+     * of a decision model, or a table that only its model evaluates, has none: it is evaluated through {@code Decisions}, as every
+     * decision of a model is).
      */
     @BuildStep
     @Record(ExecutionTime.STATIC_INIT)
@@ -145,7 +146,7 @@ public class PraeceptaProcessor {
                 .done());
         for (var decision : validated.decisions().all()) {
             if (decision.engine() == null) {
-                continue; // a literal expression of a decision model: evaluated through Decisions
+                continue; // a literal expression, or a table only its model evaluates: evaluated through Decisions
             }
             var name = decision.name();
             beans.produce(SyntheticBeanBuildItem.create(PraeceptaEngine.class)

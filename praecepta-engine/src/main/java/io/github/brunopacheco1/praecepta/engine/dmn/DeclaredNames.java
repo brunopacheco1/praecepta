@@ -109,6 +109,11 @@ final class DeclaredNames {
         return names;
     }
 
+    /** Whether FEEL beyond names and simple unary tests was read with these {@link #names}. */
+    boolean readByFeel() {
+        return names != null;
+    }
+
     /** The {@link #names} in scope for an input expression; indexed once. */
     FeelExpression.Scope scope() {
         if (scope == null) {
@@ -160,7 +165,7 @@ final class DeclaredNames {
     }
 
     /** The declared type of a name; null if none is known. */
-    private @Nullable FeelType type(String name) {
+    @Nullable FeelType type(String name) {
         var inModel = model();
         var type = (inModel == null ? types.modelTypes() : inModel).type(name);
         return type == null ? types.importedType(name) : type;

@@ -176,7 +176,7 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
     /**
      * Whether the model needs its decision requirements graph to be evaluated: one of its decisions does
      * ({@link Decision#needsGraph()}). The decision tables of any other model may each be evaluated alone, from their
-     * columns, as the build plugins and framework integrations evaluate them.
+     * columns, as the build plugins and framework integrations evaluate them, and take the inputs the model declares.
      */
     public boolean needsGraph() {
         return decisions.stream().anyMatch(Decision::needsGraph);
@@ -226,9 +226,14 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
      * @param typeRefConflict   the {@code typeRef} its logic's own element declares where it names another type than its
      *                          variable's, which DMN 1.5, 7.3.1, does not allow, as {@code DmnReader} read it, and which
      *                          {@code DecisionGraph} reports; null for none, as for every decision built in code
+     * @param needsModel        whether its decision table, read without the model ({@code DmnReader.read}), takes inputs of
+     *                          other names or types than the model gives it, and so may give another answer, as
+     *                          {@code DmnReader} found it (docs/DMN-CONFORMANCE.md, case 25): {@code customer.age > 17} reads
+     *                          a component of a required input data, which a table read alone takes for one simple value.
+     *                          False for other logic, and for every decision built in code
      */
     public record Decision(String name, List<String> requiredDecisions, List<String> requiredInputs, List<String> requiredKnowledge,
-            DecisionLogic logic, @Nullable TypeRefConflict typeRefConflict) {
+            DecisionLogic logic, @Nullable TypeRefConflict typeRefConflict, boolean needsModel) {
 
         /**
          * A decision that requires no business knowledge.
@@ -246,7 +251,7 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
          */
         public Decision(String name, List<String> requiredDecisions, List<String> requiredInputs, List<String> requiredKnowledge,
                 DecisionLogic logic) {
-            this(name, requiredDecisions, requiredInputs, requiredKnowledge, logic, null);
+            this(name, requiredDecisions, requiredInputs, requiredKnowledge, logic, null, false);
         }
 
         /**
@@ -268,10 +273,27 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
 
         /**
          * Whether it needs the decision requirements graph to be evaluated: it requires another decision or business
-         * knowledge, or its logic is not a decision table, which only a graph evaluates.
+         * knowledge, its logic is not a decision table, which only a graph evaluates, or its table {@linkplain #needsModel
+         * needs the model} to read its inputs as the model declares them.
          */
         public boolean needsGraph() {
-            return !requiredDecisions.isEmpty() || !requiredKnowledge.isEmpty() || !(logic instanceof DecisionLogic.Table);
+            return !requiredDecisions.isEmpty() || !requiredKnowledge.isEmpty() || !(logic instanceof DecisionLogic.Table) || needsModel;
+        }
+
+        /**
+         * Whether another decision is the same, {@link #needsModel} left aside: it says how the decision was written, as with
+         * columns that declare no type, and a model that is written and read back is the same model.
+         */
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return other instanceof Decision that && name.equals(that.name) && logic.equals(that.logic)
+                    && requiredDecisions.equals(that.requiredDecisions) && requiredInputs.equals(that.requiredInputs)
+                    && requiredKnowledge.equals(that.requiredKnowledge) && Objects.equals(typeRefConflict, that.typeRefConflict);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(name, requiredDecisions, requiredInputs, requiredKnowledge, logic, typeRefConflict);
         }
 
         /** Its requirements: the decisions it requires, then the input data, then the business knowledge models. */

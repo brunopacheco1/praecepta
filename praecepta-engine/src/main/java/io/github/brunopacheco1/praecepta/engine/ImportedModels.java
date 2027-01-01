@@ -126,7 +126,7 @@ final class ImportedModels {
                     ? new DecisionLogic.Table(renamed(table, name), type) : decision.logic();
             decisions.add(new DecisionModel.Decision(name, global(decision.requiredDecisions(), local),
                     global(decision.requiredInputs(), local), global(decision.requiredKnowledge(), local), logic,
-                    decision.typeRefConflict()));
+                    decision.typeRefConflict(), decision.needsModel()));
             aliases.put(name, local);
         }
         for (var knowledgeModel : model.knowledgeModels()) {
