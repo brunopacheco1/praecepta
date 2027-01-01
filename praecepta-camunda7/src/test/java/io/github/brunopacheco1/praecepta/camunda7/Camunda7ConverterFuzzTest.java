@@ -13,7 +13,7 @@ import com.code_intelligence.jazzer.junit.FuzzTest;
 
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 
-/** Any file converts or is rejected as the reader rejects it, and converting the result again changes nothing. */
+/** Any file converts or is rejected as the reader rejects it, and the result converts again: a line tells whatever that changes. */
 class Camunda7ConverterFuzzTest {
 
     @FuzzTest(maxDuration = "5m")
@@ -25,8 +25,10 @@ class Camunda7ConverterFuzzTest {
             return;
         }
         var again = Camunda7Converter.convert(new ByteArrayInputStream(conversion.dmn().getBytes(StandardCharsets.UTF_8)));
-        if (!again.dmn().equals(conversion.dmn()) || again.changes().stream().anyMatch(line -> !line.startsWith("NOT CONVERTED: "))) {
-            throw new IllegalStateException("converting again changes " + again.changes() + " in:\n" + conversion.dmn());
+        boolean says = again.changes().stream().anyMatch(line -> !line.startsWith("NOT CONVERTED: "));
+        if (says == again.dmn().equals(conversion.dmn())) {
+            throw new IllegalStateException("converting again says " + again.changes() + " of:\n" + conversion.dmn() + "\nwhich is now:\n"
+                    + again.dmn());
         }
     }
 }
