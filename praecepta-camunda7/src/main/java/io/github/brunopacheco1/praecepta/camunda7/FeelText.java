@@ -261,7 +261,7 @@ final class FeelText {
         var tokens = tokens(embedded(entry));
         var code = tokens.stream().filter(Token::isCode).toList();
         if (code.size() > 2 && code.get(0).is("not") && code.get(1).is("(") && code.getLast().is(")") && closesLast(code)) {
-            var body = new ArrayList<>(tokens.subList(indexOf(tokens, code.get(1)) + 1, tokens.size()));
+            var body = new ArrayList<>(tokens.stream().dropWhile(token -> token != code.get(1)).skip(1).toList());
             while (!body.isEmpty() && !body.getLast().is(")")) {
                 body.removeLast();
             }
@@ -271,15 +271,6 @@ final class FeelText {
         }
         var tests = split(tokens);
         return tests == null ? null : new Tests(false, tests);
-    }
-
-    private static int indexOf(List<Token> tokens, Token token) {
-        for (int i = 0; i < tokens.size(); i++) {
-            if (tokens.get(i) == token) {
-                return i;
-            }
-        }
-        throw new IllegalArgumentException("not one of the tokens: " + token);
     }
 
     /** Whether the bracket after the first word closes at the end, so that {@code not(a) or b} is no negation. */

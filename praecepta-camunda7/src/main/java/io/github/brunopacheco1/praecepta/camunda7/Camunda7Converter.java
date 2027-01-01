@@ -20,7 +20,7 @@ import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 
 /**
- * Converts a DMN file written for Camunda 7 into DMN 1.3 that Praecepta reads, and that gives Camunda 7's results:
+ * Converts a DMN file written for Camunda 7 into DMN that Praecepta reads, and that gives Camunda 7's results:
  * <pre>{@code
  * var conversion = Camunda7Converter.convert(Files.newInputStream(Path.of("fee.dmn")));
  * conversion.changes().forEach(System.out::println);
@@ -28,22 +28,14 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableE
  * }</pre>
  *
  * <p>Camunda 7 evaluates files that DMN does not allow, or that mean something else in DMN. The converter writes what
- * Camunda 7.24 does with them into the file, and lists each change:
- * <ul>
- * <li>a line break within a string becomes {@code \n};</li>
- * <li>{@code date} becomes {@code dateTime}, and a value the file computes is converted to the type Camunda converts it
- * to, where it may have another;</li>
- * <li>a type Camunda ignores goes where a value may be of another, or becomes the one an input's entries test;</li>
- * <li>an input without an expression reads the variable {@code camunda:inputVariable} names;</li>
- * <li>lists of allowed input values, and default outputs, which Camunda ignores, go;</li>
- * <li>a condition on other data ({@code amount > 5} in an input entry) is written as one in DMN, which would otherwise
- * compare its value with the input;</li>
- * <li>a required decision read by the name of one of its outputs, or of its variable, gets a decision of that name;</li>
- * <li>data the file reads but does not declare is declared as input data.</li>
- * </ul>
- * It does not rewrite FEEL otherwise: where Camunda's FEEL differs from DMN's, as in functions of its own, the expression
+ * Camunda 7.24 does with them into the file, and lists each change; the user guide, under "Files from Camunda 7", has a table of
+ * them: an input without an expression gets one, a value goes through the conversion to its type, a condition on other data
+ * ({@code amount > 5} in an input entry) is written as one in DMN, which would otherwise compare its value with the input, and
+ * data that the file reads but does not declare is declared as input data.
+ *
+ * <p>It does not rewrite FEEL otherwise: where Camunda's FEEL differs from DMN's, as in functions of its own, the expression
  * stays as it is. What the converter knows it cannot convert, it says, in a line that starts with {@code NOT CONVERTED}. The
- * user guide has what may differ all the same, such as blank text.
+ * guide has what may differ all the same, such as blank text.
  *
  * <p>The converter reads the file with the settings of Praecepta's own reader, runs nothing from it and opens nothing it
  * names. What is stable between versions is this method and the module's command, not the text they write: a
@@ -81,8 +73,8 @@ public final class Camunda7Converter {
      *
      * @param dmn the file, which the caller closes
      * @throws InvalidDecisionTableException if it is not a DMN model, if it has a DTD, which is never read, or if converting it
-     *                                       takes more than 50,000,000 steps, as for thousands of decisions that require one
-     *                                       another
+     *                                       takes more than 50,000,000 steps, which are mostly the characters it writes;
+     *                                       limit the size of files that others give you, and the time and memory you allow
      */
     public static Conversion convert(InputStream dmn) {
         var root = DmnXml.parse(dmn);

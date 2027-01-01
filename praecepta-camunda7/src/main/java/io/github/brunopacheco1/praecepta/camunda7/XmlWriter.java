@@ -5,10 +5,10 @@
  */
 package io.github.brunopacheco1.praecepta.camunda7;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Attr;
@@ -97,12 +97,8 @@ final class XmlWriter {
     }
 
     private static List<Attr> attributes(Element element) {
-        var attributes = new ArrayList<Attr>();
-        for (int i = 0; i < element.getAttributes().getLength(); i++) {
-            attributes.add((Attr) element.getAttributes().item(i));
-        }
-        attributes.sort(MODELER_ORDER);
-        return attributes;
+        var attributes = element.getAttributes();
+        return IntStream.range(0, attributes.getLength()).mapToObj(i -> (Attr) attributes.item(i)).sorted(MODELER_ORDER).toList();
     }
 
     private static int group(Attr attribute) {

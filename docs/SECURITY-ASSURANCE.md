@@ -137,11 +137,12 @@ The issues above follow these rules, and so should any later feature:
 5. **The converter of Camunda 7's files** (`praecepta-camunda7`) is one more reader of untrusted DMN, used by hand
    or by an application that asks for it; no other module calls it. It parses with the same settings as `DmnReader`,
    evaluates no decision, and opens nothing the file names. It writes valid XML whatever the
-   file's names hold. Its work grows with the file, but for the order in which decisions that require one another are
-   evaluated and for text a file has once and its conversion many times: a limit of 50,000,000 steps bounds both, and with
-   them the length of the result, and a file that needs more is rejected (`HostileFilesTest`). Then the engine reads the
-   result once, with its own costs. Its command writes only the file it is told to, and replaces one only with
-   `--overwrite`, by a complete one.
+   file's names hold. It is made to run when an application is built, on files of its own. A limit of 50,000,000 bounds the characters it
+   writes into a file, counted before they are written, together with the steps of the work that a small file could ask
+   much of; a file that needs more is rejected (`HostileFilesTest`). That bounds the result's length, not the time: the work on a
+   large file, and the engine's when it reads the result, have no limit of their own. A service that converts files of strangers
+   has to limit their size, and the time and memory of a conversion, itself. Its command writes only the file it is told to, and
+   replaces one only with `--overwrite`, by a complete one with the same permissions.
    Its change lines quote the file's names and expressions: each is cut to a length and kept to one line of
    printable text, so that a name cannot forge a line in a log or send a terminal a command.
 
@@ -178,7 +179,7 @@ The issues above follow these rules, and so should any later feature:
 | CWE-776, entity expansion | DTDs disallowed; JDK secure-processing limits |
 | CWE-20, improper input validation | Cells parsed against a grammar; value lists enforced; DMN elements checked |
 | CWE-94, code injection (build plugins) | Identifiers sanitised; string literals and comment text escaped |
-| CWE-400, resource exhaustion | Fuzzed parsers; JDK limits; a limit to the work of converting a file of Camunda 7's; FIRST and PRIORITY validation is fast on large realistic tables, but a crafted table can still be slow |
+| CWE-400, resource exhaustion | Fuzzed parsers; JDK limits; a limit to what the conversion of a file of Camunda 7's writes; FIRST and PRIORITY validation is fast on large realistic tables, but a crafted table can still be slow |
 | CWE-362, race conditions | Immutable engines, no shared mutable state |
 | CWE-117, output not neutralised for logs (the converter of Camunda 7's files) | Control, format and line-breaking characters of a file's names written as escapes in its change lines |
 | CWE-1104, unmaintained components | One third-party dependency Praecepta ships (Apache POI, in the loader and the build-time modules only; frameworks are the application's own), and JSpecify's nullness annotations, an optional dependency that no application needs at runtime, monitored by Dependabot and OSV |

@@ -34,7 +34,7 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   evaluates files that DMN does not allow, or that mean something else in DMN: data that nothing declares, inputs that
   only `camunda:inputVariable` names, conditions that do not name `?`, outputs of a required decision read by their
   names, and others. `Camunda7Converter.convert`, or `java -p DIRECTORY -m io.github.brunopacheco1.praecepta.camunda7 FILE
-  OUTPUT`, writes what Camunda 7.24 does with them into the file, as DMN 1.3, and lists every change, and what it cannot
+  OUTPUT`, writes what Camunda 7.24 does with them into the file, and lists every change, and what it cannot
   convert ([guide](docs/GUIDE.md#files-from-camunda-7)). The method and the command are stable; the DMN they write and the wording
   of the changes may change. The engine, its reader and its defaults are as they were: no module converts a file
   unless you ask for it.

@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -96,11 +97,7 @@ final class DmnXml {
     /** The elements of that local name at any depth, in document order, found before any of them is changed. */
     static List<Element> descendants(Element parent, String localName) {
         var nodes = parent.getElementsByTagNameNS("*", localName);
-        var elements = new ArrayList<Element>();
-        for (int i = 0; i < nodes.getLength(); i++) {
-            elements.add((Element) nodes.item(i));
-        }
-        return elements;
+        return IntStream.range(0, nodes.getLength()).mapToObj(i -> (Element) nodes.item(i)).toList();
     }
 
     /** The text an element holds in its {@code <text>}; empty if it has none. */
@@ -153,7 +150,7 @@ final class DmnXml {
         var root = model.getOwnerDocument().getDocumentElement();
         var name = root.getPrefix() == null ? localName : root.getPrefix() + ":" + localName;
         var element = model.getOwnerDocument().createElementNS(root.getNamespaceURI(), name);
-        spend(element, NEW_ELEMENT);
+        spend(element, NEW_ELEMENT + 2L * name.length());
         for (int i = 0; i < attributes.length; i += 2) {
             setAttribute(element, attributes[i], attributes[i + 1]);
         }
@@ -196,17 +193,13 @@ final class DmnXml {
 
     /** Puts each element within a new one on a line of its own. */
     private static void indent(Element added, String space) {
-        var elements = new ArrayList<Element>();
         for (var node = added.getFirstChild(); node != null; node = node.getNextSibling()) {
             if (node instanceof Element element) {
-                elements.add(element);
+                insertSpace(added, space, element);
+                indent(element, space + "  ");
             }
         }
-        for (var element : elements) {
-            insertSpace(added, space, element);
-            indent(element, space + "  ");
-        }
-        if (!elements.isEmpty()) {
+        if (added.getLastChild() instanceof Element) {
             insertSpace(added, space.substring(0, space.length() - 2), null);
         }
     }

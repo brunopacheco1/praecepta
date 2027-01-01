@@ -12,12 +12,11 @@ import static io.github.brunopacheco1.praecepta.camunda7.DmnXml.setText;
 import static io.github.brunopacheco1.praecepta.camunda7.DmnXml.text;
 
 import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -35,6 +34,8 @@ final class TableConverter {
     private static final String CAMUNDA = "http://camunda.org/schema/1.0/dmn";
     /** What an input was called first, which the DOM keeps with it and no file has. */
     private static final String NAME = "praecepta.name";
+    /** Whether an element's type was {@code date}, Camunda 7's date and time, kept with it in the same way. */
+    private static final String WAS_DATE = "praecepta.date";
     private static final String INPUT_VARIABLE = "inputVariable";
     /** The name Camunda 7 gives an input's value where {@code camunda:inputVariable} gives none. */
     private static final String DEFAULT_VARIABLE = "cellInput";
@@ -51,8 +52,6 @@ final class TableConverter {
     private final List<Element> outputs;
     private final List<List<Element>> inputEntries;
     private final List<List<Element>> outputEntries;
-    /** The inputs' expressions and the outputs whose type was {@code date}, which is Camunda 7's date and time. */
-    private final Set<Element> dates = new HashSet<>();
     /** The type of each name or path the inputs of the model so far read, which has one there. */
     private final Map<String, ColumnType> types;
 
@@ -82,7 +81,6 @@ final class TableConverter {
             output(o);
         }
         for (int i = 0; i < inputs.size(); i++) {
-            quantifiers(i);
             input(i, paths);
         }
     }
@@ -136,7 +134,6 @@ final class TableConverter {
             }
             var tests = entries(inputEntries, i).toList();
             if (dateAndTime(expression, List.of(text(expression)), tests, cells, where(i), changes)) {
-                dates.add(expression);
                 read.add(text(expression));
                 tests.forEach(read);
                 if (tests.stream().anyMatch(text -> FeelText.calls(text).contains("now"))) {
@@ -148,7 +145,6 @@ final class TableConverter {
         for (int o = 0; o < outputs.size(); o++) {
             var values = entries(outputEntries, o).toList();
             if (dateAndTime(outputs.get(o), values, List.of(), cells, decision + ", " + outputName(outputs.get(o), o), changes)) {
-                dates.add(outputs.get(o));
                 values.forEach(read);
             }
         }
@@ -175,14 +171,15 @@ final class TableConverter {
             return false; // no date in Camunda 7 either, nor in DMN, which is reported in the end
         }
         DmnXml.setAttribute(typed, TYPE_REF, Types.typeRef(ColumnType.DATE_TIME));
+        typed.setUserData(WAS_DATE, true, null);
         changes.changed(where, "its type 'date' is now 'dateTime': Camunda 7's date has a time");
         return true;
     }
 
     /** The type Camunda 7 converts an element's values to; null if it ignores the one the element declares. */
-    private @Nullable ColumnType converted(Element typed) {
+    static @Nullable ColumnType converted(Element typed) {
         var typeRef = typed.getAttribute(TYPE_REF);
-        return Types.isConverted(typeRef) || dates.contains(typed) ? Types.builtIn(typeRef) : null;
+        return Types.isConverted(typeRef) || typed.getUserData(WAS_DATE) != null ? Types.builtIn(typeRef) : null;
     }
 
     // ---- outputs --------------------------------------------------------------------------------------
@@ -248,9 +245,10 @@ final class TableConverter {
         if (type == null || text.isEmpty()) {
             return;
         }
+        boolean isWhole = Set.of("integer", "long").contains(typeRef.toLowerCase(Locale.ROOT));
         var literal = switch (type) {
             case BOOLEAN -> text.matches("\"(?i:true|false)\"") ? text.toLowerCase(Locale.ROOT).replace("\"", "") : null;
-            case NUMBER -> text.matches(Types.isWhole(typeRef) ? "\"[+-]?\\d+\"" : "\"[+-]?\\d+(\\.\\d+)?\"") ? text.replaceAll("[\"+]", "") : null;
+            case NUMBER -> text.matches(isWhole ? "\"[+-]?\\d+\"" : "\"[+-]?\\d+(\\.\\d+)?\"") ? text.replaceAll("[\"+]", "") : null;
             case DATE_TIME -> text.matches(Cells.DATE_AND_TIME) ? "date and time(" + text + ")" : null;
             default -> null;
         };
@@ -275,7 +273,7 @@ final class TableConverter {
         var expression = child(input, "inputExpression");
         if (expression == null) {
             expression = DmnXml.create(input, "inputExpression");
-            DmnXml.insert(input, expression, firstElement(input));
+            DmnXml.insert(input, expression, (Element) input.getElementsByTagNameNS("*", "*").item(0)); // the first of them
         }
         var source = text(expression);
         if (FeelText.withoutComments(source).equals("true")) {
@@ -305,15 +303,6 @@ final class TableConverter {
                 conditions(i, source.equals(variable) ? null : variable);
             }
         }
-    }
-
-    private static @Nullable Element firstElement(Element parent) {
-        for (var node = parent.getFirstChild(); node != null; node = node.getNextSibling()) {
-            if (node instanceof Element element) {
-                return element;
-            }
-        }
-        return null;
     }
 
     /** A constant in place of an input's expression, with what it was: a word alone would be read as an input's name. */
@@ -406,21 +395,15 @@ final class TableConverter {
 
     /** Makes each entry a condition that reads the value tested itself, where no column can hold the value. */
     private void asConditions(int i, Element expression, String source, String variable) {
-        var written = new HashMap<Element, String>();
-        for (var entries : inputEntries) {
-            if (i < entries.size() && !Cells.isAny(text(entries.get(i)))) {
-                var entry = text(entries.get(i));
-                var condition = cells.asCondition(entry, nameOfValue(entry, source, variable));
-                if (condition == null) {
-                    changes.notConverted(where(i), "its entries test " + quoted(source) + ", whose value may be of any type, which no input of DMN's "
-                            + "tables holds, and one of them is not FEEL as DMN has it");
-                    return;
-                }
-                written.put(entries.get(i), condition);
-            }
+        var entries = inputEntries.stream().filter(rule -> i < rule.size()).map(rule -> rule.get(i)).filter(entry -> !Cells.isAny(text(entry)))
+                .toList();
+        if (entries.stream().anyMatch(entry -> cells.asCondition(text(entry), DEFAULT_VARIABLE) == null)) {
+            changes.notConverted(where(i), "its entries test " + quoted(source) + ", whose value may be of any type, which no input of DMN's "
+                    + "tables holds, and one of them is not FEEL as DMN has it");
+            return;
         }
         // one after the other, as each may hold the whole of the source
-        written.forEach((entry, condition) -> setText(entry, withValue(text(entry), condition, source, variable)));
+        entries.forEach(entry -> setText(entry, condition(text(entry), source, variable)));
         setText(expression, constant("true", variable.equals(DEFAULT_VARIABLE) ? source : variable, i));
         DmnXml.setAttribute(expression, TYPE_REF, "boolean");
         inputs.get(i).removeAttributeNS(CAMUNDA, INPUT_VARIABLE);
@@ -428,39 +411,21 @@ final class TableConverter {
                 + "where Camunda 7 has it satisfied by " + quoted(source));
     }
 
-    /** The name by which an entry's condition reads the value: its own name or path if it can, and else another that the condition gives it. */
-    private static String nameOfValue(String entry, String source, String variable) {
-        var own = readsVariable(entry, source, variable) ? variable : source;
+    /**
+     * An entry, which is FEEL, as a condition on a value, which it reads by its own name or path if it can, and else by another that
+     * the condition gives it.
+     */
+    private String condition(String entry, String source, String variable) {
+        boolean readsVariable = !source.equals(variable) && FeelText.holdsWord(entry, variable);
         // within a filter, say, the value's own name may be that of something else
         boolean readsTested = FeelText.holdsWord(entry, "?");
-        return readsTested || own.length() > LONGEST_REPEATED || !FeelText.isPath(own) ? DEFAULT_VARIABLE : own;
-    }
-
-    private static boolean readsVariable(String entry, String source, String variable) {
-        return !source.equals(variable) && FeelText.holdsWord(entry, variable);
-    }
-
-    /** An entry's condition, with the names it reads the value by. */
-    private static String withValue(String entry, String condition, String source, String variable) {
-        var name = nameOfValue(entry, source, variable);
-        boolean readsVariable = readsVariable(entry, source, variable);
         var own = readsVariable ? variable : source;
-        var named = name.equals(own) ? condition : Cells.bound(name, FeelText.embedded(own), condition);
-        return readsVariable ? Cells.bound(variable, FeelText.embedded(source), named) : named;
-    }
-
-    private String entryName(int rule, int input) {
-        return decision + ", rule " + (rule + 1) + ", " + inputName(inputs.get(input), input);
-    }
-
-    private void quantifiers(int i) {
-        for (int r = 0; r < inputEntries.size(); r++) {
-            var entry = i < inputEntries.get(r).size() ? text(inputEntries.get(r).get(i)) : "";
-            if (FeelText.readsInputWithinQuantifier(entry)) {
-                changes.notConverted(entryName(r, i), quoted(entry) + " reads the input only if the list has an element: where it has none, "
-                        + "Camunda 7 compares the value of the entry with the input");
-            }
+        var name = readsTested || own.length() > LONGEST_REPEATED || !FeelText.isPath(own) ? DEFAULT_VARIABLE : own;
+        var condition = Objects.requireNonNull(cells.asCondition(entry, name));
+        if (!name.equals(own)) {
+            condition = Cells.bound(name, FeelText.embedded(own), condition);
         }
+        return readsVariable ? Cells.bound(variable, FeelText.embedded(source), condition) : condition;
     }
 
     private void conditions(int i, @Nullable String alias) {
@@ -473,7 +438,7 @@ final class TableConverter {
             var written = cells.withConditions(entry, alias);
             if (!written.equals(entry)) {
                 setText(element, written);
-                changes.changed(entryName(r, i), "the condition " + quoted(entry)
+                changes.changed(decision + ", rule " + (r + 1) + ", " + inputName(inputs.get(i), i), "the condition " + quoted(entry)
                         + " is now satisfied when it is true, as in Camunda 7; DMN compares its value with the input");
             }
         }

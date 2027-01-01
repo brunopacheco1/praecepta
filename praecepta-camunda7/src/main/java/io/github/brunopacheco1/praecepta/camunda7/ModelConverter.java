@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.w3c.dom.Attr;
@@ -50,13 +51,11 @@ final class ModelConverter {
     private final Element root;
     private final Changes changes;
     private final Requirements requirements;
-    private final boolean imports;
 
     ModelConverter(Element root, Changes changes) {
         this.root = root;
         this.changes = changes;
         this.requirements = new Requirements(root, changes);
-        this.imports = !children(root, "import").isEmpty();
     }
 
     /**
@@ -80,24 +79,27 @@ final class ModelConverter {
         feel.forEach(this::lineBreaks);
         types(feel);
         var paths = new TreeSet<String>();
-        var given = new HashSet<String>();
-        children(root, "decision").forEach(decision -> {
-            given.add(nameOf(decision));
-            given.addAll(GivenOutputs.names(decision));
-        });
+        var given = children(root, "decision").stream()
+                .flatMap(decision -> Stream.concat(Stream.of(nameOf(decision)), GivenOutputs.names(decision).stream())).collect(Collectors.toSet());
         var types = new HashMap<String, ColumnType>();
         var tables = new LinkedHashMap<Element, TableConverter>();
         for (var decision : feel) {
-            places(decision).forEach(place -> paths.addAll(FeelText.paths(text(place.element()))));
+            places(decision).forEach(place -> {
+                var text = text(place.element());
+                paths.addAll(FeelText.paths(text));
+                if (place.tests() && FeelText.readsInputWithinQuantifier(text)) {
+                    changes.notConverted(place.where(), quoted(text) + " reads the input only if the list has an element: where it has none, "
+                            + "Camunda 7 compares the value of the entry with the input");
+                }
+            });
             var table = child(decision, DECISION_TABLE);
             if (table != null) {
                 tables.put(decision, new TableConverter(table, decisionName(decision), requirements.cells(decision), given, types, changes));
             }
         }
-        var dates = new HashSet<Element>();
         for (var decision : feel) {
             var table = tables.get(decision);
-            (table == null ? dates(decision, dates) : table.dates()).forEach(this::dateAndTime);
+            (table == null ? dates(decision) : table.dates()).forEach(this::dateAndTime);
         }
         // what a value may be depends on the types of the decisions it is computed from, which may go
         for (var decision : requirements.inOrder(feel)) {
@@ -106,7 +108,7 @@ final class ModelConverter {
                 continue;
             }
             if (table == null) {
-                literal(decision, dates);
+                literal(decision);
             } else {
                 table.convert(paths);
                 variableType(decision, Objects.requireNonNull(child(decision, DECISION_TABLE)));
@@ -117,17 +119,14 @@ final class ModelConverter {
         feel.forEach(this::blankRules); // the last step, as the lines tell a rule by its number in the file
     }
 
-    /** The names a literal expression of Camunda 7's type {@code date} reads, a date and time; its variable is added to those. */
-    private Stream<String> dates(Element decision, Set<Element> dates) {
+    /** The names a literal expression of Camunda 7's type {@code date} reads, a date and time. */
+    private Stream<String> dates(Element decision) {
         var literal = child(decision, LITERAL_EXPRESSION);
         var variable = child(decision, "variable");
         var cells = requirements.cells(decision);
-        if (literal == null || variable == null
-                || !TableConverter.dateAndTime(variable, List.of(text(literal)), List.of(), cells, decisionName(decision), changes)) {
-            return Stream.of();
-        }
-        dates.add(variable);
-        return cells.namesRead(text(literal));
+        boolean isDate = literal != null && variable != null
+                && TableConverter.dateAndTime(variable, List.of(text(literal)), List.of(), cells, decisionName(decision), changes);
+        return isDate ? cells.namesRead(text(literal)) : Stream.of();
     }
 
     /** Makes input data of type {@code date} that is read where Camunda 7 has a date and time one too. */
@@ -141,15 +140,15 @@ final class ModelConverter {
     }
 
     /** A literal expression's value, which Camunda 7 converts to its variable's type. */
-    private void literal(Element decision, Set<Element> dates) {
+    private void literal(Element decision) {
         var literal = child(decision, LITERAL_EXPRESSION);
         var variable = child(decision, "variable");
         if (literal == null || variable == null) {
             return;
         }
-        var typeRef = variable.getAttribute(TYPE_REF);
-        if (Types.isConverted(typeRef) || dates.contains(variable)) {
-            TableConverter.value(literal, Types.builtIn(typeRef), typeRef, requirements.cells(decision), decisionName(decision), changes);
+        var type = TableConverter.converted(variable);
+        if (type != null) {
+            TableConverter.value(literal, type, variable.getAttribute(TYPE_REF), requirements.cells(decision), decisionName(decision), changes);
         } else {
             TableConverter.ignoredType(variable, List.of(text(literal)), requirements.cells(decision), decisionName(decision), changes);
         }
@@ -195,18 +194,18 @@ final class ModelConverter {
         }
         boolean isFirst = namespace.contains("/20151101/");
         for (var element : DmnXml.descendants(root, "*")) {
-            namespaces(element, isFirst);
+            namespaces(element);
+            if (isFirst && element.hasAttribute(TYPE_REF)) {
+                element.setAttribute(TYPE_REF, element.getAttribute(TYPE_REF).strip());
+            }
         }
-        namespaces(root, isFirst);
+        namespaces(root);
         changes.changed("the file", "is now DMN 1.3; its namespace was " + quoted(namespace));
     }
 
-    private static void namespaces(Element element, boolean isFirst) {
+    private static void namespaces(Element element) {
         for (int i = 0; i < element.getAttributes().getLength(); i++) {
             var attribute = (Attr) element.getAttributes().item(i);
-            if (attribute.getName().equals(TYPE_REF) && isFirst) {
-                attribute.setValue(attribute.getValue().strip());
-            }
             var namespace = NAMESPACES.get(attribute.getValue());
             if (namespace != null && attribute.getName().startsWith("xmlns")) {
                 attribute.setValue(namespace);
@@ -253,6 +252,9 @@ final class ModelConverter {
                 DmnXml.remove(values);
             }
         }
+        if (!children(root, "import").isEmpty()) {
+            return;
+        }
         children(root, "inputData").forEach(input -> children(input, "variable")
                 .forEach(variable -> unknownType(variable, "input data " + quoted(nameOf(input)), defined)));
         for (var decision : decisions) {
@@ -268,7 +270,7 @@ final class ModelConverter {
 
     private void unknownType(Element element, String where, Set<String> defined) {
         var type = element.getAttribute(TYPE_REF).strip();
-        if (!imports && !type.isEmpty() && Types.builtIn(type) == null && !defined.contains(type) && !defined.contains(Types.localName(type))) {
+        if (!type.isEmpty() && Types.builtIn(type) == null && !defined.contains(type) && !defined.contains(Types.localName(type))) {
             TableConverter.removeType(element, where, changes);
         }
     }

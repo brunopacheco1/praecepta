@@ -50,11 +50,6 @@ final class Types {
         return CONVERTED.contains(typeRef.toLowerCase(Locale.ROOT));
     }
 
-    /** Whether Camunda 7 converts values to a whole number of the type. */
-    static boolean isWhole(String typeRef) {
-        return Set.of("integer", "long").contains(typeRef.toLowerCase(Locale.ROOT));
-    }
-
     /** A type's name without its namespace prefix. */
     static String localName(String typeRef) {
         return typeRef.substring(typeRef.indexOf(':') + 1).strip();
