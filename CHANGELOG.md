@@ -52,6 +52,16 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   imported service now takes and gives those names too, as its Javadoc says. Code that gives `Lib.x`, or reads
   `Lib.twice` from the outcome, must drop the import's name: an argument under the old name is ignored, and its
   parameter is null.
+- **`evaluateService` and `invokeKnowledgeModel` take the same Java values as `evaluate`.** An `Integer` within a list
+  or a map, text for a declared number or date, and a map without some of the entries its type declares made the
+  argument not conform, so the result was null, with an error. They are converted now as input data are. A value that
+  still does not conform gives null with an error, as before, and invocations within a model are unchanged
+  ([conformance case 16](docs/DMN-CONFORMANCE.md#16-input-data-whose-values-are-not-of-its-type-or-allowed-values)).
+  **Upgrade note:** both methods now throw `InvalidInputException`, as `evaluate` does, for a number that is not finite
+  (`NaN`), which gave null with an error, and for a value nested more than 64 levels deep, which was passed on. Entries
+  a map holds beside those its type declares are left out, and blank text for a type other than `string` is missing.
+- **A value nested too deep to write out, or that holds itself, is rejected with an `InvalidInputException`** where a
+  simple type or a context is declared. Writing the value into the message overflowed the stack.
 
 ## [0.17.0] - 2027-01-01
 

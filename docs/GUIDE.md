@@ -293,7 +293,10 @@ What a model may hold:
 The [DMN TCK results](../praecepta-tck/RESULTS.md) show, model by model, what Praecepta evaluates.
 
 **Input data.** Give Java values (`Integer`, `BigDecimal`, `LocalDate`, `List`, `Map` for a structured
-type) or, for simple types, text.
+type) or, for simple types, text. `evaluateService` and `invokeKnowledgeModel` take their arguments in the same
+forms. They also take a single value for a list, and a list of one for a single value. A value of the wrong type
+makes them null with an error, where `evaluate` throws an `InvalidInputException`. All three throw it for a number
+that is not finite (`NaN`) and for values nested more than 64 levels deep.
 
 **Values.** A table with one output gives its value. A table with several outputs gives a context (a
 `Map`). A multi-hit table gives a list. No match without a default output gives null. The graph binds

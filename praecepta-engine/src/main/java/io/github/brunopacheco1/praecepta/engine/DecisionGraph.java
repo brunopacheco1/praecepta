@@ -461,14 +461,20 @@ public final class DecisionGraph {
 
     /**
      * Invokes a business knowledge model (DMN 1.5, 6.3.10) from outside the model, as a decision that requires it
-     * invokes it by parameter name: a parameter the map does not hold is null. The values are FEEL's ({@link FeelType}),
-     * a {@link Number} taken as the {@code BigDecimal} of its value, each bound to its parameter's type as an invocation
-     * binds it (10.3.2.9.4), and the value to the type its function gives.
+     * invokes it by parameter name: a parameter the map does not hold is null. The values may have every form
+     * {@link #evaluate(String, Map)} takes for input data: an {@code Integer}, also within a list or a context, text for
+     * a simple type, a context without some of the entries its type declares, which are then null. Each is then bound to
+     * its parameter's type as an invocation binds it (10.3.2.9.4): a single value to a list of one, a list of one to its
+     * element; one that does not conform makes the value null, with an error. The value is bound to the type the function
+     * gives.
      *
      * @return its value, and the errors FEEL reported, under its name
      * @throws NoSuchElementException        if the graph has no business knowledge model of that name
      * @throws InvalidDecisionTableException if it cannot be evaluated: its logic is not FEEL Praecepta evaluates, or it
      *                                       invokes what the model does not have
+     * @throws InvalidInputException         if FEEL has no such value as an argument: a number that is not finite, or
+     *                                       lists and contexts nested more than 64 levels deep; or if a decision table
+     *                                       rejects a value
      */
     public Outcome invokeKnowledgeModel(String knowledgeModel, Map<String, ?> arguments) {
         int k = knowledgeModels().indexOf(Objects.requireNonNull(knowledgeModel, "knowledgeModel"));
@@ -480,8 +486,7 @@ public final class DecisionGraph {
             throw new InvalidDecisionTableException("Business knowledge model '%s' cannot be evaluated: %s".formatted(knowledgeModel,
                     Objects.requireNonNullElse(knowledgeBlocked[k], "its logic is not a function")));
         }
-        var values = new ArrayList<@Nullable Object>();
-        function.parameters().forEach(parameter -> values.add(arguments.get(parameter)));
+        var values = arguments(model.knowledgeModels().get(k).logic().parameters(), arguments);
         var messages = new ArrayList<String>();
         var value = function.invoke(values, messages::add);
         return new Outcome(value, messages.isEmpty() ? Map.of() : Map.of(knowledgeModel, messages));
@@ -497,17 +502,21 @@ public final class DecisionGraph {
      * evaluates its output decisions, and the decisions they require, from the values of its parameters, its input data
      * and input decisions, by name; a parameter the map does not hold is null. A service of an imported model is named as
      * the graph names it ({@link #decisionServices}), and its parameters and outputs as the service's own model names them:
-     * {@code evaluateService("Lib.Twice", Map.of("x", 3))} gives {@code {twice=6}}. The values are FEEL's ({@link FeelType}),
-     * a {@link Number} taken as the {@code BigDecimal} of its value, each bound to its parameter's type as an invocation
-     * binds it (10.3.2.9.4): a single value to a list of one, a list of one to its element; one that does not conform
-     * makes every output null, with an error. The input decisions are not evaluated, and the model's other decisions
-     * take no part.
+     * {@code evaluateService("Lib.Twice", Map.of("x", 3))} gives {@code {twice=6}}. The values may have every form
+     * {@link #evaluate(String, Map)} takes for input data: an {@code Integer}, also within a list or a context, text for
+     * a simple type, a context without some of the entries its type declares, which are then null. Each is then bound to
+     * its parameter's type as an invocation binds it (10.3.2.9.4): a single value to a list of one, a list of one to its
+     * element; one that does not conform makes every output null, with an error. The input decisions are not evaluated,
+     * and the model's other decisions take no part.
      *
      * @return each output decision's value, by name, in the service's order, and the errors FEEL reported, under the
      *         service's name
      * @throws NoSuchElementException        if the graph has no decision service of that name
      * @throws InvalidDecisionTableException if the service cannot be evaluated: it evaluates a decision that cannot be,
      *                                       or refers to what the model does not have
+     * @throws InvalidInputException         if FEEL has no such value as an argument: a number that is not finite, or
+     *                                       lists and contexts nested more than 64 levels deep; or if a decision table
+     *                                       rejects a value
      */
     public Outcome evaluateService(String service, Map<String, ?> arguments) {
         var index = serviceIndexes.get(Objects.requireNonNull(service, "service"));
@@ -519,8 +528,7 @@ public final class DecisionGraph {
         if (target.blocked() != null) {
             throw new InvalidDecisionTableException("Decision service '%s' cannot be evaluated: %s".formatted(service, target.blocked()));
         }
-        var values = new ArrayList<@Nullable Object>();
-        target.declared().forEach(parameter -> values.add(arguments.get(parameter.name())));
+        var values = arguments(target.declared(), arguments);
         var messages = new ArrayList<String>();
         var function = (FeelFunction) Objects.requireNonNull(knowledge[model.knowledgeModels().size() + index],
                 "a decision service that is not blocked has its function");
@@ -530,6 +538,15 @@ public final class DecisionGraph {
             outputs.put(name, target.outputs().length == 1 ? value : component(value, name));
         }
         return new Outcome(Collections.unmodifiableMap(outputs), messages.isEmpty() ? Map.of() : Map.of(service, messages));
+    }
+
+    /** The arguments of a function invoked from outside the model, in its parameters' order, each as a value of its parameter's type. */
+    private static List<@Nullable Object> arguments(List<DecisionLogic.Parameter> parameters, Map<String, ?> given) {
+        var values = new ArrayList<@Nullable Object>(parameters.size());
+        for (var parameter : parameters) {
+            values.add(GraphValues.argument(given.get(parameter.name()), parameter.type(), parameter.name()));
+        }
+        return values;
     }
 
     /** A component of a context by name; null if the value is no context. */

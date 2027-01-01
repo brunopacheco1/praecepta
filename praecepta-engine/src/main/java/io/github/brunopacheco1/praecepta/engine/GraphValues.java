@@ -73,6 +73,40 @@ final class GraphValues {
         };
     }
 
+    /**
+     * An argument given from Java to a decision service or a business knowledge model: a value of its parameter's type in
+     * every form {@link #normalise} takes for input data, and, as FEEL binds an argument (DMN 1.5, 10.3.2.9.4), a single
+     * value for a list, as a list of one, and a list of one for a single value, as its element. A value that is none of
+     * these is passed on as one of any type, its numbers as {@code BigDecimal}s, and the invocation binds it, or is null
+     * with an error. An invocation within a model takes its arguments as they are: they are FEEL's values already.
+     *
+     * @throws InvalidInputException if FEEL has no such value: a number that is not finite, or lists and contexts nested
+     *                               more than {@value #MAX_DEPTH} levels deep
+     */
+    static @Nullable Object argument(@Nullable Object raw, FeelType type, String name) {
+        if (raw == null) {
+            return null;
+        }
+        try {
+            if (type instanceof FeelType.ListOf(var element) && !(raw instanceof Collection<?>)) {
+                var single = normalise(raw, element, name);
+                return single == null ? null : List.of(single);
+            }
+            return normalise(type instanceof FeelType.ListOf || type instanceof FeelType.Any ? raw : elementOfOne(raw), type, name);
+        } catch (InvalidInputException notOfTheType) {
+            return anyValue(raw, name, 0);
+        }
+    }
+
+    /** The element of a collection of one; any other value, and a collection of one null, as it is. */
+    private static Object elementOfOne(Object raw) {
+        if (raw instanceof Collection<?> collection && collection.size() == 1) {
+            var element = collection.iterator().next();
+            return element == null ? raw : element;
+        }
+        return raw;
+    }
+
     /** The deepest lists and contexts a value of any type may nest: {@code DmnReader.MAX_TYPE_DEPTH}, with room. */
     static final int MAX_DEPTH = 64;
 

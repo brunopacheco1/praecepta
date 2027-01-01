@@ -473,10 +473,18 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   is a missing value for every simple type but `string`. For a `string`, the engine's `DecisionGraph` and the
   framework integrations' maps of text both pass `""` on as a string, as FEEL has it; a decision table that reads
   it takes it as missing (case 12).
+- **Arguments from outside the model.** `DecisionGraph.evaluateService` and `invokeKnowledgeModel` take a value in
+  every form input data take: an `Integer`, also within a list or a context, text for a simple type, and a context
+  without some of the entries its type declares, which are then null. They then bind it as FEEL binds an argument
+  (10.3.2.9.4), so a single value is also taken for a list, and a list of one for a single value. A value that does
+  not conform makes the invocation null, with an error, as the TCK has it (`0085-decision-services`, `002_c`), rather
+  than throw. Only an argument FEEL cannot hold throws `InvalidInputException`: a number that is not finite, or lists and
+  contexts nested more than 64 levels deep. An invocation within the model takes no such forms: there, a context
+  without a declared entry does not conform to its type (10.3.2.9.2).
 - **Other engines.** None checks an item definition's allowed values for input data: all three take `200` for an
   age of `[0..120]`. Given the text `"abc"` for a number, Camunda and Drools give null, without failing; Praecepta
   throws. Given `""`, all three give null.
-- **Pinned by** `ConformanceCasesTest.case_16_input_data_of_another_type_throws_and_allowed_values_are_not_checked`.
+- **Pinned by** `InvocationArgumentsTest`, `ConformanceCasesTest.case_16_input_data_of_another_type_throws_and_allowed_values_are_not_checked`.
 - **Upstream.** An issue for the DMN RTF is drafted for the maintainer to post.
 
 ## 17. An input data without a type
