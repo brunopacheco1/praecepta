@@ -11,18 +11,26 @@ import static io.github.brunopacheco1.praecepta.camunda7.Files7.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.PrintStream;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 
 class MainTest {
 
@@ -82,9 +90,71 @@ class MainTest {
     }
 
     @Test
+    void makes_the_directories_of_the_file() {
+        var nested = directory.resolve("a/b/out.dmn");
+        assertThat(run(file, nested)).isZero();
+        assertThat(nested).content().isEqualTo(convert(DMN).dmn());
+    }
+
+    @Test
+    void leaves_what_it_cannot_replace_as_it_was() throws IOException {
+        assertThat(run(file, file.resolve("out.dmn"))).isEqualTo(2); // no directory
+        assertThat(err()).startsWith("Cannot convert ");
+        assertThat(file).content().isEqualTo(DMN);
+        assertThat(run("--overwrite", file, Files.createDirectory(output))).isEqualTo(2);
+        assertThat(err()).contains("out.dmn is no file to replace");
+        assertThat(output).isEmptyDirectory();
+    }
+
+    @Test
+    void replaces_the_file_a_link_leads_to() throws IOException {
+        var link = Files.createSymbolicLink(output, file);
+        assertThat(run("--overwrite", file, link)).isZero();
+        assertThat(link).isSymbolicLink();
+        assertThat(file).content().isEqualTo(convert(DMN).dmn());
+    }
+
+    /** In a shell that lets a process write no file of more than a few blocks, as on a full disk. */
+    @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void a_write_that_fails_leaves_the_file_as_it_was() throws IOException, InterruptedException {
+        Files.writeString(file, DMN.replace("Model", "m".repeat(20_000)));
+        var before = Files.readAllBytes(file);
+        var java = Path.of(System.getProperty("java.home"), "bin", "java");
+        var command = new ProcessBuilder("sh", "-c", "ulimit -f 2; exec \"$0\" -XX:-UsePerfData -cp \"$1\" " + Main.class.getName()
+                + " --overwrite \"$2\" \"$2\"", java.toString(), of(Main.class) + File.pathSeparator + of(InvalidDecisionTableException.class),
+                file.toString());
+        var process = command.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        assertThat(process.waitFor(60, TimeUnit.SECONDS)).isTrue();
+        assertThat(process.exitValue()).isEqualTo(2);
+        assertThat(file).hasBinaryContent(before);
+        try (var left = Files.list(directory)) {
+            assertThat(left).containsExactly(file);
+        }
+    }
+
+    /** Where a class was loaded from, which the class path does not have where the tests run as a module. */
+    private static String of(Class<?> loaded) {
+        return Path.of(URI.create(loaded.getProtectionDomain().getCodeSource().getLocation().toString())).toString();
+    }
+
+    @Test
+    void says_that_standard_output_does_not_take_the_file() {
+        var full = new PrintStream(new OutputStream() {
+            @Override
+            public void write(int b) throws IOException {
+                throw new IOException("no space left");
+            }
+        });
+        assertThat(Main.run(List.of(file.toString()), full, new PrintStream(err, true, StandardCharsets.UTF_8))).isEqualTo(2);
+        assertThat(err()).contains("standard output does not take it");
+    }
+
+    @Test
     void says_by_its_exit_code_that_something_was_not_converted() throws IOException {
         Files.writeString(file, model(literal("A", "a", "", "is empty(n)")));
-        assertThat(run(file, output)).isEqualTo(1);
+        // not 1, with which Java ends when it cannot run the command
+        assertThat(run(file, output)).isEqualTo(3);
         assertThat(output).exists();
         assertThat(err()).startsWith("NOT CONVERTED: ");
     }
@@ -110,7 +180,8 @@ class MainTest {
     @ValueSource(strings = {"--help", "-h"})
     void prints_its_usage(String option) {
         assertThat(run("none.dmn", option)).isZero();
-        assertThat(out()).contains("Usage: java -jar praecepta-camunda7-VERSION.jar [--overwrite] FILE [OUTPUT]", "Exit code: 0 if");
+        assertThat(out()).contains("Usage: java -p DIRECTORY -m io.github.brunopacheco1.praecepta.camunda7 [--overwrite] FILE [OUTPUT]",
+                "Exit code: 0 if");
     }
 
     @Test

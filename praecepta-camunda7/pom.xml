@@ -61,9 +61,9 @@
                 <configuration>
                     <archive>
                         <manifest>
-                            <!-- java -jar praecepta-camunda7-VERSION.jar, with the engine's jar beside it -->
+                            <!-- the module's main class: java -p DIRECTORY -m io.github.brunopacheco1.praecepta.camunda7. No
+                                 Class-Path for java -jar: where the jar is a dependency, javac warns of the jars it names -->
                             <mainClass>io.github.brunopacheco1.praecepta.camunda7.Main</mainClass>
-                            <addClasspath>true</addClasspath>
                         </manifest>
                     </archive>
                 </configuration>

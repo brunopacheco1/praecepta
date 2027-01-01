@@ -8,14 +8,14 @@ package io.github.brunopacheco1.praecepta.camunda7;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
-import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 
@@ -24,26 +24,27 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableE
 /** The command: converts a file, writes the result and says what it changed. */
 final class Main {
 
-    /** Everything was converted. */
+    /** The file was written, and everything in it converted. */
     static final int CONVERTED = 0;
-    /** The file was written, but something in it was not converted. */
-    static final int INCOMPLETE = 1;
-    /** Nothing was written: wrong arguments, or a file that cannot be read or written. */
+    /** Nothing was written: wrong arguments, or a file that cannot be read, converted or written. */
     static final int FAILED = 2;
+    /** The file was written, but something in it was not converted. Not 1, with which Java itself ends when it cannot run. */
+    static final int INCOMPLETE = 3;
 
     private static final String USAGE = """
             Converts a DMN file written for Camunda 7 into DMN that Praecepta reads.
 
-            Usage: java -jar praecepta-camunda7-VERSION.jar [--overwrite] FILE [OUTPUT]
+            Usage: java -p DIRECTORY -m io.github.brunopacheco1.praecepta.camunda7 [--overwrite] FILE [OUTPUT]
 
+              DIRECTORY    where the jars of praecepta-camunda7 and praecepta-engine are
               FILE         the file to convert, which is only read
-              OUTPUT       the file to write; standard output if there is none
+              OUTPUT       the file to write, with its directories; standard output if there is none
               --overwrite  writes OUTPUT even if it exists, FILE itself included
               --help       prints this text
 
             The changes go to standard error, a line each. A line that starts with "NOT CONVERTED" needs you.
-            Exit code: 0 if all of it was converted, 1 if it was written but a line says "NOT CONVERTED",
-            2 if nothing was written.
+            Exit code: 0 if all of it was converted, 3 if it was written but a line says "NOT CONVERTED",
+            2 if nothing was written: OUTPUT is then as it was.
             """;
 
     private Main() {
@@ -76,20 +77,22 @@ final class Main {
         }
         try {
             return convert(Path.of(files.getFirst()), files.size() == 1 ? null : Path.of(files.getLast()), overwrite, out, err);
-        } catch (InvalidDecisionTableException | InvalidPathException e) {
+        } catch (InvalidDecisionTableException e) {
             err.println(Changes.printable(files.getFirst() + ": " + e.getMessage()));
-        } catch (FileAlreadyExistsException e) {
-            err.println(e.getMessage() + " exists; give another file, or --overwrite to replace it");
         } catch (NoSuchFileException e) {
             err.println(e.getMessage() + ": no such file");
-        } catch (IOException e) {
-            err.println("Cannot convert " + files.getFirst() + ": " + e);
+        } catch (IOException | RuntimeException | VirtualMachineError e) { // the last for a file too large for the memory there is
+            err.println(Changes.printable("Cannot convert " + files.getFirst() + ": " + e));
         }
         return FAILED;
     }
 
     private static int convert(Path file, @Nullable Path output, boolean overwrite, PrintStream out, PrintStream err)
             throws IOException {
+        if (output != null && Files.exists(output) && !(overwrite && Files.isRegularFile(output))) {
+            err.println(output + (overwrite ? " is no file to replace" : " exists; give another file, or --overwrite to replace it"));
+            return FAILED;
+        }
         Camunda7Converter.Conversion conversion;
         try (var dmn = Files.newInputStream(file)) {
             conversion = Camunda7Converter.convert(dmn);
@@ -97,13 +100,31 @@ final class Main {
         var converted = conversion.dmn().getBytes(StandardCharsets.UTF_8);
         if (output == null) {
             out.write(converted);
-            out.flush();
-        } else if (overwrite) {
-            Files.write(output, converted);
+            if (out.checkError()) { // which is all a PrintStream says of an error
+                throw new IOException("standard output does not take it");
+            }
         } else {
-            Files.write(output, converted, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            write(converted, output, overwrite);
         }
         conversion.changes().forEach(err::println);
         return conversion.isComplete() ? CONVERTED : INCOMPLETE;
+    }
+
+    /** Writes a file beside the one wanted, then gives it its name, so that an error leaves what was there. */
+    private static void write(byte[] converted, Path output, boolean overwrite) throws IOException {
+        // the file a link leads to, not the link
+        var target = Files.exists(output) ? output.toRealPath() : output.toAbsolutePath();
+        Files.createDirectories(target.getParent());
+        var written = target.resolveSibling(".praecepta-" + UUID.randomUUID() + ".tmp");
+        try {
+            Files.write(written, converted, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            if (overwrite) {
+                Files.move(written, target, StandardCopyOption.ATOMIC_MOVE);
+            } else {
+                Files.move(written, target);
+            }
+        } finally {
+            Files.deleteIfExists(written);
+        }
     }
 }
