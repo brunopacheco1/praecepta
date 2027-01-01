@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -133,6 +134,7 @@ final class FeelParser {
     private static final String QUESTION_MARK = "?";
 
     private static final Names BUILT_INS = new Names(BuiltInFunctions.NAMES);
+    private static final Names BUILT_IN_TYPES = new Names(TYPE_NAMES.keySet());
 
     /** What parsing gives. */
     record Parsed(Node root, List<String> names, List<FeelExpression.Unsupported> unsupported, int depth, List<String> uninvocable) {
@@ -192,8 +194,10 @@ final class FeelParser {
     private final String text;
     private final List<Token> tokens;
     private final Names given;
-    /** The types the model names (its item definitions); null to read any unknown type name as {@code Any}. */
-    private final @Nullable Map<String, FeelType> types;
+    /** The types the model names (its item definitions). */
+    private final Map<String, FeelType> types;
+    /** The names of {@link #types}, indexed when a type is first read. */
+    private @Nullable Names typeNames;
     private final Deque<Names> locals = new ArrayDeque<>();
     private final Set<String> free = new LinkedHashSet<>();
     private final Set<FeelExpression.Unsupported> unsupported = new LinkedHashSet<>();
@@ -215,7 +219,7 @@ final class FeelParser {
         this.text = text;
         this.tokens = FeelLexer.tokens(text);
         this.given = names;
-        this.types = types;
+        this.types = types == null ? Map.of() : types;
     }
 
     /**
@@ -1326,24 +1330,21 @@ final class FeelParser {
         return new FeelType.FunctionOf(parameters, type());
     }
 
-    /** A built-in type's name, or one the model gives, the longest that is there. */
+    /**
+     * A built-in type's name, or one the model gives, the longest that is there, matched as a name in scope is, token for
+     * token: {@code lib.tPerson} of an imported model as any other.
+     */
     private FeelType namedType() {
-        var words = new ArrayList<String>();
-        for (int i = 0; peek(i).kind() == Kind.WORD && (i == 0 || peek(i).spaceBefore()) && words.size() < 4; i++) {
-            words.add(peek(i).text());
+        if (typeNames == null) {
+            typeNames = new Names(types.keySet());
         }
-        for (int count = words.size(); count > 0; count--) {
-            var name = String.join(" ", words.subList(0, count));
-            var type = TYPE_NAMES.get(name);
-            if (type == null && types != null) {
-                type = types.get(name);
-            }
-            if (type != null) {
-                at += count;
-                return type;
-            }
+        var builtIn = match(BUILT_IN_TYPES, false);
+        var match = longer(builtIn, match(typeNames, false));
+        if (match != null) {
+            at += match.length();
+            return Objects.requireNonNull((match == builtIn ? TYPE_NAMES : types).get(match.name()), match.name());
         }
-        if (words.isEmpty()) {
+        if (peek().kind() != Kind.WORD) {
             throw error("a type is expected " + where());
         }
         var name = wordsName();
