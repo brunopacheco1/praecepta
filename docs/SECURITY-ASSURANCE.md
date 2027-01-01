@@ -134,6 +134,13 @@ The issues above follow these rules, and so should any later feature:
    path or file system, and expose the tables' descriptions through a management endpoint only where the
    framework's own rules for endpoints allow it.
 
+5. **The converter of Camunda 7's files** (`praecepta-camunda7`) is one more reader of untrusted DMN, used by hand
+   or by an application that asks for it; no other module calls it. It parses with the same settings as `DmnReader`,
+   evaluates no decision, and opens nothing the file names. It writes valid XML whatever the
+   file's names hold. Its command writes only the file it is told to, and replaces one only with `--overwrite`.
+   Its change lines quote the file's names and expressions: each is cut to a length and kept to one line of
+   printable text, so that a name cannot forge a line in a log or send a terminal a command.
+
 ## Secure design principles applied
 - **Economy of mechanism:** FEEL is an expression language without side effects, input or output. The cells,
   output entries, literal and boxed expressions of DMN files read the values they are given and compute values.
@@ -169,6 +176,7 @@ The issues above follow these rules, and so should any later feature:
 | CWE-94, code injection (build plugins) | Identifiers sanitised; string literals and comment text escaped |
 | CWE-400, resource exhaustion | Fuzzed parsers; JDK limits; FIRST and PRIORITY validation is fast on large realistic tables, but a crafted table can still be slow |
 | CWE-362, race conditions | Immutable engines, no shared mutable state |
+| CWE-117, output not neutralised for logs (the converter of Camunda 7's files) | Control, format and line-breaking characters of a file's names written as escapes in its change lines |
 | CWE-1104, unmaintained components | One third-party dependency Praecepta ships (Apache POI, in the loader and the build-time modules only; frameworks are the application's own), and JSpecify's nullness annotations, an optional dependency that no application needs at runtime, monitored by Dependabot and OSV |
 
 ## Evidence
@@ -177,7 +185,8 @@ The issues above follow these rules, and so should any later feature:
   request.
 - **Fuzzing:** Jazzer targets for the cell parser, FEEL expressions, FEEL unary tests and the DMN reader
   (single tables, and whole decision models built into graphs and evaluated) run on every pull request that
-  touches the engine (ClusterFuzzLite) and weekly for longer. Every build replays their saved inputs.
+  touches the engine (ClusterFuzzLite) and weekly for longer. The converter of Camunda 7's files has one too, run weekly.
+  Every build replays their saved inputs.
 - **Static analysis:** CodeQL, with GitHub's `security-and-quality` queries, and SonarCloud on every pull
   request. Both are required checks: SonarCloud's quality gate must pass, and a pull request with any open
   SonarCloud issue fails. Compiler warnings fail the build; Checkstyle enforces the code style.

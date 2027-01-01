@@ -20,7 +20,8 @@ which:
    are the parent POM (`praecepta`), `praecepta-engine`, `praecepta-loader`, `praecepta-compiler`,
    `praecepta-integration`, `praecepta-maven-plugin`, `praecepta-gradle-plugin` with its plugin marker,
    `praecepta-spring-boot4-starter`, `praecepta-micronaut4`, `praecepta-micronaut5`, `praecepta-quarkus3`,
-   `praecepta-quarkus3-deployment`, `praecepta-quarkus4`, `praecepta-quarkus4-deployment`, `praecepta-kotlin` and `praecepta-tck`;
+   `praecepta-quarkus3-deployment`, `praecepta-quarkus4`, `praecepta-quarkus4-deployment`, `praecepta-kotlin`, `praecepta-camunda7`
+   and `praecepta-tck`;
 5. records build provenance for the jars (GitHub artifact attestations);
 6. creates a GitHub release with the changelog section, jars, signatures, SBOMs, the provenance
    bundle (`praecepta-X.Y.Z.intoto.jsonl`) and `THIRD-PARTY-NOTICES.txt`;
@@ -129,7 +130,8 @@ every release waits for a click.
    `project.build.outputTimestamp`, which the next release keeps (see *Rebuilding a release*). In the
    same pull request, set `praecepta.api.baseline` in the root `pom.xml` to the version just released,
    so that the API compatibility check compares the next release's API with it, and remove `japicmp.skip`
-   from the POM of each module that release published for the first time (`praecepta-kotlin` after 0.15.0, `praecepta-tck` after 0.16.0),
+   from the POM of each module that release published for the first time (`praecepta-kotlin` after 0.15.0, `praecepta-tck` after 0.16.0,
+   `praecepta-camunda7` after the first release that has it),
    which skips the check until the baseline has the module.
 
 ## Checking a release

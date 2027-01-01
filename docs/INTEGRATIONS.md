@@ -20,6 +20,7 @@ same everywhere, and an invalid table fails the same way.
 | Quarkus 4 | [`praecepta-quarkus4`](#quarkus) | when Quarkus builds the application |
 | Another framework, or none | [`praecepta-integration`](#without-a-framework) | when you call it |
 | Kotlin, tables in code | [`praecepta-kotlin`](#kotlin-dsl) | when the engine is built |
+| Camunda 7, to move its DMN files | [`praecepta-camunda7`](#files-from-camunda-7) | when you convert them |
 | GraalVM | nothing | see [native images](#native-images) |
 
 Every module needs Java 21 or later. All are on Maven Central under the groupId
@@ -598,6 +599,38 @@ To write a build-tool integration, use `praecepta-compiler`: `TableCompiler.comp
 `TableDefinition` and `CompilerOptions`, and returns a `CompiledTable` that writes the DMN resource and
 the Java sources. The Javadoc of [praecepta-compiler](https://bruno.pacheco.lu/praecepta/api/compiler/)
 and [praecepta-integration](https://bruno.pacheco.lu/praecepta/api/integration/) has the details.
+
+## Files from Camunda 7
+`praecepta-camunda7` converts a DMN file written for Camunda 7 into DMN that Praecepta reads, and lists the changes
+([what it changes](GUIDE.md#files-from-camunda-7)). Convert a file once and commit the result: the build plugins and the
+framework modules then read it as any other. They have no setting that converts files, and do not recognise one that
+Camunda 7 wrote, since most such files do not say so.
+
+```
+java -jar praecepta-camunda7-VERSION.jar src/camunda/fee.dmn src/main/resources/rules/fee.dmn
+```
+
+To convert at run time instead, add the module to the application and pass the converted bytes to
+[`praecepta-integration`](#without-a-framework):
+
+```xml
+<dependency>
+  <groupId>io.github.brunopacheco1</groupId>
+  <artifactId>praecepta-camunda7</artifactId>
+  <version>VERSION</version>
+</dependency>
+```
+
+```java
+var conversion = Camunda7Converter.convert(dmn);
+if (!conversion.isComplete()) {
+    throw new IllegalStateException(String.join("\n", conversion.changes()));
+}
+var source = TableSource.of("fee.dmn", conversion.dmn().getBytes(StandardCharsets.UTF_8));
+var decisions = Decisions.load(List.of(source), Severity.ERROR);
+```
+
+The module needs only the engine, and is a JPMS module, `io.github.brunopacheco1.praecepta.camunda7`.
 
 ## Kotlin DSL
 `praecepta-kotlin` builds engines in Kotlin code, with a DSL over the engine's builder (`PraeceptaEngine.builder()`).

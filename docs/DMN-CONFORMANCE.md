@@ -106,6 +106,10 @@ found ([#203](https://github.com/brunopacheco1/praecepta/issues/203)), were not 
 up come from running public DMN files that other engines evaluate; each says which engines it was run on (Camunda 7 there
 is 7.24).
 
+Camunda 7 has another engine than Camunda 8, and reads some files otherwise. "Camunda" means Camunda 8 here; where a
+case says what Camunda 7.24 does, it names it. [`praecepta-camunda7`](GUIDE.md#files-from-camunda-7) writes what it does into the
+files written for it.
+
 | # | Case | Status |
 |---|---|---|
 | 1 | [`-` and a missing input](#1---and-a-missing-input) | open in DMN; the three engines agree |
@@ -184,7 +188,8 @@ see [the end](#how-a-null-result-is-returned).
   values. `not("c")` is not reported: every input value satisfies it.
 - **Other engines.** Camunda and Drools ignore input values: `"c"` in a column of `"a","b"` matches `-`. Praecepta
   keeps its check: the input values are "a list of unary tests that must be satisfied by the corresponding input"
-  (8.2.4), and a value that does not satisfy them is an error of the input, not a value to decide on.
+  (8.2.4), and a value that does not satisfy them is an error of the input, not a value to decide on. Camunda 7.24
+  ignores them too: [its converter](GUIDE.md#files-from-camunda-7) removes them.
 - **Pinned by** `ConformanceCasesTest.case_02_a_value_outside_the_input_values_throws`, and `UnmatchableCellsTest` for
   the report.
 
@@ -612,7 +617,9 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **Other engines.** All three agree. None evaluates a decision that reads a name in no scope: Camunda and Drools
   reject the model (`Unknown Name + 1` does not parse), Praecepta reports a `MISSING_REQUIREMENT`. In a filter, all
   three read a name as an entry of the element tested, null where it has none (Praecepta with an error, the others
-  without), and `count` as the entry where it is not invoked.
+  without), and `count` as the entry where it is not invoked. Camunda 7.24 differs: it reads such a name, in a filter
+  too where the element has no entry of it, as a variable the caller gives, null if there is none.
+  [Its converter](GUIDE.md#files-from-camunda-7) declares it as input data.
   A decision table's input expressions and cells that hold a keyword have rules of their own where nothing declares
   their names ([case 48](#48-a-name-or-an-expression-in-a-table)).
 - **Pinned by** `ConformanceCasesTest.case_22_a_name_in_no_scope`.
@@ -678,6 +685,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   `typeRef` over a value of unknown type is not such a case: it is read as strings (a graph rejects the number `10` for
   it), so its cells are judged as those of a string column, and `? > 5` and `[1, 2]` are reported. The warning then
   says to declare the column's `typeRef`.
+- **Other engines.** Camunda 7.24 has such a test satisfied when its value is true, or equals the input.
+  [Its converter](GUIDE.md#files-from-camunda-7) writes it so.
 - **Pinned by** `ConformanceCasesTest.case_24_a_condition_that_does_not_name_the_input_is_compared_with_it`, and
   `CellTypesTest` and `UnmatchableCellsTest` for the report.
 - **Open: `?` in a range after `in`.** 7.3.2(d) and Table 55's last row give `?` a value for a boolean expression. A

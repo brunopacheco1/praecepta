@@ -21,6 +21,7 @@ open, [DMN-CONFORMANCE.md](DMN-CONFORMANCE.md) records what Praecepta does.
 - [Hit policies and results](#hit-policies-and-results)
 - [Validation](#validation)
 - [DMN files](#dmn-files)
+- [Files from Camunda 7](#files-from-camunda-7)
 - [Decision requirement graphs](#decision-requirement-graphs)
 - [FEEL expressions on their own](#feel-expressions-on-their-own)
 - [Excel and CSV files](#excel-and-csv-files)
@@ -267,6 +268,71 @@ and the others alone ([case 25](DMN-CONFORMANCE.md#25-names-a-table-read-alone-d
 The reader rejects what it cannot read with an error that names the decision, rule and column. It
 rejects an external function (Java or PMML) with an `UnsupportedFeatureException`: Praecepta runs no code
 from outside the model ([known deviations](DMN-CONFORMANCE.md#known-deviations)).
+
+## Files from Camunda 7
+Camunda 7 evaluates files that DMN does not allow, or that mean something else in DMN. Praecepta's reader is
+strict: it rejects such a file, or evaluates it as DMN has it. `praecepta-camunda7` converts the file once,
+into DMN 1.3 that Praecepta reads and that gives the results Camunda 7.24 gives, and lists every change.
+Commit the converted file, and use it as any other.
+
+```
+java -jar praecepta-camunda7-VERSION.jar fee.dmn converted/fee.dmn
+```
+
+The command needs `praecepta-engine-VERSION.jar` beside its own jar; both are on Maven Central. Without a second file, it
+writes to standard output. It prints the changes on standard error, a line each:
+
+```
+decision 'Fee', input 1 'Case state': has no expression: it now reads 'state', the variable Camunda 7 reads
+decision 'Fee', rule 3, input 2 'Kind': the condition 'amount > 5' is now satisfied when it is true, as in Camunda 7; ...
+decision 'Fee': reads 'amount', which the file does not declare: it is now input data, which it requires
+NOT CONVERTED: decision 'Dates': calls 'is empty', no function of DMN, which makes it null here: ...
+```
+
+Its exit code is 0 if it converted everything, 1 if it wrote the file but a line says `NOT CONVERTED`, and 2
+if it wrote nothing. It replaces an existing file only with `--overwrite`. In code:
+
+```java
+Camunda7Converter.Conversion conversion;
+try (var dmn = Files.newInputStream(Path.of("fee.dmn"))) {
+    conversion = Camunda7Converter.convert(dmn);
+}
+conversion.changes().forEach(System.out::println);
+conversion.isComplete();                       // false if a line says NOT CONVERTED
+var graph = DecisionGraph.read(new ByteArrayInputStream(conversion.dmn().getBytes(StandardCharsets.UTF_8)));
+```
+
+What it changes, and what Camunda 7 does:
+
+| In the file | Converted | Because Camunda 7 |
+|---|---|---|
+| A line break within a string | `\n` | accepts it |
+| A type the file does not define (`json`), or that the input's entries contradict | No type, or the type of the entries | ignores any type but `string`, `boolean`, `integer`, `long`, `double` and `date`, and every type of an input without an expression |
+| `date` where the entries are dates and times | `dateTime` | has a date and time there |
+| `"true"` in a boolean output, `"12"` in an integer one | `true`, `12` | converts it |
+| An input without an expression | The variable `camunda:inputVariable` names. `null` where no entry tests it | reads that variable |
+| Input values, default outputs, the allowed values of a type | Removed | ignores them |
+| An entry that is a condition on other data (`amount > 5`) | `list contains([true, ?], amount > 5)` | has it satisfied when it is true, or equals the input |
+| An entry that calls its input by `camunda:inputVariable` | `{name: ?, test: ...}.test` | binds that name to the input's value |
+| A list or a structure in an input of type `string` | `string(...)` | writes it as text |
+| A list or a structure in an input without a type | `true`, and each entry reads the value itself | tests it as it is |
+| A required decision read by the name of an output, or of its variable | A decision of that name, added, which gives that output | gives the value under that name |
+| Data the file does not declare | Input data | reads any variable it is given |
+
+What it does not do:
+- **It does not rewrite FEEL otherwise.** Where Camunda's FEEL differs from DMN's, the results may: a function of its
+  own (`is empty`, `trim`), or the text of a time (`16:00`, which DMN writes `16:00:00`) and of a number (`1.5` for `1.50`).
+  It reports the functions. FEEL takes a single value for a list of one where a function needs a list, which Camunda
+  7 does not.
+- **It does not convert the values you evaluate with.** Camunda 7 turns the number 5 into `"5"` for an input of type
+  `string`, and `"5"` into 5 for an `integer`. Praecepta rejects a value of another type.
+- **It cannot give two values one name.** Where a caller's variable and a decision's output share a name, Camunda 7 reads the
+  output once the decision has one, and the variable otherwise. The converted file reads the output, or the converter reports it.
+- It reports a file in JUEL, Groovy or JavaScript, and does not translate it.
+
+Read the lines before you commit the file. A name that a line declares as input data may be a misspelt one, which Camunda 7
+read as null. What stays compatible between versions is the method and the command, not the DMN they write or the
+wording of the lines.
 
 ## Decision requirement graphs
 A DMN model whose decisions require other decisions is a decision requirement graph (DMN 1.5,

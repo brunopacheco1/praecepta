@@ -74,6 +74,7 @@ flowchart TB
         quarkus["<b>praecepta-quarkus3</b><br/>praecepta-quarkus4<br/>[Quarkus extensions, runtime]"]
         integration["<b>praecepta-integration</b><br/>[Java library]<br/>Finds DMN files, builds named engines"]
         kotlin["<b>praecepta-kotlin</b><br/>[Kotlin library]<br/>A DSL over the engine's builder"]
+        camunda7["<b>praecepta-camunda7</b><br/>[Java library and command]<br/>Converts Camunda 7's DMN files"]
         engine["<b>praecepta-engine</b><br/>[Java library, JPMS module, JDK only]<br/>Tables, FEEL, decision graphs,<br/>DMN reading and writing"]
     end
     maven --> compiler
@@ -88,9 +89,10 @@ flowchart TB
     quarkus --> integration
     integration --> engine
     kotlin --> engine
+    camunda7 --> engine
     classDef container fill:#1168bd,stroke:#0b4884,color:#fff
     classDef core fill:#08427b,stroke:#052e56,color:#fff
-    class maven,gradle,qdeploy,compiler,loader,spring,micronaut,quarkus,integration,kotlin container
+    class maven,gradle,qdeploy,compiler,loader,spring,micronaut,quarkus,integration,kotlin,camunda7 container
     class engine core
 ```
 
@@ -113,6 +115,7 @@ An arrow means "depends on".
 | `praecepta-quarkus4` | integration, Quarkus 4 ArC | The same as `praecepta-quarkus3`, for Quarkus 4, through its services (`ServiceRegistrar`). |
 | `praecepta-quarkus4-deployment` | quarkus4, compiler | The same as `praecepta-quarkus3-deployment`, for Quarkus 4. |
 | `praecepta-kotlin` | engine, Kotlin's standard library | A Kotlin DSL over the engine's builder, with helpers that write cells as FEEL. The only Kotlin module: compiled by `kotlin-maven-plugin`, checked by ktlint, documented by Dokka. |
+| `praecepta-camunda7` | engine | Converts a DMN file written for Camunda 7 into DMN that the engine's reader loads, and lists the changes: a method and a command, used once per file. What Camunda 7 does differently stays out of the engine, which has one reading of DMN. Parses with a copy of the engine's XML settings, as the engine does not publish its parser. A JPMS module. |
 
 `praecepta-tck` (engine) runs the DMN TCK: in every build against the copy of the kit its tests carry, and, published,
 in the kit's own Praecepta runner (`runners/dmn-tck-runner-praecepta` of dmn-tck/tck), so that anyone can reproduce

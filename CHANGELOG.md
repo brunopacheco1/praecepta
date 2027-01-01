@@ -30,6 +30,14 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   `UNREACHABLE_RULE`, which means only that other rules match all its inputs. A `switch` over
   `ValidationReport.Kind` without a `default` must handle the new kind.
 - **`DmnReader.importedNamespaces`** gives the namespaces a DMN file imports, also where the model cannot be read.
+- **`praecepta-camunda7` converts DMN files written for Camunda 7**, a new module that needs only the engine. Camunda 7
+  evaluates files that DMN does not allow, or that mean something else in DMN: data that nothing declares, inputs that
+  only `camunda:inputVariable` names, conditions that do not name `?`, outputs of a required decision read by their
+  names, and others. `Camunda7Converter.convert`, or `java -jar praecepta-camunda7-VERSION.jar FILE OUTPUT`, writes what Camunda
+  7.24 does with them into the file, as DMN 1.3, and lists every change, and what it cannot convert
+  ([guide](docs/GUIDE.md#files-from-camunda-7)). The method and the command are stable; the DMN they write and the wording
+  of the changes may change. The engine, its reader and its defaults are as they were: no module converts a file
+  unless you ask for it.
 
 ### Fixed
 - **A decision table's input expression with `and`, `or`, `in` or `between`, such as `customer.vip or customer.employee`,
