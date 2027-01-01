@@ -313,6 +313,26 @@ class Camunda7ConverterTest {
         assertThat(evaluate(dmn, "A", Map.of("n", "2"))).isEqualTo(new BigDecimal(9));
     }
 
+    /** Camunda 7 leaves a blank entry out, so that its rule gives nothing, as if it were not there. */
+    @ParameterizedTest
+    @CsvSource({"SUM, 15, 5", "MIN, 5, 5", "MAX, 10, 5", "COUNT, 2, 1"})
+    void a_rule_with_a_blank_entry_gives_nothing_to_an_aggregation(String aggregation, int all, int one) {
+        var fees = table("Fees", input("kind", "string"), input("express", "boolean"), output("fee", "integer"),
+                rule(List.of("not(\"none\")", "true"), "10"), rule(List.of("\"gift\", \"none\"", "-"), ""), rule(List.of("not(\"none\")", "-"), "5"))
+                .replace("\"COLLECT\"", "\"COLLECT\" aggregation=\"" + aggregation + "\"");
+        var dmn = model(fees, requiring(literal("A", "a", "", "if fee = null then -1 else fee"), "Fees"));
+        var conversion = convert(dmn);
+        assertThat(conversion.changes()).contains("decision 'Fees', rule 2: removed, as its output entry is blank: Camunda 7 leaves that out of the "
+                + aggregation);
+        assertThat(conversion.isComplete()).isTrue();
+        assertThat(convert(conversion.dmn()).changes()).isEmpty();
+        for (var decision : List.of("Fees", "A")) {
+            assertThat(graph(conversion).evaluate(decision, Map.of("kind", "gift", "express", true))).isEqualTo(new BigDecimal(all));
+            assertThat(graph(conversion).evaluate(decision, Map.of("kind", "gift", "express", false))).isEqualTo(new BigDecimal(one));
+        }
+        assertThat(graph(conversion).evaluate("A", Map.of("kind", "none", "express", true))).isEqualTo(new BigDecimal(-1));
+    }
+
     @Test
     void a_type_Camunda_ignores_goes_where_the_value_may_be_of_another() {
         var table = table("A", input("v", "string"), output("r", "number"), rule(ANY, "1"), rule(List.of("\"x\""), "n"));

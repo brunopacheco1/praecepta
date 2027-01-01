@@ -111,6 +111,7 @@ final class ModelConverter {
             requirements.converted(decision);
         }
         requirements.complete(feel);
+        feel.forEach(this::blankRules); // the last step, as the lines tell a rule by its number in the file
     }
 
     /** The names a literal expression of Camunda 7's type {@code date} reads, a date and time; its variable is added to those. */
@@ -285,6 +286,22 @@ final class ModelConverter {
         var given = table.getAttribute("aggregation").strip().equals("COUNT") ? ColumnType.NUMBER : Types.builtIn(output);
         if ((type == null || given != type) && !Types.localName(variable.getAttribute(TYPE_REF)).equals("Any")) {
             TableConverter.removeType(variable, decisionName(decision), changes);
+        }
+    }
+
+    /** Removes the rules of an aggregated table that Camunda 7 aggregates nothing of. */
+    private void blankRules(Element decision) {
+        for (var table : children(decision, DECISION_TABLE)) {
+            var aggregation = table.getAttribute("aggregation").strip();
+            var rules = children(table, "rule");
+            for (int r = 0; !aggregation.isEmpty() && r < rules.size(); r++) {
+                var entries = children(rules.get(r), "outputEntry");
+                if (entries.size() == 1 && text(entries.getFirst()).isEmpty()) {
+                    DmnXml.remove(rules.get(r));
+                    changes.changed(decisionName(decision) + ", rule " + (r + 1), "removed, as its output entry is blank: Camunda 7 leaves that out "
+                            + "of the " + aggregation);
+                }
+            }
         }
     }
 
