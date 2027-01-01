@@ -446,8 +446,9 @@ calls it, and in the setting, which allows it. Only a function in both can run.
 - **Two modules with functions each:** declare one bean that adds both, with `ExternalFunctions.builder().addAll(...)`.
   Two beans stop the startup, unless one is `@Primary`.
 - **The whole list comes from one place**, the one that your framework gives precedence, whether it sets a text or entries by
-  index. Lists are never merged, also where Micronaut would: a shorter list in `application-prod.yml` shortens the list. The
-  log names the place.
+  index. Lists are never merged: a shorter list in `application-prod.yml` shortens the list. The log names the place, a file by
+  its URL. Micronaut itself merges entries by index. Of its list only the functions count that the one place has too, and a line
+  in the log names those left out.
 - **A list in a dependency does not replace yours unseen.** Spring Boot and Micronaut read settings from files of any jar on
   the class path: a library's `config/application.properties` comes before your `application.properties` in Spring Boot, and
   Micronaut reads `application.yml` of one jar and `application.properties` of another. So the application does not start, and
@@ -455,14 +456,21 @@ calls it, and in the setting, which allows it. Only a function in both can run.
   - if two parts of the class path set the list, such as your jar and a library's. Set it in your own files alone, as many as
     you like (`application-prod.yml`). Files in directories, as in a build, count as your own;
   - or if the list comes from a file in a jar and is set in any other place too, which the jar's file hides, such as
-    `@PropertySource` or the default properties of Spring Boot. The jar with your `@SpringBootApplication` class is your own.
-
-  What you set outside the class path before such a file is your choice, and is taken: an environment variable, a system
+    `@PropertySource` or the default properties of Spring Boot.
+- **Your own jar** is known in Spring Boot: the one with your `@SpringBootApplication` class. So a module that only tests the
+  application may set a list in its `application-test.yml`, also where its class path has the application as a jar. Micronaut does
+  not tell which jar is yours. There such a test sets the list as a property of its own, as with
+  `@Property(name = "praecepta.external-functions", value = "")`. And a list in the `application-prod.yml` of your jar stops the
+  startup if `config/application.yml` sets one that it hides.
+- **What you set outside the class path** before such a file is your choice, and is taken: an environment variable, a system
   property, the command line, an external file.
+- **In Micronaut, `config/` of the working directory counts less than the class path's files of the same name.** A list in
+  `config/application-prod.yml` takes the place of the one in `application.yml`, but not of one in the class path's
+  `application-prod.yml`. An environment variable takes the place of them all. A nested map given in code is no place that is
+  seen: it can only take functions off the list, and the log names a file.
 - **What this does not see:** a library that is the only one to set the list, or whose file has the name of yours and comes
   first on the class path. Its list counts then, still only for functions that your bean provides, and the log names its file.
-  So it does in Micronaut before a list in `config/` of the working directory, which Micronaut gives less weight than the class
-  path. In a native executable no jar can be told from another: Spring AOT makes the check when it processes the application,
+  In a native executable no jar can be told from another: Spring AOT makes the check when it processes the application,
   and for Micronaut it is made where the application or its tests run on the JVM.
 - **A placeholder** in the list, such as `${fraud.functions}`, works as in any setting. What it stands for may come from
   another place, a library's file included, and the log names the place of the list, not of that value. Write the functions

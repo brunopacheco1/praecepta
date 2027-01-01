@@ -6,14 +6,17 @@
 package io.github.brunopacheco1.praecepta.micronaut5;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctionName;
 import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.integration.DecisionsException;
 import io.github.brunopacheco1.praecepta.integration.DecisionsLoader;
@@ -22,9 +25,10 @@ import io.micronaut.context.BeanContext;
 import io.micronaut.context.env.Environment;
 import io.micronaut.context.env.MapPropertySource;
 import io.micronaut.context.env.PropertySource;
-import io.micronaut.context.env.PropertySourceLoader;
 import io.micronaut.context.env.PropertySourcePropertyResolver;
 import io.micronaut.context.exceptions.NonUniqueBeanException;
+import io.micronaut.core.io.ResourceLoader;
+import io.micronaut.core.io.file.DefaultFileSystemResourceLoader;
 import io.micronaut.core.order.OrderUtil;
 import io.micronaut.core.type.Argument;
 
@@ -34,7 +38,8 @@ import io.micronaut.core.type.Argument;
  * places that set the setting.
  *
  * <p>Micronaut puts a list together from the entries of every source that sets one by its index, so a source cannot make the
- * list shorter, and a library's file could add to it. Here the whole list comes from the one source that counts most.
+ * list shorter, and a library's file could add to it. So of Micronaut's list only the functions count that the nearest place
+ * has too: the source of highest precedence that sets the list.
  */
 final class ApplicationFunctions {
 
@@ -44,8 +49,8 @@ final class ApplicationFunctions {
     /** The letters of the setting: its name in any of the ways to write it, in a file, in code or as an environment variable. */
     private static final String LETTERS = letters(SETTING);
 
-    /** A source that sets the setting, and how the log names it: a file of the class path by its URL. */
-    private record Place(PropertySource source, int order, String name, boolean file) {
+    /** A source that sets the setting, and how the log names it: a file by its URL. */
+    private record Place(String name, PropertySource source) {
     }
 
     private ApplicationFunctions() {
@@ -53,23 +58,49 @@ final class ApplicationFunctions {
 
     /** Gives the loader the setting, where it comes from, and the bean, which is asked for only if the setting has entries. */
     static DecisionsLoader configure(DecisionsLoader loader, List<String> setting, BeanContext context) {
-        if (!(context instanceof ApplicationContext application)) {
-            return loader.externalFunctions(setting, () -> find(context));
-        }
-        var environment = application.getEnvironment();
-        var places = places(environment);
-        if (places.isEmpty()) {
-            return loader.externalFunctions(setting, () -> find(context));
-        }
-        var last = places.getLast();
-        var placeholders = environment.getPlaceholderResolver();
-        var list = read(last.source(), text -> text instanceof String value ? placeholders.resolveRequiredPlaceholdersObject(value) : text);
-        return loader.externalFunctions(list.orElseThrow(), () -> find(context))
-                .externalFunctionsSetIn(names(places, true), names(places, false)).externalFunctionsTakenFrom(last.name(), () -> null);
+        var list = context instanceof ApplicationContext application ? list(loader, setting, application.getEnvironment()) : setting;
+        return loader.externalFunctions(list, () -> find(context));
     }
 
-    private static List<String> names(List<Place> places, boolean files) {
-        return places.stream().filter(place -> place.file() == files).map(Place::name).distinct().toList();
+    /** The list, which is null where the setting is not set. Tells the loader where it is set. */
+    private static List<String> list(DecisionsLoader loader, List<String> setting, Environment environment) {
+        var sources = new ArrayList<>(environment.getPropertySources());
+        OrderUtil.sort(sources);
+        sources.forEach(ApplicationFunctions::warnOfOtherKeys);
+        if (!environment.containsProperty(SETTING)) {
+            return setting;
+        }
+        var merged = Objects.requireNonNullElse(setting, List.<String>of()); // null for a key without a value, as in a YAML file
+        var classPathFiles = new ArrayList<String>();
+        var places = places(sources, environment, classPathFiles);
+        if (places.isEmpty()) {
+            return merged;
+        }
+        var nearest = places.getLast();
+        loader.externalFunctionsTakenFrom(nearest.name(), () -> null).externalFunctionsSetIn(classPathFiles,
+                places.stream().map(Place::name).filter(name -> !classPathFiles.contains(name)).toList());
+        var placeholders = environment.getPlaceholderResolver();
+        return common(merged, read(nearest.source(), value -> value instanceof String text
+                ? placeholders.resolveRequiredPlaceholdersObject(text) : value).orElseThrow(), nearest.name());
+    }
+
+    /** The functions of Micronaut's list that the nearest place has too. */
+    private static List<String> common(List<String> merged, List<String> nearest, String place) {
+        var checked = nearest;
+        try {
+            var own = ExternalFunctionName.parseAll(nearest);
+            checked = merged;
+            var all = ExternalFunctionName.parseAll(merged);
+            var leftOut = Stream.concat(all.stream(), own.stream()).distinct().filter(name -> !all.contains(name) || !own.contains(name))
+                    .map(ExternalFunctionName::toString).collect(Collectors.joining(", "));
+            if (!leftOut.isEmpty()) {
+                PraeceptaFactory.LOG.info("Models may not call {}: a function must be in the list that Micronaut puts together from all places that "
+                        + "set {}, and in that of {}, the nearest of them", leftOut, SETTING, place);
+            }
+            return all.stream().filter(own::contains).map(ExternalFunctionName::toString).toList();
+        } catch (IllegalArgumentException e) {
+            return checked; // the loader says what is wrong with it
+        }
     }
 
     /** The application's bean, or null if it has none. */
@@ -83,40 +114,54 @@ final class ApplicationFunctions {
     }
 
     /**
-     * The places that set the setting, the one that counts last. Micronaut reads a file of each format, and one for each active
-     * environment, from whatever jar has it. It keeps one source for the files of one name, so each format is read again here.
+     * The places that set the setting, the nearest last, adding the files of the class path that set it to {@code classPathFiles}.
+     * Micronaut shows one source for the files of one name, the last it read. If that one does not set the list, another may,
+     * and may have shortened it by index, which Micronaut's own list does not tell. So those files are read again.
      */
-    private static List<Place> places(Environment environment) {
+    private static List<Place> places(List<PropertySource> sources, Environment environment, List<String> classPathFiles) {
+        var names = Stream.concat(Stream.of(Environment.DEFAULT_NAME),
+                environment.getActiveNames().stream().map(name -> Environment.DEFAULT_NAME + "-" + name)).toList();
         var places = new ArrayList<Place>();
-        var sources = new ArrayList<>(environment.getPropertySources());
-        OrderUtil.sort(sources);
         for (var source : sources) {
-            var own = keys(source);
-            boolean isFile = false;
-            for (var loader : environment.getPropertySourceLoaders()) {
-                var file = loader.load(source.getName(), environment).filter(ApplicationFunctions::sets).orElse(null);
-                var url = file == null ? Optional.<String>empty() : url(source.getName(), loader, environment);
-                if (url.isPresent()) {
-                    boolean same = keys(file).equals(own);
-                    isFile |= same;
-                    places.add(new Place(file, same ? source.getOrder() : file.getOrder(), url.get(), true));
-                }
+            var ofName = new ArrayList<Place>();
+            if (names.contains(source.getName())) {
+                ofName.addAll(files(source.getName(), new DefaultFileSystemResourceLoader("config"), environment));
+                var files = files(source.getName(), environment, environment);
+                files.forEach(file -> classPathFiles.add(file.name()));
+                ofName.addAll(files);
             }
-            if (!isFile && sets(source)) {
-                places.add(new Place(source, source.getOrder(), source.getName(), false));
-            } else if (!isFile && !own.isEmpty()) {
-                PraeceptaFactory.LOG.warn("Micronaut does not read {} (set in {}) as {}. Write {}, or PRAECEPTA_EXTERNAL_FUNCTIONS for an "
-                        + "environment variable", String.join(", ", own.keySet()), source.getName(), SETTING, SETTING);
+            if (sets(source)) {
+                ofName.removeIf(file -> !keys(file.source()).equals(keys(source)));
+                ofName.addFirst(new Place(source.getName(), source));
+            }
+            if (!ofName.isEmpty()) {
+                places.add(ofName.getLast());
             }
         }
-        places.sort(Comparator.comparingInt(Place::order));
         return places;
     }
 
-    /** The URL of the class path's file that a loader reads for a name. */
-    private static Optional<String> url(String name, PropertySourceLoader loader, Environment environment) {
-        return loader.getExtensions().stream().map(extension -> environment.getResource(name + "." + extension)).flatMap(Optional::stream)
-                .findFirst().map(Object::toString);
+    /** The files of a name that set the setting, in the order in which Micronaut reads them, but for those that cannot be read. */
+    private static List<Place> files(String name, ResourceLoader resources, Environment environment) {
+        var files = new ArrayList<Place>();
+        for (var loader : environment.getPropertySourceLoaders()) {
+            try {
+                loader.load(name, resources).filter(ApplicationFunctions::sets).ifPresent(file -> loader.getExtensions().stream()
+                        .map(extension -> resources.getResource(name + "." + extension)).flatMap(Optional::stream).findFirst().map(Object::toString)
+                        .ifPresent(url -> files.add(new Place(url, file))));
+            } catch (RuntimeException e) {
+                PraeceptaFactory.LOG.debug("Cannot read {}", name, e); // nor does Micronaut, or it would not have started
+            }
+        }
+        return files;
+    }
+
+    private static void warnOfOtherKeys(PropertySource source) {
+        var keys = keys(source).keySet();
+        if (!keys.isEmpty() && !sets(source)) {
+            PraeceptaFactory.LOG.warn("Micronaut does not read {} (set in {}) as {}. Write {}, or PRAECEPTA_EXTERNAL_FUNCTIONS for an "
+                    + "environment variable", String.join(", ", keys), source.getName(), SETTING, SETTING);
+        }
     }
 
     private static boolean sets(PropertySource source) {
