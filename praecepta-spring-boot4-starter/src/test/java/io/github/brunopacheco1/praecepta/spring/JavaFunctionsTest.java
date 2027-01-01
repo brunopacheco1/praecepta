@@ -1,0 +1,414 @@
+/*
+ * SPDX-FileCopyrightText: Bruno Pacheco
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.brunopacheco1.praecepta.spring;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+
+import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.ApplicationContextInitializer;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.context.annotation.Primary;
+import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.test.context.TestContextManager;
+import org.springframework.test.context.bean.override.convention.TestBean;
+
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
+import io.github.brunopacheco1.praecepta.integration.Decisions;
+import io.github.brunopacheco1.praecepta.integration.DecisionsException;
+import io.github.brunopacheco1.praecepta.spring.scanned.ScannedFunctions;
+
+/**
+ * The Java functions that models may call: those of {@code praecepta.external-functions} that the application's bean provides
+ * (#250). {@code java-functions/quote.dmn} has a table and a decision that calls {@code Math.max}.
+ */
+@ExtendWith(OutputCaptureExtension.class)
+class JavaFunctionsTest {
+
+    private static final String SETTING = "praecepta.external-functions";
+    private static final String LIST = SETTING + "=" + PraeceptaFunctions.MAX;
+
+    /** As a bean that has its own way to count tells whether the functions called are its own. */
+    static ExternalFunctions adding(int amount) {
+        return ExternalFunctions.builder()
+                .add(PraeceptaFunctions.MAX, arguments -> amount + Math.max((double) arguments[0], (double) arguments[1])).build();
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ImportAutoConfiguration(PraeceptaAutoConfiguration.class)
+    static class NoBean {
+    }
+
+    @Configuration
+    @ImportAutoConfiguration(PraeceptaAutoConfiguration.class)
+    static class Application {
+
+        static int created;
+        static int createdWhenAsked = -1;
+
+        Application() {
+            created++;
+        }
+
+        @Bean
+        static ExternalFunctions externalFunctions() {
+            createdWhenAsked = created;
+            return PraeceptaFunctions.functions();
+        }
+
+        @Bean
+        String other() {
+            return "other";
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ImportAutoConfiguration(PraeceptaAutoConfiguration.class)
+    static class NeverAsked {
+
+        @Bean
+        @Lazy
+        static ExternalFunctions externalFunctions() {
+            throw new IllegalStateException("the bean is not asked for");
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ImportAutoConfiguration(PraeceptaAutoConfiguration.class)
+    static class NotStatic {
+
+        @Bean
+        ExternalFunctions ofAnObject() {
+            return PraeceptaFunctions.functions();
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ImportAutoConfiguration(PraeceptaAutoConfiguration.class)
+    static class WithParameter {
+
+        @Bean
+        static ExternalFunctions configured(@Value("${factor:3}") String factor) {
+            return PraeceptaFunctions.functions();
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ComponentScan(basePackageClasses = ScannedFunctions.class)
+    @ImportAutoConfiguration(PraeceptaAutoConfiguration.class)
+    static class Scanning {
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ImportAutoConfiguration(PraeceptaAutoConfiguration.class)
+    static class Two {
+
+        @Bean
+        static ExternalFunctions pricing() {
+            return PraeceptaFunctions.functions();
+        }
+
+        @Bean
+        static ExternalFunctions fraud() {
+            return PraeceptaFunctions.functions();
+        }
+    }
+
+    /** What a test's own configuration does to replace the functions. */
+    @Configuration(proxyBeanMethods = false)
+    @ImportAutoConfiguration(PraeceptaAutoConfiguration.class)
+    static class Replaced {
+
+        /** Not the one used, so it is not checked either. */
+        @Bean
+        ExternalFunctions pricing() {
+            return PraeceptaFunctions.functions();
+        }
+
+        @Bean
+        @Primary
+        static ExternalFunctions fake() {
+            return adding(1000);
+        }
+    }
+
+    /** A library that brings functions, as the auto-configuration of any jar can. */
+    @AutoConfiguration(before = PraeceptaAutoConfiguration.class)
+    static class LibraryAutoConfiguration {
+
+        @Bean
+        static ExternalFunctions library() {
+            return adding(1);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ImportAutoConfiguration({LibraryAutoConfiguration.class, PraeceptaAutoConfiguration.class})
+    static class WithLibrary {
+    }
+
+    /** As the one above, but read after the decisions. */
+    @AutoConfiguration(after = PraeceptaAutoConfiguration.class)
+    static class LateAutoConfiguration {
+
+        @Bean
+        static ExternalFunctions late() {
+            return adding(1);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ImportAutoConfiguration({PraeceptaAutoConfiguration.class, LateAutoConfiguration.class})
+    static class WithLateLibrary {
+
+        @Bean
+        static ExternalFunctions own() {
+            return PraeceptaFunctions.functions();
+        }
+    }
+
+    private static SpringApplicationBuilder application(Class<?> configuration, String... settings) {
+        return new SpringApplicationBuilder(configuration).web(WebApplicationType.NONE)
+                .properties("praecepta.locations=classpath:java-functions/*.dmn").properties(settings);
+    }
+
+    private static List<Map<String, String>> total(ConfigurableApplicationContext context) {
+        return context.getBean(Decisions.class).evaluate("Total", Map.of("Amount", "42"));
+    }
+
+    private static List<String> problems(SpringApplicationBuilder application) {
+        var failure = catchThrowable(application::run);
+        while (failure != null && !(failure instanceof DecisionsException)) {
+            failure = failure.getCause();
+        }
+        assertThat(failure).as("the startup fails with a DecisionsException").isNotNull();
+        return ((DecisionsException) failure).problems();
+    }
+
+    // ---- without the setting, and with an empty one -------------------------------------------------
+
+    /** As before this setting was there: the table alone, and no one asks for a bean, the application's or a library's. */
+    @Test
+    void without_the_setting_no_bean_is_asked_for_and_the_models_load_as_before(CapturedOutput output) {
+        for (var configuration : List.of(NoBean.class, NeverAsked.class, WithLibrary.class, NotStatic.class, Two.class)) {
+            try (var context = application(configuration).run()) {
+                assertThat(context.getBean(Decisions.class).names()).as(configuration.getSimpleName()).containsExactly("Tier");
+            }
+        }
+        assertThat(output).contains("quote.dmn: its decision tables are loaded alone").doesNotContain("Models may call");
+    }
+
+    @Test
+    void an_empty_setting_allows_no_function_and_asks_for_no_bean(CapturedOutput output) {
+        for (var configuration : List.of(NoBean.class, NeverAsked.class)) {
+            assertThat(problems(application(configuration, SETTING + "="))).singleElement().asString()
+                    .contains("defines the Java function java.lang.Math.max(double, double)", "which the application has not registered",
+                            "To let models call a Java function, add it to praecepta.external-functions", "praecepta.fail-on NONE");
+            try (var context = application(configuration, SETTING + "=", "praecepta.fail-on=NONE").run()) {
+                var decisions = context.getBean(Decisions.class);
+                assertThat(decisions.names()).containsExactly("Tier", "Total");
+                assertThat(decisions.evaluate("Tier", Map.of("Amount", "42"))).containsExactly(Map.of("tier", "small"));
+                assertThat(catchThrowable(() -> total(context))).hasMessageContaining("which the application has not registered");
+            }
+        }
+        assertThat(output).contains("Models may call no Java function: praecepta.external-functions is empty");
+    }
+
+    // ---- with a list ---------------------------------------------------------------------------------
+
+    @Test
+    void a_listed_function_of_the_application_s_bean_is_called_and_no_other_bean_is_created_to_find_it(CapturedOutput output) {
+        Application.created = 0;
+        try (var context = application(Application.class, LIST).run()) {
+            assertThat(total(context)).containsExactly(Map.of("Total", "42"));
+            assertThat(context.getBean("other")).isEqualTo("other");
+            assertThat(Application.createdWhenAsked).isZero();
+        }
+        assertThat(output).contains("INFO  PraeceptaAutoConfiguration - Models may call the Java functions of praecepta.external-functions: "
+                + PraeceptaFunctions.MAX + " (set in ");
+    }
+
+    /** A list is split at every comma, as Spring Boot binds one; an entry by index is not. */
+    @ParameterizedTest
+    @MethodSource
+    void the_setting_is_a_text_or_a_list(List<String> settings) {
+        try (var context = application(Application.class, settings.toArray(String[]::new)).run()) {
+            assertThat(total(context)).containsExactly(Map.of("Total", "42"));
+        }
+    }
+
+    static Stream<List<String>> the_setting_is_a_text_or_a_list() {
+        return Stream.of(List.of(SETTING + "=java.lang.Math.min(double,double), java.lang.Math.max(double, double)"),
+                List.of(SETTING + "[0]=" + PraeceptaFunctions.MAX),
+                List.of(SETTING + "[0]=" + PraeceptaFunctions.MIN, SETTING + "[1]=java.lang.Math.max(double, double)"),
+                List.of("praecepta.externalFunctions=" + PraeceptaFunctions.MAX));
+    }
+
+    @Test
+    void a_function_of_the_bean_that_is_not_listed_cannot_be_called() {
+        assertThat(problems(application(Application.class, SETTING + "=" + PraeceptaFunctions.MIN))).singleElement().asString()
+                .contains("defines the Java function java.lang.Math.max(double, double)", "which the application has not registered");
+    }
+
+    @Test
+    void an_entry_that_no_bean_provides_or_that_is_malformed_stops_the_startup_with_every_other_problem(CapturedOutput output) {
+        var advice = ". List it in externalFunctions of the Maven or Gradle plugin too, and declare a bean that returns "
+                + "PraeceptaFunctions.functions()";
+        assertThat(problems(application(NoBean.class, LIST))).containsExactly(
+                "praecepta.external-functions lists what no bean of type ExternalFunctions provides: " + PraeceptaFunctions.MAX + advice);
+        assertThat(output).contains("APPLICATION FAILED TO START", "- praecepta.external-functions lists what no bean");
+        assertThat(problems(application(Application.class, LIST + ",a.B.c()"))).containsExactly(
+                "praecepta.external-functions lists what the application's ExternalFunctions bean does not provide: a.B.c()" + advice);
+        assertThat(problems(application(Application.class, LIST + ",java.lang.Math.*", "praecepta.fail-on=never"))).hasSize(2)
+                .first().asString().startsWith("praecepta.fail-on must be ");
+    }
+
+    // ---- the bean ------------------------------------------------------------------------------------
+
+    @ParameterizedTest
+    @MethodSource
+    void a_bean_method_that_needs_another_bean_stops_the_startup(Class<?> configuration, String bean) {
+        assertThat(problems(application(configuration, LIST))).containsExactly("praecepta.external-functions: the @Bean method of '" + bean
+                + "' must be static, take no parameters and have no overload, because the decision tables are read before any other bean exists");
+    }
+
+    static Stream<Arguments> a_bean_method_that_needs_another_bean_stops_the_startup() {
+        return Stream.of(Arguments.of(NotStatic.class, "ofAnObject"), Arguments.of(WithParameter.class, "configured"),
+                Arguments.of(Scanning.class, "scanned"));
+    }
+
+    @Test
+    void two_beans_stop_the_startup_unless_one_is_primary() {
+        assertThat(problems(application(Two.class, LIST))).containsExactly("praecepta.external-functions needs one bean of type ExternalFunctions, "
+                + "and there are 2: pricing, fraud. Declare one that adds the others' functions with ExternalFunctions.builder().addAll, or make "
+                + "one @Primary");
+        try (var context = application(Replaced.class, LIST).run()) {
+            assertThat(total(context)).containsExactly(Map.of("Total", "1042"));
+        }
+    }
+
+    @Test
+    void a_bean_registered_as_an_object_or_by_a_supplier_is_used() {
+        ApplicationContextInitializer<GenericApplicationContext> object = context ->
+                context.getBeanFactory().registerSingleton("functions", PraeceptaFunctions.functions());
+        ApplicationContextInitializer<GenericApplicationContext> supplier = context ->
+                context.registerBean("functions", ExternalFunctions.class, PraeceptaFunctions::functions);
+        for (var initializer : List.of(object, supplier)) {
+            try (var context = application(NoBean.class, LIST).initializers(initializer).run()) {
+                assertThat(total(context)).containsExactly(Map.of("Total", "42"));
+            }
+        }
+    }
+
+    @Test
+    void a_bean_that_an_auto_configuration_adds_after_the_decisions_were_read_stops_the_startup() {
+        assertThat(problems(application(WithLateLibrary.class, LIST))).singleElement().asString()
+                .startsWith("praecepta.external-functions needs one bean of type ExternalFunctions, and there are 2: ");
+    }
+
+    /** What {@code @TestBean} and {@code @MockitoBean} do: Spring replaces the bean after the decision tables were read. */
+    @SpringBootTest(classes = Application.class, webEnvironment = WebEnvironment.NONE,
+            properties = {"praecepta.locations=classpath:java-functions/*.dmn", LIST})
+    static class Overriding {
+
+        @TestBean
+        ExternalFunctions externalFunctions;
+
+        static ExternalFunctions externalFunctions() {
+            return adding(1000);
+        }
+    }
+
+    @Test
+    void a_test_that_overrides_the_bean_is_told_how_to_replace_it() {
+        var tests = new TestContextManager(Overriding.class);
+        assertThat(catchThrowable(() -> tests.prepareTestInstance(new Overriding()))).rootCause().isInstanceOf(DecisionsException.class)
+                .hasMessageContaining("praecepta.external-functions: the bean of type ExternalFunctions was replaced after the decision tables "
+                        + "were read, by a test that overrides it or by an auto-configuration. Declare the one to use as a static @Primary @Bean");
+    }
+
+    // ---- where the setting comes from ------------------------------------------------------------------
+
+    private static URL jar(Path file, Map<String, String> entries) throws IOException {
+        try (var out = new ZipOutputStream(Files.newOutputStream(file))) {
+            for (var entry : entries.entrySet()) {
+                out.putNextEntry(new ZipEntry(entry.getKey()));
+                out.write(entry.getValue().getBytes(StandardCharsets.UTF_8));
+                out.closeEntry();
+            }
+        }
+        return file.toUri().toURL();
+    }
+
+    private static URL directory(Path directory, String file, String text) throws IOException {
+        Files.createDirectories(directory);
+        Files.writeString(directory.resolve(file), text);
+        return directory.toUri().toURL();
+    }
+
+    private static SpringApplicationBuilder on(ClassLoader loader, Class<?> configuration) {
+        return application(configuration).resourceLoader(new DefaultResourceLoader(loader));
+    }
+
+    /** Spring Boot reads config/application.properties of any jar before the application's own application.properties. */
+    @Test
+    void a_list_that_a_library_sets_beside_the_application_s_stops_the_startup(@TempDir Path directory) throws IOException {
+        var both = SETTING + "=" + PraeceptaFunctions.MAX + "," + PraeceptaFunctions.MIN;
+        var application = directory(directory.resolve("app"), "application.properties", LIST);
+        for (var file : List.of("config/application.properties", "application.yml")) {
+            var text = file.endsWith("yml") ? SETTING + ": \"" + PraeceptaFunctions.MIN + "\"" : both;
+            var library = jar(directory.resolve("library.jar"), Map.of(file, text));
+            try (var loader = new URLClassLoader(new URL[] {application, library}, getClass().getClassLoader())) {
+                assertThat(problems(on(loader, Application.class))).singleElement().asString()
+                        .startsWith("praecepta.external-functions is set in more than one part of the class path: ")
+                        .contains("library.jar!/" + file, "app/application.properties", "set it in the application's own configuration alone");
+            }
+            Files.delete(directory.resolve("library.jar"));
+        }
+    }
+
+    /** The bean may be a library's too, so the log names the file, which the application's owner can then see. */
+    @Test
+    void the_log_names_the_file_of_a_list_that_only_a_library_sets(@TempDir Path directory, CapturedOutput output) throws IOException {
+        var library = jar(directory.resolve("library.jar"), Map.of("application.properties", LIST));
+        try (var loader = new URLClassLoader(new URL[] {library}, getClass().getClassLoader());
+                var context = on(loader, WithLibrary.class).run()) {
+            assertThat(total(context)).containsExactly(Map.of("Total", "43"));
+        }
+        assertThat(output).contains(PraeceptaFunctions.MAX + " (set in jar:file:").contains("library.jar!/application.properties)");
+    }
+}
