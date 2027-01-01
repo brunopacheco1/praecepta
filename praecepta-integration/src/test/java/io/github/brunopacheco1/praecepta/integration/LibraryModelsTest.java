@@ -129,4 +129,65 @@ class LibraryModelsTest {
         Assertions.assertThat(problems(importsMore, LIB)).singleElement().asString()
                 .isEqualTo("main.dmn: DMN model imports the model 'https://example.com/gone', which cannot be found");
     }
+
+    /** A model with what Praecepta does not evaluate, and a table, which is read alone. */
+    private static final TableSource EXTERNAL = source("ext", N + TABLE + """
+            <businessKnowledgeModel id="java" name="java"><variable name="java"/><encapsulatedLogic kind="Java">
+              <context><contextEntry><variable name="class"/><literalExpression><text>"java.lang.Math"</text></literalExpression></contextEntry>
+                <contextEntry><variable name="method signature"/><literalExpression><text>"abs(int)"</text></literalExpression></contextEntry>
+              </context></encapsulatedLogic></businessKnowledgeModel>""");
+
+    /**
+     * Reading a model stops at the first import that is rejected; its tables are read alone then, and the library it
+     * imports after that one is used all the same.
+     */
+    @Test
+    void a_library_loads_whatever_is_wrong_with_the_models_imported_before_it() {
+        var second = TABLE.replace("id=\"t\" name=\"Tier\"", "id=\"t2\" name=\"Second\"");
+        for (var imports : List.of(importing("ext") + importing("lib"), importing("lib") + importing("ext"))) {
+            var decisions = Decisions.load(List.of(source("tables", imports + N + second), EXTERNAL, LIB), Severity.ERROR);
+
+            Assertions.assertThat(decisions.names()).as(imports).containsExactly("Second", "Tier");
+        }
+        for (var imports : List.of(importing("gone") + importing("lib"), importing("lib") + importing("gone"))) {
+            var decisions = Decisions.load(List.of(LIB, source("tables", imports + N + TABLE)), Severity.ERROR);
+
+            Assertions.assertThat(decisions.names()).as(imports).containsExactly("Tier");
+        }
+        var schema = "<import name=\"s\" namespace=\"urn:s\" importType=\"http://www.w3.org/2001/XMLSchema\"/>";
+        Assertions.assertThat(Decisions.load(List.of(source("tables", schema + importing("lib") + N + TABLE), LIB), Severity.ERROR).names())
+                .containsExactly("Tier");
+    }
+
+    /** The library is reached through a model whose own first import is not found, and which is itself imported after one. */
+    @Test
+    void a_library_loads_with_a_library_that_imports_it_after_a_model_that_is_rejected() {
+        var tables = source("tables", importing("gone") + importing("between") + N + TABLE);
+        var between = source("between", importing("between") + importing("lib") + N);
+
+        Assertions.assertThat(Decisions.load(List.of(LIB, between, tables), Severity.ERROR).names()).containsExactly("Tier");
+    }
+
+    @Test
+    void a_library_after_a_rejected_import_is_no_problem_where_the_model_that_imports_it_cannot_be_loaded() {
+        var main = source("main", importing("gone") + importing("lib") + N);
+
+        Assertions.assertThat(problems(main, LIB))
+                .containsExactly("main.dmn: DMN model imports the model 'https://example.com/gone', which cannot be found");
+    }
+
+    /** Only the first file of a namespace is the model another imports; and one that is not DMN gives its own problem alone. */
+    @Test
+    void a_library_nothing_imports_is_still_a_problem_beside_files_that_import_others() {
+        var function = """
+                <businessKnowledgeModel id="f" name="f"><variable name="f"/><encapsulatedLogic>
+                  <literalExpression><text>1</text></literalExpression></encapsulatedLogic></businessKnowledgeModel>""";
+        var twin = TableSource.of("twin.dmn", ("<definitions xmlns=\"%s\" id=\"t\" name=\"twin\" namespace=\"https://example.com/lib\">%s</definitions>")
+                .formatted(MODEL, function).getBytes(StandardCharsets.UTF_8));
+        var other = source("other", function);
+        var text = TableSource.of("text.dmn", "no model".getBytes(StandardCharsets.UTF_8));
+
+        Assertions.assertThat(problems(source("tables", importing("gone") + importing("lib") + N + TABLE), LIB, twin, other, text))
+                .hasSize(3).contains("twin" + UNUSED, "other" + UNUSED).filteredOn(problem -> problem.startsWith("text.dmn: ")).hasSize(1);
+    }
 }

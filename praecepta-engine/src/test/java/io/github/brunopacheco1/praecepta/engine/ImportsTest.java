@@ -311,6 +311,40 @@ class ImportsTest {
         }
     }
 
+    /**
+     * Nothing reads the library's element the middle model hides, but which of the two the name means is not said: the
+     * model is rejected (the upgrade note of 0.18.0), and loads once the import has a name.
+     */
+    @Test
+    void a_clash_in_an_imported_model_is_rejected_though_nothing_reads_the_hidden_element() {
+        var lib = doubling("lib", "x", "");
+        var root = """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="main" name="main" namespace="https://example.com/main">
+                  %s%s
+                  <decision id="r" name="R">
+                    <informationRequirement><requiredDecision href="https://example.com/middle#v"/></informationRequirement>
+                    <literalExpression><text>m.V of middle</text></literalExpression></decision>
+                </definitions>""".formatted(importOf("l", "lib"), importOf("m", "middle"));
+
+        assertThatThrownBy(graphOf(root, Map.of("lib", lib, "middle", doubling("middle", "x", importOf("", "lib"))))::build)
+                .isInstanceOf(InvalidDecisionTableException.class).hasMessageContaining("'x' names two elements");
+        var named = graphOf(root, Map.of("lib", lib, "middle", doubling("middle", "x", importOf("inner", "lib")))).build();
+        assertThat(named.evaluate("R", Map.of("m.x", 3))).isEqualTo(new java.math.BigDecimal("6"));
+    }
+
+    /** The namespaces a file imports are read from its import elements, whether or not the model can be read. */
+    @Test
+    void the_namespaces_a_model_imports_are_those_of_its_import_elements() {
+        var model = doubling("main", "amount", importOf("gone", "gone") + importOf("", "lib") + importOf("again", "lib")
+                + "<import name=\"s\" namespace=\" urn:s \" importType=\"http://www.w3.org/2001/XMLSchema\"/>"
+                + "<decision id=\"e\" name=\"e\"><literalExpression><text>not ( FEEL</text></literalExpression></decision>");
+
+        assertThat(DmnReader.importedNamespaces(stream(model))).containsExactly("https://example.com/gone", "https://example.com/lib", "urn:s");
+        assertThat(DmnReader.importedNamespaces(stream(doubling("lib", "amount", "")))).isEmpty();
+        var text = stream("no model");
+        assertThatThrownBy(() -> DmnReader.importedNamespaces(text)).isInstanceOf(InvalidDecisionTableException.class);
+    }
+
     /** Names with dots may meet too: the element {@code lib.amount} of a model, and {@code amount} of one it imports as {@code lib}. */
     @Test
     void an_element_named_as_an_imported_one_with_its_imports_name_is_rejected() {

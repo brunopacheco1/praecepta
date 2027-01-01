@@ -6,7 +6,9 @@
 package io.github.brunopacheco1.praecepta.integration;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.System.Logger.Level;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -118,14 +120,10 @@ public final class Decisions {
         var models = new ArrayList<GraphModel>();
         var imports = new ImportedSources(sources);
         var reads = new ArrayList<Read>();
-        var used = new HashSet<TableSource>();
         for (var source : sources) {
-            var read = read(source, imports, logReports);
-            reads.add(read);
-            if (read.library() == null) {
-                used.addAll(read.imported());
-            }
+            reads.add(read(source, imports, logReports));
         }
+        var used = usedSources(reads, imports);
         for (var read : reads) {
             var source = read.source();
             problems.addAll(read.problems());
@@ -157,6 +155,17 @@ public final class Decisions {
         return new Decisions(byName, models);
     }
 
+    /**
+     * The sources of the models that those with decisions import, and those that cannot be loaded, whose own problem is
+     * the one to report; directly or through the models they import. None is looked for where no source is a library.
+     */
+    private static Set<TableSource> usedSources(List<Read> reads, ImportedSources imports) {
+        if (reads.stream().allMatch(read -> read.library() == null)) {
+            return Set.of();
+        }
+        return imports.reachedFrom(reads.stream().filter(read -> read.library() == null).map(Read::source).toList());
+    }
+
     /** Adds to {@code problems} the issues of a model's graph at least as severe as {@code failOn}. */
     private static void check(GraphModel model, @Nullable Severity failOn, List<String> problems) {
         if (failOn != null && model.report().hasIssuesAtLeast(failOn)) {
@@ -175,15 +184,14 @@ public final class Decisions {
      *                  not evaluate, else null
      * @param library   its model, if it has no decisions: a library of functions, services or types for the models that
      *                  import it, else null
-     * @param imported  the sources of the models it imports, directly or through them
      * @param problems  what is wrong with it
      */
     private record Read(TableSource source, List<Decision> decisions, @Nullable GraphModel model, @Nullable String fallback,
-            @Nullable DecisionModel library, Set<TableSource> imported, List<String> problems) {
+            @Nullable DecisionModel library, List<String> problems) {
 
         /** A source that gives nothing, for the one problem given. */
-        static Read failed(TableSource source, Set<TableSource> imported, String problem) {
-            return new Read(source, List.of(), null, null, null, imported, List.of(source.location() + ": " + problem));
+        static Read failed(TableSource source, String problem) {
+            return new Read(source, List.of(), null, null, null, List.of(source.location() + ": " + problem));
         }
     }
 
@@ -209,7 +217,7 @@ public final class Decisions {
      * The sources loaded together, among which the models a model imports are found, by namespace (DMN 1.5, 6.3.3): a
      * model and the models it imports are loaded together, as {@code locations} finds them.
      */
-    private static final class ImportedSources {
+    private static final class ImportedSources implements DmnReader.ImportResolver {
         private final Collection<TableSource> sources;
         private final Map<String, TableSource> byNamespace = new HashMap<>();
 
@@ -217,16 +225,37 @@ public final class Decisions {
             this.sources = sources;
         }
 
-        /** Finds the models one source imports, directly or through the models it imports, and notes their sources. */
-        DmnReader.ImportResolver noting(Set<TableSource> imported) {
-            return (namespace, location) -> {
-                var source = find(namespace);
-                if (source == null) {
-                    return null;
+        @Override
+        public @Nullable InputStream open(String namespace, String locationUri) throws IOException {
+            var source = find(namespace);
+            return source == null ? null : source.opener().open();
+        }
+
+        /**
+         * The sources of the models some sources import, directly or through the models they import. They are found by
+         * each file's {@code import} elements alone, not as its model is read: reading stops at the first import it
+         * rejects, and a file whose tables are then read alone still imports the others.
+         */
+        Set<TableSource> reachedFrom(Collection<TableSource> importing) {
+            var reached = new HashSet<TableSource>();
+            var pending = new ArrayDeque<>(importing);
+            while (!pending.isEmpty()) {
+                for (var namespace : importedNamespaces(pending.pop())) {
+                    var source = find(namespace);
+                    if (source != null && reached.add(source)) {
+                        pending.push(source);
+                    }
                 }
-                imported.add(source);
-                return source.opener().open();
-            };
+            }
+            return reached;
+        }
+
+        private static Set<String> importedNamespaces(TableSource source) {
+            try (var dmn = source.opener().open()) {
+                return DmnReader.importedNamespaces(dmn);
+            } catch (IOException | RuntimeException e) {
+                return Set.of(); // not a model that imports another: reading it on its own reports why
+            }
         }
 
         private @Nullable TableSource find(String namespace) {
@@ -244,13 +273,12 @@ public final class Decisions {
     }
 
     private static Read read(TableSource source, ImportedSources imports, boolean logReports) {
-        var imported = new HashSet<TableSource>();
         DecisionModel model = null;
         RuntimeException rejected = null;
         try (var dmn = source.opener().open()) {
-            model = DmnReader.readModel(dmn, imports.noting(imported));
+            model = DmnReader.readModel(dmn, imports);
         } catch (IOException e) {
-            return Read.failed(source, imported, "cannot be read (%s)".formatted(e.getMessage()));
+            return Read.failed(source, "cannot be read (%s)".formatted(e.getMessage()));
         } catch (RuntimeException e) {
             // not a decision model Praecepta evaluates as a graph: one with what Praecepta does not evaluate, or not well
             // formed (two elements of one name, an import it cannot find...), which a file of decision tables read alone
@@ -258,24 +286,24 @@ public final class Decisions {
             rejected = e;
         }
         if (model != null && model.decisions().isEmpty()) {
-            return new Read(source, List.of(), null, null, model, imported, List.of());
+            return new Read(source, List.of(), null, null, model, List.of());
         }
         if (model != null && GraphModel.needed(model)) {
-            return graph(source, model, imported, logReports);
+            return graph(source, model, logReports);
         }
         var problems = new ArrayList<String>();
         var tables = tables(source, logReports, problems);
         if (!(rejected instanceof UnsupportedFeatureException unsupported)) {
             if (rejected != null && tables.isEmpty()) {
                 // a model that is no file of tables either: why it was rejected, such as an import it cannot find, says more
-                return Read.failed(source, imported, rejected.getMessage());
+                return Read.failed(source, rejected.getMessage());
             }
-            return new Read(source, tables, null, null, null, imported, problems);
+            return new Read(source, tables, null, null, null, problems);
         }
         if (tables.isEmpty()) {
-            return Read.failed(source, imported, unsupported.getMessage());
+            return Read.failed(source, unsupported.getMessage());
         }
-        return new Read(source, tables, null, fallbackMessage(source.location(), unsupported), null, imported, problems);
+        return new Read(source, tables, null, fallbackMessage(source.location(), unsupported), null, problems);
     }
 
     /** Each decision table of a source, read alone, as {@code DmnReader.readAll} reads them. */
@@ -295,12 +323,12 @@ public final class Decisions {
     }
 
     /** The decisions of a model that needs its graph, each evaluated through it. */
-    private static Read graph(TableSource source, DecisionModel model, Set<TableSource> imported, boolean logReports) {
+    private static Read graph(TableSource source, DecisionModel model, boolean logReports) {
         GraphModel graph;
         try {
             graph = GraphModel.of(source.location(), model, logReports);
         } catch (IllegalArgumentException e) {
-            return Read.failed(source, imported, e.getMessage());
+            return Read.failed(source, e.getMessage());
         }
         var problems = new ArrayList<String>();
         var decisions = new ArrayList<Decision>();
@@ -312,7 +340,7 @@ public final class Decisions {
                 problems.add(source.location() + ": " + e.getMessage());
             }
         }
-        return new Read(source, decisions, graph, null, null, imported, problems);
+        return new Read(source, decisions, graph, null, null, problems);
     }
 
     private static Optional<Decision> decision(TableSource source, DecisionTable table, boolean logReports, List<String> problems) {

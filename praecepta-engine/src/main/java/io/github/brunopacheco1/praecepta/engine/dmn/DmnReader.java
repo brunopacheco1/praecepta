@@ -7,7 +7,10 @@ package io.github.brunopacheco1.praecepta.engine.dmn;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -195,5 +198,19 @@ public final class DmnReader {
      */
     public static String namespace(InputStream dmn) {
         return DmnXml.namespaceOf(DmnXml.parseModel(dmn));
+    }
+
+    /**
+     * The namespaces a DMN model imports, each once, in the order of its {@code import} elements, whatever their
+     * {@code importType}: for finding which files of a set use which, also where {@link #readModel(InputStream,
+     * ImportResolver)} cannot read the model or one of those it imports.
+     *
+     * @return the namespaces; empty if the model imports none
+     * @throws InvalidDecisionTableException if it is not DMN XML
+     */
+    public static Set<String> importedNamespaces(InputStream dmn) {
+        var namespaces = new LinkedHashSet<String>();
+        DmnXml.children(DmnXml.parseModel(dmn), "import").forEach(element -> namespaces.add(DmnXml.namespaceOf(element)));
+        return Collections.unmodifiableSet(namespaces);
     }
 }

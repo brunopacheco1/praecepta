@@ -41,6 +41,7 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   null with an error; one with a hyphen (`x instance of t-Age`) as a subtraction, so the decision was reported to read
   `Age`; and one with a dot was rejected by `FeelExpression`. `DmnReader` still rejects a model whose FEEL names a type
   with a dot.
+- **`DmnReader.importedNamespaces`** gives the namespaces a DMN file imports, also where the model cannot be read.
 
 ### Fixed
 - **A decision service of an imported model can be invoked by parameter name**, in FEEL (`Lib.Twice(x: 3)`) and in a
@@ -70,8 +71,8 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 - **The framework integrations load a model without decisions with the models that import it.** A library of business
   knowledge models, decision services or types failed `Decisions.load`, and so startup, with `no decision table`, though
   the documentation says to load a model and its imports together. It is no problem now when a model with decisions
-  among the files imports it, directly or through another. One that no such model imports is still reported, and the
-  message says so.
+  among the files imports it, directly or through another, whatever else that model imports and in whatever order. One
+  that no such model imports is still reported, and the message says so.
 
 ## [0.17.0] - 2027-01-01
 
