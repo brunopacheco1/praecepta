@@ -1,0 +1,159 @@
+/*
+ * SPDX-FileCopyrightText: Bruno Pacheco
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.brunopacheco1.praecepta.engine.feel;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The list of Java functions an application lets its models call (DMN 1.5, 10.3.2.13.3), each with the code that calls
+ * it.
+ *
+ * <p><b>Only the functions on the list can run.</b> An empty list allows none. There is no wildcard: each entry names
+ * one method with its parameter types, as in {@code java.lang.Math.max(double,double)} ({@link ExternalFunctionName}
+ * has the grammar). Nothing else adds a function: none is looked for on the class path.
+ *
+ * <p>No class or method is ever found by a name a model gives. The application, or the class a build plugin generates
+ * from its list, writes each call in Java, and the text in a model is only compared with the entries:
+ * <pre>{@code
+ * var functions = ExternalFunctions.builder()
+ *         .add("java.lang.Math.max(double,double)", a -> Math.max((double) a[0], (double) a[1]))
+ *         .build();
+ * }</pre>
+ *
+ * <p>A function runs with the application's permissions, and the model chooses its arguments. So list functions written
+ * for decisions, which are fast, thread-safe and without side effects, rather than general tools.
+ *
+ * <p>Immutable and thread-safe, as far as the calls are.
+ */
+public final class ExternalFunctions {
+
+    /** Calls one Java function. */
+    @FunctionalInterface
+    public interface Call {
+        /**
+         * Calls the function. A list or map it returns is copied before the call ends. An exception it throws gives null
+         * with an error, as for a function of FEEL that fails.
+         *
+         * @param arguments one for each parameter of the entry, converted to its type; null only for a parameter that is
+         *                  not of a primitive type
+         * @return the function's result
+         */
+        @Nullable Object invoke(@Nullable Object[] arguments) throws Exception;
+    }
+
+    /** A function on the list. */
+    record Listed(ExternalFunctionName name, Call call) {
+    }
+
+    /** What a model writes to name a function. */
+    private record Key(String className, String methodSignature) {
+    }
+
+    private final Map<ExternalFunctionName, Call> calls;
+    private final Map<Key, Listed> byModelText = new HashMap<>();
+    private final Set<String> names;
+
+    private ExternalFunctions(Map<ExternalFunctionName, Call> calls) {
+        this.calls = new LinkedHashMap<>(calls);
+        var entries = new LinkedHashSet<String>();
+        this.calls.forEach((name, call) -> {
+            entries.add(name.toString());
+            name.spellings().forEach(signature -> byModelText.put(new Key(name.className(), signature), new Listed(name, call)));
+        });
+        this.names = Collections.unmodifiableSet(entries);
+    }
+
+    /** Starts a list, empty until functions are added. */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /** The entries of the list as {@link ExternalFunctionName#toString()} writes them, in the order they were added. */
+    public Set<String> names() {
+        return names;
+    }
+
+    /**
+     * A shorter list: these functions alone, for instance those of a setting, or fewer for the models of one tenant than
+     * for the application's own. An empty collection gives the empty list, which allows no function.
+     *
+     * @param functions entries, as {@link ExternalFunctionName#parseAll} reads them
+     * @throws IllegalArgumentException if an entry does not follow the grammar, or is not on this list
+     */
+    public ExternalFunctions only(Collection<String> functions) {
+        var some = new LinkedHashMap<ExternalFunctionName, Call>();
+        var missing = new LinkedHashSet<String>();
+        for (var name : ExternalFunctionName.parseAll(functions)) {
+            var call = calls.get(name);
+            if (call == null) {
+                missing.add(name.toString());
+            } else {
+                some.put(name, call);
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new IllegalArgumentException("Not among the Java functions provided (%s): %s"
+                    .formatted(names.isEmpty() ? "none" : String.join(", ", names), String.join(", ", missing)));
+        }
+        return new ExternalFunctions(some);
+    }
+
+    /**
+     * The function a model names, or null if it is not on the list: the one place where a model's text is looked up. It is
+     * compared as it is with the usual spellings of each entry ({@link ExternalFunctionName#spellings}), not read.
+     */
+    @Nullable Listed find(String className, String methodSignature) {
+        return byModelText.get(new Key(className, methodSignature));
+    }
+
+    /** Collects the functions of a list. */
+    public static final class Builder {
+
+        private final Map<ExternalFunctionName, Call> calls = new LinkedHashMap<>();
+
+        private Builder() {
+        }
+
+        /**
+         * Adds one function to the list.
+         *
+         * @param function the entry, as in {@code java.lang.Math.max(double,double)}
+         * @param call     the code that calls that function
+         * @throws IllegalArgumentException if the entry does not follow the grammar of {@link ExternalFunctionName}, or was
+         *                                  added before
+         */
+        public Builder add(String function, Call call) {
+            var name = ExternalFunctionName.parse(function);
+            if (calls.putIfAbsent(name, Objects.requireNonNull(call, "call")) != null) {
+                throw new IllegalArgumentException("The Java function %s is added twice".formatted(name));
+            }
+            return this;
+        }
+
+        /**
+         * Adds the functions of another list, such as that of another module. An entry added before stays as it is, so two
+         * modules may both list {@code java.lang.Math.max(double,double)}.
+         */
+        public Builder addAll(ExternalFunctions other) {
+            other.calls.forEach(calls::putIfAbsent);
+            return this;
+        }
+
+        /** The list of the functions added so far. */
+        public ExternalFunctions build() {
+            return new ExternalFunctions(calls);
+        }
+    }
+}

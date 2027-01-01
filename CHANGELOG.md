@@ -36,6 +36,12 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   the engine, the loader, the compiler, each framework module or the Kotlin DSL when its code uses reflection, loads a
   class by name, or reaches the network, files or processes. The exceptions, such as the reader of the files an
   application's settings name, are listed in the test with their reasons. No published code changed.
+- **The list of Java functions an application lets its models call**
+  ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), as the first step towards DMN's external functions:
+  `ExternalFunctions` in the engine holds the functions an application adds in code, each named by class, method and
+  parameter types, as in `java.lang.Math.max(double,double)` (`ExternalFunctionName`). Only functions on the list can
+  run, an empty list allows none, and there is no wildcard. **The engine does not call them yet:** a model with a Java
+  function is rejected as before.
 
 ### Fixed
 - **`?` in a comparison or an interval after `in`**, as in a cell `100 in (> ?)` or `5 in [?..10]`, is the value the cell
