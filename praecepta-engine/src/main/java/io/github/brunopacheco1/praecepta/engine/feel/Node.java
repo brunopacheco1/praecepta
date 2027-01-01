@@ -332,8 +332,7 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            left.type(env);
-            right.type(env);
+            env.compares(left.type(env), right.type(env));
             return FeelType.of(ColumnType.BOOLEAN);
         }
 
@@ -421,7 +420,9 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            children().forEach(child -> child.type(env));
+            var tested = value.type(env);
+            env.compares(tested, low.type(env));
+            env.compares(tested, high.type(env));
             return FeelType.of(ColumnType.BOOLEAN);
         }
 
@@ -508,7 +509,7 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            value.type(env);
+            env.tests(value.type(env), tests);
             return FeelType.of(ColumnType.BOOLEAN);
         }
 

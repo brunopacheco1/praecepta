@@ -417,7 +417,7 @@ sequenceDiagram
     F->>DL: load(finder, log), with locations and fail-on
     DL->>TL: find the DMN files
     DL->>D: Decisions.load(sources, failOn)
-    D->>D: read each file: a graph, or tables alone (DecisionModel.needsGraph)
+    D->>D: read each file: a graph, or tables, each alone or with its model
     alt a problem at fail-on
         D-->>F: DecisionsException: every problem at once
     else

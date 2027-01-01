@@ -28,6 +28,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable.InputColumn;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable.OutputColumn;
@@ -213,11 +214,11 @@ class InputExpressionKeywordsTest {
         }
     }
 
-    /** A name that the file does not declare makes the text one input of a table read alone, as it was: {@code customer} is declared. */
+    /** A table read alone knows no model, so the text is one input of it, whatever the file declares; only its model reads more. */
     @ParameterizedTest
     @ValueSource(strings = {"customer in debt", "customer in good standing", "customer and partner", "customer.vip or gold",
-            "customer.age between 18 and limit", "terms and conditions or customer"})
-    void a_table_read_alone_reads_an_expression_only_of_names_its_file_declares(String text) {
+            "customer.age between 18 and limit", "terms and conditions or customer", "customer or flag", "flag and flag"})
+    void a_table_read_alone_reads_such_a_text_as_one_input(String text) {
         var inputs = input("customer", "") + input("terms and conditions", "boolean") + input("flag", "boolean");
         var label = "<input label=\"" + text + "\"><inputExpression typeRef=\"boolean\"><text/></inputExpression></input>";
         for (var column : List.of(table(text, "customer", "terms and conditions"), table(text),
@@ -268,13 +269,11 @@ class InputExpressionKeywordsTest {
     @MethodSource("names_out_of_reach")
     void a_name_the_decision_does_not_require_is_no_name_in_it(String decision, String content) {
         var graph = graph(content);
-        var engine = engine(DmnReader.read(dmn(content), decision));
 
         assertThat(graph.validationReport().issues()).isEmpty();
         assertThat(graph.evaluate(decision, Map.of("vip", true, "employee", false))).isEqualTo(BigDecimal.valueOf(20));
         assertThat(graph.evaluate(decision, Map.of("vip", false, "employee", false)))
                 .isEqualTo(BigDecimal.valueOf(content.contains("true, vip or employee") ? 20 : 0));
-        assertThat(engine.evaluate(Map.of("vip", "true", "employee", "false"))).contains("20");
     }
 
     @Test
@@ -365,28 +364,17 @@ class InputExpressionKeywordsTest {
                 .isEqualTo(model.decisions());
     }
 
-    @Test
-    void a_table_read_alone_reads_the_input_data_of_its_file() {
-        var table = DmnReader.read(dmn(input("vip", "boolean") + input("employee", "boolean") + table("vip or employee", "vip", "employee")));
-        var engine = engine(table);
+    @ParameterizedTest
+    @ValueSource(strings = {"vip or employee", "employee and vip"})
+    void a_table_that_reads_such_an_expression_needs_its_model(String text) {
+        var model = DmnReader.readModel(dmn(input("vip", "boolean") + input("employee", "boolean") + table(text, "vip", "employee")));
 
-        assertThat(table.namedInputs()).containsExactly(Map.entry("vip", ColumnType.BOOLEAN), Map.entry("employee", ColumnType.BOOLEAN));
-        assertThat(engine.evaluate(Map.of("vip", "false", "employee", "true"))).contains("20");
-        assertThat(engine.evaluate(Map.of("vip", "false", "employee", "false"))).contains("0");
+        assertThat(model.decisions()).singleElement().matches(DecisionModel.Decision::needsModel);
     }
 
     private static PraeceptaEngine<Map<String, String>, String> engine(DecisionTable table) {
         return PraeceptaEngine.<Map<String, String>, String>builder().table(table).inputs(PraeceptaInput::new)
                 .output(output -> output.values().get("o")).build();
-    }
-
-    /** An input data and the decision that reads it may have one name in a file read as a table, but no decision reads itself. */
-    @Test
-    void the_decision_s_own_name_is_declared_only_by_an_input_data() {
-        var own = input("progress", "") + decision("order", logic("order in progress", "boolean", "true"));
-
-        assertThat(columns(DmnReader.read(dmn(own)))).containsExactly("order in progress");
-        assertThat(columns(DmnReader.read(dmn(input("order", "") + own)))).containsExactly("(order in progress)");
     }
 
     @Test
@@ -553,12 +541,12 @@ class InputExpressionKeywordsTest {
     @Test
     void two_inputs_of_one_such_expression_each_test_it() {
         var column = "<input><inputExpression typeRef=\"boolean\"><text>vip or employee</text></inputExpression></input>";
-        var table = DmnReader.read(dmn(input("vip", "boolean") + input("employee", "boolean") + decision("D", """
+        var graph = graph(input("vip", "boolean") + input("employee", "boolean") + decision("D", requires("vip", "employee") + """
                 <decisionTable>%s%1$s<output name="o"/><rule><inputEntry><text>true</text></inputEntry>
                 <inputEntry><text>not(false)</text></inputEntry><outputEntry><text>1</text></outputEntry></rule></decisionTable>"""
-                .formatted(column))));
+                .formatted(column)));
 
-        assertThat(columns(table)).containsExactly("(vip or employee)", "((vip or employee))");
+        assertThat(columns(tableOf(graph, "D"))).containsExactly("(vip or employee)", "((vip or employee))");
     }
 
     @Test

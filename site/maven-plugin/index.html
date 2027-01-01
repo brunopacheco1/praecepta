@@ -242,9 +242,9 @@ TypedDecision&lt;DiscountInput, Optional&lt;DiscountOutput&gt;&gt; decision = Di
       <p>A time or date-time column that mixes values with and without a zone fails the build.</p>
 
       <h3 id="graphs">Decision graphs</h3>
-      <p>A DMN file whose decisions require one another, are not decision tables (literal expressions,
-        contexts, business knowledge models), or read their model's input data in FEEL
-        (<code>customer.age &gt; 17</code>), compiles as a decision requirement graph:</p>
+      <p>A DMN file whose decisions require one another, or are not decision tables (literal expressions,
+        contexts, business knowledge models), compiles as a decision requirement graph. So does a table that reads its
+        model's input data in FEEL (<code>customer.age &gt; 17</code>), as a graph of that one decision:</p>
       <figure class="code">
 <pre><code>BigDecimal monthly = MonthlyLimit.evaluate(new MonthlyLimitInput(new BigDecimal(30), new BigDecimal(1200)));  // 200
 String risk = RiskCategory.evaluate(new RiskCategoryInput(new BigDecimal(30)));                              // "Low"

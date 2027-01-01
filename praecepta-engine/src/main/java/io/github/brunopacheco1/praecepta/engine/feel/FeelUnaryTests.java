@@ -199,6 +199,16 @@ public final class FeelUnaryTests {
     }
 
     /**
+     * Why the tests do not work on values of these types, as {@link FeelExpression#mismatches} says it.
+     *
+     * @param value the type of the values tested, {@code ?}
+     * @param names the type of each name the tests read; null for a name of unknown type
+     */
+    public List<String> mismatches(FeelType value, Function<String, @Nullable FeelType> names) {
+        return FeelExpression.mismatches(tests.stream().map(Node.Test::expression).toList(), Map.of("?", value), names);
+    }
+
+    /**
      * Whether a value satisfies the tests, as a decision table's rule matches it: when they are true for it. A test that
      * is null for it (a comparison FEEL does not define, or with a missing value) is not satisfied, and neither is its
      * {@code not(...)}.

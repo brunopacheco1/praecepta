@@ -197,6 +197,7 @@ exact: it searches the same value classes the index uses, so it reports nothing 
 | `UNMATCHABLE_CELL` | WARNING | A cell matches no value of its column, such as `"MULTI"` where the input values are `"FAST","SMALL"`, so its rule is lost. Reported for every hit policy. In a DMN table, also a cell whose type does not fit, such as the condition `kind = "A"` in a string column. |
 | `GAP` | WARNING | No rule matches some declared inputs. The issue gives an example. |
 | `ALWAYS_NULL` | WARNING | An output entry or a decision is null whatever its inputs, such as `"a" + 1`. For a table [read without its model](#a-table-read-alone-or-with-its-model), also an input expression, a cell or an output entry of which a part is, such as `customer.age > 17`. |
+| `NEEDS_MODEL` | WARNING | In a [framework integration](INTEGRATIONS.md#a-table-that-needs-its-model): a table's FEEL reads an input data without a type, whose value is given as text; or a table is evaluated alone though it needs its model, which does not evaluate it. |
 | `CONFLICTING_TYPE_REF` | ERROR | A DMN table declares a `typeRef` of another type than its decision's (DMN 1.5, 7.3.1). |
 
 A [decision graph](#decision-requirement-graphs) adds `DECISION_CYCLE`, `MISSING_REQUIREMENT`,
@@ -243,7 +244,7 @@ What a DMN table may hold:
 
 | Part | Supported |
 |---|---|
-| Input expressions | A name (`age`, `customer.age`, `Credit Score`) or any FEEL expression (`Age * 12`, `Birth.year`), of a FEEL simple type or an item definition of one. An empty one reads the variable `camunda:inputVariable` names, else the input's label. Several inputs may read one value. Words with a keyword among them, such as `customer.vip or customer.employee`, are an expression where the file declares `customer` (for a table read alone, where it declares all the names in them), unless what the decision requires, or a component its type declares, has the whole for its name ([case 48](DMN-CONFORMANCE.md#48-a-name-or-an-expression-in-a-table)). |
+| Input expressions | A name (`age`, `customer.age`, `Credit Score`) or any FEEL expression (`Age * 12`, `Birth.year`), of a FEEL simple type or an item definition of one. An empty one reads the variable `camunda:inputVariable` names, else the input's label. Several inputs may read one value. Words with a keyword among them, such as `customer.vip or customer.employee`, are an expression in a [model](#decision-requirement-graphs) that declares `customer`, unless what the decision requires, or a component its type declares, has the whole for its name, and the name of one input in a [table read alone](#a-table-read-alone-or-with-its-model) ([case 48](DMN-CONFORMANCE.md#48-a-name-or-an-expression-in-a-table)). |
 | Input entries | The [cells](#cells) above, as strict FEEL, and any FEEL unary test: `> Limit * 2`, `[Low..Low + 10]`, `? > 5 and ? < 10`. A name that is not a column becomes an input of the engine. |
 | Output entries | A literal, or any FEEL expression: `(price - discount) * 1.2`, `if score > 700 then "A" else "B"`. The engine parses and types each entry when it is built, and evaluates it only for the rules that match. In a [model](#decision-requirement-graphs), an output may also be a list, a context or of type `Any`. |
 | Default outputs | `defaultOutputEntry`: a literal, or a FEEL expression that reads no input. |
@@ -259,9 +260,9 @@ has the type of the column or output that reads it first, here a boolean. So a t
 `customer.age > 17` the component it reads, and its validation report says so. Evaluate such a file with
 [`DecisionGraph`](#decision-requirement-graphs), which takes the input data the model declares.
 
-`DmnReader.readModel(dmn).needsGraph()` says whether a file needs it. The build plugins and the framework integrations ask
-it, and read a file's tables alone only where the model declares the same inputs
-([case 25](DMN-CONFORMANCE.md#25-names-a-table-read-alone-does-not-have)).
+`DmnReader.readModel(dmn).needsGraph()` says whether some decision of a file needs it, and `needsModel()` of a decision
+whether its table does. The build plugins and the framework integrations evaluate such a table through a graph of its own,
+and the others alone ([case 25](DMN-CONFORMANCE.md#25-names-a-table-read-alone-does-not-have)).
 
 The reader rejects what it cannot read with an error that names the decision, rule and column. It
 rejects an external function (Java or PMML) with an `UnsupportedFeatureException`: Praecepta runs no code

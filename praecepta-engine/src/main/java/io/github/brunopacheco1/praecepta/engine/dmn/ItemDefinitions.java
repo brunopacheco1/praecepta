@@ -16,7 +16,6 @@ import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.variableTypeRe
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -55,10 +54,6 @@ final class ItemDefinitions {
     private final Element root;
     /** The names of the model's input data and decisions, found once for all its tables; null until asked for. */
     private @Nullable Set<String> elementNames;
-    /** The names of the model's input data, found with them. */
-    private Set<String> inputDataNames = Set.of();
-    /** The names of the model's input data and decisions by their ids, found with them. */
-    private final Map<String, String> namesById = new HashMap<>();
     private @Nullable Set<String> readableNames;
     private @Nullable ModelTypes modelTypes;
     /** Every type the item definitions define ({@link #all}), read once. */
@@ -77,54 +72,26 @@ final class ItemDefinitions {
         imported.putAll(byImportName);
     }
 
+    /** The definitions as a table read alone has them: without those of the models the model imports. */
+    ItemDefinitions withoutImports() {
+        return imported.isEmpty() ? this : new ItemDefinitions(root);
+    }
+
     /** The names of the model's input data and decisions, which its expressions may read, found once. */
     Set<String> elementNames() {
         if (elementNames == null) {
-            inputDataNames = names(INPUT_DATA);
-            var names = new LinkedHashSet<>(inputDataNames);
-            names.addAll(names(DECISION));
-            elementNames = names;
-        }
-        return elementNames;
-    }
-
-    /** The names of the model's elements of a kind, in document order. */
-    private Set<String> names(String kind) {
-        var names = new LinkedHashSet<String>();
-        descendants(root, kind).forEach(element -> {
-            var name = element.getAttribute("name").strip();
-            if (!name.isEmpty()) {
-                names.add(name);
-                namesById.putIfAbsent(element.getAttribute("id"), name);
-            }
-        });
-        return names;
-    }
-
-    /**
-     * The names of the input data and decisions of the model that a decision's information requirements refer to, for its table
-     * read alone: a requirement that refers to none, or to an imported model's element, is left out.
-     */
-    Set<String> required(Element decision) {
-        elementNames();
-        var names = new LinkedHashSet<String>();
-        for (var requirement : children(decision, "informationRequirement")) {
-            for (var kind : List.of("requiredInput", "requiredDecision")) {
-                children(requirement, kind).forEach(reference -> {
-                    var href = reference.getAttribute("href").strip();
-                    var name = namesById.get(href.substring(href.indexOf('#') + 1));
-                    if (name != null) {
+            var names = new LinkedHashSet<String>();
+            for (var kind : List.of(INPUT_DATA, DECISION)) {
+                descendants(root, kind).forEach(element -> {
+                    var name = element.getAttribute("name").strip();
+                    if (!name.isEmpty()) {
                         names.add(name);
                     }
                 });
             }
+            elementNames = names;
         }
-        return names;
-    }
-
-    /** Whether an input data of the model has that name. */
-    boolean isInputData(String name) {
-        return elementNames().contains(name) && inputDataNames.contains(name);
+        return elementNames;
     }
 
     /** The {@link #elementNames}, and those of the models the model imports, each qualified by its import's name ({@code Lib.x}). */

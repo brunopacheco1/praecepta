@@ -93,7 +93,7 @@ public final class DmnReader {
     public static DecisionTable read(InputStream dmn, @Nullable String decisionName) {
         var root = DmnXml.parseModel(dmn);
         var decision = TableReader.decisionToRead(root, decisionName);
-        return TableReader.decisionTable(decision, DeclaredNames.alone(decision, new ItemDefinitions(root)));
+        return TableReader.decisionTable(decision, DeclaredNames.alone(new ItemDefinitions(root)));
     }
 
     /**
@@ -106,9 +106,8 @@ public final class DmnReader {
      */
     public static List<DecisionTable> readAll(InputStream dmn) {
         var root = DmnXml.parseModel(dmn);
-        var types = new ItemDefinitions(root);
-        return TableReader.decisionsWithTables(root).stream()
-                .map(decision -> TableReader.decisionTable(decision, DeclaredNames.alone(decision, types))).toList();
+        var names = DeclaredNames.alone(new ItemDefinitions(root));
+        return TableReader.decisionsWithTables(root).stream().map(decision -> TableReader.decisionTable(decision, names)).toList();
     }
 
     /**

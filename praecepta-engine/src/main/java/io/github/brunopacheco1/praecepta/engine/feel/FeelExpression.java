@@ -434,6 +434,23 @@ public final class FeelExpression {
         return nullParts(List.of(root), Map.of(), types);
     }
 
+    /**
+     * Why the expression does not work on values of these types: its {@link #nullParts}, and the comparisons in it of values
+     * FEEL does not compare, such as a string and a number (DMN 1.5, Tables 53 and 54).
+     *
+     * @param types the type of each name it reads; null for a name of unknown type
+     */
+    public List<String> mismatches(Function<String, @Nullable FeelType> types) {
+        return mismatches(List.of(root), Map.of(), types);
+    }
+
+    /** The {@link #mismatches(Function)} of parts of an expression that reads {@code bound} beside its names. */
+    static List<String> mismatches(List<Node> parts, Map<String, FeelType> bound, Function<String, @Nullable FeelType> types) {
+        var reasons = new LinkedHashSet<String>();
+        parts.forEach(part -> part.type(TypeEnv.comparing(types, reasons::add).with(bound)));
+        return List.copyOf(reasons);
+    }
+
     /** The {@link #nullParts(Function)} of parts of an expression that reads {@code bound} beside its names. */
     static List<String> nullParts(List<Node> parts, Map<String, FeelType> bound, Function<String, @Nullable FeelType> types) {
         var reasons = new LinkedHashSet<String>();

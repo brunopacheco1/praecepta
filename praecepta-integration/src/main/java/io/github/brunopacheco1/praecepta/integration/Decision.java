@@ -57,15 +57,16 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
  * {@link #evaluate(Map)} evaluates it from the model's <em>input data</em>, by name, through the decisions it requires,
  * each once, giving its value as maps of text ({@link GraphModel#evaluate}). Its {@link #engine()} still evaluates its
  * table alone, from its columns, the values of the decisions it requires included; a literal expression
- * has neither table nor engine, and a table that no engine evaluates as its model does, such as one that reads a component
- * of its input data in FEEL ({@code customer.age > 17}), has no engine.
+ * has neither table nor engine. In any other file, a table that needs its model to read its inputs
+ * ({@link DecisionModel.Decision#needsModel()}) belongs to a {@link GraphModel} of that one decision. Its engine takes the
+ * model's input data; it has none where no engine can, as where its FEEL reads a component ({@code customer.age > 17}).
  *
  * @param name     the decision's name: the DMN decision's {@code name} (or {@code id}); engines are named and
  *                 injected by it
  * @param location where the decision was read from ({@link TableSource#location()})
  * @param table    the table as read; null for a decision of a model whose logic is a literal expression
  * @param engine   the table's engine, built once, immutable and thread-safe; null where {@code table} is, and for a table
- *                 of a model that no engine evaluates alone as the model does
+ *                 that needs its model and that no engine evaluates as that does
  * @param report   the table's static analysis (overlaps, unreachable rules, gaps); empty for a literal expression.
  *                 For a decision of a model, the analysis of its table as the graph evaluates it
  *                 ({@code DecisionGraph.validationReport(decision)}), which the build plugins check too; the issues
@@ -160,9 +161,9 @@ public record Decision(String name, String location, @Nullable DecisionTable tab
     }
 
     /**
-     * The engine of a table that would take other inputs alone than its model declares
-     * ({@link DecisionModel.Decision#needsModel()}), given the names and types of the input data its decision requires; null
-     * where that is not enough, as its FEEL reads a component of one, or a list, or one's name is none to an engine ({@code Pre-tax}).
+     * The engine of a table that needs its model ({@link DecisionModel.Decision#needsModel()}), given the names and types of the input
+     * data its decision requires; null where that is not enough, as its FEEL reads a component of one, or a list, or one's name
+     * is none to an engine ({@code Pre-tax}).
      */
     private static @Nullable PraeceptaEngine<Map<String, @Nullable String>, Map<String, @Nullable String>> engineOfModel(GraphModel model,
             DecisionModel.Decision decision, DecisionTable table, boolean logReport) {
@@ -201,7 +202,8 @@ public record Decision(String name, String location, @Nullable DecisionTable tab
                 "Decision model '%s' has no decision named '%s'".formatted(model.name(), name)));
         if (element.logic() instanceof DecisionLogic.Table(var table, var type)) {
             // the report is the graph's analysis of the table, as the build plugins check it, so fail-on agrees with them
-            var engine = element.needsModel() ? engineOfModel(model, element, table, logReport) : of(model.location(), table, logReport).engine();
+            var engine = element.needsModel() && model.ofTables() ? engineOfModel(model, element, table, logReport)
+                    : of(model.location(), table, logReport).engine();
             return new Decision(name, model.location(), table, engine, model.graph().validationReport(name), model);
         }
         return new Decision(name, model.location(), null, null, model.graph().validationReport(name), model);

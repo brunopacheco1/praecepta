@@ -23,7 +23,6 @@ import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
-import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable.InputColumn;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable.OutputColumn;
@@ -41,12 +40,12 @@ import io.github.brunopacheco1.praecepta.loader.excel.ExcelLoader;
  * plugin and Quarkus extension) turn their configuration into a {@link TableDefinition} and write the
  * {@link CompiledTable} where their build expects it.
  *
- * <p>A DMN source whose decision requires other decisions, is a literal expression, or is a table that would take other
- * inputs alone than its model declares ({@code customer.age > 17} of a structured {@code customer}), compiles as a decision
+ * <p>A DMN source whose decision requires other decisions, or is a literal expression, compiles as a decision
  * requirements graph instead: the decision named by {@link TableDefinition#decision()}, or, when it names none,
  * every decision of the model, each with an input record of the input data it needs and a class whose
  * {@code evaluate} evaluates it through the model's {@code DecisionGraph}, held by a model class ({@code CreditModel}).
- * Any other source compiles as before.
+ * So does a table that needs its model to read its inputs ({@code customer.age > 17} of a structured {@code customer}),
+ * as a graph of that one decision. Any other source compiles as a table.
  *
  * <pre>{@code
  * var options = CompilerOptions.of("com.acme.pricing", "praecepta-gradle-plugin").withFailOn(Severity.WARNING);
@@ -91,9 +90,9 @@ public final class TableCompiler {
     }
 
     private static CompiledTable compileSource(TableDefinition definition, Path source, CompilerOptions options) {
-        var model = graphModel(definition, source, options);
-        if (model != null) {
-            return GraphCompiler.compile(definition, source, model, options);
+        var graph = graph(definition, source, options);
+        if (graph != null) {
+            return GraphCompiler.compile(definition, source, graph, options);
         }
         var table = load(definition, source, options);
         var name = definition.name();
@@ -108,14 +107,14 @@ public final class TableCompiler {
 
     // ---- loading ----------------------------------------------------------------------------------
 
-    /** The decision model of a DMN source to compile as a graph; null for every other source, compiled as a table. */
-    private static @Nullable DecisionModel graphModel(TableDefinition definition, Path file, CompilerOptions options) {
+    /** The graph to compile of a DMN source; null for every other source, compiled as a table. */
+    private static GraphCompiler.@Nullable Graph graph(TableDefinition definition, Path file, CompilerOptions options) {
         if (!extension(file).equals("dmn") || !Files.isRegularFile(file)) {
             return null;
         }
         checkDmnDefinition(definition, options);
         try {
-            return GraphCompiler.model(Files.readAllBytes(file), definition.decision(), file.toString(), options);
+            return GraphCompiler.graph(Files.readAllBytes(file), definition.decision(), file.toString(), options);
         } catch (IOException e) {
             throw new IllegalArgumentException("Cannot read table source " + file + ": " + e.getMessage(), e);
         }

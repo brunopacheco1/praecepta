@@ -5,8 +5,6 @@
  */
 package io.github.brunopacheco1.praecepta.engine.dmn;
 
-import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.nameOr;
-
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -16,7 +14,6 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
-import org.w3c.dom.Element;
 
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
@@ -69,9 +66,9 @@ final class DeclaredNames {
         return new DeclaredNames(types, elements, own, required, Map.of());
     }
 
-    /** The names of a decision whose table is read alone, of its file's elements. */
-    static DeclaredNames alone(Element decision, ItemDefinitions types) {
-        return new DeclaredNames(types, null, nameOr(decision, "id"), types.required(decision), Map.of());
+    /** The names of a table read alone: every element of its file, as it knows no requirements. */
+    static DeclaredNames alone(ItemDefinitions types) {
+        return new DeclaredNames(types, null, "", List.of(), Map.of());
     }
 
     /** These names within a construct that binds {@code local}, of {@code type}. */
@@ -101,18 +98,11 @@ final class DeclaredNames {
     Set<String> names() {
         if (names == null) {
             names = new LinkedHashSet<>();
-            (required.isEmpty() ? declared() : required).forEach(name -> names.add(name.strip()));
-            if (!types.isInputData(own)) {
-                names.remove(own);
-            }
+            (required.isEmpty() ? types.readableNames() : required).forEach(name -> names.add(name.strip()));
+            names.remove(own);
             names.addAll(locals.keySet());
         }
         return names;
-    }
-
-    /** Whether FEEL beyond names and simple unary tests was read with these {@link #names}. */
-    boolean readByFeel() {
-        return names != null;
     }
 
     /** The {@link #names} in scope for an input expression; indexed once. */
@@ -151,31 +141,15 @@ final class DeclaredNames {
     /**
      * Whether words that could be a name are an expression: where the first name FEEL reads in them is declared, by the model
      * or by what is around, and neither a name in scope nor a component of that first name's type has the whole for its name.
-     * For a table read alone, all that FEEL reads in them must be declared by the file: its engine asks for each of those names,
-     * and a file whose table works by such a text as one input must go on doing so.
+     * A table read alone, which knows no model, reads them as the name of one input.
      */
     boolean isExpression(String text) {
-        return CellParser.isName(text) && OPERATOR.matcher(text).find()
-                && !CellParser.isName(text, scope(), first -> isDeclared(first) && !isComponent(first, text))
-                && (elements != null || readsDeclared(text, scope()) && readsDeclared(text, FeelExpression.namesScope(List.of())));
-    }
-
-    /** Whether a text is FEEL that reads only names the file declares; a table's engine reads it with no names in scope. */
-    private boolean readsDeclared(String text, FeelExpression.Scope names) {
-        try {
-            return FeelExpression.parse(text, names).names().stream().allMatch(this::isDeclared);
-        } catch (ExpressionSyntaxException e) {
-            return false;
-        }
-    }
-
-    /** The names declared, of an imported model too, but for a table read alone, which knows its file only. */
-    private Set<String> declared() {
-        return elements == null ? types.elementNames() : types.readableNames();
+        return elements != null && CellParser.isName(text) && OPERATOR.matcher(text).find()
+                && !CellParser.isName(text, scope(), first -> isDeclared(first) && !isComponent(first, text));
     }
 
     private boolean isDeclared(String name) {
-        return locals.containsKey(name) || declared().contains(name) && (!name.equals(own) || types.isInputData(name));
+        return locals.containsKey(name) || types.readableNames().contains(name) && !name.equals(own);
     }
 
     /** Whether the text is a path into {@code name}'s value that its type declares, as {@code period.days in weekend} may be. */

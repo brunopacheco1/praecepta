@@ -176,8 +176,9 @@ The [plugin's page](https://bruno.pacheco.lu/praecepta/gradle-plugin/) lists eve
 
 ### Decision graphs in generated code
 When a DMN file's decisions require one another, or are not decision tables, the plugins compile the file
-as a [decision requirement graph](GUIDE.md#decision-requirement-graphs). They do so too for
-[a table that needs its model](#a-table-that-needs-its-model):
+as a [decision requirement graph](GUIDE.md#decision-requirement-graphs). They compile
+[a table that needs its model](#a-table-that-needs-its-model) as a graph of that one decision, whose classes are named as
+the table's would be:
 
 ```java
 BigDecimal monthly = MonthlyLimit.evaluate(new MonthlyLimitInput(new BigDecimal(30), new BigDecimal(1200)));  // 200
@@ -346,8 +347,8 @@ decisions.evaluate("Payment", Map.of("Loan.principal", "600000", "Loan.rate", "0
   output as text: a list (`[{tag=["a", "b"]}]`), a context (`[{tag={"a": 1}}]`), and, of a decision typed by components,
   each component that is a list, a context or a function. The classes a build plugin generates for it have text there
   too. Declare the type on the output clause as well to have the file evaluated as a graph.
-- A decision table of a graph is still an engine bean, which evaluates that table alone, unless
-  [only its model evaluates it](#a-table-that-needs-its-model). Other logic has no engine bean.
+- A decision table of a graph is still an engine bean, which evaluates that table alone. Other logic has
+  no engine bean.
 - Load a model and the models it imports together: the integration finds them by namespace among the
   files it loads. A file without decisions, such as a library of business knowledge models, decision services or
   types, gives no decision. Loading fails if no file with decisions imports it.
@@ -359,33 +360,34 @@ package of the DMN resources it writes to `praecepta.locations`
 (`classpath*:com/acme/pricing/*.dmn`). The Quarkus extension can also compile them itself.
 
 ### A table that needs its model
-A file whose decisions are all tables that require no other decision is normally read table by table. Each table is then an
-engine, or the classes `Discount`, `DiscountInput` and `DiscountOutput`, and takes its columns. A table read that way does
-not know the model's input data. So the file is evaluated, and compiled, as a graph when a table would take other inputs
-alone than the model declares:
+A file whose decisions are all tables that require no other decision is read table by table. Each table is an engine, or the
+classes `Discount`, `DiscountInput` and `DiscountOutput`, and takes its columns. A table read that way does not know the
+model's input data. So a table that would take other inputs alone than the model declares is evaluated, and compiled,
+through a graph of that one decision. The other tables of the file stay as they are.
 
 | The table reads | Alone it would take | With the model |
 |---|---|---|
-| `customer.age > 17`, `customer.vip or customer.employee` | one value `customer` | `customer.age`, `customer.vip` |
+| `customer.age > 17` | one value `customer` | `customer.age` |
+| `vip or employee`, `terms and conditions or flag` | one value of that whole name | `vip` and `employee`, `terms and conditions` and `flag` |
 | `age between 18 and 65`, or a condition such as `age > 5` in a cell or an output | `age` as a boolean, or the type of the column or output that reads it | `age` as the number it is declared |
-| `terms and conditions or flag` | `terms`, `conditions` and `flag` | `terms and conditions` and `flag` |
-| `birth.year` of a date | `birth.year` | `birth` |
 | a column without a `typeRef`, tested by `? > 5` or `> limit` | text | the type of its input data |
 
 - **`decisions.evaluate` takes the model's input data**, and so does the class that a build plugin generates.
 - **Its engine bean takes them too, where they are simple values.** Where the table's FEEL reads a component of a structured
   input data (`customer.age > 17`), a list (`count(items) > 1`), or a name that only the model can read (`Pre-tax`), there is
   no engine bean: call `decisions.evaluate`. Injecting one fails at startup, as for a literal expression.
-- **The decision must require the input data it reads**, with an information requirement, and the input data should have a
-  type. Without a type, the components of `customer` are given as text, so `customer.age > 17` is null through
-  `decisions.evaluate`. The generated class takes any object there. An `age` without a type still gets its type from the
-  column or output that reads it first, so `age > 17` takes a boolean, and a number is rejected.
-- **Without the input data or the requirement**, as in many files of Camunda Modeler, no model says what the table reads.
-  The table is then evaluated alone. If a part of its FEEL is always null, as `customer.age > 17` is, the integration logs a
-  warning with the decision's name, and the build plugins report it. FEEL that reads simple values of the type of its column
-  works. A text such as `customer.vip or customer.employee` is then the name of one input, and is not reported
-  ([case 48](DMN-CONFORMANCE.md#48-a-name-or-an-expression-in-a-table)).
-- A column that names a component, `customer.age` with the cell `> 17`, reads the same either way, and is read alone.
+- **Declare the type of the input data.** Text given for one without a type is read as the type it has in the table alone:
+  `amount` in `amount * 2` of a number column is a number. Where that does not work, as for `customer.age > 17` or
+  `amount > 5`, it stays a string, and the integration logs a warning that names the input data. The generated class takes
+  any object there.
+- **The decision must require the input data it reads**, with an information requirement. If the model does not evaluate the
+  table, or has an ERROR there, the table is evaluated alone, as it is in files of Camunda Modeler without input data. The
+  integration logs a warning that says why, and so does a build plugin at its informational level. Where a file declares no
+  input data, only FEEL that is always null in part, as `customer.age > 17` then is, gives a warning
+  ([case 25](DMN-CONFORMANCE.md#25-names-a-table-read-alone-does-not-have) says what is not found).
+- A column that names a component (`customer.age`) or a property of a date (`birth.year`) does not make a table need its
+  model: give the value under that path. In a table that needs its model for another reason, give the date, `birth`. A value
+  given for `birth.year` alone is then rejected.
 
 ### Typed decisions in a framework application
 The framework modules' engines take and return maps of text. For typed inputs and outputs, compile the tables

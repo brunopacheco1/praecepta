@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -86,7 +87,7 @@ class RealFileFormsTest {
 
     /**
      * One table whose FEEL reads a component of its input data is compiled through its model (docs/DMN-CONFORMANCE.md, case
-     * 25), named or not: its input is the model's, where it was one {@code Boolean customer}.
+     * 25), named or not, and keeps its class names: its input is the model's, where it was one {@code Boolean customer}.
      */
     @ParameterizedTest
     @NullSource
@@ -96,11 +97,74 @@ class RealFileFormsTest {
                 new TableDefinition(file("loan", CUSTOMER.formatted("boolean", "customer.age &gt; 17", "true")), "Loan", decision, null, null,
                         List.of(), List.of()), PACKAGE, Severity.ERROR);
 
-        Assertions.assertThat(compiled.sources()).containsKeys("LoanModel", decision == null ? "DInput" : "LoanInput");
+        Assertions.assertThat(compiled.sources()).containsKeys("LoanModel", "Loan", "LoanInput");
         try (var loader = GeneratedClasses.compileAndLoad(compiled, out)) {
             var customer = loader.loadClass(PACKAGE + ".LoanModel$Customer").getConstructor(BigDecimal.class).newInstance(new BigDecimal(20));
-            Assertions.assertThat(GeneratedClasses.decision(loader, PACKAGE, decision == null ? "D" : "Loan").evaluate(customer)).isEqualTo("adult");
+            Assertions.assertThat(GeneratedClasses.decision(loader, PACKAGE, "Loan").evaluate(customer)).isEqualTo("adult");
         }
+    }
+
+    private static String named(String name, String column, String type, String cell) {
+        var decision = CUSTOMER.substring(CUSTOMER.indexOf("<decision id"));
+        return decision.formatted(type, column, cell).replace("id=\"d\" name=\"D\"", "id=\"%s\" name=\"%1$s\"".formatted(name));
+    }
+
+    private static final String DATA = CUSTOMER.substring(0, CUSTOMER.indexOf("<decision id"));
+
+    /** Each table of a file of several is compiled as if it were alone in the file, and the definition still names it. */
+    @Test
+    void a_table_beside_one_that_needs_its_model_is_compiled_alone() throws Exception {
+        var plain = named("Plain", "customer.age", "number", "&gt; 17");
+        var wrong = named("Wrong", "gold", "boolean", "true"); // what it reads is not declared, which its model refuses
+        var file = file("loan", DATA + named("Adult", "customer.age &gt; 17", "boolean", "true") + plain + wrong);
+
+        var adult = compile(file, "Adult");
+        Assertions.assertThat(adult.sources()).containsKeys("Adult", "AdultInput", "AdultModel");
+        Assertions.assertThat(adult.dmn()).contains("Adult").doesNotContain("Plain", "Wrong");
+        Assertions.assertThat(compile(file, "Wrong").sources()).containsKey("WrongOutput");
+        Assertions.assertThatThrownBy(() -> compile(file)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("name the one to read");
+        var beside = compile(file, "Plain");
+        var apart = compile(file("loan", DATA + plain), "Plain");
+        Assertions.assertThat(beside.sources()).isEqualTo(apart.sources()).containsKey("PlainOutput");
+    }
+
+    private static CompiledTable compile(Path file, String decision) {
+        return TableCompilerTest.compile(new TableDefinition(file, null, decision, null, null, List.of(), List.of()), PACKAGE, Severity.ERROR);
+    }
+
+    /** Two files of the name that Camunda Modeler gives every model, {@code DRD}, generate no two classes of one name. */
+    @Test
+    void the_classes_of_a_table_that_needs_its_model_are_named_after_it() throws Exception {
+        var adult = compile(file("DRD", DATA + named("Adult", "customer.age &gt; 17", "boolean", "true")));
+        var minor = compile(file("DRD", DATA + named("Minor", "customer.age &lt; 18", "boolean", "true")));
+
+        Assertions.assertThat(adult.sources().keySet()).contains("AdultModel").doesNotContainAnyElementsOf(minor.sources().keySet());
+    }
+
+    /** What compiled before still does: a table whose model refuses it is compiled alone, and the line logged says why. */
+    @Test
+    void a_table_that_its_model_refuses_is_compiled_alone() throws Exception {
+        var log = new ArrayList<String>();
+        var file = file("loan", DATA + named("D", "customer.vip &gt; gold", "boolean", "true"));
+
+        var compiled = TableCompiler.compile(TableDefinition.dmn(file), CompilerOptions.of(PACKAGE, "test").withLog(log::add));
+
+        Assertions.assertThat(compiled.sources()).containsKeys("D", "DInput", "DOutput");
+        Assertions.assertThat(log).singleElement().asString().startsWith(file + ": its decision table is compiled alone")
+                .contains("because the model does not evaluate it: ", "ERROR decision 'D' reads 'gold'");
+    }
+
+    /** So is one whose model cannot be written as DMN, as the type of an input data it requires is a list of lists. */
+    @Test
+    void a_table_whose_model_cannot_be_written_is_compiled_alone() throws Exception {
+        var lists = """
+                <itemDefinition name="tList" isCollection="true"><typeRef>number</typeRef></itemDefinition>
+                <itemDefinition name="tLists" isCollection="true"><typeRef>tList</typeRef></itemDefinition>
+                <inputData id="l" name="lists"><variable name="lists" typeRef="tLists"/></inputData>""";
+        var table = named("D", "customer.age &gt; 17", "boolean", "true").replace("<decisionTable>",
+                "<informationRequirement><requiredInput href=\"#l\"/></informationRequirement><decisionTable>");
+
+        Assertions.assertThat(compile(file("loan", lists + DATA + table)).sources()).containsKeys("D", "DInput", "DOutput");
     }
 
     /** One that reads the component by its path alone is compiled as it was: the component is its input in both readings. */

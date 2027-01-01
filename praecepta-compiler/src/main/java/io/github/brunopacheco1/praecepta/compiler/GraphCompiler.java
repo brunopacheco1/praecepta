@@ -18,6 +18,7 @@ import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnWriter;
@@ -25,12 +26,12 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableE
 import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
 
 /**
- * Compiles a DMN source whose decisions need their model ({@link DecisionModel#needsGraph()}) as a decision requirements
+ * Compiles a DMN source whose decisions require other decisions, or are literal expressions, as a decision requirements
  * graph: validates the graph as {@link DecisionGraph} does, writes the model as DMN, and generates its classes
  * ({@link GraphModel}, in the language's {@link Generator}). A DMN source compiles as a graph when the decision it
- * names requires another decision, is a literal expression, or is a table that would take other inputs alone than its
- * model declares, or when it names none and one of its decisions is such. So does one whose table only its model types,
- * as one whose output is a list; any other compiles as a table, as before.
+ * names requires another decision or is a literal expression, or when it names none and one of its decisions does; so does
+ * one whose table only its model types, as one whose output is a list. A table that needs its model to read its inputs
+ * ({@link DecisionModel.Decision#needsModel()}) compiles as a graph of that one decision; any other compiles as a table.
  */
 final class GraphCompiler {
 
@@ -38,17 +39,26 @@ final class GraphCompiler {
     }
 
     /**
-     * The model to compile as a graph, or null to compile the source as a table: one whose decisions do not need a
+     * A graph to compile.
+     *
+     * @param model    its model
+     * @param decision the one decision to compile; null for every decision of the model
+     */
+    record Graph(DecisionModel model, @Nullable String decision) {
+    }
+
+    /**
+     * The graph to compile, or null to compile the source as a table: one whose decisions do not need a
      * graph and whose table reads alone, or that Praecepta does not evaluate as a graph (it uses what Praecepta does not evaluate, or is not a
      * well-formed decision model, as a DMN file of tables never had to be) but whose table reads alone, as before. A
-     * table compiled alone because the model uses what Praecepta does not evaluate is logged ({@link CompilerOptions#log()},
-     * {@link #fallbackMessage}).
+     * table compiled alone because the model uses what Praecepta does not evaluate, or though it needs its model, because
+     * the graph of its decision has an ERROR, is logged ({@link CompilerOptions#log()}, {@link #fallbackMessage}).
      *
      * @param source the source's path, as the line logged names it
      * @throws InvalidDecisionTableException if the model uses what Praecepta does not evaluate, or is not well formed,
      *                                       naming why, and its table cannot be read alone either
      */
-    static @Nullable DecisionModel model(byte[] dmn, @Nullable String decision, String source, CompilerOptions options) {
+    static @Nullable Graph graph(byte[] dmn, @Nullable String decision, String source, CompilerOptions options) {
         DecisionModel model;
         try {
             model = DmnReader.readModel(new ByteArrayInputStream(dmn), imports(Path.of(source).toAbsolutePath().getParent()));
@@ -64,11 +74,54 @@ final class GraphCompiler {
             }
             return null;
         }
-        if (decision == null) {
-            // a table of several must be named, which reading it alone says
-            return model.needsGraph() || model.decisions().size() == 1 && !readsAlone(dmn, null) ? model : null;
+        var whole = new Graph(model, decision);
+        if (decision == null && model.decisions().stream().anyMatch(GraphCompiler::needsGraph)) {
+            return whole;
         }
-        return model.decision(decision).filter(named -> named.needsGraph() || !readsAlone(dmn, decision)).isPresent() ? model : null;
+        if (decision == null && model.decisions().size() != 1) {
+            return null; // a table of several must be named, which reading it alone says
+        }
+        var table = decision == null ? model.decisions().getFirst() : model.decision(decision).orElse(null);
+        if (table == null) {
+            return null;
+        }
+        if (needsGraph(table)) {
+            return whole;
+        }
+        if (!table.needsModel()) {
+            return null;
+        }
+        boolean alone = readsAlone(dmn, decision);
+        if (!alone && refused(model) == null) {
+            return whole;
+        }
+        var own = model.forDecision(table.name());
+        var refused = refused(own);
+        if (refused == null) {
+            return new Graph(own, table.name());
+        }
+        if (!alone) {
+            return whole; // whose errors say why
+        }
+        options.log().accept(("%s: its decision table is compiled alone, where it does not read its inputs as its model declares them, "
+                + "because the model does not evaluate it: %s").formatted(source, refused));
+        return null;
+    }
+
+    /** Whether only a graph evaluates a decision, whatever its table would read alone. */
+    private static boolean needsGraph(DecisionModel.Decision decision) {
+        return decision.needsGraph() && !decision.needsModel();
+    }
+
+    /** Why a graph of the model cannot be built without an ERROR, or the model not be written as DMN; null if both can. */
+    private static @Nullable String refused(DecisionModel model) {
+        try {
+            DecisionGraph.builder().model(model).logValidationReport(false).failOn(Severity.ERROR).build();
+            DmnWriter.write(model);
+            return null;
+        } catch (RuntimeException e) {
+            return String.valueOf(e.getMessage()).replaceAll("\\s+", " "); // one line, to log
+        }
     }
 
     /**
@@ -141,15 +194,16 @@ final class GraphCompiler {
     }
 
     /**
-     * Compiles a model as a graph: one decision's classes, if the definition names one, else every decision's that can
+     * Compiles a model as a graph: one decision's classes, if it names one, else every decision's that can
      * be evaluated, and the model class, named after that decision, or the definition's name, or the model's.
      *
      * @throws IllegalArgumentException if the graph has validation issues at the options' {@code failOn} severity, a
      *                                  decision to compile cannot be evaluated, or two generated classes have one name
      */
-    static CompiledTable compile(TableDefinition definition, Path source, DecisionModel model, CompilerOptions options) {
+    static CompiledTable compile(TableDefinition definition, Path source, Graph compiled, CompilerOptions options) {
+        var model = compiled.model();
         var graph = graph(model, options);
-        var naming = naming(definition, model, graph, options.language());
+        var naming = naming(definition.name(), compiled, graph, options.language());
         checkClassNames(model, naming.modelClass(), naming.decisionClasses());
         var imports = Imports.of(naming.modelClass(), model);
         var generator = Generator.of(options.language());
@@ -186,13 +240,15 @@ final class GraphCompiler {
     }
 
     /**
-     * Names the classes: of the one decision the definition names, or of every decision of the model's own that can be
+     * Names the classes: of the one decision to compile, or of every decision of the model's own that can be
      * evaluated (those of the models it imports are theirs, compiled from their own files).
+     *
+     * @param name the definition's name, or null
      */
-    private static Naming naming(TableDefinition definition, DecisionModel model, DecisionGraph graph, Language language) {
+    private static Naming naming(@Nullable String name, Graph compiled, DecisionGraph graph, Language language) {
+        var model = compiled.model();
         var decisionClasses = new LinkedHashMap<String, String>();
-        var decision = definition.decision();
-        var name = definition.name();
+        var decision = compiled.decision();
         if (decision != null) {
             requireEvaluable(graph, decision);
             var className = JavaNames.type(name != null ? name : decision);

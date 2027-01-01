@@ -7,6 +7,7 @@ package io.github.brunopacheco1.praecepta.integration;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.lang.System.Logger.Level;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -18,16 +19,22 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
 import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
@@ -35,10 +42,11 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureExc
 /**
  * The decisions an application loaded at startup, by name: what the Spring Boot starter, the Micronaut
  * module and the Quarkus extension register as a bean, and what their management endpoints report. Each decision
- * table of a file is a decision, evaluated alone; in a file whose decisions require other decisions, that has
- * literal expressions, whose tables only a model types (an output of a list, a context or any type), or would take other
- * inputs alone than it declares ({@code customer.age > 17} of a structured {@code customer}), every decision is one,
- * evaluated through the file's decision requirements graph ({@link GraphModel}, {@link #models()}). Immutable and thread-safe.
+ * table of a file is a decision, evaluated alone, or, where it needs its model to read its inputs ({@code customer.age > 17}
+ * of a structured {@code customer}), through that; in a file whose decisions require other decisions, that has literal
+ * expressions, or whose tables only a model types (an output of a list, a context or any type), every decision is one,
+ * evaluated through the file's decision requirements graph ({@link GraphModel}, {@link #models()}). Immutable and
+ * thread-safe.
  *
  * <pre>{@code
  * var decisions = Decisions.load(TableLocations.find(List.of("classpath:rules/*.dmn"), loader), Severity.ERROR);
@@ -79,12 +87,14 @@ public final class Decisions {
 
     /**
      * Reads every decision of every source and builds their engines. Each source is read as a decision model
-     * ({@code DmnReader.readModel}): if one of its decisions requires another decision or business knowledge, is not a
-     * decision table, or is one that would take other inputs alone than the model declares
-     * ({@link DecisionModel.Decision#needsModel()}), its decisions are evaluated through its decision requirements graph
-     * ({@link GraphModel}), whose validation report is checked too; otherwise each of its decision tables is a decision of
-     * its own, evaluated alone, unless its tables cannot be read so and the model evaluates them all: an output of a list, a
-     * context or any type holds what a table read alone does not.
+     * ({@code DmnReader.readModel}): if one of its decisions requires another decision or business knowledge, or is not
+     * a decision table, its decisions are evaluated through its decision requirements graph ({@link GraphModel}), whose
+     * validation report is checked too; otherwise each of its decision tables is a decision of its own, evaluated alone,
+     * unless its tables cannot be read so and the model evaluates them all: an output of a list, a context or any type
+     * holds what a table read alone does not. Of those evaluated alone, a table that
+     * {@linkplain DecisionModel.Decision#needsModel() needs its model} is evaluated through a graph of its own, of that one
+     * decision. If that graph has an ERROR, the table is evaluated alone all the same, and its report says why
+     * ({@code NEEDS_MODEL}, a WARNING).
      * The models a source imports are found among the sources, by namespace. A model without decisions, a library of
      * business knowledge models, decision services or types, gives none, and is no problem when a model with decisions
      * among the sources imports it, directly or through another; one that none imports is. A model that uses what
@@ -138,8 +148,7 @@ public final class Decisions {
             if (fallback != null) {
                 fallbacks.accept(fallback);
             }
-            var model = read.model();
-            if (model != null) {
+            for (var model : read.models()) {
                 models.add(model);
                 check(model, failOn, problems);
             }
@@ -183,19 +192,23 @@ public final class Decisions {
      *
      * @param source    the source
      * @param decisions its decisions
-     * @param model     the graph they are evaluated through, or null if they need none
      * @param fallback  the line to log if its decision tables are read alone because its model uses what Praecepta does
      *                  not evaluate, else null
      * @param library   its model, if it has no decisions: a library of functions, services or types for the models that
      *                  import it, else null
      * @param problems  what is wrong with it
      */
-    private record Read(TableSource source, List<Decision> decisions, @Nullable GraphModel model, @Nullable String fallback,
-            @Nullable DecisionModel library, List<String> problems) {
+    private record Read(TableSource source, List<Decision> decisions, @Nullable String fallback, @Nullable DecisionModel library,
+            List<String> problems) {
+
+        /** The graphs its decisions are evaluated through. */
+        List<GraphModel> models() {
+            return decisions.stream().map(Decision::model).filter(Objects::nonNull).distinct().toList();
+        }
 
         /** A source that gives nothing, for the one problem given. */
         static Read failed(TableSource source, String problem) {
-            return new Read(source, List.of(), null, null, null, List.of(source.location() + ": " + problem));
+            return new Read(source, List.of(), null, null, List.of(source.location() + ": " + problem));
         }
     }
 
@@ -290,13 +303,13 @@ public final class Decisions {
             rejected = e;
         }
         if (model != null && model.decisions().isEmpty()) {
-            return new Read(source, List.of(), null, null, model, List.of());
+            return new Read(source, List.of(), null, model, List.of());
         }
         if (model != null && GraphModel.needed(model)) {
             return graph(source, model, logReports);
         }
         var problems = new ArrayList<String>();
-        var tables = tables(source, logReports, problems);
+        var tables = tables(source, model, logReports, problems);
         if (model != null && tables.isEmpty()) {
             // tables that only their model types, such as one whose output is a list, or ones no one can read
             return graphInstead(source, model, logReports, problems);
@@ -306,20 +319,25 @@ public final class Decisions {
                 // a model that is no file of tables either: why it was rejected, such as an import it cannot find, says more
                 return Read.failed(source, rejected.getMessage());
             }
-            return new Read(source, tables, null, null, null, problems);
+            return new Read(source, tables, null, null, problems);
         }
         if (tables.isEmpty()) {
             return Read.failed(source, unsupported.getMessage());
         }
-        return new Read(source, tables, null, fallbackMessage(source.location(), unsupported), null, problems);
+        return new Read(source, tables, fallbackMessage(source.location(), unsupported), null, problems);
     }
 
-    /** Each decision table of a source, read alone, as {@code DmnReader.readAll} reads them. */
-    private static List<Decision> tables(TableSource source, boolean logReports, List<String> problems) {
+    /**
+     * Each decision table of a source, read alone, as {@code DmnReader.readAll} reads them, or through its model where it
+     * needs that.
+     *
+     * @param model the source's model; null if it is none that Praecepta evaluates
+     */
+    private static List<Decision> tables(TableSource source, @Nullable DecisionModel model, boolean logReports, List<String> problems) {
         try (var dmn = source.opener().open()) {
             var decisions = new ArrayList<Decision>();
             for (var table : DmnReader.readAll(dmn)) {
-                decision(source, table, logReports, problems).ifPresent(decisions::add);
+                decision(source, table.name(), () -> table, model, logReports, problems).ifPresent(decisions::add);
             }
             return decisions;
         } catch (IOException e) {
@@ -331,22 +349,30 @@ public final class Decisions {
     }
 
     /**
-     * The decisions of a model whose tables cannot be read alone, evaluated through its graph where it evaluates them all;
-     * else why the tables cannot be read, and what the graph reports of them, are the problems.
+     * The decisions of a model some of whose tables cannot be read alone, evaluated through its graph where it evaluates them
+     * all; else each on its own, as the tables of other files are, if that gives every one; else why the tables cannot be
+     * read, and what the graph reports of them, are the problems.
      */
     private static Read graphInstead(TableSource source, DecisionModel model, boolean logReports, List<String> tableProblems) {
         var read = graph(source, model, logReports);
         var graphProblems = new ArrayList<>(read.problems());
-        var graph = read.model();
-        if (graph != null && graphProblems.isEmpty()) {
+        if (!read.decisions().isEmpty() && graphProblems.isEmpty()) {
+            var graph = read.models().getFirst();
             if (graph.graph().decisions().stream().allMatch(graph.graph()::canEvaluate)) {
                 return read;
             }
             graphProblems.add("%s: decision model '%s': %s".formatted(source.location(), model.name(), graph.report()));
         }
+        var apart = new ArrayList<String>();
+        var decisions = new ArrayList<Decision>();
+        model.decisions().forEach(decision -> decision(source, decision.name(), () -> alone(source, decision.name()), model, logReports, apart)
+                .ifPresent(decisions::add));
+        if (apart.isEmpty()) {
+            return new Read(source, decisions, null, null, apart);
+        }
         var problems = new ArrayList<>(tableProblems);
         graphProblems.stream().filter(problem -> !tableProblems.contains(problem)).forEach(problems::add);
-        return new Read(source, List.of(), null, null, null, problems);
+        return new Read(source, List.of(), null, null, problems);
     }
 
     /** The decisions of a model that needs its graph, each evaluated through it. */
@@ -367,13 +393,54 @@ public final class Decisions {
                 problems.add(source.location() + ": " + e.getMessage());
             }
         }
-        return new Read(source, decisions, graph, null, null, problems);
+        return new Read(source, decisions, null, null, problems);
     }
 
-    private static Optional<Decision> decision(TableSource source, DecisionTable table, boolean logReports, List<String> problems) {
+    private static DecisionTable alone(TableSource source, String name) {
+        try (var dmn = source.opener().open()) {
+            return DmnReader.read(dmn, name);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * A decision table, evaluated through a graph of that one decision where it needs its model and that graph has no ERROR,
+     * else alone; none, with a problem, if it cannot be.
+     *
+     * @param table the table read alone, which throws if it cannot be
+     */
+    private static Optional<Decision> decision(TableSource source, String name, Supplier<DecisionTable> table, @Nullable DecisionModel model,
+            boolean logReports, List<String> problems) {
+        String refused = null;
+        if (model != null && model.decision(name).filter(DecisionModel.Decision::needsModel).isPresent()) {
+            var own = model.forDecision(name);
+            try {
+                var graph = GraphModel.of(source.location(), own, false);
+                var decision = Decision.of(graph, name, false);
+                var error = Stream.of(graph.report(), decision.report()).flatMap(report -> report.issues().stream())
+                        .filter(issue -> issue.severity() == Severity.ERROR).findFirst();
+                if (error.isEmpty()) {
+                    return Optional.of(logReports ? Decision.of(GraphModel.of(source.location(), own, true), name, false) : decision);
+                }
+                refused = error.get().toString();
+            } catch (IllegalArgumentException e) {
+                refused = e.getMessage();
+            }
+        }
         try {
-            return Optional.of(Decision.of(source.location(), table, logReports));
-        } catch (IllegalArgumentException e) {
+            var alone = Decision.of(source.location(), table.get(), logReports);
+            if (refused == null) {
+                return Optional.of(alone);
+            }
+            var issues = new ArrayList<>(alone.report().issues());
+            issues.add(new Issue(Kind.NEEDS_MODEL, List.of(), ("decision '%s' is evaluated alone, where it does not read its inputs as its "
+                    + "model declares them, because the model does not evaluate it: %s").formatted(name, refused), Map.of()));
+            if (logReports) {
+                LOG.log(Level.WARNING, issues.getLast().toString());
+            }
+            return Optional.of(new Decision(name, alone.location(), alone.table(), alone.engine(), new ValidationReport(issues), null));
+        } catch (RuntimeException e) {
             problems.add(source.location() + ": " + e.getMessage());
             return Optional.empty();
         }
@@ -413,8 +480,8 @@ public final class Decisions {
     }
 
     /**
-     * The decision requirements graphs of the files whose decisions require other decisions, have literal expressions, or
-     * need their model to read their inputs, by location.
+     * The decision requirements graphs of the files whose decisions require other decisions, or have literal expressions, and
+     * one of each other table that needs its model to read its inputs, by location.
      */
     public List<GraphModel> models() {
         return models;

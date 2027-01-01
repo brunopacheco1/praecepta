@@ -275,8 +275,7 @@ final class TableReader {
         return "";
     }
 
-    /** The {@code typeRef} an input's expression declares; empty for none. */
-    static String typeRef(Element input) {
+    private static String typeRef(Element input) {
         var expression = child(input, "inputExpression");
         return expression == null ? "" : expression.getAttribute(TYPE_REF);
     }

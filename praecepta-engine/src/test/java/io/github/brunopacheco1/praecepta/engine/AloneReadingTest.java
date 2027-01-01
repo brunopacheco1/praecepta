@@ -26,6 +26,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaInput;
 import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnWriter;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
 /**
  * Which decision tables need their model ({@link DecisionModel.Decision#needsModel()}), because they would take inputs of
@@ -38,6 +39,7 @@ class AloneReadingTest {
             <itemDefinition name="tCustomer">
               <itemComponent name="age"><typeRef>number</typeRef></itemComponent>
               <itemComponent name="vip"><typeRef>boolean</typeRef></itemComponent>
+              <itemComponent name="since"><typeRef>date</typeRef></itemComponent>
             </itemDefinition>
             <itemDefinition name="tStrings" isCollection="true"><typeRef>string</typeRef></itemDefinition>
             """ + Stream.of("customer:tCustomer", "loose:", "any:Any", "open:context", "age:number", "limit:number", "label:string",
@@ -98,9 +100,18 @@ class AloneReadingTest {
             age                       | age > 17                        | boolean | true             | number | 1
             age                       | age between 18 and 65           | boolean | true             | number | 1
             born                      | born < date("2020-01-01")       | boolean | true             | number | 1
-            born                      | born.year                       | number  | 2000             | number | 1
+            born                      | born.year > 2000                | boolean | true             | number | 1
             items                     | count(items) > 1                | boolean | true             | number | 1
             terms and conditions;flag | terms and conditions or flag    | boolean | true             | number | 1
+            flag;customer             | flag or customer.vip            | boolean | true             | number | 1
+            customer                  | customer.vip or gold            | boolean | true             | number | 1
+            flag;terms and conditions | flag                            | boolean | flag or terms and conditions | number | 1
+            label                     | label.length in 3               | boolean | true             | number | 1
+            loose                     | loose > 17                      | boolean | true             | number | 1
+            loose;label               | label                           | string  | ? = "a" and loose > 5 | number | 1
+            loose;label               | label                           | string  | ? = "a" and loose between 1 and 5 | number | 1
+            loose;label               | label                           | string  | ? = "a" and loose in [1..5] | number | 1
+            loose;label               | label                           | string  | "a"              | string | loose.name
             Net (EUR)                 | Net (EUR) * 2                   | number  | 1                | number | 1
             Pre-tax                   | Pre-tax                         | number  | 1                | number | 1
             flag;age                  | flag                            | boolean | age > 5          | number | 1
@@ -109,6 +120,7 @@ class AloneReadingTest {
             label;age                 | label                           | string  | "a"              | none   | age * 2
             age                       | age > 17                        | boolean | -                | number | age * 2
             age                       | age                             | none    | ? > 5            | number | 1
+            age                       | age                             | none    | > 5              | number | 1
             age;limit                 | age                             | none    | > limit          | number | 1
             """)
     void a_table_that_reads_its_inputs_otherwise_alone_needs_its_model(String required, String column, String type, String cell,
@@ -128,6 +140,10 @@ class AloneReadingTest {
             label           | upper case(label)        | string  | "A"           | string | "Hi " + label
             label           | label                    | none    | "a"           | none   | 1
             age             | age                      | none    | -             | number | 1
+            age             | age                      | none    | not(null)     | number | 1
+            born            | born.year                | number  | 2000          | number | 1
+            customer        | customer.since.year      | number  | 2000          | number | 1
+            label           | label.length             | number  | 3             | number | 1
             customer        | customer.age             | number  | > 17          | number | 1
             loose           | loose.age                | number  | > 17          | number | 1
             loose           | loose                    | number  | > 17          | number | 1
@@ -144,24 +160,16 @@ class AloneReadingTest {
         assertThat(decision.needsGraph()).isFalse();
     }
 
-    /**
-     * Where the model has no answer, the table is still read alone: its decision does not require what it reads, or a column
-     * declares another type than its input data.
-     */
+    /** What a decision does not require, or a column of another type than its input data, reads the same alone. */
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
             ''        | customer.age > 17   | boolean | true
             flag      | customer.age > 17   | boolean | true
             flag      | age > 17            | boolean | true
             age;label | age                 | string  | ? = "a" and limit > 5
-            age;flag  | age                 | string  | ? = "a" and flag
             age;label | label               | string  | > age
-            customer  | customer.vip or gold | boolean | true
-            age;flag  | age in debt         | boolean | true
-            age;flag  | flag                | string  | flag or gold
-            label     | label.length        | number  | 3
             """)
-    void a_table_its_model_does_not_evaluate_does_not_need_it(String required, String column, String type, String cell) {
+    void a_table_that_reads_alike_what_its_model_refuses_does_not_need_it(String required, String column, String type, String cell) {
         assertThat(read(DATA + decision(required, column, type, cell, "number", "1")).needsModel()).isFalse();
     }
 
@@ -183,11 +191,61 @@ class AloneReadingTest {
         assertThat(model.needsGraph()).isTrue();
     }
 
+    /** A table whose types only the imported model declares cannot be read alone. */
     @Test
-    void a_table_that_cannot_be_read_alone_is_not_compared() {
-        var decision = read(DATA + decision("age", "age", "", "> 17", "number", "1"));
+    void a_table_of_an_imported_type_needs_its_model() {
+        var library = "<definitions xmlns=\"https://www.omg.org/spec/DMN/20230324/MODEL/\" id=\"l\" name=\"L\" namespace=\"urn:l\">"
+                + "<itemDefinition name=\"tAge\"><typeRef>number</typeRef></itemDefinition></definitions>";
+        var model = DmnReader.readModel(dmn("<import name=\"L\" namespace=\"urn:l\" "
+                + "importType=\"https://www.omg.org/spec/DMN/20230324/MODEL/\"/>" + inputData("age:L.tAge") + decision("age", "age * 2", "", "> 17", "number", "1")),
+                (namespace, location) -> new ByteArrayInputStream(library.getBytes(StandardCharsets.UTF_8)));
 
-        assertThat(decision.needsModel()).isFalse();
+        assertThat(model.decisions().getFirst().needsModel()).isTrue();
+    }
+
+    /** The type that the input data {@code loose} has in the table alone, where its FEEL works with it; any type where it does not. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            loose * 2                | number  | 12                          | 1                                     | number
+            loose                    | string  | -                           | loose * 2                             | Any
+            loose * 2                | number  | ? > 5 and loose > 5         | if loose > 5 then 1 else 2            | number
+            loose.age > 17           | boolean | true                        | 1                                     | Any
+            age * 2                  | number  | loose > 5                   | 1                                     | number
+            label                    | string  | ? = "a" and loose > 5       | 1                                     | Any
+            label                    | string  | ? = "a" and loose = "b"     | 1                                     | string
+            label                    | string  | ? = "a" and customer.age > 5 and loose = "b" | 1                    | string
+            """)
+    void an_input_data_without_a_type_has_the_type_of_the_table_read_alone(String column, String type, String cell, String output,
+            String loose) {
+        var decision = read(DATA + decision("loose;label;age;customer", column, type, cell, "number", output));
+
+        assertThat(decision.untypedInputs()).containsKey("loose").extractingByKey("loose").extracting(FeelType::feelName).isEqualTo(loose);
+    }
+
+    /** What is passed on as text, or only tested as a column, asks for no type. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            label      | string | string | loose.name
+            loose.age  | number | number | 1
+            loose      | number | string | label
+            """)
+    void an_input_data_without_a_type_that_is_passed_on_needs_none(String column, String type, String outputType, String output) {
+        var decision = read(DATA + decision("loose;label", column, type, "-", outputType, output));
+
+        assertThat(decision.untypedInputs()).isEmpty();
+    }
+
+    @Test
+    void the_model_of_one_decision_holds_what_evaluates_it() {
+        var model = DmnReader.readModel(dmn(DATA + decision("loose;age", "loose * 2", "number", "> 10", "number", "age")
+                + decision("age", "label", "string", "-", "number", "1").replace("\"D\"", "\"Other\"").replace("id=\"d\"", "id=\"o\"")));
+
+        var own = model.forDecision("D");
+
+        assertThat(own.decisions()).containsExactly(model.decision("D").orElseThrow());
+        assertThat(own.inputData()).containsExactlyInAnyOrder(new DecisionModel.InputData("loose", FeelType.of(ColumnType.NUMBER)),
+                new DecisionModel.InputData("age", FeelType.of(ColumnType.NUMBER)));
+        assertThat(DecisionGraph.builder().model(own).build().validationReport().issues()).isEmpty();
     }
 
     /** A model written and read back is the same model, though its columns then declare the types they had from it. */
@@ -222,7 +280,8 @@ class AloneReadingTest {
         var report = alone(decision("", column, type, cell, "number", output), Map.of()).validationReport();
 
         assertThat(report.issues(Kind.ALWAYS_NULL)).singleElement().satisfies(issue ->
-                assertThat(issue.detail()).startsWith(where).contains(" is null in part whatever its inputs: " + why, "declare the input data"));
+                assertThat(issue.detail()).startsWith(where).contains(" is null in part whatever its inputs: " + why,
+                        "Each input of a table evaluated alone"));
     }
 
     @ParameterizedTest
@@ -251,6 +310,14 @@ class AloneReadingTest {
         assertThat(DmnReader.read(dmn(table)).namedInputs()).containsExactly(Map.entry("age", ColumnType.NUMBER));
         assertThat(alone(table, Map.of()).evaluate(Map.of("age", "20"))).singleElement().satisfies(output ->
                 assertThat(output).containsEntry("o0", "20").containsEntry("o4", "20"));
+    }
+
+    /** A graph's own tables are given values of the types its model declares, which the graph checks. */
+    @Test
+    void a_table_of_a_graph_has_no_issue_of_a_table_alone() {
+        var graph = DecisionGraph.read(dmn(DATA + decision("label", "label * 2", "number", "-", "number", "1")));
+
+        assertThat(graph.validationReport("D").issues(Kind.ALWAYS_NULL)).isEmpty();
     }
 
     /** An output that is null as a whole is one issue, as it was. */

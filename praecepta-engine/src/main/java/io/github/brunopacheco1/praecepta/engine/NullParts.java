@@ -54,9 +54,10 @@ final class NullParts {
 
     private void add(List<Integer> rules, String where, List<String> reasons) {
         if (!reasons.isEmpty()) {
-            issues.add(new Issue(Kind.ALWAYS_NULL, rules, ("%s is null in part whatever its inputs: %s. A table evaluated alone takes each name "
-                    + "its FEEL reads for one simple value, of the type of what reads it first; declare the input data, with its type, and require "
-                    + "it, to evaluate the table through its model")
+            issues.add(new Issue(Kind.ALWAYS_NULL, rules, ("%s is null in part whatever its inputs: %s. Each input of a table evaluated "
+                    + "alone is one simple value, of its column's type or of that of what reads it first: read a component by its own "
+                    + "input expression, such as customer.age, or evaluate the table with its model, where its decision requires an input "
+                    + "data that declares its type")
                     .formatted(where, reasons.getFirst()), Map.of()));
         }
     }

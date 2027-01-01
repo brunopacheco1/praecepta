@@ -713,20 +713,24 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   (`DecisionTable.namedInputs`). In a decision graph it is the value of the requirement it names, of that
   requirement's type, as DMN 1.5 has it.
   - **What differs.** Alone, such an input is one simple value, so it has no components (`customer.age > 17`), it may be of
-    another type than its input data (`age between 18 and 65` reads `age` as a boolean), and a name that only the model knows
-    is several (`terms and conditions or flag`). A column without a `typeRef` holds strings. A column that reads a property
-    of a date (`birth.year`) is an input of that name.
+    another type than its input data (`age between 18 and 65` reads `age` as a boolean), and words that only the model knows
+    to be names and keywords are one name (`vip or employee`). A column without a `typeRef` holds strings.
   - **Files.** `DmnReader.readModel` compares the two readings of each table whose decision requires input data only. Where
-    the names or the types differ, and the model has an answer, the decision needs its model
-    (`DecisionModel.Decision.needsModel`, `DecisionModel.needsGraph`), and the framework integrations and build plugins
-    evaluate the file through its graph. They read the other files' tables alone, which take the inputs the model declares.
-    A component that a column names by its path (`customer.age`) is given by that path in both. The framework integrations
-    give such a table's own engine the names and types of the model's input data, and it has none where that is not enough.
-  - **No answer from the model.** A decision that reads what it does not require, as in a file without input data, or a
-    column that declares another type than its input data, is refused by the graph. Such a table is read alone. The same
-    goes for an input data without a type, where the type the table gives it does not make its FEEL null.
+    the table cannot be read alone, or the names or the types differ, its decision needs its model
+    (`DecisionModel.Decision.needsModel`, `DecisionModel.needsGraph`). The framework integrations and build plugins evaluate
+    such a table through a graph of that one decision, and each other table of its file alone. Where that graph has an ERROR,
+    as where the decision reads what it does not require, they evaluate the table alone, and say why.
+  - **Alike in both.** A component that a column names by its path (`customer.age`) is given by that path. So is a property of
+    a date, a time or a duration (`birth.year`, `customer.since.year`) in a table alone; in the model it is the property of
+    the date given as `birth`. This difference alone does not make a table need its model.
+  - **Input data without a type.** A table that needs its model reads a value given as text as the type it has in the table
+    alone: `amount` in `amount * 2` of a number column is a number. Where the FEEL does not work on that type
+    (`customer.age > 17`, or `amount > 5` in a column of strings), the value stays a string. The framework integrations then
+    report a WARNING (`NEEDS_MODEL`) that names the input data.
   - **Reported.** In a table evaluated alone, an input expression, a cell or an output entry of which a part is null whatever
-    its inputs is a WARNING (`ALWAYS_NULL`), as it reads a component of a simple value, or combines types FEEL does not.
+    its inputs is a WARNING (`ALWAYS_NULL`): it reads a component of a simple value, or its arithmetic combines types FEEL
+    does not. Not found are, among others, comparisons of two types (`amount > 5` where `amount` is a string), a built-in
+    function given a value of a wrong type (`string length(age)`), and words read as one name.
 - **Other engines.** Camunda and Drools evaluate a decision table within its model only, so the case does not arise
   for them.
 - **Pinned by** `ConformanceCasesTest.case_25_a_table_read_alone_reads_a_name_it_does_not_have_as_an_input`,
@@ -1132,8 +1136,7 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
     what the boxed expression or business knowledge model around the table binds. An element of that name that the decision
     does not require is not in scope, and nor is the decision itself: a decision named `a or b` that requires `a` and `b`
     may read `a or b`. So may an entry `a or b` of a context, boxed or in FEEL, whose value may not reference its own key
-    (10.3.2.6). Only a function defined in the value may, to invoke itself. A decision that states no information requirement, read as a table alone, may read every element of
-    its file.
+    (10.3.2.6). Only a function defined in the value may, to invoke itself.
   - They are a name where the declared type of their first name has a component of it: `period.days in weekend`, which a
     literal expression reads as `(period.days) in weekend`. The variable of a boxed iterator, and a filter's `item`, have
     the type of the elements of what they run over, as its `typeRef` or the types of what it reads give it. The iterator's
@@ -1145,10 +1148,9 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
     input data or a decision of the file, required or not, by an element the decision requires of a model the file
     imports, or by what is around the table. Where FEEL cannot read them (`customer.age between 18`, or `customer.check in`
     of a `customer` without a type), they are rejected, as they are in a literal expression.
-  - For a table read alone (`DmnReader.read` and `readAll`), they are an expression only where the file declares every name
-    FEEL reads in them. Otherwise they are the name of one input: `customer in debt` where `customer` is declared and `debt`
-    is not, `terms and conditions or flag`, which its engine would read as three names, and text FEEL cannot read. Where
-    the model has an answer for such a table, it needs its model ([case 25](#25-names-a-table-read-alone-does-not-have)).
+  - In a table read alone (`DmnReader.read` and `readAll`), which knows no model, they are always the name of one input. A
+    table that reads them as an expression in its model needs its model
+    ([case 25](#25-names-a-table-read-alone-does-not-have)).
   - They are a name where the file does not declare the first name, as in files of Camunda Modeler without input data.
     The columns of a table from Excel, CSV or code are always names.
   - A column that is such an expression is known by it in parentheses, `(customer.vip or customer.employee)`, which has the

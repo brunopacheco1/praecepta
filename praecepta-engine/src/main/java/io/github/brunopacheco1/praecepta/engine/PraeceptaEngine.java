@@ -282,7 +282,7 @@ public final class PraeceptaEngine<I, O> {
         // 7. the static analysis
         tableIssues.addAll(UnmatchableCells.find(rules, columns, index, builder.checkedInputTypes,
                 columns.assumedStrings(builder, nameTypes)));
-        if (givenValues.isEmpty()) {
+        if (builder.parsed == TableExpressions.Parsed.NONE) { // not a table of a graph, whose inputs are of the types its model declares
             tableIssues.addAll(NullParts.find(rules, columns, nameTypes));
         }
         // a rule that tests a computed column tests the columns it is computed from, which the index sees as unrelated

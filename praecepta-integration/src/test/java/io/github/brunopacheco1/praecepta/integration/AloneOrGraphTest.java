@@ -8,24 +8,31 @@ package io.github.brunopacheco1.praecepta.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
+import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
+import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 
 /**
- * A file whose decisions are all tables that require no other decision: loaded through its graph where a table alone would
- * read its inputs otherwise than the model declares them, and table by table, as before, where it would not
- * (docs/DMN-CONFORMANCE.md, case 25).
+ * The tables of a file whose decisions require no other decision: each evaluated through a graph of its own where it would read
+ * its inputs otherwise alone than the model declares them, and alone, as before, where it would not (docs/DMN-CONFORMANCE.md,
+ * case 25).
  */
 class AloneOrGraphTest {
 
@@ -39,7 +46,8 @@ class AloneOrGraphTest {
     private static final String AGE = input("age", "number");
 
     private static String input(String name, String type) {
-        return "<inputData id=\"%s\" name=\"%1$s\"><variable name=\"%1$s\" typeRef=\"%s\"/></inputData>".formatted(name, type);
+        return "<inputData id=\"%s\" name=\"%1$s\"><variable name=\"%1$s\"%s/></inputData>".formatted(name,
+                type.isEmpty() ? "" : " typeRef=\"" + type + "\"");
     }
 
     private static String requires(String id) {
@@ -57,9 +65,24 @@ class AloneOrGraphTest {
     }
 
     private static TableSource file(String name, String elements) {
-        return TableSource.of(name + ".dmn", """
+        return TableSource.of(name + ".dmn", content(name, elements));
+    }
+
+    /** A decision that needs its model, as it reads {@code age} as a number, and gives {@code output} where that is 18 to 65. */
+    private static String between(String name, String requirements, String output) {
+        return decision(name, requires("age") + requirements, "age between 18 and 65", "boolean", "true").replace("\"yes\"", output);
+    }
+
+    /** A decision's table with a second column. */
+    private static String second(String decision, String column, String typeRef, String cell) {
+        return decision.replace("</input>", "</input><input><inputExpression" + typeRef + "><text>" + column + "</text></inputExpression></input>")
+                .replace("</inputEntry>", "</inputEntry><inputEntry><text>" + cell + "</text></inputEntry>");
+    }
+
+    private static byte[] content(String name, String elements) {
+        return """
                 <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="%1$s" name="%1$s" namespace="urn:%1$s">%2$s</definitions>"""
-                .formatted(name, elements).getBytes(StandardCharsets.UTF_8));
+                .formatted(name, elements).getBytes(StandardCharsets.UTF_8);
     }
 
     private static Decisions load(String elements) {
@@ -113,6 +136,162 @@ class AloneOrGraphTest {
         assertThat(decisions.models()).isEmpty();
         assertThat(decisions.evaluate("D", Map.of(column, "true"))).containsExactly(YES);
         assertThat(decisions.evaluate("D", Map.of(column, "false"))).containsExactly(NO);
+        if (!column.equals("customer in")) { // which no model has, as FEEL cannot read it
+            assertThat(decisions.get("D").report().issues()).extracting(Issue::toString).singleElement().asString()
+                    .startsWith("WARNING decision 'D' is evaluated alone").contains("none of its information requirements provides");
+        }
+    }
+
+    /** The other tables of a file are what they were: their inputs, their engine and the form of their answers. */
+    @Test
+    void a_table_beside_one_that_needs_its_model_is_evaluated_alone() {
+        var decisions = load(CUSTOMER + AGE + input("member", "") + decision("D", requires("customer"), "customer.age &gt; 17", "boolean", "true")
+                + decision("Fee", requires("member"), "not(member)", "boolean", "true")
+                + decision("Task", requires("age"), "age", "number", "&gt; 17").replace("\"yes\"", "{\"delay\": 1, \"unit\": \"d\"}")
+                + decision("None", requires("age"), "age", "number", "&gt; 17").replace("\"yes\"", "null"));
+
+        assertThat(decisions.models()).singleElement().satisfies(model -> assertThat(model.graph().decisions()).containsExactly("D"));
+        assertThat(decisions.evaluate("D", Map.of("customer.age", "20"))).containsExactly(YES);
+        assertThat(decisions.evaluate("Fee", Map.of("member", "false"))).containsExactly(YES);
+        assertThat(decisions.evaluate("Task", Map.of("age", "20"))).containsExactly(Map.of("o", "{\"delay\": 1, \"unit\": \"d\"}"));
+        assertThat(decisions.evaluate("None", Map.of("age", "20"))).containsExactly(Collections.singletonMap("o", null));
+        assertThat(List.of("Fee", "Task", "None")).allSatisfy(name -> {
+            assertThat(decisions.get(name).model()).isNull();
+            assertThat(decisions.get(name).engine()).isNotNull();
+        });
+    }
+
+    /** Each table that needs its model has a graph of its own, so that no decision of the file changes another's types. */
+    @Test
+    void an_input_data_without_a_type_has_in_each_table_the_type_it_has_there_alone() {
+        var decisions = load(AGE + input("amount", "")
+                + between("Number", requires("amount"), "amount * 2").replace("typeRef=\"string\"", "typeRef=\"number\"").replace("\"no\"", "0")
+                + between("Text", requires("amount"), "amount + \"!\""));
+
+        assertThat(decisions.evaluate("Number", Map.of("age", "30", "amount", "60"))).containsExactly(Map.of("o", "120"));
+        assertThat(decisions.evaluate("Text", Map.of("age", "30", "amount", "60"))).containsExactly(Map.of("o", "60!"));
+        assertThat(decisions.models()).hasSize(2).allSatisfy(model -> assertThat(model.report().issues()).isEmpty());
+    }
+
+    /** Text given for an input data without a type is a string, which the report says where FEEL cannot do with one. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            customer.age &gt; 17     | boolean | true
+            age between 18 and 65    | boolean | customer &gt; 5
+            age between 18 and 65    | boolean | customer.age &gt; 5
+            """)
+    void an_input_data_whose_type_is_not_known_is_reported(String column, String type, String cell) {
+        var decisions = load(AGE + input("customer", "") + decision("D", requires("customer") + requires("age"), column, type, cell));
+
+        assertThat(decisions.models()).singleElement().satisfies(model -> assertThat(model.report().issues()).singleElement().satisfies(issue -> {
+            assertThat(issue.kind()).isEqualTo(Kind.NEEDS_MODEL);
+            assertThat(issue.toString()).startsWith("WARNING input data 'customer' declares no type").endsWith("declare its type");
+        }));
+    }
+
+    @Test
+    void an_input_data_without_a_type_that_is_only_passed_on_is_not_reported() {
+        var decisions = load(AGE + input("customer", "") + between("D", requires("customer"), "customer.name"));
+
+        assertThat(decisions.evaluate("D", Map.of("age", "30", "customer.name", "Ana"))).containsExactly(Map.of("o", "Ana"));
+        assertThat(decisions.models()).singleElement().satisfies(model -> assertThat(model.report().issues()).isEmpty());
+    }
+
+    /** What loaded before still loads: a table whose graph has an error is evaluated alone, and its report says why. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            customer     | gold | boolean | 'gold'
+            customer;age | age  | string  | 'age'
+            """)
+    void a_table_that_its_model_refuses_is_evaluated_alone(String required, String second, String type, String why) {
+        var requirements = Stream.of(required.split(";")).map(AloneOrGraphTest::requires).collect(Collectors.joining());
+        var table = second(decision("D", requirements, "customer.age &gt; 17", "boolean", "true"), second, " typeRef=\"" + type + "\"", "-");
+        var decisions = load(CUSTOMER + AGE + table + decision("Plain", requires("age"), "age", "number", "&gt; 17"));
+
+        assertThat(decisions.models()).isEmpty();
+        assertThat(decisions.engine("D").evaluate(Map.of())).containsExactly(NO);
+        assertThat(decisions.get("D").report().issues(Kind.NEEDS_MODEL)).singleElement().asString()
+                .startsWith("WARNING decision 'D' is evaluated alone").contains(why);
+        assertThat(decisions.get("Plain").report().issues()).isEmpty();
+    }
+
+    /** An ERROR of the model that the table alone does not have, though the model evaluates it, does not fail loading either. */
+    @Test
+    void a_table_whose_model_has_an_error_still_loads() {
+        var file = CUSTOMER + input("for it", "number").replace("id=\"for it\"", "id=\"f\"")
+                + decision("D", requires("customer") + requires("f"), "customer.age &gt; 17", "boolean", "true");
+        var decisions = load(file);
+
+        assertThat(decisions.models()).isEmpty();
+        assertThat(decisions.get("D").report().issues(Kind.NEEDS_MODEL)).singleElement().asString().contains("ERROR input data 'for it' starts with");
+        assertThatThrownBy(() -> Decisions.load(List.of(file("m", file)), Severity.WARNING, false)).isInstanceOf(DecisionsException.class);
+    }
+
+    private static final String DATED = """
+            <itemDefinition name="tDated"><itemComponent name="since"><typeRef>date</typeRef></itemComponent></itemDefinition>
+            """ + input("dated", "tDated") + input("birth", "date");
+
+    /** A property of a date, at any depth, is an input of the table, as it was; its model takes the date itself, and says so. */
+    @ParameterizedTest
+    @ValueSource(strings = {"birth.year", "dated.since.year"})
+    void a_property_of_a_date_is_an_input_of_a_table_alone(String property) {
+        var decisions = load(DATED + decision("D", requires("dated") + requires("birth"), property, "number", "&gt; 2000"));
+        var needing = load(DATED + AGE + decision("D", requires("dated") + requires("birth") + requires("age"), property, "number",
+                "&gt; 2000").replace("\"yes\"", "if age &gt; 17 then \"yes\" else \"no\""));
+        var date = property.substring(0, property.lastIndexOf('.'));
+
+        assertThat(decisions.models()).isEmpty();
+        assertThat(decisions.evaluate("D", Map.of(property, "2010"))).containsExactly(YES);
+        assertThat(needing.evaluate("D", Map.of(date, "2010-01-01", "age", "20"))).containsExactly(YES);
+        assertThat(needing.evaluate("D", Map.of(date, "2010-01-01", property, "2010", "age", "20"))).containsExactly(YES);
+        assertThatThrownBy(() -> needing.evaluate("D", Map.of(property, "2010", "age", "20"))).isInstanceOf(InvalidInputException.class)
+                .hasMessageContaining(property).hasMessageContaining("is a part of '" + date + "', which is a date; give '" + date + "' itself");
+    }
+
+    /** A component that a column names is read from its path, as in the table alone, though the whole value is given beside it. */
+    @Test
+    void a_component_of_an_input_data_without_a_type_is_read_by_its_path() {
+        var decisions = load(AGE + input("at", "") + second(between("D", requires("at"), "\"yes\""), "at.hour", " typeRef=\"number\"", "&gt; 11"));
+        var given = Map.of("age", "30", "at", "2020-01-01T12:00:00", "at.hour", "12");
+
+        assertThat(decisions.models()).singleElement().satisfies(model -> assertThat(model.report().issues()).isEmpty());
+        assertThat(decisions.evaluate("D", given)).containsExactly(YES);
+        assertThat(load(AGE + input("at", "") + between("D", requires("at"), "at")).evaluate("D", given))
+                .containsExactly(Map.of("o", "2020-01-01T12:00:00"));
+    }
+
+    /** A table that no one can read without its model has no engine that takes the wrong inputs. */
+    @Test
+    void a_table_that_cannot_be_read_alone_has_no_engine_that_reads_it_otherwise() {
+        var table = second(decision("D", requires("customer") + requires("age"), "customer.age &gt; 17", "boolean", "true"), "age", "", "&gt; 5");
+        var decisions = load(CUSTOMER + AGE + table);
+
+        assertThat(DmnReader.readModel(new ByteArrayInputStream(content("m", CUSTOMER + AGE + table))).needsGraph()).isTrue();
+        assertThat(decisions.evaluate("D", Map.of("customer.age", "20", "age", "10"))).containsExactly(YES);
+        assertThat(decisions.get("D").engine()).isNull();
+    }
+
+    /** Where a table of the file cannot be read alone, and the model refuses another, each is evaluated as it can be. */
+    @Test
+    void a_table_that_cannot_be_read_alone_does_not_keep_another_from_loading() {
+        var decisions = load(CUSTOMER + AGE + decision("D", requires("age"), "age", "", "&gt; 17").replace(" typeRef=\"\"", "")
+                + decision("Name", requires("customer"), "customer.vip or gold", "boolean", "true"));
+
+        assertThat(decisions.evaluate("D", Map.of("age", "20"))).containsExactly(YES);
+        assertThat(decisions.evaluate("Name", Map.of("customer.vip or gold", "true"))).containsExactly(YES);
+        assertThat(decisions.get("Name").report().issues(Kind.NEEDS_MODEL)).singleElement().asString().contains("'gold'");
+    }
+
+    /** A file whose decisions require one another is evaluated as it was, each table's engine alone from its columns. */
+    @Test
+    void a_file_evaluated_through_its_graph_is_as_it_was() {
+        var decisions = load(CUSTOMER + decision("D", requires("customer"), "customer.age &gt; 17", "boolean", "true")
+                + "<decision id=\"e\" name=\"E\"><informationRequirement><requiredDecision href=\"#dD\"/></informationRequirement>"
+                + "<literalExpression><text>D</text></literalExpression></decision>");
+
+        assertThat(decisions.models()).singleElement().satisfies(model -> assertThat(model.graph().decisions()).containsExactly("D", "E"));
+        assertThat(decisions.evaluate("E", Map.of("customer.age", "20"))).containsExactly(Map.of("E", "yes"));
+        assertThat(decisions.engine("D")).isNotNull();
     }
 
     /** Input data of an imported model, which a table alone knows as little of. */
@@ -164,7 +343,8 @@ class AloneOrGraphTest {
             """)
     void a_table_that_only_its_model_evaluates_has_no_engine(String name, String type, String column) {
         var decisions = load(CUSTOMER.substring(0, CUSTOMER.indexOf("<inputData"))
-                + "<itemDefinition name=\"tItems\" isCollection=\"true\"><typeRef>string</typeRef></itemDefinition>" + input(name, type).replaceFirst("id=\"[^\"]*\"", "id=\"i\"") + decision("D", requires("i"), column, "boolean", "true"));
+                + "<itemDefinition name=\"tItems\" isCollection=\"true\"><typeRef>string</typeRef></itemDefinition>"
+                + input(name, type).replaceFirst("id=\"[^\"]*\"", "id=\"i\"") + decision("D", requires("i"), column, "boolean", "true"));
 
         assertThat(decisions.get("D").engine()).isNull();
         assertThat(decisions.get("D").model()).isNotNull();

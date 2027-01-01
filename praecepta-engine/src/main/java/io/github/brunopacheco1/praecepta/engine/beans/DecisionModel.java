@@ -138,6 +138,22 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
         return null;
     }
 
+    /**
+     * The part of the model that evaluates one decision that requires input data only: that decision, and those input data,
+     * each that declares no type of the one that {@link Decision#untypedInputs()} gives. So a table that
+     * {@linkplain Decision#needsModel() needs its model} is evaluated whatever else the model holds.
+     *
+     * @throws java.util.NoSuchElementException if the model has no decision of that name
+     */
+    public DecisionModel forDecision(String decisionName) {
+        var decision = decision(decisionName).orElseThrow();
+        var required = inputData.stream().filter(input -> decision.requiredInputs().contains(input.name()))
+                .map(input -> input.type() instanceof FeelType.Any
+                        ? new InputData(input.name(), decision.untypedInputs().getOrDefault(input.name(), FeelType.ANY)) : input)
+                .toList();
+        return new DecisionModel(name, required, List.of(decision), List.of(), List.of(), types, namespace, imports);
+    }
+
     /** The decision of that name, if the model has one. */
     public Optional<Decision> decision(String name) {
         return decisions.stream().filter(decision -> decision.name().equals(name)).findFirst();
@@ -176,7 +192,7 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
     /**
      * Whether the model needs its decision requirements graph to be evaluated: one of its decisions does
      * ({@link Decision#needsGraph()}). The decision tables of any other model may each be evaluated alone, from their
-     * columns, as the build plugins and framework integrations evaluate them, and take the inputs the model declares.
+     * columns, as the build plugins and framework integrations evaluate them.
      */
     public boolean needsGraph() {
         return decisions.stream().anyMatch(Decision::needsGraph);
@@ -226,14 +242,18 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
      * @param typeRefConflict   the {@code typeRef} its logic's own element declares where it names another type than its
      *                          variable's, which DMN 1.5, 7.3.1, does not allow, as {@code DmnReader} read it, and which
      *                          {@code DecisionGraph} reports; null for none, as for every decision built in code
-     * @param needsModel        whether its decision table, read without the model ({@code DmnReader.read}), takes inputs of
-     *                          other names or types than the model gives it, and so may give another answer, as
-     *                          {@code DmnReader} found it (docs/DMN-CONFORMANCE.md, case 25): {@code customer.age > 17} reads
-     *                          a component of a required input data, which a table read alone takes for one simple value.
-     *                          False for other logic, and for every decision built in code
+     * @param needsModel        whether its decision table, which requires input data only, cannot be read without the model
+     *                          ({@code DmnReader.read}), or then takes inputs of other names or types than the model gives it,
+     *                          and so may give another answer, as {@code DmnReader} found it (docs/DMN-CONFORMANCE.md, case
+     *                          25): {@code customer.age > 17} reads a component of a required input data, which a table read
+     *                          alone takes for one simple value. False for other logic, and for every decision built in code
+     * @param untypedInputs     the input data it requires that declare no type and that its table's FEEL reads, each with the
+     *                          type it has in the table read alone, or {@link FeelType#ANY} where that type does not work
+     *                          ({@code customer.age > 17}, {@code amount > 5} in a column of strings); only text given for
+     *                          them, which says nothing of its type, needs one
      */
     public record Decision(String name, List<String> requiredDecisions, List<String> requiredInputs, List<String> requiredKnowledge,
-            DecisionLogic logic, @Nullable TypeRefConflict typeRefConflict, boolean needsModel) {
+            DecisionLogic logic, @Nullable TypeRefConflict typeRefConflict, boolean needsModel, Map<String, FeelType> untypedInputs) {
 
         /**
          * A decision that requires no business knowledge.
@@ -251,7 +271,7 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
          */
         public Decision(String name, List<String> requiredDecisions, List<String> requiredInputs, List<String> requiredKnowledge,
                 DecisionLogic logic) {
-            this(name, requiredDecisions, requiredInputs, requiredKnowledge, logic, null, false);
+            this(name, requiredDecisions, requiredInputs, requiredKnowledge, logic, null, false, Map.of());
         }
 
         /**
@@ -265,6 +285,7 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
             requiredDecisions = List.copyOf(requiredDecisions);
             requiredInputs = List.copyOf(requiredInputs);
             requiredKnowledge = List.copyOf(requiredKnowledge);
+            untypedInputs = Map.copyOf(untypedInputs);
             if (logic instanceof DecisionLogic.Table(var table, var type) && !table.name().equals(name)) {
                 throw new IllegalArgumentException("Decision '%s' has a decision table named '%s'; a decision's table takes its name"
                         .formatted(name, table.name()));
@@ -281,8 +302,8 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
         }
 
         /**
-         * Whether another decision is the same, {@link #needsModel} left aside: it says how the decision was written, as with
-         * columns that declare no type, and a model that is written and read back is the same model.
+         * Whether another decision is the same, {@link #needsModel} and {@link #untypedInputs} left aside: they say how the
+         * decision was written, as with columns that declare no type, and a model that is written and read back is the same.
          */
         @Override
         public boolean equals(@Nullable Object other) {
