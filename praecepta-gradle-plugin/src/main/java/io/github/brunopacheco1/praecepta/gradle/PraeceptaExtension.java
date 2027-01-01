@@ -7,6 +7,7 @@ package io.github.brunopacheco1.praecepta.gradle;
 
 import org.gradle.api.Action;
 import org.gradle.api.NamedDomainObjectContainer;
+import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Nested;
 
@@ -65,6 +66,28 @@ public abstract class PraeceptaExtension {
      * @return the language
      */
     public abstract Property<String> getLanguage();
+
+    /**
+     * The Java functions that models may call (DMN 1.5, 10.3.2.13.3). <b>Only the functions on this list can run, and an empty
+     * list allows none.</b> There is no wildcard: each entry names one public static method with its class and the types of its
+     * parameters. A nested class follows a {@code $}, which is written {@code \$} between double quotes, in Kotlin and in Groovy:
+     *
+     * <pre>{@code
+     * externalFunctions = listOf("java.lang.Math.max(double,double)", "com.acme.Fraud\$Rules.score(java.lang.String,java.util.List)")
+     * }</pre>
+     *
+     * <p>Without this setting, which is the default, no model calls a Java function: a DMN file that defines one has its decision
+     * table compiled alone, or is rejected. With a list, even an empty one, such a file is compiled as any other. So it may become
+     * a decision requirements graph, with other classes, and a decision that needs a function that is not on the list is an
+     * {@code ERROR}, which fails the build unless {@link #getFailOn() failOn} is {@code NONE}.
+     *
+     * <p>With a list, the generated class {@code PraeceptaFunctions}, always in Java, calls each function. The Java compilation
+     * then fails for a function that does not exist as listed, where Java would call another overload without a word.
+     * {@link #getTables() tables} may be empty, as in an application whose framework loads its models when it starts.
+     *
+     * @return the functions; absent for no list
+     */
+    public abstract ListProperty<String> getExternalFunctions();
 
     /**
      * The options of Java sources, only with {@code language = "JAVA"}.

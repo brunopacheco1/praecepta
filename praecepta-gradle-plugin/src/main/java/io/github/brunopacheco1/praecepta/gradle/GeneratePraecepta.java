@@ -33,6 +33,8 @@ import org.gradle.api.tasks.TaskAction;
 import io.github.brunopacheco1.praecepta.compiler.ColumnDefinition;
 import io.github.brunopacheco1.praecepta.compiler.CompiledTable;
 import io.github.brunopacheco1.praecepta.compiler.CompilerOptions;
+import io.github.brunopacheco1.praecepta.compiler.ExternalFunctionList;
+import io.github.brunopacheco1.praecepta.compiler.ExternalFunctionSources;
 import io.github.brunopacheco1.praecepta.compiler.Language;
 import io.github.brunopacheco1.praecepta.compiler.TableCompiler;
 import io.github.brunopacheco1.praecepta.compiler.TypedDecisionsServices;
@@ -54,7 +56,10 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableE
  * DMN resource under {@link #getSourceDirectory()}, so applications need only {@code praecepta-engine} at
  * runtime; with {@code language = "KOTLIN"}, data classes and an object in Kotlin.</li>
  * </ol>
- * The task is cacheable: its inputs are the table files (by name and content) and the settings, so moving the
+ * With {@code externalFunctions}, the Java functions that models may call, it also writes {@code PraeceptaFunctions}, a class that
+ * calls each of them.
+ *
+ * <p>The task is cacheable: its inputs are the table files (by name and content) and the settings, so moving the
  * project does not invalidate it. Each run first empties both output directories, so a table that was removed
  * leaves no class behind.
  */
@@ -65,6 +70,8 @@ public abstract class GeneratePraecepta extends DefaultTask {
     static final String GENERATOR = "praecepta-gradle-plugin";
 
     private static final String TABLE = "table";
+
+    static final String EXTERNAL_FUNCTIONS = "externalFunctions";
 
     /**
      * How messages name the settings: quoted, with the Maven plugin's {@code <name>} as {@code 'className'}, since
@@ -77,9 +84,11 @@ public abstract class GeneratePraecepta extends DefaultTask {
     };
 
     /** Creates the task; Gradle does when the plugin registers it. */
-    @SuppressWarnings("java:S5993") // Gradle creates its managed types through public constructors only
+    // Gradle creates its managed types through public constructors only, and implements the property, which needs nothing of this class
+    @SuppressWarnings({"java:S5993", "java:S1699", "this-escape"})
     public GeneratePraecepta() {
-        // Gradle implements the properties
+        // for a task registered by hand too: a list property is empty by default, and an empty list allows no function
+        getExternalFunctions().convention((Iterable<String>) null);
     }
 
     /**
@@ -143,6 +152,17 @@ public abstract class GeneratePraecepta extends DefaultTask {
     public abstract Property<Boolean> getKotlinPluginApplied();
 
     /**
+     * The Java functions that models may call, as {@link PraeceptaExtension#getExternalFunctions()} has them: an empty list allows
+     * none, and there is no list when it is absent, also for a task registered by hand. With a list, the task writes
+     * {@code PraeceptaFunctions}, which the plugin checks at the end of the Java compilation that compiles it.
+     *
+     * @return the functions
+     */
+    @Input
+    @Optional
+    public abstract ListProperty<String> getExternalFunctions();
+
+    /**
      * Whether to write nothing.
      *
      * @return whether to skip
@@ -151,7 +171,7 @@ public abstract class GeneratePraecepta extends DefaultTask {
     public abstract Property<Boolean> getSkip();
 
     /**
-     * The tables to compile.
+     * The tables to compile: at least one, unless {@link #getExternalFunctions() externalFunctions} is set.
      *
      * @return the tables
      */
@@ -194,7 +214,7 @@ public abstract class GeneratePraecepta extends DefaultTask {
             return;
         }
         var tables = getTables().get();
-        if (tables.isEmpty()) {
+        if (tables.isEmpty() && !getExternalFunctions().isPresent()) {
             throw new GradleException("Register at least one table: praecepta { tables { register(\"discount\") { ... } } }");
         }
         var packageName = getPackageName().get();
@@ -211,12 +231,14 @@ public abstract class GeneratePraecepta extends DefaultTask {
                 .withLanguage(language)
                 .withJava(getJava().options())
                 .withKotlin(getKotlin().options())
+                .withExternalFunctions(functions())
                 .withSettingNames(SETTING_NAMES)
                 .withLog(line -> {
                     if (logged.add(line)) {
                         getLogger().lifecycle(line);
                     }
                 });
+        writeFunctions(options, sourceRoot);
         var classNames = new HashSet<String>();
         var all = new ArrayList<CompiledTable>();
         for (var table : tables) {
@@ -231,12 +253,42 @@ public abstract class GeneratePraecepta extends DefaultTask {
             write(compiled, sourceRoot, resourceRoot);
             logCompiled(compiled, table, packageName);
         }
+        if (all.isEmpty()) {
+            return;
+        }
         // the typed decisions, for the framework integrations (#191)
         try {
             TypedDecisionsServices.write(resourceRoot, sourceRoot, all);
         } catch (IOException e) {
             throw new GradleException("Cannot write generated files: " + e.getMessage(), e);
         }
+    }
+
+    /** The list of {@code externalFunctions}; null without the setting. Every entry that names no function is reported. */
+    private ExternalFunctionList functions() {
+        if (!getExternalFunctions().isPresent()) {
+            return null;
+        }
+        try {
+            return ExternalFunctionList.of(getExternalFunctions().get());
+        } catch (IllegalArgumentException e) {
+            throw new GradleException(e.getMessage().lines().map(line -> SETTING_NAMES.apply(EXTERNAL_FUNCTIONS) + ": " + line)
+                    .collect(Collectors.joining("\n")), e);
+        }
+    }
+
+    /** Writes the class that calls the listed functions, if there is a list, and logs, at info, what models may call. */
+    private void writeFunctions(CompilerOptions options, Path sourceRoot) {
+        var list = options.externalFunctions();
+        if (list == null) {
+            return;
+        }
+        try {
+            ExternalFunctionSources.write(sourceRoot, options);
+        } catch (IOException e) {
+            throw new GradleException("Cannot write generated files: " + e.getMessage(), e);
+        }
+        getLogger().info("Models may call these Java functions: {}", list.functions());
     }
 
     /** Logs, at info, what a table or a decision model was compiled into. */

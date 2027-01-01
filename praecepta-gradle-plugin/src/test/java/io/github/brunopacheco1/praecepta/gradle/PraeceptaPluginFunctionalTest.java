@@ -65,6 +65,42 @@ class PraeceptaPluginFunctionalTest {
             }
             """;
 
+    /** The list of a build script: a function of the JDK, and one of the project's class, followed by more. */
+    private static final String LIST = """
+            praecepta.externalFunctions = ['java.lang.Math.max(double,double)', '%s.score(java.lang.String,java.util.List)'%s]
+            """;
+
+    /**
+     * A model whose decisions call these two functions, the project's by its class, and whose decision table calls none, so that
+     * it compiles alone without a list.
+     */
+    private static final String FUNCTIONS = """
+            <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="d" name="Functions" namespace="n">
+              <inputData id="price" name="Price"><variable name="Price" typeRef="number"/></inputData>
+              <inputData id="account" name="Account"><variable name="Account" typeRef="string"/></inputData>
+              <decision id="fee" name="Fee"><variable name="Fee" typeRef="number"/>
+                <informationRequirement><requiredInput href="#price"/></informationRequirement>
+                <literalExpression>
+                  <text>{max: function(a, b) external {java: {class: "java.lang.Math", method signature: "max(double,double)"}},
+                    result: max(Price, 100)}.result</text>
+                </literalExpression>
+              </decision>
+              <decision id="risk" name="Risk"><variable name="Risk" typeRef="number"/>
+                <informationRequirement><requiredInput href="#account"/></informationRequirement>
+                <literalExpression>
+                  <text>{score: function(a, b) external {java: {class: "%s", method signature: "score(java.lang.String, java.util.List)"}},
+                    result: score(Account, ["A-1", "A-2"])}.result</text>
+                </literalExpression>
+              </decision>
+              <decision id="tier" name="Tier"><informationRequirement><requiredInput href="#price"/></informationRequirement>
+                <decisionTable hitPolicy="FIRST">
+                <input><inputExpression typeRef="number"><text>Price</text></inputExpression></input>
+                <output name="tier" typeRef="string"/>
+                <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"any"</text></outputEntry></rule>
+              </decisionTable></decision>
+            </definitions>
+            """;
+
     @TempDir
     Path directory;
 
@@ -413,6 +449,160 @@ class PraeceptaPluginFunctionalTest {
         }
         generated.put("Fees.dmn.txt", Files.readString(project.resolve("build/generated/resources/praecepta/main/com/acme/rules/Fees.dmn")));
         Assertions.assertThat(generated).isEqualTo(read(GOLDEN.resolve("kotlin-fees")));
+    }
+
+    /**
+     * Java functions that models call (#250), of the JDK and of the project, in one project as its list changes: the task and
+     * the compilation run again only then, with the configuration cache, and without the list the class that calls them is gone.
+     */
+    @Test
+    void a_project_s_models_call_the_java_functions_it_lists() throws IOException {
+        var build = """
+                plugins {
+                    id 'application'
+                    id 'io.github.brunopacheco1.praecepta' version '%s'
+                }
+                dependencies {
+                    implementation 'io.github.brunopacheco1:praecepta-engine:%s'
+                }
+                application {
+                    mainClass = 'app.Main'
+                }
+                tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xlint:all', '-Werror'] }
+                praecepta {
+                    packageName = 'com.acme.rules'
+                    tables {
+                        register('fees') { source = file('src/main/rules/functions.dmn') }
+                    }
+                }
+                """.formatted(VERSION, VERSION);
+        var project = project("functions", build + LIST.formatted("app.Main$Rules", ""));
+        write(project.resolve("src/main/rules/functions.dmn"), FUNCTIONS.formatted("app.Main$Rules"));
+        write(project.resolve("src/main/java/app/Main.java"), """
+                package app;
+
+                import java.math.BigDecimal;
+                import java.util.List;
+
+                import com.acme.rules.Fee;
+                import com.acme.rules.FeeInput;
+                import com.acme.rules.PraeceptaFunctions;
+                import com.acme.rules.Risk;
+                import com.acme.rules.RiskInput;
+
+                public final class Main {
+                    private Main() {
+                    }
+
+                    public static final class Rules {
+                        private Rules() {
+                        }
+
+                        public static int score(String account, List<?> blocked) {
+                            return blocked.contains(account) ? 100 : 0;
+                        }
+                    }
+
+                    public static void main(String[] args) {
+                        System.out.println("fee: " + Fee.evaluate(new FeeInput(new BigDecimal(250))));
+                        System.out.println("risk: " + Risk.evaluate(new RiskInput("A-2")));
+                        System.out.println("functions: " + PraeceptaFunctions.functions().names().size());
+                    }
+                }
+                """);
+
+        Assertions.assertThat(gradle(project, "run", "--configuration-cache").build().getOutput()).contains("fee: 250", "risk: 100", "functions: 2");
+        var unchanged = gradle(project, "compileJava", "--configuration-cache").build();
+        Assertions.assertThat(outcome(unchanged)).isEqualTo(TaskOutcome.UP_TO_DATE);
+        Assertions.assertThat(unchanged.task(":compileJava").getOutcome()).isEqualTo(TaskOutcome.UP_TO_DATE);
+
+        // a function that does not exist as listed, for which Java calls another: each time, until the list is corrected
+        write(project.resolve("build.gradle"), build + LIST.formatted("app.Main$Rules", ", 'java.lang.Math.sqrt(int)'"));
+        for (int i = 0; i < 2; i++) {
+            var wrong = gradle(project, "compileJava", "--configuration-cache").buildAndFail();
+            Assertions.assertThat(wrong.task(":compileJava").getOutcome()).isEqualTo(TaskOutcome.FAILED);
+            Assertions.assertThat(wrong.getOutput()).contains("Functions of 'externalFunctions' do not exist as listed:",
+                    "java.lang.Math.sqrt(int): java.lang.Math has no static method sqrt with exactly these parameter types");
+        }
+
+        write(project.resolve("build.gradle"), build + "praecepta.externalFunctions = []\n");
+        Assertions.assertThat(gradle(project, "compileJava").buildAndFail().getOutput()).contains("add it to 'externalFunctions'");
+
+        write(project.resolve("build.gradle"), build);
+        var without = gradle(project, "compileJava").buildAndFail();
+        Assertions.assertThat(without.getOutput()).contains("its decision table is compiled alone");
+        Assertions.assertThat(without.task(":compileJava").getOutcome()).isEqualTo(TaskOutcome.FAILED);
+        Assertions.assertThat(project.resolve("build/generated/sources/praecepta/java/main/com/acme/rules/PraeceptaFunctions.java")).doesNotExist();
+        Assertions.assertThat(project.resolve("build/generated/sources/praecepta/java/main/com/acme/rules/Tier.java")).exists();
+    }
+
+    /** The class that calls the functions is Java in a Kotlin project too, and calls a function of the project's Kotlin (#250). */
+    @Test
+    void a_kotlin_project_s_models_call_the_kotlin_functions_it_lists() throws IOException {
+        var project = project("kotlin-functions", """
+                plugins {
+                    id 'org.jetbrains.kotlin.jvm' version '%s'
+                    id 'application'
+                    id 'io.github.brunopacheco1.praecepta' version '%s'
+                }
+                dependencies {
+                    implementation 'io.github.brunopacheco1:praecepta-engine:%s'
+                }
+                application {
+                    mainClass = 'app.MainKt'
+                }
+                praecepta {
+                    packageName = 'com.acme.rules'
+                    language = 'KOTLIN'
+                    tables {
+                        register('fees') { source = file('src/main/rules/functions.dmn') }
+                    }
+                }
+                """.formatted(KOTLIN_VERSION, VERSION, VERSION) + LIST.formatted("app.MainKt", ""));
+        write(project.resolve("src/main/rules/functions.dmn"), FUNCTIONS.formatted("app.MainKt"));
+        write(project.resolve("src/main/kotlin/app/Main.kt"), """
+                package app
+
+                import com.acme.rules.PraeceptaFunctions
+                import com.acme.rules.Risk
+                import com.acme.rules.RiskInput
+
+                fun score(account: String?, blocked: List<*>?): Int = if (blocked.orEmpty().contains(account)) 100 else 0
+
+                fun main() {
+                    println("risk: " + Risk.evaluate(RiskInput("A-2")))
+                    println("functions: " + PraeceptaFunctions.functions().names().size)
+                }
+                """);
+
+        var result = gradle(project, "run", "--configuration-cache").build();
+
+        Assertions.assertThat(result.task(":compileKotlin").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
+        Assertions.assertThat(result.task(":compileJava").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
+        Assertions.assertThat(result.getOutput()).contains("risk: 100", "functions: 2");
+    }
+
+    /** What a task registered by hand writes is checked too, in the source set it belongs to. */
+    @Test
+    void the_functions_of_a_task_registered_by_hand_are_checked() throws IOException {
+        var project = project("by-hand", javaProject() + FEES + """
+                def own = tasks.register('own', io.github.brunopacheco1.praecepta.gradle.GeneratePraecepta) {
+                    packageName = 'com.acme.own'
+                    failOn = 'ERROR'
+                    language = 'JAVA'
+                    skip = false
+                    externalFunctions = ['java.lang.Math.sqrt(int)']
+                    sourceDirectory = layout.buildDirectory.dir('own/java')
+                    resourceDirectory = layout.buildDirectory.dir('own/resources')
+                }
+                sourceSets.test.java.srcDir(own.flatMap { it.sourceDirectory })
+                """);
+
+        var result = gradle(project, "compileTestJava").buildAndFail();
+
+        Assertions.assertThat(result.task(":compileJava").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
+        Assertions.assertThat(result.task(":compileTestJava").getOutcome()).isEqualTo(TaskOutcome.FAILED);
+        Assertions.assertThat(result.getOutput()).contains("Functions of 'externalFunctions' do not exist as listed:");
     }
 
     // ---- helpers -------------------------------------------------------------------------------

@@ -13,6 +13,7 @@ import org.gradle.api.Project;
 import org.gradle.api.file.SourceDirectorySet;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.SourceSetContainer;
+import org.gradle.api.tasks.compile.JavaCompile;
 
 import io.github.brunopacheco1.praecepta.compiler.Language;
 
@@ -22,7 +23,9 @@ import io.github.brunopacheco1.praecepta.compiler.Language;
  * ({@link GeneratePraecepta}). With the {@code java} plugin, the task's generated sources and DMN resources join
  * the {@code main} source set, so {@code compileJava} and {@code processResources} run it first; with the Kotlin plugin
  * ({@value #KOTLIN_PLUGIN_ID}), the sources join the {@code main} source set's {@code kotlin} sources too, so
- * {@code compileKotlin} runs it first, and {@code language = "KOTLIN"} generates Kotlin.
+ * {@code compileKotlin} runs it first, and {@code language = "KOTLIN"} generates Kotlin. At its end, a Java compilation checks
+ * that the Java functions that models may call exist as {@link PraeceptaExtension#getExternalFunctions() externalFunctions}
+ * lists them.
  *
  * <pre>{@code
  * plugins {
@@ -77,6 +80,8 @@ public class PraeceptaPlugin implements Plugin<Project> {
         var providers = project.getProviders();
         extension.getFailOn().convention("ERROR");
         extension.getLanguage().convention(Language.JAVA.name());
+        // a list property is empty by default, and an empty list allows no function: absent, there is no list
+        extension.getExternalFunctions().convention((Iterable<String>) null);
         extension.getSkip().convention(providers.gradleProperty(SKIP_PROPERTY).map(Boolean::parseBoolean).orElse(false));
 
         var buildDirectory = project.getLayout().getBuildDirectory();
@@ -91,6 +96,7 @@ public class PraeceptaPlugin implements Plugin<Project> {
             generate.getJava().getConfigured().set(extension.getJava().getConfigured());
             generate.getKotlin().getConfigured().set(extension.getKotlin().getConfigured());
             generate.getKotlinPluginApplied().convention(false);
+            generate.getExternalFunctions().set(extension.getExternalFunctions());
             generate.getSkip().set(extension.getSkip());
             // in the order of their names (as a NamedDomainObjectContainer iterates), read when the task runs, so
             // tables registered after this are included
@@ -100,6 +106,9 @@ public class PraeceptaPlugin implements Plugin<Project> {
                     .map(language -> "generated/sources/praecepta/" + language.strip().toLowerCase(Locale.ROOT) + "/main")));
             generate.getResourceDirectory().convention(buildDirectory.dir("generated/resources/praecepta/main"));
         });
+
+        // each Java compilation, as a task registered by hand may write into any source set
+        project.getTasks().withType(JavaCompile.class).configureEach(compile -> compile.doLast(CheckFunctions.NAME, new CheckFunctions()));
 
         project.getPluginManager().withPlugin("java", java -> {
             var main = project.getExtensions().getByType(SourceSetContainer.class).getByName(SourceSet.MAIN_SOURCE_SET_NAME);
