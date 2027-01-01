@@ -225,6 +225,9 @@ final class ExpressionReader {
             if (name.isEmpty()) {
                 throw new InvalidDecisionTableException(where + ": a parameter of the function has no name");
             }
+            if (parameters.stream().anyMatch(before -> before.name().equals(name))) {
+                throw new InvalidDecisionTableException("%s: the function has two parameters named '%s'".formatted(where, name));
+            }
             var parameterType = site.types().feelType(parameter.getAttribute(TYPE_REF), where + ", parameter '" + name + "'");
             parameters.add(new DecisionLogic.Parameter(name, parameterType));
         }

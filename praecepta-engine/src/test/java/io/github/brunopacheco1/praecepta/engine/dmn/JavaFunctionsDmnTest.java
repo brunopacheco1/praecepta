@@ -25,6 +25,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic.FunctionDefinition;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
+import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
@@ -99,6 +100,19 @@ class JavaFunctionsDmnTest {
     }
 
     // ---- reading ----------------------------------------------------------------------------------------
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Java", "FEEL", ""})
+    void a_function_with_two_parameters_of_one_name_is_rejected_with_an_error_that_names_its_place(String kind) {
+        var function = "<%1$s kind=\"" + kind + "\">" + FORMAL + FORMAL + "<context>" + CLASS + SIGNATURE + "</context></%1$s>";
+
+        assertThatExceptionOfType(InvalidDecisionTableException.class)
+                .isThrownBy(() -> read(knowledge(function.formatted("encapsulatedLogic")), EMPTY))
+                .withMessage("Business knowledge model 'K': the function has two parameters named 'a'");
+        assertThatExceptionOfType(InvalidDecisionTableException.class)
+                .isThrownBy(() -> read(decision(function.formatted("functionDefinition")), EMPTY))
+                .withMessage("Decision 'D': the function has two parameters named 'a'");
+    }
 
     @ParameterizedTest
     @MethodSource("withAJavaFunction")

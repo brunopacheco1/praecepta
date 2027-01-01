@@ -79,6 +79,8 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   new kinds.
 
 ### Fixed
+- **A business knowledge model with two parameters of one name** is rejected with an `InvalidDecisionTableException` that
+  names it. `DmnReader.readModel` threw an `IllegalArgumentException`.
 - **The build plugins reject a `packageName` that is not a package name.** One such as `../../evil` had them write the
   generated files outside the output directory. It may be empty, or Java identifiers between dots; `CompilerOptions`
   checks it, for tables, graphs and the class of Java functions, in Java and in Kotlin. Every name that is a package of
