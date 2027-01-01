@@ -133,6 +133,9 @@ final class FeelParser {
     private static final String GREATER = ">";
     private static final String QUESTION_MARK = "?";
 
+    /** The scope of a unary test: {@code ?}, the value it tests. It alone binds {@code ?} so; what else does is a name like any. */
+    private static final Names TESTED = new Names(List.of(QUESTION_MARK));
+
     private static final Names BUILT_INS = new Names(BuiltInFunctions.NAMES);
     private static final Names BUILT_IN_TYPES = new Names(TYPE_NAMES.keySet());
 
@@ -208,7 +211,7 @@ final class FeelParser {
     private int calls;
     private int filters;
     private int questionMarks;
-    /** How many of the {@code ?} read so far no unary test has given a value yet ({@link #inTest}). */
+    /** How many of the {@code ?} read so far are a unary test's, and none has given them a value yet ({@link #inTest}). */
     private int unboundQuestionMarks;
     /** Whether the expression read is a range's end, after which a {@code [} may end the range ({@link #closesRange}). */
     private boolean inRangeEnd;
@@ -312,7 +315,7 @@ final class FeelParser {
             return test(this::expression);
         }
         var operator = next().text();
-        locals.push(new Names(List.of(QUESTION_MARK)));
+        locals.push(TESTED);
         enter(1);
         try {
             return new Node.Test(new Node.Equality(operator.equals("!="), binary(ADDITIVE)), true);
@@ -572,18 +575,24 @@ final class FeelParser {
             unboundQuestionMarks = unbound;
             return test;
         }
-        if (unboundQuestionMarks > unbound && locals.stream().noneMatch(names -> names.byFirst.containsKey(QUESTION_MARK))) {
-            unboundQuestionMarks = unbound;
-            if (filters == 0) {
-                free.add(QUESTION_MARK);
-            }
+        var around = questionMarkScope();
+        if (around == null && unboundQuestionMarks > unbound && filters == 0) {
+            free.add(QUESTION_MARK);
+        }
+        if (around != TESTED) {
+            unboundQuestionMarks = unbound; // a name in no scope, or what an iteration, a function or a context around it binds
         }
         return new Node.Test(test.expression(), false);
     }
 
+    /** The innermost scope that binds {@code ?}: {@link #TESTED} where a unary test does; null if none does. */
+    private @Nullable Names questionMarkScope() {
+        return locals.stream().filter(names -> names.byFirst.containsKey(QUESTION_MARK)).findFirst().orElse(null);
+    }
+
     /** A unary test, in whose scope {@code ?} is the value tested. */
     private Node.Test test(Supplier<Node> parse) {
-        locals.push(new Names(List.of(QUESTION_MARK)));
+        locals.push(TESTED);
         int before = questionMarks;
         try {
             var node = parse.get();
@@ -986,7 +995,7 @@ final class FeelParser {
         }
         if (name.equals(QUESTION_MARK)) {
             questionMarks++;
-            unboundQuestionMarks += known != null && known.local() ? 1 : 0;
+            unboundQuestionMarks += questionMarkScope() == TESTED ? 1 : 0;
         }
         return new Node.Name(name);
     }

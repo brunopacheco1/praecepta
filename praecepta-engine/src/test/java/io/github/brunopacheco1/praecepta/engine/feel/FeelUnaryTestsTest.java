@@ -173,6 +173,33 @@ class FeelUnaryTestsTest {
         assertThat(FeelExpression.parse("5 in (> (if 3 in (? > 1) then 1 else 9))").names()).isEmpty();
     }
 
+    /** A {@code ?} that an endpoint itself binds, as an iteration variable, a parameter or an entry, is no other value. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "5 in (> max(for ? in [1, 2] return ?))                 | true",
+        "2 in (> max(for ? in [1, 2] return ?))                 | false",
+        "5 in (> (function(?) ? + 1)(2))                        | true",
+        "3 in (> (function(?) ? + 1)(2))                        | false",
+        "5 in [count([1, 2][some ? in [1] satisfies ? = item])..10] | true",
+        "5 in (> {\"?\": 3, a: ?}.a)                            | true",
+        "5 in (> count(for ? in [1, 9] return 5 in (> ?)))      | true",
+        "some ? in [1, 9] satisfies 5 in (> ?)                  | true",
+        "every ? in [1, 9] satisfies 5 in (> ?)                 | false",
+    })
+    void a_question_mark_an_endpoint_binds_itself_is_no_name_the_expression_reads(String expression, boolean expected) {
+        var parsed = FeelExpression.parse(expression);
+        assertThat(parsed.names()).as(expression).isEmpty();
+        assertThat(parsed.evaluate(name -> null)).as(expression).isEqualTo(expected);
+    }
+
+    /** One that the endpoint binds does not hide another that nothing binds. */
+    @Test
+    void a_question_mark_beside_one_an_endpoint_binds_is_a_name_the_expression_reads() {
+        for (var expression : List.of("5 in (> max(for ? in [1, 2] return ?) + ?)", "5 in (> ? + max(for ? in [1, 2] return ?))")) {
+            assertThat(FeelExpression.parse(expression).names()).as(expression).containsExactly("?");
+        }
+    }
+
     @Test
     void a_java_number_is_tested_as_the_feel_number_of_its_value() {
         var tests = FeelUnaryTests.parse("> 0, [1..10]", FeelExpression.scope(List.of(), Map.of()));
