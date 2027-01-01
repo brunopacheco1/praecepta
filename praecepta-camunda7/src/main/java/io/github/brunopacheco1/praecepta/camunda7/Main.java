@@ -9,10 +9,11 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -89,7 +90,7 @@ final class Main {
 
     private static int convert(Path file, @Nullable Path output, boolean overwrite, PrintStream out, PrintStream err)
             throws IOException {
-        if (output != null && Files.exists(output) && !(overwrite && Files.isRegularFile(output))) {
+        if (output != null && Files.exists(output, LinkOption.NOFOLLOW_LINKS) && !(overwrite && Files.isRegularFile(output))) {
             err.println(output + (overwrite ? " is no file to replace" : " exists; give another file, or --overwrite to replace it"));
             return FAILED;
         }
@@ -112,12 +113,19 @@ final class Main {
 
     /** Writes a file beside the one wanted, then gives it its name, so that an error leaves what was there. */
     private static void write(byte[] converted, Path output, boolean overwrite) throws IOException {
+        boolean replaces = Files.exists(output);
         // the file a link leads to, not the link
-        var target = Files.exists(output) ? output.toRealPath() : output.toAbsolutePath();
+        var target = replaces ? output.toRealPath() : output.toAbsolutePath();
         Files.createDirectories(target.getParent());
-        var written = target.resolveSibling(".praecepta-" + UUID.randomUUID() + ".tmp");
+        // a temporary file is its owner's alone, as the one replaced may be, until it has that one's permissions
+        var written = replaces ? Files.createTempFile(target.getParent(), ".praecepta-", ".tmp")
+                : target.resolveSibling(".praecepta-" + UUID.randomUUID() + ".tmp");
         try {
-            Files.write(written, converted, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            Files.write(written, converted);
+            var permissions = Files.getFileAttributeView(target, PosixFileAttributeView.class); // null where the file system has none
+            if (replaces && permissions != null) {
+                Files.setPosixFilePermissions(written, permissions.readAttributes().permissions());
+            }
             if (overwrite) {
                 Files.move(written, target, StandardCopyOption.ATOMIC_MOVE);
             } else {

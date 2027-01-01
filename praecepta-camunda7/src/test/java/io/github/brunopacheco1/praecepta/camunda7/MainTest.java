@@ -19,6 +19,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -112,6 +113,28 @@ class MainTest {
         assertThat(run("--overwrite", file, link)).isZero();
         assertThat(link).isSymbolicLink();
         assertThat(file).content().isEqualTo(convert(DMN).dmn());
+    }
+
+    @Test
+    void replaces_no_link_that_leads_nowhere() throws IOException {
+        var link = Files.createSymbolicLink(output, directory.resolve("nowhere.dmn"));
+        assertThat(run("--overwrite", file, link)).isEqualTo(2);
+        assertThat(err()).contains("out.dmn is no file to replace");
+        assertThat(run(file, link)).isEqualTo(2);
+        try (var files = Files.list(directory)) {
+            assertThat(files).containsExactlyInAnyOrder(file, link);
+        }
+        assertThat(link).isSymbolicLink();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"rw-------", "rw-rw-r--", "r--r--r--"})
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void keeps_the_permissions_of_the_file_it_replaces(String permissions) throws IOException {
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString(permissions));
+        assertThat(run("--overwrite", file, file)).isZero();
+        assertThat(file).content().isEqualTo(convert(DMN).dmn());
+        assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(file))).isEqualTo(permissions);
     }
 
     /** In a shell that lets a process write no file of more than a few blocks, as on a full disk. */
