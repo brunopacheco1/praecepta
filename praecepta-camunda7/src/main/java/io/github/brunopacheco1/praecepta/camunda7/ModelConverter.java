@@ -180,22 +180,29 @@ final class ModelConverter {
         return places;
     }
 
-    /** Camunda 7 reads DMN 1.1, 1.2 and 1.3, which differ in their namespaces alone for what it evaluates. */
+    /**
+     * Camunda 7 reads DMN 1.1 to 1.5, which differ in their namespaces alone for what it evaluates, but for the white space around
+     * a type, which is no part of it in DMN 1.1.
+     */
     private void namespaces() {
         var namespace = root.getNamespaceURI();
         if (namespace == null || !NAMESPACES.containsKey(namespace)) {
             return;
         }
+        boolean isFirst = namespace.contains("/20151101/");
         for (var element : DmnXml.descendants(root, "*")) {
-            namespaces(element);
+            namespaces(element, isFirst);
         }
-        namespaces(root);
+        namespaces(root, isFirst);
         changes.changed("the file", "is now DMN 1.3; its namespace was " + quoted(namespace));
     }
 
-    private static void namespaces(Element element) {
+    private static void namespaces(Element element, boolean isFirst) {
         for (int i = 0; i < element.getAttributes().getLength(); i++) {
             var attribute = (Attr) element.getAttributes().item(i);
+            if (attribute.getName().equals(TYPE_REF) && isFirst) {
+                attribute.setValue(attribute.getValue().strip());
+            }
             var namespace = NAMESPACES.get(attribute.getValue());
             if (namespace != null && attribute.getName().startsWith("xmlns")) {
                 attribute.setValue(namespace);

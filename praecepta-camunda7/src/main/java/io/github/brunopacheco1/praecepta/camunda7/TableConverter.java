@@ -152,7 +152,7 @@ final class TableConverter {
      * @return whether it did
      */
     static boolean dateAndTime(Element typed, List<String> values, List<String> tests, Cells cells, String where, Changes changes) {
-        if (Types.builtIn(typed.getAttribute(TYPE_REF)) != ColumnType.DATE) {
+        if (!typed.getAttribute(TYPE_REF).equalsIgnoreCase("date")) {
             return false;
         }
         if (Stream.concat(values.stream(), tests.stream()).anyMatch(cells::isDate)) {
@@ -237,10 +237,9 @@ final class TableConverter {
         if (type == null || text.isEmpty()) {
             return;
         }
-        boolean isWhole = Set.of("integer", "long").contains(Types.localName(typeRef));
         var literal = switch (type) {
             case BOOLEAN -> text.matches("\"(?i:true|false)\"") ? text.toLowerCase(Locale.ROOT).replace("\"", "") : null;
-            case NUMBER -> text.matches(isWhole ? "\"[+-]?\\d+\"" : "\"[+-]?\\d+(\\.\\d+)?\"") ? text.replaceAll("[\"+]", "") : null;
+            case NUMBER -> text.matches(Types.isWhole(typeRef) ? "\"[+-]?\\d+\"" : "\"[+-]?\\d+(\\.\\d+)?\"") ? text.replaceAll("[\"+]", "") : null;
             case DATE_TIME -> text.matches(Cells.DATE_AND_TIME) ? "date and time(" + text + ")" : null;
             default -> null;
         };

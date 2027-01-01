@@ -154,6 +154,39 @@ class Camunda7ConverterTest {
         assertThat(convert(model(literal("B", "b", type, written))).dmn()).contains("<literalExpression><text>" + literal + "</text>");
     }
 
+    /** Camunda 7 looks a whole type name up in lower case, in every version of DMN: a prefix or a space makes it one it ignores. */
+    @ParameterizedTest
+    @ValueSource(strings = {"Integer", "INTEGER", "Long", "Double"})
+    void a_type_is_one_Camunda_converts_to_whatever_its_case(String type) {
+        var level = table("Level", input("score", type), output("level", type), rule(List.of("> 5"), "\"2\""), rule(ANY, "\"1\""))
+                .replace("COLLECT", "FIRST");
+        var dmn = model(level, requiring(table("A", input("level", type), output("r", ""), rule(List.of("> 1"), "1")), "Level"));
+        assertThat(convert(dmn).isComplete()).isTrue();
+        assertThat(evaluate(dmn, "A", Map.of("score", 9))).isEqualTo(numbers(1));
+        assertThat(evaluate(model(literal("A", "a", "String", "v")), "A", Map.of("v", 5))).isEqualTo("5");
+        assertThat(evaluate(model(literal("A", "a", "Boolean", "v")), "A", Map.of("v", "True"))).isEqualTo(true);
+        var day = LocalDateTime.of(2020, 1, 2, 10, 0);
+        assertThat(evaluate(model(table("A", input("v", "Date"), output("r", ""), rule(ANY, "1"))), "A", Map.of("v", day))).isEqualTo(numbers(1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"feel:%s", " %s", "%s "})
+    void a_type_with_a_prefix_or_a_space_is_one_Camunda_ignores(String written) {
+        assertThat(evaluate(model(literal("A", "a", written.formatted("string"), "v")), "A", Map.of("v", 5))).isEqualTo(new BigDecimal(5));
+        assertThat(evaluate(model(literal("A", "a", written.formatted("date"), "v")), "A", Map.of("v", LocalDate.EPOCH))).isEqualTo(LocalDate.EPOCH);
+        var output = model(table("A", input("v", "string"), output("r", written.formatted("integer")), rule(ANY, "\"5\"")));
+        assertThat(convert(output).changes()).contains("decision 'A', output 1 'r': removed the type '" + written.formatted("integer").strip() + "'"
+                + IGNORED);
+        assertThat(evaluate(output, "A", Map.of())).isEqualTo(List.of("5"));
+    }
+
+    /** There a type is an XML name, which a parser that has the schema reads without the space around it. */
+    @Test
+    void a_type_of_DMN_1_1_may_have_space_around_it() {
+        var dmn = model(literal("A", "a", " Integer ", "v")).replace(Files7.DMN_1_3, "http://www.omg.org/spec/DMN/20151101/dmn.xsd");
+        assertThat(evaluate(dmn, "A", Map.of("v", "5"))).isEqualTo(new BigDecimal(5));
+    }
+
     @ParameterizedTest
     @CsvSource(quoteCharacter = '`', textBlock = """
             string,  "true"

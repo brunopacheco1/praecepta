@@ -45,9 +45,14 @@ final class Types {
         };
     }
 
-    /** Whether Camunda 7 converts values to the type. */
+    /** Whether Camunda 7 converts values to the type: it looks up the whole {@code typeRef}, in lower case and as it is otherwise. */
     static boolean isConverted(String typeRef) {
-        return CONVERTED.contains(localName(typeRef));
+        return CONVERTED.contains(typeRef.toLowerCase(Locale.ROOT));
+    }
+
+    /** Whether Camunda 7 converts values to a whole number of the type. */
+    static boolean isWhole(String typeRef) {
+        return Set.of("integer", "long").contains(typeRef.toLowerCase(Locale.ROOT));
     }
 
     /** A type's name without its namespace prefix. */
