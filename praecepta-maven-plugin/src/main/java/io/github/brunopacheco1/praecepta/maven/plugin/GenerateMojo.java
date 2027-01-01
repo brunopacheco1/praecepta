@@ -218,10 +218,9 @@ public class GenerateMojo extends AbstractMojo {
         if (externalFunctions == null) {
             return null;
         }
-        if (!externalFunctions.isEmpty() && EmptyList.isMerged(project, execution.getExecutionId())) {
-            throw new MojoFailureException("The pom has an empty <externalFunctions/>, which allows no Java function, but Maven merges it with the "
-                    + "list of a parent pom, a profile or the plugin's other <configuration>: " + String.join(", ", externalFunctions)
-                    + ". Write <externalFunctions combine.self=\"override\"/> for an empty list, or remove the element to take that list");
+        var merged = MergedList.problem(project, execution.getExecutionId(), externalFunctions);
+        if (merged.isPresent()) {
+            throw new MojoFailureException(merged.get());
         }
         try {
             return ExternalFunctionList.of(externalFunctions);

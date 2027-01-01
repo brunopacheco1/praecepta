@@ -402,8 +402,12 @@ praecepta {
   its decision table compiled alone, or is rejected. With it, the file is compiled as any other. It may become a
   [decision graph](#decision-requirement-graphs), with other classes, and a decision that needs an unlisted function fails
   the build, unless `failOn` is `NONE`.
+- **A nested class follows a `$`**, `com.acme.Fraud$Rules`, not a dot as in Java source. The check says so.
 - **An empty list** is `<externalFunctions/>` or `externalFunctions = emptyList()`. In a Maven module whose parent has a
-  list, write `<externalFunctions combine.self="override"/>`: Maven merges the two otherwise, and the build fails.
+  list, write `<externalFunctions combine.self="override"/>`: Maven merges the two otherwise, and the build fails. It fails
+  too where the nearest pom that sets the list, a parent's or a profile included, has fewer entries than Maven makes of it, as
+  Maven fills in an empty entry, and adds the parent's entries to those under another element name. To add to a parent's list,
+  write `<externalFunctions combine.children="append">`.
 - **A function taken off the list** cannot be called after the next build, also without `mvn clean`. If you remove
   `externalFunctions` altogether, run `mvn clean`, as classes generated before may use `PraeceptaFunctions`.
 - Maven executions that write into one package need the same list. Functions written in

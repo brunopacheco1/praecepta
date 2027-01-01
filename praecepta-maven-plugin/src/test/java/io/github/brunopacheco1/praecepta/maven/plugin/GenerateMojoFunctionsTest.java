@@ -24,6 +24,7 @@ import org.apache.maven.model.Build;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginExecution;
+import org.apache.maven.model.Profile;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.MojoFailureException;
@@ -125,8 +126,7 @@ class GenerateMojoFunctionsTest {
                         + "combine.self=\"override\"/> for an empty list, or remove the element to take that list");
         generate("default", "com.acme"); // as the pom has it
 
-        var listed = new Xpp3Dom("externalFunctions");
-        listed.addChild(new Xpp3Dom("externalFunction"));
+        var listed = list(MAX);
         var execution = new PluginExecution();
         execution.setId("own");
         execution.setConfiguration(configuration(listed));
@@ -135,6 +135,63 @@ class GenerateMojoFunctionsTest {
 
         empty.setAttribute("combine.self", "override");
         generate("default", "com.acme.other", MAX); // from a place that Maven does merge, such as the parent's execution
+    }
+
+    /** A parent may itself empty the list of the pom above it, in a profile too: the nearest of them counts. */
+    @Test
+    void an_empty_list_of_a_parent_that_maven_filled_fails_the_build() throws Exception {
+        var middle = new MavenProject();
+        middle.setGroupId("com.acme");
+        middle.setArtifactId("middle");
+        middle.setVersion("1");
+        middle.setPackaging("pom");
+        middle.setOriginalModel(model(list()));
+        var top = new MavenProject();
+        top.setOriginalModel(model(list(MAX)));
+        middle.setParent(top);
+        project.setOriginalModel(new Model());
+        project.setParent(middle);
+
+        var merged = ", but Maven merges it with the list of a parent pom, a profile or the plugin's other <configuration>: " + MAX;
+        assertThatExceptionOfType(MojoFailureException.class).isThrownBy(() -> generate("default", "com.acme", MAX))
+                .withMessageStartingWith("The pom of com.acme:middle:pom:1 has an empty <externalFunctions/>, which allows no Java function"
+                        + merged);
+
+        var profile = new Profile();
+        profile.setBuild(middle.getOriginalModel().getBuild());
+        profile.setId("prod");
+        middle.setOriginalModel(new Model());
+        middle.getOriginalModel().addProfile(profile);
+        generate("default", "com.acme", MAX); // not active
+        middle.setActiveProfiles(List.of(profile));
+        project.setActiveProfiles(List.of(profile)); // as Maven 4 has it
+        assertThatExceptionOfType(MojoFailureException.class).isThrownBy(() -> generate("default", "com.acme", MAX))
+                .withMessageStartingWith("The pom of com.acme:middle:pom:1 has an empty ").withMessageContaining(merged);
+
+        project.setOriginalModel(model(list(MAX)));
+        generate("default", "com.acme", MAX);
+    }
+
+    /** Maven fills in a blank entry with the parent's, and adds the parent's entries to those under another element name. */
+    @Test
+    void a_list_that_maven_made_longer_fails_the_build() throws Exception {
+        var blank = list("", " ");
+        ownPlugin(blank);
+        assertThatExceptionOfType(MojoFailureException.class).isThrownBy(() -> generate("default", "com.acme", MAX, " "))
+                .withMessageStartingWith("The pom has an empty <externalFunctions/>, which allows no Java function, but Maven merges it ");
+        generate("default", "com.acme", " ", " ");
+
+        var renamed = new Xpp3Dom("externalFunctions");
+        renamed.addChild(entry("f", SQRT));
+        for (var own : List.of(list(SQRT, ""), renamed)) {
+            ownPlugin(own);
+            assertThatExceptionOfType(MojoFailureException.class).isThrownBy(() -> generate("default", "com.acme", SQRT, MAX))
+                    .withMessage("The pom has an <externalFunctions> with 1 entry, but Maven merges it with the list of a parent pom, a profile or "
+                            + "the plugin's other <configuration>: " + SQRT + ", " + MAX + ". Write <externalFunctions combine.self=\"override\"> "
+                            + "for its own entries alone, or combine.children=\"append\" to add them to the others");
+            own.setAttribute("combine.children", "append");
+            generate("default", "com.acme", SQRT, MAX);
+        }
     }
 
     @Test
@@ -363,6 +420,11 @@ class GenerateMojoFunctionsTest {
 
     /** The plugin as the project's own pom has it, before Maven merges in its parents. */
     private Plugin ownPlugin(Xpp3Dom setting) {
+        project.setOriginalModel(model(setting));
+        return project.getOriginalModel().getBuild().getPlugins().getFirst();
+    }
+
+    private static Model model(Xpp3Dom setting) {
         var plugin = new Plugin();
         plugin.setGroupId("io.github.brunopacheco1");
         plugin.setArtifactId("praecepta-maven-plugin");
@@ -370,8 +432,21 @@ class GenerateMojoFunctionsTest {
         var model = new Model();
         model.setBuild(new Build());
         model.getBuild().addPlugin(plugin);
-        project.setOriginalModel(model);
-        return plugin;
+        return model;
+    }
+
+    private static Xpp3Dom list(String... entries) {
+        var list = new Xpp3Dom("externalFunctions");
+        for (var entry : entries) {
+            list.addChild(entry("externalFunction", entry));
+        }
+        return list;
+    }
+
+    private static Xpp3Dom entry(String name, String value) {
+        var entry = new Xpp3Dom(name);
+        entry.setValue(value);
+        return entry;
     }
 
     private static Xpp3Dom configuration(Xpp3Dom setting) {
