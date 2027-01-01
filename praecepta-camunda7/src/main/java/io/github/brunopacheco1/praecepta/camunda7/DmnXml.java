@@ -23,8 +23,20 @@ import org.xml.sax.helpers.DefaultHandler;
 
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 
-/** Parses DMN XML, safely, and reads and changes its elements. */
+/**
+ * Parses DMN XML, safely, and reads and changes its elements. Whatever a conversion writes into a model it writes here, where
+ * its length counts against a limit first, as does the work that a small file can ask much of.
+ */
 final class DmnXml {
+
+    /** The characters one conversion may write, and the steps it may take, together: a few seconds. */
+    static final int STEPS = 50_000_000;
+    /** What is left of them, which the DOM keeps with the document. */
+    private static final String LEFT = "praecepta.left";
+    /** What a new element counts besides its attributes: its tags, and its place in memory. */
+    private static final int NEW_ELEMENT = 250;
+    /** The longest white space copied from the line of an element. */
+    private static final int LONGEST_INDENT = 100;
 
     /** The deepest a DMN file's elements nest, as in the engine's reader. */
     private static final int MAX_ELEMENT_DEPTH = 100;
@@ -97,8 +109,25 @@ final class DmnXml {
         return text == null ? "" : text.getTextContent().strip();
     }
 
+    /**
+     * Counts steps taken for a document, or characters to be written into it.
+     *
+     * @param node any node of the document
+     * @throws InvalidDecisionTableException if it has none left
+     */
+    static void spend(Node node, long steps) {
+        var document = node.getOwnerDocument();
+        long left = (document.getUserData(LEFT) instanceof Long before ? before : STEPS) - steps;
+        if (left < 0) {
+            throw new InvalidDecisionTableException("Converting the model takes more than %,d steps: it has too many or too long decisions, rules, "
+                    .formatted(STEPS) + "names or expressions, which read or require one another");
+        }
+        document.setUserData(LEFT, left, null);
+    }
+
     /** Replaces an element's text, in a CDATA section if it was in one; the comments beside it stay, after it. */
     static void setText(Element element, String value) {
+        spend(element, value.length());
         var text = child(element, "text");
         if (text == null) {
             text = create(element, "text");
@@ -124,10 +153,21 @@ final class DmnXml {
         var root = model.getOwnerDocument().getDocumentElement();
         var name = root.getPrefix() == null ? localName : root.getPrefix() + ":" + localName;
         var element = model.getOwnerDocument().createElementNS(root.getNamespaceURI(), name);
+        spend(element, NEW_ELEMENT);
         for (int i = 0; i < attributes.length; i += 2) {
-            element.setAttribute(attributes[i], attributes[i + 1]);
+            setAttribute(element, attributes[i], attributes[i + 1]);
         }
         return element;
+    }
+
+    static void setAttribute(Element element, String name, String value) {
+        spend(element, value.length());
+        element.setAttribute(name, value);
+    }
+
+    private static void insertSpace(Element parent, String space, @Nullable Node next) {
+        spend(parent, space.length());
+        parent.insertBefore(parent.getOwnerDocument().createTextNode(space), next);
     }
 
     /**
@@ -144,10 +184,12 @@ final class DmnXml {
             return;
         }
         var before = neighbour.getPreviousSibling();
-        var space = before != null && before.getNodeType() == Node.TEXT_NODE && before.getNodeValue().isBlank() ? before.getNodeValue() : "";
+        var text = before != null && before.getNodeType() == Node.TEXT_NODE && before.getNodeValue().isBlank() ? before.getNodeValue() : "";
+        int line = Math.max(0, text.lastIndexOf('\n'));
+        var space = text.substring(line, Math.min(text.length(), line + LONGEST_INDENT));
         parent.insertBefore(added, next == null ? neighbour.getNextSibling() : next);
         if (!space.isEmpty()) {
-            parent.insertBefore(added.getOwnerDocument().createTextNode(space), next == null ? added : next);
+            insertSpace(parent, space, next == null ? added : next);
             indent(added, space + "  ");
         }
     }
@@ -161,11 +203,11 @@ final class DmnXml {
             }
         }
         for (var element : elements) {
-            added.insertBefore(added.getOwnerDocument().createTextNode(space), element);
+            insertSpace(added, space, element);
             indent(element, space + "  ");
         }
         if (!elements.isEmpty()) {
-            added.appendChild(added.getOwnerDocument().createTextNode(space.substring(0, space.length() - 2)));
+            insertSpace(added, space.substring(0, space.length() - 2), null);
         }
     }
 

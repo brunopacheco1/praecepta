@@ -38,7 +38,6 @@ final class GivenOutputs {
     private record Read(Element decision, String name) {
     }
 
-    private final Budget budget;
     private final Requirements requirements;
     private final Map<Element, List<String>> outputs = new HashMap<>();
     /** The names a decision reads that some decision has an output of. */
@@ -50,8 +49,7 @@ final class GivenOutputs {
      * @param decisions all of the model's
      * @param reads     the names a decision reads
      */
-    GivenOutputs(List<Element> decisions, Map<Element, ? extends Map<String, ?>> reads, Requirements requirements, Budget budget) {
-        this.budget = budget;
+    GivenOutputs(List<Element> decisions, Map<Element, ? extends Map<String, ?>> reads, Requirements requirements) {
         this.requirements = requirements;
         decisions.forEach(decision -> outputs.put(decision, names(decision)));
         var given = new HashSet<String>();
@@ -106,7 +104,7 @@ final class GivenOutputs {
         for (var decision : requirements.inOrder(List.of(asked))) {
             var read = names(reads, decision);
             var gives = names(outputs, decision);
-            budget.spend(read.size() + gives.size());
+            DmnXml.spend(asked, read.size() + gives.size());
             for (var name : read) {
                 var output = given.get(name);
                 if (output != null) {

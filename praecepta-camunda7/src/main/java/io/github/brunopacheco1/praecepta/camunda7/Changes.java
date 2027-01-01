@@ -54,7 +54,8 @@ final class Changes {
     }
 
     private static String cut(String text, int longest) {
-        return text.codePointCount(0, text.length()) <= longest ? text : text.substring(0, text.offsetByCodePoints(0, longest)) + "...";
+        int looked = Math.min(text.length(), 2 * longest + 1); // not all of a long name for each line that has it
+        return text.codePointCount(0, looked) <= longest ? text : text.substring(0, text.offsetByCodePoints(0, longest)) + "...";
     }
 
     static String printable(String text) {

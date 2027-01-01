@@ -49,13 +49,14 @@ final class ModelConverter {
 
     private final Element root;
     private final Changes changes;
-    private final Budget budget = new Budget();
     private final Requirements requirements;
+    private final boolean imports;
 
     ModelConverter(Element root, Changes changes) {
         this.root = root;
         this.changes = changes;
-        this.requirements = new Requirements(root, changes, budget);
+        this.requirements = new Requirements(root, changes);
+        this.imports = !children(root, "import").isEmpty();
     }
 
     /**
@@ -90,7 +91,7 @@ final class ModelConverter {
             places(decision).forEach(place -> paths.addAll(FeelText.paths(text(place.element()))));
             var table = child(decision, DECISION_TABLE);
             if (table != null) {
-                tables.put(decision, new TableConverter(table, decisionName(decision), requirements.cells(decision), given, types, changes, budget));
+                tables.put(decision, new TableConverter(table, decisionName(decision), requirements.cells(decision), given, types, changes));
             }
         }
         var dates = new HashSet<Element>();
@@ -134,7 +135,7 @@ final class ModelConverter {
         var input = requirements.inputData(name);
         var variable = input == null ? null : child(input, "variable");
         if (variable != null && Types.builtIn(variable.getAttribute(TYPE_REF)) == ColumnType.DATE) {
-            variable.setAttribute(TYPE_REF, Types.typeRef(ColumnType.DATE_TIME));
+            DmnXml.setAttribute(variable, TYPE_REF, Types.typeRef(ColumnType.DATE_TIME));
             changes.changed("input data " + quoted(name), "its type 'date' is now 'dateTime', as that of what reads it");
         }
     }
@@ -267,8 +268,7 @@ final class ModelConverter {
 
     private void unknownType(Element element, String where, Set<String> defined) {
         var type = element.getAttribute(TYPE_REF).strip();
-        if (!type.isEmpty() && Types.builtIn(type) == null && !defined.contains(type) && !defined.contains(Types.localName(type))
-                && children(root, "import").isEmpty()) {
+        if (!imports && !type.isEmpty() && Types.builtIn(type) == null && !defined.contains(type) && !defined.contains(Types.localName(type))) {
             TableConverter.removeType(element, where, changes);
         }
     }

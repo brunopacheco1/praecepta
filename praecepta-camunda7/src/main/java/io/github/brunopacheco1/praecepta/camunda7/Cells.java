@@ -6,9 +6,7 @@
 package io.github.brunopacheco1.praecepta.camunda7;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -27,16 +25,15 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
  * Writes input entries as DMN has them. In Camunda 7 a test is satisfied when it is true, or when its value is the input's;
  * in DMN one that does not name {@code ?} is satisfied only when its value is the input's (DMN 1.5, 7.3.2).
  *
- * @param names  the names of what the decision requires
- * @param scope  those names, in scope
- * @param scopes those names and another, in scope, by the other
- * @param types  their types, null for one that is not known
+ * @param names     the names of what the decision requires
+ * @param scope     those names, in scope
+ * @param withInput those names, and the ones that Camunda 7 gives the values of the decision's inputs, in scope
+ * @param types     their types, null for one that is not known
  */
-record Cells(List<String> names, FeelExpression.Scope scope, Map<String, FeelExpression.Scope> scopes,
-        Function<String, @Nullable FeelType> types) {
+record Cells(List<String> names, FeelExpression.Scope scope, FeelExpression.Scope withInput, Function<String, @Nullable FeelType> types) {
 
-    Cells(List<String> names, Function<String, @Nullable FeelType> types) {
-        this(names, FeelExpression.namesScope(names), new HashMap<>(), types);
+    Cells(List<String> names, List<String> inputs, Function<String, @Nullable FeelType> types) {
+        this(names, FeelExpression.namesScope(names), FeelExpression.namesScope(Stream.concat(names.stream(), inputs.stream()).toList()), types);
     }
 
     /** A string that Camunda 7 takes for a date and time. */
@@ -190,14 +187,8 @@ record Cells(List<String> names, FeelExpression.Scope scope, Map<String, FeelExp
         if (!FeelText.holdsWord(test, name)) {
             return false;
         }
-        var tests = tests(test, scopes.computeIfAbsent(name, this::scopeWith));
+        var tests = tests(test, withInput);
         return tests != null && tests.names().stream().anyMatch(read -> read.equals(name) || read.startsWith(name + "."));
-    }
-
-    private FeelExpression.Scope scopeWith(String name) {
-        var withName = new ArrayList<>(names);
-        withName.add(name);
-        return FeelExpression.namesScope(withName);
     }
 
     /** The type of an expression's value, as far as the file tells. */

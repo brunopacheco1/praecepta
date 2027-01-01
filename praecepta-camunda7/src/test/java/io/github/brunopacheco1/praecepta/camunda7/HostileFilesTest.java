@@ -167,6 +167,33 @@ class HostileFilesTest {
         isRejectedInTime(model(table("A", input("a".repeat(50_000), "", ""), output("r", ""), rule(List.of("? > 1"), "1").repeat(2_000))));
     }
 
+    /** A name or a path is not repeated by every test, nor by every one of an entry's. */
+    @Test
+    void a_long_name_that_every_test_would_repeat_does_not_either() {
+        var name = "a".repeat(100_000);
+        isRejectedInTime(model(table("A", input(name, ""), output("r", ""), rule(List.of("1, \"b\""), "1").repeat(2_000))));
+        var tests = "\"b\"" + ", 1".repeat(50_000);
+        assertThat(convertInTime(model(table("A", input(name, ""), output("r", ""), rule(List.of(tests), "1")))).dmn()).hasSizeLessThan(2_000_000);
+        var alias = rule(List.of("v = \"x\"" + ", v".repeat(20_000)), "1");
+        assertThat(convertInTime(model(table("A", input("v", name, "string"), output("r", ""), alias))).dmn()).hasSizeLessThan(3_000_000);
+    }
+
+    @Test
+    void the_white_space_before_an_element_is_not_repeated_by_those_added() {
+        var names = IntStream.range(0, 1_000).mapToObj(i -> "n" + i).collect(Collectors.joining(", ", "[", "]"));
+        var note = "<textAnnotation id=\"q\"><text>a</text></textAnnotation>";
+        for (var space : List.of("\n".repeat(50_000), " ".repeat(50_000), "\n" + " ".repeat(50_000))) {
+            assertThat(convertInTime(model(literal("A", "a", "", names) + space + note)).dmn()).hasSizeLessThan(1_000_000);
+        }
+    }
+
+    /** Each element costs memory, however short the name that asks for it. */
+    @Test
+    void a_file_that_asks_for_too_many_elements_is_rejected() {
+        var names = IntStream.range(0, 100_000).mapToObj(i -> "n" + i).collect(Collectors.joining(", ", "[", "]"));
+        isRejectedInTime(model(literal("A", "a", "", names)));
+    }
+
     @Test
     void a_long_name_or_id_that_every_decision_would_repeat_does_not_either() {
         var decisions = new ArrayList<>(List.of("<inputData id=\"" + "i".repeat(200_000) + "\" name=\"n\" />"));
@@ -189,5 +216,29 @@ class HostileFilesTest {
         var data = IntStream.range(0, 20_000).mapToObj(i -> "<inputData name=\"" + Character.toString(0x4E00 + i) + "\" />").toList();
         var names = IntStream.range(0, 20_000).mapToObj(i -> Character.toString(0x4E00 + i)).collect(Collectors.joining(", ", "[", "]"));
         assertThat(convertInTime(model(String.join("", data), literal("A", "a", "", names))).changes()).hasSize(40_000);
+    }
+
+    @Test
+    void columns_rules_and_names_that_are_many_together_are_bounded() {
+        var unknown = "<inputData><variable typeRef=\"q\" /></inputData>";
+        assertThat(convertInTime(model(unknown.repeat(50_000))).changes()).hasSizeGreaterThanOrEqualTo(50_000);
+        isRejectedInTime(model(table("A", "<input />".repeat(50_000), "<output />", "<rule />".repeat(50_000))));
+        var data = new StringBuilder();
+        var requirements = new StringBuilder();
+        var inputs = new StringBuilder();
+        var entries = new ArrayList<String>();
+        for (int i = 0; i < 10_000; i++) {
+            data.append("<inputData id=\"i%d\" name=\"i%d\" />".formatted(i, i));
+            requirements.append("<informationRequirement><requiredInput href=\"#i%d\" /></informationRequirement>".formatted(i));
+            if (i < 200) {
+                inputs.append(input("w" + i, "x" + i, "string"));
+                entries.add("w" + i + " = \"a\"");
+            }
+        }
+        var filters = table("A", input("x", "number"), output("r", ""), rule(List.of("? = l[y]"), "1").repeat(10_000));
+        isRejectedInTime(model(data.toString(), filters.replaceFirst(">", ">" + requirements)));
+        // each input's own name is read with those of all that is required
+        var named = table("A", inputs.toString(), output("r", ""), rule(entries, "1"));
+        assertThat(convertInTime(model(data.toString(), named.replaceFirst(">", ">" + requirements))).isComplete()).isTrue();
     }
 }

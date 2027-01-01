@@ -39,12 +39,14 @@ final class TableConverter {
     /** The name Camunda 7 gives an input's value where {@code camunda:inputVariable} gives none. */
     private static final String DEFAULT_VARIABLE = "cellInput";
 
+    /** The longest name or path that every test of an entry repeats. */
+    private static final int LONGEST_REPEATED = 80;
+
     private final Element table;
     private final String decision;
     private final Cells cells;
     private final Set<String> given;
     private final Changes changes;
-    private final Budget budget;
     private final List<Element> inputs;
     private final List<Element> outputs;
     private final List<List<Element>> inputEntries;
@@ -59,17 +61,17 @@ final class TableConverter {
      * @param given    the names of the values that the file's decisions give
      * @param types    the type of each name or path that the tables converted before read
      */
-    TableConverter(Element table, String decision, Cells cells, Set<String> given, Map<String, ColumnType> types, Changes changes, Budget budget) {
+    TableConverter(Element table, String decision, Cells cells, Set<String> given, Map<String, ColumnType> types, Changes changes) {
         this.table = table;
         this.decision = decision;
         this.cells = cells;
         this.given = given;
         this.types = types;
         this.changes = changes;
-        this.budget = budget;
         this.inputs = children(table, "input");
         this.outputs = children(table, "output");
         var rules = children(table, "rule");
+        DmnXml.spend(table, (long) rules.size() * (inputs.size() + outputs.size())); // as each column goes through the rules
         this.inputEntries = rules.stream().map(rule -> children(rule, "inputEntry")).toList();
         this.outputEntries = rules.stream().map(rule -> children(rule, "outputEntry")).toList();
     }
@@ -99,6 +101,12 @@ final class TableConverter {
 
     private String where(int input) {
         return decision + ", " + inputName(inputs.get(input), input);
+    }
+
+    /** The name Camunda 7 gives an input's value, which its entries may read. */
+    static String variable(Element input) {
+        var named = input.getAttributeNS(CAMUNDA, INPUT_VARIABLE).strip();
+        return named.isEmpty() ? DEFAULT_VARIABLE : named;
     }
 
     private static String outputName(Element output, int index) {
@@ -165,7 +173,7 @@ final class TableConverter {
         if (!values.stream().allMatch(cells::mayGiveDateTime)) {
             return false; // no date in Camunda 7 either, nor in DMN, which is reported in the end
         }
-        typed.setAttribute(TYPE_REF, Types.typeRef(ColumnType.DATE_TIME));
+        DmnXml.setAttribute(typed, TYPE_REF, Types.typeRef(ColumnType.DATE_TIME));
         changes.changed(where, "its type 'date' is now 'dateTime': Camunda 7's date has a time");
         return true;
     }
@@ -190,7 +198,7 @@ final class TableConverter {
         if (Set.of("SUM", "MIN", "MAX").contains(aggregation) && type != ColumnType.NUMBER) {
             type = ColumnType.NUMBER;
             if (Types.builtIn(output.getAttribute(TYPE_REF)) != type) {
-                output.setAttribute(TYPE_REF, Types.typeRef(type));
+                DmnXml.setAttribute(output, TYPE_REF, Types.typeRef(type));
                 changes.changed(decision + ", " + where, "its type is now 'number', to which Camunda 7 converts what it takes the " + aggregation
                         + " of");
             }
@@ -272,11 +280,10 @@ final class TableConverter {
         if (FeelText.withoutComments(source).equals("true")) {
             return; // its entries are conditions, true or false by themselves, as this converter writes them
         }
-        var named = input.getAttributeNS(CAMUNDA, INPUT_VARIABLE).strip();
-        var variable = named.isEmpty() ? DEFAULT_VARIABLE : named;
+        var variable = variable(input);
         boolean isAny = entries(inputEntries, i).allMatch(Cells::isAny);
         if (source.isEmpty() && isAny) {
-            setText(expression, constant("null", named, i));
+            setText(expression, constant("null", variable, i));
             changes.changed(where(i), "has no expression, and no rule tests it: it is now null");
         } else if (source.isEmpty() && !FeelText.isName(variable)) {
             changes.notConverted(where(i), "reads the variable " + quoted(variable) + ", which FEEL cannot name: give the input an expression");
@@ -286,7 +293,7 @@ final class TableConverter {
             var type = converted(expression);
             boolean structure = mayGiveStructure(source, paths);
             if (structure && isAny) {
-                setText(expression, constant("null", named, i));
+                setText(expression, constant("null", variable, i));
                 changes.changed(where(i), "may give a list or a structure, which no column holds, and no rule tests it: it is now null");
             } else if (type == null) {
                 tested(i, expression, source, variable, structure);
@@ -310,7 +317,7 @@ final class TableConverter {
 
     /** A constant in place of an input's expression, with what it was: a word alone would be read as an input's name. */
     private static String constant(String value, String variable, int input) {
-        var comment = variable.isBlank() ? "input " + (input + 1) : variable.strip().replace("*/", "* /");
+        var comment = variable.equals(DEFAULT_VARIABLE) ? "input " + (input + 1) : variable.replace("*/", "* /");
         return value + " /* " + comment + " */";
     }
 
@@ -389,7 +396,7 @@ final class TableConverter {
             return false;
         }
         if (tested != declared && !(declared == null && tested == ColumnType.STRING)) {
-            expression.setAttribute(TYPE_REF, Types.typeRef(tested));
+            DmnXml.setAttribute(expression, TYPE_REF, Types.typeRef(tested));
             changes.changed(where(i), "its type is now " + quoted(Types.typeRef(tested)) + ", which its entries test"
                     + (typeRef.isBlank() ? "" : ": Camunda 7 ignores the type " + quoted(typeRef) + " here"));
         }
@@ -401,7 +408,8 @@ final class TableConverter {
         var written = new HashMap<Element, String>();
         for (var entries : inputEntries) {
             if (i < entries.size() && !Cells.isAny(text(entries.get(i)))) {
-                var condition = condition(text(entries.get(i)), source, variable);
+                var entry = text(entries.get(i));
+                var condition = cells.asCondition(entry, nameOfValue(entry, source, variable));
                 if (condition == null) {
                     changes.notConverted(where(i), "its entries test " + quoted(source) + ", whose value may be of any type, which no input of DMN's "
                             + "tables holds, and one of them is not FEEL as DMN has it");
@@ -410,34 +418,34 @@ final class TableConverter {
                 written.put(entries.get(i), condition);
             }
         }
-        written.forEach(DmnXml::setText);
+        // one after the other, as each may hold the whole of the source
+        written.forEach((entry, condition) -> setText(entry, withValue(text(entry), condition, source, variable)));
         setText(expression, constant("true", variable.equals(DEFAULT_VARIABLE) ? source : variable, i));
-        expression.setAttribute(TYPE_REF, "boolean");
+        DmnXml.setAttribute(expression, TYPE_REF, "boolean");
         inputs.get(i).removeAttributeNS(CAMUNDA, INPUT_VARIABLE);
         changes.changed(where(i), "its value may be of any type, which no input of DMN's tables holds: it is now 'true', and each entry is true "
                 + "where Camunda 7 has it satisfied by " + quoted(source));
     }
 
-    /**
-     * An entry as a condition on a value, which it reads by its own name or path if it can, and else by another that the condition
-     * gives it; null if it is not FEEL.
-     */
-    private @Nullable String condition(String entry, String source, String variable) {
-        boolean readsVariable = !source.equals(variable) && FeelText.holdsWord(entry, variable);
+    /** The name by which an entry's condition reads the value: its own name or path if it can, and else another that the condition gives it. */
+    private static String nameOfValue(String entry, String source, String variable) {
+        var own = readsVariable(entry, source, variable) ? variable : source;
         // within a filter, say, the value's own name may be that of something else
         boolean readsTested = FeelText.holdsWord(entry, "?");
-        var own = readsVariable ? variable : source;
-        var name = readsTested || !FeelText.isPath(own) ? DEFAULT_VARIABLE : own;
-        var condition = cells.asCondition(entry, name);
-        if (condition != null && !name.equals(own)) {
-            condition = bound(name, own, condition);
-        }
-        return condition != null && readsVariable ? bound(variable, source, condition) : condition;
+        return readsTested || own.length() > LONGEST_REPEATED || !FeelText.isPath(own) ? DEFAULT_VARIABLE : own;
     }
 
-    private String bound(String name, String value, String condition) {
-        budget.spend(name.length() + value.length());
-        return Cells.bound(name, FeelText.embedded(value), condition);
+    private static boolean readsVariable(String entry, String source, String variable) {
+        return !source.equals(variable) && FeelText.holdsWord(entry, variable);
+    }
+
+    /** An entry's condition, with the names it reads the value by. */
+    private static String withValue(String entry, String condition, String source, String variable) {
+        var name = nameOfValue(entry, source, variable);
+        boolean readsVariable = readsVariable(entry, source, variable);
+        var own = readsVariable ? variable : source;
+        var named = name.equals(own) ? condition : Cells.bound(name, FeelText.embedded(own), condition);
+        return readsVariable ? Cells.bound(variable, FeelText.embedded(source), named) : named;
     }
 
     private void conditions(int i, @Nullable String alias) {
@@ -449,7 +457,6 @@ final class TableConverter {
             var entry = text(element);
             var written = cells.withConditions(entry, alias);
             if (!written.equals(entry)) {
-                budget.spend(alias == null ? 0 : alias.length());
                 setText(element, written);
                 changes.changed(decision + ", rule " + (r + 1) + ", " + inputName(inputs.get(i), i), "the condition " + quoted(entry)
                         + " is now satisfied when it is true, as in Camunda 7; DMN compares its value with the input");

@@ -50,12 +50,8 @@ final class Requirements {
     private static final Set<String> AFTER_ELEMENTS = Set.of("textAnnotation", "association", "group", "elementCollection",
             "performanceIndicator", "organizationUnit", "DMNDI");
 
-    /** What an element added costs: about as much as its text and its place in memory are longer than the name that asks for it. */
-    private static final int ADDED_ELEMENT = 500;
-
     private final Element root;
     private final Changes changes;
-    private final Budget budget;
     private final Map<String, Element> byId = new HashMap<>();
     private final Map<String, Element> byName = new HashMap<>();
     /** The ids of all the model's elements, its tables' rules and its diagrams' shapes included, which XML has differ. */
@@ -76,10 +72,9 @@ final class Requirements {
     /** The names read anywhere but within a filter, whose list's elements may have entries of a name. */
     private final Set<String> variables = new HashSet<>();
 
-    Requirements(Element root, Changes changes, Budget budget) {
+    Requirements(Element root, Changes changes) {
         this.root = root;
         this.changes = changes;
-        this.budget = budget;
         for (var element : DmnXml.descendants(root, "*")) {
             ids.add(element.getAttribute("id").strip());
         }
@@ -119,7 +114,9 @@ final class Requirements {
     Cells cells(Element decision) {
         var required = new LinkedHashMap<String, Element>();
         required(decision).forEach(element -> required.putIfAbsent(nameOf(element), element));
-        return new Cells(List.copyOf(required.keySet()), name -> {
+        var variables = children(decision, "decisionTable").stream().flatMap(table -> children(table, "input").stream())
+                .map(TableConverter::variable).toList();
+        return new Cells(List.copyOf(required.keySet()), variables, name -> {
             // a decision may read input data that it does not require yet
             var element = required.getOrDefault(name, inputData(name));
             return element == null || !isInputData(element) && !converted.contains(element) ? null : ModelConverter.declaredType(element);
@@ -143,8 +140,9 @@ final class Requirements {
         var seen = new HashSet<Element>();
         var path = new ArrayDeque<Element>();
         var pending = new ArrayDeque<>(List.of(asked.iterator()));
+        int steps = 0;
         while (!pending.isEmpty()) {
-            budget.spend(1);
+            steps++;
             if (pending.peek().hasNext()) {
                 var next = pending.peek().next();
                 if (seen.add(next)) {
@@ -158,6 +156,7 @@ final class Requirements {
                 }
             }
         }
+        DmnXml.spend(root, steps);
         return evaluated;
     }
 
@@ -182,7 +181,7 @@ final class Requirements {
         }
         var reads = new LinkedHashMap<Element, Map<String, Optional<Element>>>();
         decisions.forEach(decision -> reads.put(decision, namesRead(decision)));
-        var given = new GivenOutputs(children(root, "decision"), reads, this, budget);
+        var given = new GivenOutputs(children(root, "decision"), reads, this);
         reads.forEach((decision, names) -> names.entrySet().removeIf(name -> isOutput(decision, name.getKey(), name.getValue().orElse(null), given)));
         reads.forEach((decision, names) -> names.forEach((name, element) -> variable(decision, name, element.orElse(null))));
     }
@@ -242,6 +241,7 @@ final class Requirements {
         if (text.contains("[") && !words.isEmpty()) {
             // names within a filter, which the parser takes for entries of the list's elements unless they are in scope
             words.addAll(names);
+            DmnXml.spend(place.element(), 10L * words.size()); // to bring one into scope takes about as long as to write so many characters
             for (var name : names(place, text, FeelExpression.namesScope(words))) {
                 if (!read.contains(name) && DecisionModel.elementOf(name, names::contains) == null) {
                     read.add(name);
@@ -315,19 +315,24 @@ final class Requirements {
 
     private static boolean givesListWithBlanks(Element table, String name) {
         int column = children(table, "output").stream().map(output -> output.getAttribute("name").strip()).toList().indexOf(name);
-        return ModelConverter.givesList(table) && children(table, "rule").stream().map(rule -> children(rule, "outputEntry"))
+        if (!ModelConverter.givesList(table)) {
+            return false;
+        }
+        var rules = children(table, "rule");
+        DmnXml.spend(table, rules.size());
+        return rules.stream().map(rule -> children(rule, "outputEntry"))
                 .anyMatch(entries -> column < entries.size() && text(entries.get(column)).isEmpty());
     }
 
     /** Adds a decision of an output's name, whose value is that output's; null if FEEL cannot read the decision that gives it. */
     private @Nullable Element addOutput(Element source, String value, String name) {
+        DmnXml.spend(source, value.length()); // FEEL reads it for each decision that reads the output, if it cannot
         var sourceName = nameOf(source);
         var expression = Cells.expression(value, FeelExpression.namesScope(List.of(sourceName)));
         if (!FeelText.isName(name) || expression == null || expression.names().size() != 1
                 || !sourceName.equals(DecisionModel.elementOf(expression.names().getFirst(), sourceName::equals))) {
             return null;
         }
-        budget.spend(value.length());
         var added = add("decision", name);
         require(added, "requiredDecision", source);
         var logic = DmnXml.create(root, "literalExpression");
@@ -402,21 +407,18 @@ final class Requirements {
     private void require(Element decision, String kind, Element required) {
         if (required.getAttribute("id").isBlank()) {
             // DMN asks for no id, but a requirement names an element by it
-            required.setAttribute("id", newId(required.getLocalName(), nameOf(required)));
+            DmnXml.setAttribute(required, "id", newId(required.getLocalName(), nameOf(required)));
             byId.put(required.getAttribute("id"), required);
             changes.changed(required.getLocalName() + " " + quoted(nameOf(required)), "had no id: it is now "
                     + quoted(required.getAttribute("id")));
         }
-        var id = required.getAttribute("id").strip();
-        budget.spend(id.length());
         var requirement = DmnXml.create(decision, "informationRequirement");
-        requirement.appendChild(DmnXml.create(decision, kind, "href", "#" + id));
+        requirement.appendChild(DmnXml.create(decision, kind, "href", "#" + required.getAttribute("id").strip()));
         insert(decision, requirement, AFTER_REQUIREMENTS);
     }
 
     /** Inserts an element before the first of these its parent has, or at the end. */
     private void insert(Element parent, Element added, Set<String> next) {
-        budget.spend(ADDED_ELEMENT);
         DmnXml.insert(parent, added, places.computeIfAbsent(parent, one -> Optional.ofNullable(firstOf(one, next))).orElse(null));
     }
 
