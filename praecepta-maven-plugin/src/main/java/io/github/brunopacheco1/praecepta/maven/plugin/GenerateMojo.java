@@ -10,9 +10,11 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.apache.maven.model.Resource;
 import org.apache.maven.plugin.AbstractMojo;
+import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
@@ -21,6 +23,7 @@ import org.apache.maven.project.MavenProject;
 
 import io.github.brunopacheco1.praecepta.compiler.CompiledTable;
 import io.github.brunopacheco1.praecepta.compiler.CompilerOptions;
+import io.github.brunopacheco1.praecepta.compiler.ExternalFunctionList;
 import io.github.brunopacheco1.praecepta.compiler.Language;
 import io.github.brunopacheco1.praecepta.compiler.TableCompiler;
 import io.github.brunopacheco1.praecepta.compiler.TypedDecisionsServices;
@@ -65,6 +68,10 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableE
  *   </configuration>
  * </plugin>
  * }</pre>
+ *
+ * <p>With {@code <externalFunctions>}, the Java functions that models may call, it also writes {@code PraeceptaFunctions}, a
+ * class that calls each of them, which the goal {@code check-functions} checks once it is compiled. Then {@code <tables>} may
+ * be absent, as in an application whose framework loads its models when it starts.
  */
 @Mojo(name = "generate", defaultPhase = LifecyclePhase.GENERATE_SOURCES, threadSafe = true)
 public class GenerateMojo extends AbstractMojo {
@@ -75,12 +82,15 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
 
+    @Parameter(defaultValue = "${mojoExecution}", readonly = true, required = true)
+    private MojoExecution execution;
+
     /** Package of the generated classes and DMN resources. */
     @Parameter(required = true)
     private String packageName;
 
-    /** The tables to compile. */
-    @Parameter(required = true)
+    /** The tables to compile: at least one, unless {@code <externalFunctions>} is set. */
+    @Parameter
     private List<TableConfig> tables = new ArrayList<>();
 
     /** Fail the build if validation finds issues at least this severe: ERROR (default), WARNING, or NONE. */
@@ -116,6 +126,29 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter
     private KotlinConfig kotlin;
 
+    /**
+     * The Java functions that models may call (DMN 1.5, 10.3.2.13.3). <b>Only the functions on this list can run, and an empty
+     * list allows none.</b> There is no wildcard: each {@code <externalFunction>} names one public static method with its class and
+     * the types of its parameters, a nested class after a {@code $}:
+     *
+     * <pre>{@code
+     * <externalFunctions>
+     *   <externalFunction>java.lang.Math.max(double,double)</externalFunction>
+     *   <externalFunction>com.acme.Fraud$Rules.score(java.lang.String,java.util.List)</externalFunction>
+     * </externalFunctions>
+     * }</pre>
+     *
+     * <p>Without this setting, which is the default, no model calls a Java function: a DMN file that defines one has its decision
+     * table compiled alone, or is rejected. With a list, even an empty one, such a file is compiled as any other. So it may become
+     * a decision requirements graph, with other classes, and a decision that needs a function that is not on the list is an
+     * {@code ERROR}, which fails the build unless {@code <failOn>} is {@code NONE}.
+     *
+     * <p>A list with functions needs the goal {@code check-functions} in the build. To replace the list of a parent pom by an empty
+     * one, write {@code <externalFunctions combine.self="override"/>}, as Maven merges the two otherwise, which fails the build.
+     */
+    @Parameter
+    private List<String> externalFunctions;
+
     @Parameter(property = "praecepta.skip", defaultValue = "false")
     private boolean skip;
 
@@ -125,7 +158,7 @@ public class GenerateMojo extends AbstractMojo {
             getLog().info("Skipping Praecepta table generation");
             return;
         }
-        if (tables.isEmpty()) {
+        if (tables.isEmpty() && externalFunctions == null) {
             throw new MojoFailureException("Configure at least one <table>");
         }
         // a DMN file compiled as its decision table alone, as its model uses what Praecepta does not evaluate: once per file
@@ -134,6 +167,7 @@ public class GenerateMojo extends AbstractMojo {
                 .withLanguage(language)
                 .withJava(java == null ? null : java.options())
                 .withKotlin(kotlin == null ? null : kotlin.options())
+                .withExternalFunctions(functions())
                 .withLog(line -> {
                     if (logged.add(line)) {
                         getLog().info(line);
@@ -142,6 +176,7 @@ public class GenerateMojo extends AbstractMojo {
         var classNames = new HashSet<String>();
         var compiled = new ArrayList<CompiledTable>();
         try {
+            writeFunctions(options);
             for (var table : tables) {
                 resolveSource(table);
                 var result = compile(table, options);
@@ -157,7 +192,9 @@ public class GenerateMojo extends AbstractMojo {
                         table.source.getName(), result.summary(), packageName, result.className()));
             }
             // the typed decisions, for the framework integrations (#191)
-            TypedDecisionsServices.write(resourceDirectory.toPath(), outputDirectory.toPath(), compiled);
+            if (!compiled.isEmpty()) {
+                TypedDecisionsServices.write(resourceDirectory.toPath(), outputDirectory.toPath(), compiled);
+            }
         } catch (IOException e) {
             throw new MojoFailureException("Cannot write generated files: " + e.getMessage(), e);
         }
@@ -174,6 +211,48 @@ public class GenerateMojo extends AbstractMojo {
         } catch (IllegalArgumentException e) {
             throw new MojoFailureException(e.getMessage(), e);
         }
+    }
+
+    /** The list of {@code <externalFunctions>}; null without the setting. Every entry that names no function is reported. */
+    private ExternalFunctionList functions() throws MojoFailureException {
+        if (externalFunctions == null) {
+            return null;
+        }
+        if (!externalFunctions.isEmpty() && EmptyList.isMerged(project, execution.getExecutionId())) {
+            throw new MojoFailureException("The pom has an empty <externalFunctions/>, which allows no Java function, but Maven merges it with the "
+                    + "list of a parent pom, a profile or the plugin's other <configuration>: " + String.join(", ", externalFunctions)
+                    + ". Write <externalFunctions combine.self=\"override\"/> for an empty list, or remove the element to take that list");
+        }
+        try {
+            return ExternalFunctionList.of(externalFunctions);
+        } catch (IllegalArgumentException e) {
+            throw new MojoFailureException(e.getMessage().lines().map(line -> "<externalFunctions>: " + line).collect(Collectors.joining("\n")), e);
+        }
+    }
+
+    /**
+     * Writes the class that calls the listed functions, if there is a list, and deletes those that earlier builds left, with
+     * or without one: Maven empties no directory, so a function taken off the list would stay callable.
+     */
+    private void writeFunctions(CompilerOptions options) throws IOException, MojoFailureException {
+        var list = options.externalFunctions();
+        if (list != null && !list.functions().isEmpty() && !CheckFunctionsMojo.isIn(project)) {
+            throw new MojoFailureException("<externalFunctions> lists Java functions, and the build does not check that the compiled class calls "
+                    + "them: add <execution><id>check-functions</id><goals><goal>check-functions</goal></goals></execution> to the <executions> of "
+                    + "praecepta-maven-plugin, without another <phase> than process-classes, its default");
+        }
+        var classes = new FunctionsClasses(getPluginContext());
+        for (var deleted : classes.deleteOld(outputDirectory.toPath(), project)) {
+            getLog().info("Deleted %s, which an earlier build wrote from another <externalFunctions>. What that build generated to use it does not "
+                    .formatted(deleted) + "compile any more: if the compiler reports it, run mvn clean");
+        }
+        if (list == null) {
+            return;
+        }
+        var className = classes.write(outputDirectory.toPath(), options, execution.getExecutionId());
+        getLog().info(list.functions().isEmpty() ? "Models may call no Java function: <externalFunctions> is empty"
+                : "Models may call the Java functions of %s: %s".formatted(className,
+                        list.functions().stream().map(Object::toString).collect(Collectors.joining(", "))));
     }
 
     /** Resolves a table's relative source against the project directory. */
