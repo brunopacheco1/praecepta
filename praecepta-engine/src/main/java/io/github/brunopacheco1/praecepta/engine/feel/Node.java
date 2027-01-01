@@ -1230,8 +1230,10 @@ sealed interface Node {
 
         /**
          * Calls the function and converts its result, as a list or map it returns is its own code too. What either throws
-         * gives null with an error that names the exception's class, and not its message, which may hold data. Only an error
-         * of the JVM, such as running out of memory, reaches the caller, but for one of linking the function's class.
+         * gives null with an error that names the exception's class, and not its message, which may hold data. So does a
+         * {@link LinkageError}, as where the function's class is not there, and a {@link StackOverflowError}, which a model
+         * can cause by what it passes to a function that recurses, and after which the stack is free again. Any other
+         * {@link Error} reaches the caller.
          */
         @SuppressWarnings("java:S1181") // a function may throw a Throwable it does not declare, which must not leave the evaluation
         private static @Nullable Object call(ExternalFunctions.Listed function, @Nullable Object[] arguments, Env env) {
@@ -1241,7 +1243,7 @@ sealed interface Node {
                     return value;
                 }
             } catch (Throwable e) {
-                if (e instanceof Error error && !(e instanceof LinkageError)) {
+                if (e instanceof Error error && !(e instanceof LinkageError || e instanceof StackOverflowError)) {
                     throw error;
                 }
                 if (e instanceof InterruptedException) {

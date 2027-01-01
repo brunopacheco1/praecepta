@@ -596,6 +596,43 @@ class ExternalInvocationTest {
         // were the nesting of each, or its steps, not given back, this would fail
         assertThat(evaluate("{f: function(n) if n = 0 then 0 else 1 + f(n - 1), r: f(100)}.r", NONE)).isEqualTo(number("100"));
         assertThat(errors).isEmpty();
+        assertThatExceptionOfType(AssertionError.class).isThrownBy(() -> call(One.of(a -> {
+            throw new AssertionError("the application's own");
+        }), "")).withMessage("the application's own");
+    }
+
+    private static int depth(int n) {
+        return n == 0 ? 0 : 1 + depth(n - 1);
+    }
+
+    @Test
+    void a_function_that_recurses_beyond_the_stack_gives_null_with_an_error() {
+        var one = One.of(a -> depth((int) a[0]), "int");
+
+        assertThat(evaluate("{f: %s, r: [f(10), f(1000000000), f(20)]}.r".formatted(one.definition()), one.functions()))
+                .isEqualTo(java.util.Arrays.asList(number("10"), null, number("20")));
+        assertThat(errors).containsExactly("the Java function a.B.f(int) threw java.lang.StackOverflowError");
+    }
+
+    @Test
+    void a_stack_that_overflows_in_rules_that_a_function_evaluates_leaves_the_evaluation_as_it_was() {
+        var name = FeelExpression.parse("n", List.of("n"));
+        var evaluating = new AtomicReference<Call>();
+        evaluating.set(a -> name.evaluate(any -> {
+            try {
+                return evaluating.get().invoke(a);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }));
+        var one = One.of(a -> evaluating.get().invoke(a));
+
+        // the nesting of all those evaluations is given back, though the stack had no room left to do so
+        assertThat(evaluate("{f: %s, d: function(n) if n = 0 then 0 else 1 + d(n - 1), r: [f(), d(100), f(), d(100)]}.r"
+                .formatted(one.definition()), one.functions()))
+                .isEqualTo(java.util.Arrays.asList(null, number("100"), null, number("100")));
+        assertThat(errors).hasSize(2).containsOnly("the Java function a.B.f() threw java.lang.StackOverflowError");
+        assertThat(evaluate("{d: function(n) if n = 0 then 0 else 1 + d(n - 1), r: d(100)}.r", NONE)).isEqualTo(number("100"));
     }
 
     // ---- the log ----------------------------------------------------------------------------------------
