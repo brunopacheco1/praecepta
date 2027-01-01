@@ -225,8 +225,10 @@ final class RangeFunctions {
         if (range.comparison() == FeelRange.Comparison.EQUAL || range.comparison() == FeelRange.Comparison.NOT_EQUAL) {
             throw invalid("takes ranges that are intervals, not " + range);
         }
-        return new Interval(range.start() == null ? Unbounded.BELOW : range.start(), range.start() != null && range.startIncluded(),
-                range.end() == null ? Unbounded.ABOVE : range.end(), range.end() != null && range.endIncluded());
+        var start = range.start();
+        var end = range.end();
+        return new Interval(start == null ? Unbounded.BELOW : start, start != null && range.startIncluded(),
+                end == null ? Unbounded.ABOVE : end, end != null && range.endIncluded());
     }
 
     private static boolean lt(Object a, Object b) {

@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel.TypeRefConflict;
 import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
 import io.github.brunopacheco1.praecepta.engine.feel.CellSyntaxException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
@@ -68,7 +69,7 @@ public record DecisionTable(
         List<Praeceptum> rules,
         boolean feelCells,
         Set<String> listInputs,
-        DecisionModel.@Nullable TypeRefConflict typeRefConflict) {
+        @Nullable TypeRefConflict typeRefConflict) {
 
     public DecisionTable {
         Objects.requireNonNull(name, "name");

@@ -52,7 +52,7 @@ final class TckExport {
 
         /** The line as the kit's own runner writes it: five quoted fields, and no escaping, so no field holds a quote or a line break. */
         String line() {
-            return "\"%s\",\"%s\",\"%s\",\"%s\",\"%s\"\n".formatted(field(directory), field(testFile), field(testCase), result, field(message));
+            return "\"%s\",\"%s\",\"%s\",\"%s\",\"%s\"".formatted(field(directory), field(testFile), field(testCase), result, field(message)) + '\n';
         }
     }
 
