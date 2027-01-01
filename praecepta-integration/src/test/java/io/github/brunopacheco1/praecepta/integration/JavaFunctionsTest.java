@@ -563,6 +563,8 @@ class JavaFunctionsTest {
                     + "models may call: set it in the application's own configuration alone");
         }
         load(listing(List.of(ABS_ENTRY), List.of(NESTED + "a.yml"), List.of("the defaults"), NESTED + "a.yml", NESTED + "app/Main.class"));
+        // beside it the file of a module that tests it, which is in a directory
+        load(listing(List.of(ABS_ENTRY), List.of(DIRECTORY + "b.yml", NESTED + "a.yml"), List.of(), DIRECTORY + "b.yml", NESTED + "app/Main.class"));
         load(listing(List.of(ABS_ENTRY), List.of(library), List.of(), library, null));
         assertThat(infos).last().asString().endsWith(" (set in " + library + ")");
     }

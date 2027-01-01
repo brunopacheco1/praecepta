@@ -441,19 +441,20 @@ class JavaFunctionsTest {
         }
     }
 
-    /** As {@code java -cp application.jar:library.jar}: the file is in the archive of the class with {@code @SpringBootApplication}. */
-    @Test
-    void a_file_in_the_application_s_own_archive_may_come_before_another_list(@TempDir Path directory, CapturedOutput output) throws Exception {
+    /** A class loader with the jar of the class with {@code @SpringBootApplication}, which sets the list, after other parts of the class path. */
+    private static URLClassLoader packaged(Path directory, URL... others) throws IOException {
         var file = Enabled.class.getName().replace('.', '/') + ".class";
         var archive = directory.resolve("application.jar");
-        try (var out = new ZipOutputStream(Files.newOutputStream(archive)); var in = getClass().getClassLoader().getResourceAsStream(file)) {
+        try (var out = new ZipOutputStream(Files.newOutputStream(archive));
+                var in = JavaFunctionsTest.class.getClassLoader().getResourceAsStream(file)) {
             out.putNextEntry(new ZipEntry(file));
             in.transferTo(out);
             out.putNextEntry(new ZipEntry("application.properties"));
             out.write(LIST.getBytes(StandardCharsets.UTF_8));
             out.closeEntry();
         }
-        try (var loader = new URLClassLoader(new URL[] {archive.toUri().toURL()}, getClass().getClassLoader()) {
+        var urls = Stream.concat(Stream.of(others), Stream.of(archive.toUri().toURL())).toArray(URL[]::new);
+        return new URLClassLoader(urls, JavaFunctionsTest.class.getClassLoader()) {
             @Override
             protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
                 return name.equals(Enabled.class.getName()) && findLoadedClass(name) == null ? findClass(name) : super.loadClass(name, resolve);
@@ -463,10 +464,33 @@ class JavaFunctionsTest {
             public URL getResource(String name) {
                 return name.equals(file) ? findResource(name) : super.getResource(name);
             }
-        }; var context = on(loader, loader.loadClass(Enabled.class.getName())).properties(SETTING + "=").run()) {
+        };
+    }
+
+    /** As {@code java -cp application.jar:library.jar}: the file is in the archive of the class with {@code @SpringBootApplication}. */
+    @Test
+    void a_file_in_the_application_s_own_archive_may_come_before_another_list(@TempDir Path directory, CapturedOutput output) throws Exception {
+        try (var loader = packaged(directory); var context = on(loader, loader.loadClass(Enabled.class.getName())).properties(SETTING + "=").run()) {
             assertThat(total(context)).containsExactly(Map.of("Total", "42"));
         }
         assertThat(output).contains(PraeceptaFunctions.MAX + " (set in jar:file:").contains("application.jar!/application.properties)");
+    }
+
+    /** A module of tests alone has the application's jar on its class path where Maven has packaged it. */
+    @Test
+    void the_file_of_a_test_module_may_come_before_the_application_s_archive(@TempDir Path directory, CapturedOutput output) throws Exception {
+        var test = directory(directory.resolve("test-classes"), "application-short.properties", SETTING + "=");
+        try (var loader = packaged(directory, test);
+                var context = on(loader, loader.loadClass(Enabled.class.getName())).profiles("short").properties("praecepta.fail-on=NONE").run()) {
+            assertThat(catchThrowable(() -> total(context))).hasMessageContaining("which the application has not listed");
+        }
+        assertThat(output).contains("external-functions is empty (set in file:").contains("test-classes/application-short.properties)");
+
+        var library = jar(directory.resolve("library.jar"), Map.of("application.yml", SETTING + ": \"\""));
+        try (var loader = packaged(directory, test, library)) {
+            assertThat(problems(on(loader, loader.loadClass(Enabled.class.getName())).profiles("short"))).first().asString()
+                    .startsWith("praecepta.external-functions is set in more than one part of the class path: ").contains("library.jar!/");
+        }
     }
 
     /** What is set outside the class path is the operator's choice. Spring looks up the first spelling, but lists it under another name. */

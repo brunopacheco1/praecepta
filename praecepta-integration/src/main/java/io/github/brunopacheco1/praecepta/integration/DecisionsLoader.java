@@ -171,7 +171,8 @@ public final class DecisionsLoader {
      * Says where the {@code external-functions} setting is set, for a framework that reads settings from files of every jar
      * on the class path, so that no dependency changes unseen what the application allows. The line that names the functions
      * says where too. A file of the application and one of a dependency that both set it are a problem that {@link #load}
-     * lists, whichever of them counts: so are any two files in different archives, or in an archive and a directory.
+     * lists, whichever of them counts: so are any two files in different archives, or in an archive and a directory, unless the
+     * archive is known to be the application's ({@link #externalFunctionsTakenFrom}).
      *
      * @param classPathFiles the files of the class path that set it, as URLs
      * @param elsewhere      the other places that set it, such as an environment variable, as the log names them
@@ -190,7 +191,7 @@ public final class DecisionsLoader {
      *
      * @param place       the place that counts, as {@link #externalFunctionsSetIn} names it
      * @param application gives the URL of a file that is the application's, such as its main class: what is in the same archive
-     *                    is the application's too. Null if it is not known. It is asked only if it matters
+     *                    is the application's too, as what is in a directory is. Null if it is not known. It is asked only if it matters
      */
     public DecisionsLoader externalFunctionsTakenFrom(String place, Supplier<@Nullable String> application) {
         functionsFrom = place;
@@ -204,10 +205,10 @@ public final class DecisionsLoader {
             return Optional.empty();
         }
         String problem;
-        if (functionFiles.stream().map(DecisionsLoader::archive).distinct().count() > 1) {
+        if (functionFiles.size() > 1 && functionFiles.stream().map(this::othersArchive).distinct().count() > 1) {
             problem = "%s is set in more than one part of the class path: %s".formatted(functionsSetting(), String.join(", ", functionFiles));
         } else if (functionsFrom != null && functionFiles.contains(functionsFrom) && functionPlaces.size() > functionFiles.size()
-                && !isApplications(functionsFrom)) {
+                && !othersArchive(functionsFrom).isEmpty()) {
             problem = "%s is set in %s, which is in an archive and takes the place of the list set in %s".formatted(functionsSetting(), functionsFrom,
                     functionPlaces.stream().filter(place -> !functionFiles.contains(place)).collect(Collectors.joining(", ")));
         } else {
@@ -222,11 +223,11 @@ public final class DecisionsLoader {
         return file.substring(0, Math.max(0, file.lastIndexOf("!/")));
     }
 
-    /** Whether a file is known to be the application's: one in a directory, as in a build, or in the archive of the application's class. */
-    private boolean isApplications(String file) {
+    /** The archive that a file is in, empty for a file of the application: in a directory, as in a build, or in the archive of its class. */
+    private String othersArchive(String file) {
         var archive = archive(file);
         var own = archive.isEmpty() ? null : application.get();
-        return archive.isEmpty() || own != null && archive.equals(archive(own));
+        return own != null && archive.equals(archive(own)) ? "" : archive;
     }
 
     /** The place that sets the list, or those that do where it is not known which counts; empty if none is known. */
