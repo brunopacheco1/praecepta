@@ -51,6 +51,10 @@ import io.micronaut.core.util.StringUtils;
  * that is not a severity, and validation issues at {@code praecepta.fail-on} or above stop the application
  * from starting, with every problem listed in one {@link DecisionsException}. Issues below it are logged as
  * warnings, one line per issue, prefixed with the decision's name.
+ *
+ * <p>Where {@code praecepta.external-functions} lists Java functions that the models may call, the application's bean of type
+ * {@link io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions} provides them. Without the setting, or with an
+ * empty one, that bean is not asked for.
  */
 @Factory
 @Requires(property = PraeceptaConfiguration.ENABLED, notEquals = StringUtils.FALSE)
@@ -70,7 +74,7 @@ public class PraeceptaFactory {
     @Context
     @Order(Ordered.HIGHEST_PRECEDENCE)
     public Decisions decisions(PraeceptaConfiguration configuration, BeanContext context) {
-        var decisions = load(configuration, context.getClassLoader());
+        var decisions = load(configuration, context);
         for (var decision : decisions.all()) {
             if (decision.engine() == null) {
                 continue; // a literal expression of a decision model: evaluated through Decisions
@@ -109,9 +113,10 @@ public class PraeceptaFactory {
      * Finds and loads the configured tables with the application's class loader, collecting every problem before
      * failing and logging the validation issues below {@code praecepta.fail-on}, as every integration does.
      */
-    static Decisions load(PraeceptaConfiguration configuration, ClassLoader loader) {
-        return new DecisionsLoader(PraeceptaConfiguration.PREFIX, configuration.getLocations(), configuration.getFailOn())
-                .load(location -> TableLocations.find(location, loader), new DecisionsLoader.Log() {
+    static Decisions load(PraeceptaConfiguration configuration, BeanContext context) {
+        var loader = new DecisionsLoader(PraeceptaConfiguration.PREFIX, configuration.getLocations(), configuration.getFailOn());
+        return ApplicationFunctions.configure(loader, configuration.getExternalFunctions(), context)
+                .load(location -> TableLocations.find(location, context.getClassLoader()), new DecisionsLoader.Log() {
                     @Override
                     public void info(String message) {
                         LOG.info(message);

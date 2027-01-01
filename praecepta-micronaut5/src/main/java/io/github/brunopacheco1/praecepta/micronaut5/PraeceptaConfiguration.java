@@ -5,11 +5,14 @@
  */
 package io.github.brunopacheco1.praecepta.micronaut5;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import io.github.brunopacheco1.praecepta.integration.TableLocations;
 import io.micronaut.context.annotation.ConfigurationProperties;
 import io.micronaut.context.annotation.Requires;
+import io.micronaut.core.annotation.Nullable;
 import io.micronaut.core.util.StringUtils;
 import io.micronaut.core.util.Toggleable;
 
@@ -21,7 +24,9 @@ import io.micronaut.core.util.Toggleable;
  * <li>{@code praecepta.locations}: the DMN files to load, as a comma-separated list or a list of location
  * patterns ({@link TableLocations#DEFAULT} when not set);</li>
  * <li>{@code praecepta.fail-on}: the validation severity that fails startup, {@code ERROR},
- * {@code WARNING} or {@code NONE}.</li>
+ * {@code WARNING} or {@code NONE};</li>
+ * <li>{@code praecepta.external-functions}: the Java functions that models may call, as a comma-separated list or a list,
+ * such as {@code java.lang.Math.max(double,double)}.</li>
  * </ul>
  *
  * Bound by Micronaut's compile-time introspection, without reflection.
@@ -39,6 +44,7 @@ public class PraeceptaConfiguration implements Toggleable {
     private boolean active = true;
     private List<String> locations;
     private String failOn = "ERROR";
+    private List<String> externalFunctions;
 
     /** Whether the integration is on ({@code praecepta.enabled}, default {@code true}). */
     @Override
@@ -72,5 +78,22 @@ public class PraeceptaConfiguration implements Toggleable {
 
     public void setFailOn(String failOn) {
         this.failOn = failOn;
+    }
+
+    /**
+     * The Java functions that models may call ({@code praecepta.external-functions}), each of which the application's bean of
+     * type {@link io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions} must provide. The entries may be split at
+     * the commas between an entry's parameters. An empty list allows none. Null when not set: a model that defines a Java
+     * function is then not evaluated.
+     */
+    @Nullable
+    public List<String> getExternalFunctions() {
+        return externalFunctions;
+    }
+
+    /** Nullable for a key without a value, as a YAML file has one whose entries were all removed: Micronaut would not start. */
+    public void setExternalFunctions(@Nullable List<String> externalFunctions) {
+        // not List.copyOf: a list set by index has null for an index that is left out
+        this.externalFunctions = externalFunctions == null ? null : Collections.unmodifiableList(new ArrayList<>(externalFunctions));
     }
 }
