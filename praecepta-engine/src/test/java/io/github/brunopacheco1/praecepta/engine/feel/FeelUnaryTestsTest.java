@@ -122,6 +122,57 @@ class FeelUnaryTestsTest {
         assertThat(matches(cell, tested)).as("%s for %s", cell, value).isEqualTo(satisfied);
     }
 
+    /**
+     * After {@code in}, a {@code ?} in a comparison's or an interval's endpoint is the value the cell tests, and one in a
+     * boolean expression the value before {@code in} (docs/DMN-CONFORMANCE.md, case 24).
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "100 in (> ?)              | 5   | true",
+        "100 in (> ?)              | 200 | false",
+        "100 in > ?                | 5   | true",
+        "100 in > ?                | 200 | false",
+        "100 in (= ?)              | 100 | true",
+        "100 in (= ?)              | 5   | false",
+        "100 in (> ? + 1)          | 99  | false",
+        "5 in [?..10]              | 5   | true",
+        "5 in [?..10]              | 7   | false",
+        "5 in ([?..10])            | 5   | true",
+        "5 in (?..10]              | 4   | true",
+        "5 in (?..10]              | 5   | false",
+        "5 in (1..?)               | 6   | true",
+        "5 in (1..?)               | 5   | false",
+        "5 in (1, [?..10])         | 5   | true",
+        "5 in (1, [?..10])         | 6   | false",
+        "not(100 in (> ?))         | 200 | true",
+        "some y in [1, 100] satisfies y in (> ?) | 5   | true",
+        "some y in [1, 100] satisfies y in (> ?) | 200 | false",
+        // a boolean expression: ? is the value before in, whatever the cell tests
+        "100 in (? > 5)            | 5   | true",
+        "100 in (? > 5)            | 200 | true",
+        "3 in (? > 5)              | 200 | false",
+        // a test within an endpoint binds its own ?
+        "5 in (> (if 3 in (? > 1) then ? else 9)) | 4 | true",
+        "5 in (> (if 3 in (? > 1) then ? else 9)) | 6 | false",
+        // a range that is a cell's own test is as it was: its endpoint is the value itself, and it holds nothing
+        "[?..10]                   | 5   | false",
+        "> ?                       | 5   | false",
+    })
+    void a_question_mark_in_a_range_after_in_is_the_value_the_cell_tests(String cell, String value, boolean satisfied) {
+        assertThat(matches(cell, new BigDecimal(value))).as("%s for %s", cell, value).isEqualTo(satisfied);
+        assertThat(parse(cell).names()).as(cell).isEmpty();
+    }
+
+    @Test
+    void a_question_mark_in_a_range_after_in_that_no_test_gives_a_value_is_a_name_the_expression_reads() {
+        for (var expression : List.of("100 in (> ?)", "100 in [?..200]", "100 in (?..200]", "100 in (1..?]")) {
+            assertThat(FeelExpression.parse(expression).names()).as(expression).containsExactly("?");
+        }
+        assertThat(FeelExpression.parse("100 in (? > 5)").names()).isEmpty();
+        assertThat(FeelExpression.parse("3 in (5 in (> ?))").names()).isEmpty();
+        assertThat(FeelExpression.parse("5 in (> (if 3 in (? > 1) then 1 else 9))").names()).isEmpty();
+    }
+
     @Test
     void a_java_number_is_tested_as_the_feel_number_of_its_value() {
         var tests = FeelUnaryTests.parse("> 0, [1..10]", FeelExpression.scope(List.of(), Map.of()));

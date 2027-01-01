@@ -434,7 +434,9 @@ sealed interface Node {
     /**
      * A positive unary test (DMN 1.5, 7.3.2, 10.3.2.10 and Table 55), after {@code in} or in a decision table's cell:
      * <ul>
-     * <li>an expression that names {@code ?} holds when it is true with {@code ?} bound to the value (7.3.2(d));</li>
+     * <li>an expression that names {@code ?} holds when it is true with {@code ?} bound to the value (7.3.2(d)); not a
+     * comparison or an interval after {@code in}, whose endpoints read {@code ?} as the expression around them does
+     * (docs/DMN-CONFORMANCE.md, case 24);</li>
      * <li>a range written {@code [e2..e3]}, {@code (e2..e3)}... is Table 55's {@code e1 >= e2 and e1 <= e3} (or
      * {@code >} and {@code <} for an excluded endpoint), so false, not null, when one comparison is false and the
      * other null: {@code 15 in [null..10]} is false, {@code 5 in [null..10]} null, {@code 5 in [10..1]} false. In a

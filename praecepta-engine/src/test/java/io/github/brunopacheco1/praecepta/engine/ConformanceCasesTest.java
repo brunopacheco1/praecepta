@@ -301,6 +301,34 @@ class ConformanceCasesTest {
     }
 
     /**
+     * Case 24: after {@code in}, a {@code ?} in the endpoint of a comparison or an interval is the value the cell tests,
+     * and one in a boolean expression is the value before {@code in}.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "100 in (&gt; ?)   | 5   | hit",
+            "100 in (&gt; ?)   | 200 |",
+            "5 in [?..10]      | 5   | hit",
+            "5 in [?..10]      | 200 |",
+            "100 in (? &gt; 5) | 5   | hit",
+            "100 in (? &gt; 5) | 200 | hit",
+    })
+    void case_24_a_question_mark_in_a_range_after_in_is_the_value_the_cell_tests(String cell, int x, String expected) {
+        var graph = graph(input("x", "number") + table("UNIQUE", column("x", "number", null), "<output/>", rule(cell, "\"hit\""), "x"));
+
+        assertThat(graph.evaluate("t", inputs("x", x))).isEqualTo(expected);
+    }
+
+    /** Case 24: where no cell tests a value, the {@code ?} of a comparison after {@code in} is a name in no scope (case 22). */
+    @Test
+    void case_24_a_question_mark_in_a_range_that_no_cell_tests_is_a_missing_requirement() {
+        var graph = graph("<decision id=\"d\" name=\"d\"><literalExpression><text>100 in (&gt; ?)</text></literalExpression></decision>");
+
+        assertThat(graph.validationReport().issues(ValidationReport.Kind.MISSING_REQUIREMENT)).singleElement()
+                .satisfies(issue -> assertThat(issue.detail()).contains("'?'"));
+    }
+
+    /**
      * Case 25: a decision table read alone reads a name that is not one of its columns as an input of the engine, of the
      * type of the column whose cell names it.
      */

@@ -30,6 +30,13 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   `UNREACHABLE_RULE`, which means only that other rules match all its inputs. A `switch` over
   `ValidationReport.Kind` without a `default` must handle the new kind.
 
+### Fixed
+- **`?` in a comparison or an interval after `in`**, as in a cell `100 in (> ?)` or `5 in [?..10]`, is the value the cell
+  tests. It was the value before `in`, so such a cell never matched. In a boolean expression, `100 in (? > 5)`, it is
+  still the value before `in`. In a literal expression, where nothing tests a value, it is now reported as a missing
+  requirement, and the decision is not evaluated; its test was null, with an error. DMN 1.5 leaves this open
+  ([case 24](docs/DMN-CONFORMANCE.md#24-a-unary-test-that-does-not-name--and-gives-a-boolean)).
+
 ## [0.17.0] - 2027-01-01
 
 A release of dependency updates: `praecepta-loader` depends on Apache POI 6.0.1, and the framework modules are built and

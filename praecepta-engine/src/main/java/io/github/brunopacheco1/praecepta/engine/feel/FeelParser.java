@@ -204,6 +204,8 @@ final class FeelParser {
     private int calls;
     private int filters;
     private int questionMarks;
+    /** How many of the {@code ?} read so far no unary test has given a value yet ({@link #inTest}). */
+    private int unboundQuestionMarks;
     /** Whether the expression read is a range's end, after which a {@code [} may end the range ({@link #closesRange}). */
     private boolean inRangeEnd;
     /** The first type name read that is neither FEEL's nor one the model defines; null if none was. */
@@ -523,30 +525,56 @@ final class FeelParser {
         if (!peek().is("(")) {
             enter(TESTS);
             try {
-                return List.of(test(() -> binary(ADDITIVE)));
+                return List.of(inTest(() -> binary(ADDITIVE), false));
             } finally {
                 leave(TESTS);
             }
         }
         next();
         enter(TESTS);
-        var first = test(this::expression);
+        var first = inTest(this::expression, true);
         if (peek().is(RANGE)) {
             next();
             var end = rangeEndpoint();
             var range = new Node.RangeLiteral(first.expression(), false, end, rangeClose());
             leave(TESTS);
-            return List.of(new Node.Test(range, first.questionMark()));
+            return List.of(new Node.Test(range, false));
         }
         var tests = new ArrayList<Node.Test>();
         tests.add(first);
         while (peek().is(COMMA)) {
             next();
-            tests.add(test(this::expression));
+            tests.add(inTest(this::expression, false));
         }
         expect(CLOSE_PARENTHESIS);
         leave(TESTS);
         return tests;
+    }
+
+    /**
+     * A unary test after {@code in}. In the scope of an expression, {@code ?} is the value before {@code in} (Table 55);
+     * in the endpoints of a comparison or an interval ({@code > ?}, {@code [?..10]}), which that value is compared with,
+     * it is what it is outside them: the value the cell tests, or a name the expression reads where nothing tests one
+     * (docs/DMN-CONFORMANCE.md, case 24).
+     *
+     * @param interval whether it may be the start of an interval open there, {@code (a..b]}
+     */
+    private Node.Test inTest(Supplier<Node> parse, boolean interval) {
+        int unbound = unboundQuestionMarks;
+        var test = test(parse);
+        boolean endpoint = test.expression() instanceof Node.UnaryRange || test.expression() instanceof Node.RangeLiteral
+                || interval && peek().is(RANGE);
+        if (!endpoint) {
+            unboundQuestionMarks = unbound;
+            return test;
+        }
+        if (unboundQuestionMarks > unbound && locals.stream().noneMatch(names -> names.byFirst.containsKey(QUESTION_MARK))) {
+            unboundQuestionMarks = unbound;
+            if (filters == 0) {
+                free.add(QUESTION_MARK);
+            }
+        }
+        return new Node.Test(test.expression(), false);
     }
 
     /** A unary test, in whose scope {@code ?} is the value tested. */
@@ -954,6 +982,7 @@ final class FeelParser {
         }
         if (name.equals(QUESTION_MARK)) {
             questionMarks++;
+            unboundQuestionMarks += known != null && known.local() ? 1 : 0;
         }
         return new Node.Name(name);
     }
