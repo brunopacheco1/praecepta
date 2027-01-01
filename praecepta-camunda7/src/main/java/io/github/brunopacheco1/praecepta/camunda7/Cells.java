@@ -136,7 +136,9 @@ record Cells(List<String> names, FeelExpression.Scope scope, FeelExpression.Scop
         if (holdsTrue(tests)) {
             return String.valueOf(!tests.negated());
         }
-        var condition = tests.tests().stream().map(test -> satisfied(FeelText.withWord(test, "?", value), kind(test), value, tests.negated()))
+        // a list is satisfied by what it holds, which is all that DMN's test tells, and by itself
+        Function<String, Kind> kind = test -> type(test) instanceof FeelType.ListOf && kind(test) == Kind.VALUE ? Kind.CONDITION : kind(test);
+        var condition = tests.tests().stream().map(test -> satisfied(FeelText.withWord(test, "?", value), kind.apply(test), value, tests.negated()))
                 .collect(Collectors.joining(" or "));
         return tests.negated() ? "(not(" + condition + "))" : condition;
     }

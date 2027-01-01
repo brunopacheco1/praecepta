@@ -598,6 +598,16 @@ class Camunda7ConverterTest {
         assertThat(graph(conversion).evaluate("A", Map.of())).isEqualTo(numbers(2));
     }
 
+    /** As Camunda 7 has an entry satisfied by what it equals, and by what its list holds. */
+    @Test
+    void a_list_matches_one_written_in_the_entry() {
+        var dmn = model(table("A", input("v", ""), output("r", ""), rule(List.of("[1, 2]"), "1"), rule(List.of("not([1, 2])"), "2"),
+                rule(List.of("count(v) = 2"), "3")));
+        assertThat(evaluate(dmn, "A", Map.of("v", List.of(1, 2)))).isEqualTo(numbers(1, 3));
+        assertThat(evaluate(dmn, "A", Map.of("v", 2))).isEqualTo(numbers(1));
+        assertThat(evaluate(dmn, "A", Map.of("v", 3))).isEqualTo(numbers(2));
+    }
+
     @Test
     void two_inputs_of_one_expression_each_test_it() {
         var dmn = model(table("A", input("v", "string"), input("v", "string"), output("r", ""), rule(List.of("not(\"a\")", "not(\"b\")"), "1")));
