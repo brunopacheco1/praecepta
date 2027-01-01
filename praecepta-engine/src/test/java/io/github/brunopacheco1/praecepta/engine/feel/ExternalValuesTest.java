@@ -272,6 +272,77 @@ class ExternalValuesTest {
         assertThat(toFeel(Map.of("a", Map.of("b", result)))).as("within a map").isSameAs(NONE);
     }
 
+    /** A number of a class of the application's own, which FEEL would otherwise calculate with. */
+    private static final class OwnDecimal extends BigDecimal {
+        private static final long serialVersionUID = 1L;
+        private final RuntimeException thrown;
+
+        OwnDecimal(String text, RuntimeException thrown) {
+            super(text);
+            this.thrown = thrown;
+        }
+
+        @Override
+        public BigDecimal add(BigDecimal augend, java.math.MathContext mc) {
+            throw new IllegalStateException("secret row 42");
+        }
+
+        @Override
+        public BigInteger unscaledValue() {
+            if (thrown != null) {
+                throw thrown;
+            }
+            return new OwnInteger(super.unscaledValue().toString());
+        }
+    }
+
+    /** A whole number of a class of the application's own. */
+    private static final class OwnInteger extends BigInteger {
+        private static final long serialVersionUID = 1L;
+
+        OwnInteger(String text) {
+            super(text);
+        }
+
+        @Override
+        public BigInteger multiply(BigInteger val) {
+            throw new IllegalStateException("secret row 42");
+        }
+    }
+
+    @Test
+    void a_number_of_another_class_becomes_a_plain_one() {
+        for (var text : List.of("1.50", "-7", "12345678901234567890.123456789", "1E+3")) {
+            var value = toFeel(List.of(new OwnDecimal(text, null)));
+            assertThat(value).isEqualTo(toFeel(List.of(number(text))));
+            assertPlain(((List<?>) value).getFirst());
+        }
+        var digits = "1234567890123456789012345678901234";
+        for (var result : List.of(new OwnInteger(digits), new BigDecimal(new OwnInteger(digits)))) {
+            var value = toFeel(result);
+            assertThat(value).isEqualTo(number(digits));
+            assertPlain(value);
+        }
+    }
+
+    private static void assertPlain(Object value) {
+        assertThat(value).isExactlyInstanceOf(BigDecimal.class);
+        assertThat(((BigDecimal) value).unscaledValue()).isExactlyInstanceOf(BigInteger.class);
+    }
+
+    @Test
+    void what_a_number_of_another_class_throws_gives_null_as_what_a_function_throws() {
+        var scope = FeelExpression.scope(List.of(), Map.of()).externalFunctions(ExternalFunctions.builder()
+                .add("a.B.add(int)", a -> new OwnDecimal("1", null))
+                .add("a.B.fail(int)", a -> new OwnDecimal("1", new IllegalStateException("secret row 42"))).build());
+        var text = "(function(a) external {java: {class: \"a.B\", method signature: \"%s(int)\"}})(1) + 1";
+
+        assertThat(FeelExpression.parse(text.formatted("add"), scope).evaluate(name -> null, errors::add)).isEqualTo(number("2"));
+        assertThat(errors).isEmpty();
+        assertThat(FeelExpression.parse(text.formatted("fail"), scope).evaluate(name -> null, errors::add)).isNull();
+        assertThat(errors).first().isEqualTo("the Java function a.B.fail(int) threw java.lang.IllegalStateException");
+    }
+
     @Test
     void a_returned_list_or_map_is_copied() {
         var list = new ArrayList<Object>(List.of("a"));

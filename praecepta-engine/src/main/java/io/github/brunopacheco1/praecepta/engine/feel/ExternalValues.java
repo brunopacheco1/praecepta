@@ -19,10 +19,11 @@ import org.jspecify.annotations.Nullable;
 /**
  * Converts FEEL's values to the arguments of a Java function, and its result to a FEEL value, as the documentation of
  * {@link ExternalFunctions} has it. A value converts exactly, but for a number to the nearest {@code float} or
- * {@code double}, or not at all ({@link #NOT_CONVERTED}): a number is never cut, and no object of another class reaches
- * FEEL. Lists and contexts are copied, each way, so that neither side sees what the other does to them later; each
- * element, entry and array element is a step of the evaluation, and the characters of the strings that a function returns
- * count against its limit. Dates, times and durations do not convert yet.
+ * {@code double}, or not at all ({@link #NOT_CONVERTED}): a number is never cut, and no object of another class, a
+ * subclass of {@code BigDecimal} included, reaches FEEL. Lists and contexts are copied, each way, so that neither side
+ * sees what the other does to them later; each element, entry and array element is a step of the evaluation, those of an
+ * array counted before it is made, and the characters of the strings that a function returns count against its limit.
+ * Dates, times and durations do not convert yet.
  */
 final class ExternalValues {
 
@@ -177,10 +178,24 @@ final class ExternalValues {
             case Long number -> number(number);
             case Float number -> number(number);
             case Double number -> number(number);
-            case BigInteger number -> number(number);
-            case BigDecimal number -> number(number);
+            case BigInteger number -> number(plain(number));
+            case BigDecimal number -> number(plain(number));
             default -> NOT_CONVERTED;
         };
+    }
+
+    /**
+     * The number as an object of the JDK's class itself: one of a subclass, which the application may write, would have
+     * FEEL's arithmetic run that class's code outside the call. Reading it here runs it within.
+     */
+    private static BigDecimal plain(BigDecimal number) {
+        var unscaled = number.unscaledValue();
+        return number.getClass() == BigDecimal.class && unscaled.getClass() == BigInteger.class ? number
+                : new BigDecimal(plain(unscaled), number.scale());
+    }
+
+    private static BigInteger plain(BigInteger number) {
+        return number.getClass() == BigInteger.class ? number : new BigInteger(number.toByteArray());
     }
 
     private static Object number(Number number) {
