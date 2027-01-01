@@ -359,10 +359,11 @@ What differs all the same, and no line says, since it depends on the values you 
   2,147,483,647, and the text `"1e3"` is 1000; a date given for a `date` is midnight of that day.
 - **FEEL's rules.** `date("2020-01-31") + duration("P1M")` is null, as there is no 31 February, where Camunda 7 gives the
   month's last day. A single value is taken for a list of one, and the other way round (`count("x")` is 1), where Camunda 7
-  gives null. A date and time that has no time zone is compared with `now()`, which has one; in Camunda 7 no such comparison
-  holds, nor one of an input of type `date` with a date and time written with a zone, nor any of `5 in [?..10]`. Camunda 7
-  does not read `\u00e9` in a string as a character, and counts some characters, such as emoji, as two. Its results have the
-  16 digits of a `double`, where DMN's have 34 (`1 / 3`). And it evaluates no business knowledge model.
+  gives null. A list is in another only as one of its elements: `[1, 2] in ([1, 2])` is true in Camunda 7 alone. A date and
+  time that has no time zone is compared with `now()`, which has one; in Camunda 7 no such comparison holds, nor one of an
+  input of type `date` with a date and time written with a zone, nor any of `5 in [?..10]`. Camunda 7 does not read `\u00e9`
+  in a string as a character, and counts some characters, such as emoji, as two. Its results have the 16 digits of a
+  `double`, where DMN's have 34 (`1 / 3`). And it evaluates no business knowledge model.
 
 The converter is made for your own files, when you build. One conversion takes at most 50,000,000 steps, among which are all the
 characters it writes into the file, and rejects a file that needs more, so that a small file does not make a huge one. A file
