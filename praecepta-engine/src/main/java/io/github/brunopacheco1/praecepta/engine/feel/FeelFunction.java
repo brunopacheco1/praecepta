@@ -18,7 +18,8 @@ import org.jspecify.annotations.Nullable;
  * <p>Only Praecepta makes function values: an evaluation gives one, which may be passed back as the value of a name
  * another evaluation reads; an object of a class of one's own is no function in FEEL. Two function definitions' values
  * are equal when they have the same parameters and body and were defined in the same scope (DMN 1.5, Table 53: "same
- * parameters, body and scope"); a built-in function equals itself alone.
+ * parameters, body and scope"), or are defined in Java with the same parameters and the same names of a class and a method;
+ * a built-in function equals itself alone.
  */
 public sealed interface FeelFunction permits Closure, BuiltInFunction {
 

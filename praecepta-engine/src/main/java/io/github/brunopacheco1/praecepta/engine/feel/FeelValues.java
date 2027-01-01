@@ -165,8 +165,8 @@ final class FeelValues {
      * times and date-times as {@link FeelTemporals#compareToTheMillisecond} orders them, durations by their
      * length, lists element by element, contexts entry by entry whatever their order, ranges by their endpoints and
      * how they are written, and functions as their {@code equals} has them (a function definition's values when they
-     * have the same parameters and body and were defined in the same scope, Table 53). Lists and contexts are equal
-     * when every element or entry is; false if one is not; null if none is not but one is null.
+     * have the same parameters and body and were defined in the same scope, which two in Java need not be, Table 53). Lists
+     * and contexts are equal when every element or entry is; false if one is not; null if none is not but one is null.
      */
     static @Nullable Object equality(@Nullable Object a, @Nullable Object b) {
         return equality(a, b, 0, new Work());

@@ -196,6 +196,45 @@ class ExternalInvocationTest {
         assertThat(evaluate("{f: %s, g: %s, r: f = g}.r".formatted(unlisted, unlisted.replace("x1", "x2")), JAVA_LANG)).isEqualTo(false);
     }
 
+    /** DMN 1.5, Table 53: the same parameters and mapping information make two external functions equal, whereas others need the same scope. */
+    @Test
+    void definitions_in_two_scopes_are_equal_as_a_java_function_reads_no_names() {
+        var apart = "{f: %s, in: {more: 1, g: %s}, r: f = in.g}.r";
+
+        assertThat(evaluate(apart.formatted(MAX, MAX), JAVA_LANG)).isEqualTo(true);
+        assertThat(evaluate(apart.formatted(MAX, MAX), NONE)).isEqualTo(true);
+        assertThat(evaluate(apart.formatted(MAX, MAX.replace("max(", "min(")), JAVA_LANG)).isEqualTo(false);
+        assertThat(evaluate(apart.formatted(MAX, MAX.replace("a, b", "a: number, b")), JAVA_LANG)).isEqualTo(false);
+        assertThat(evaluate(apart.formatted("function(a, b) a", "function(a, b) a"), JAVA_LANG)).isEqualTo(false);
+        assertThat(evaluate(MAX, JAVA_LANG)).isEqualTo(evaluate(MAX, JAVA_LANG)).hasSameHashCodeAs(evaluate(MAX, JAVA_LANG));
+        assertThat(evaluate("function(a) a", null)).isNotEqualTo(evaluate("function(a) a", null));
+
+        var boxed = boxed(FeelType.ANY, FeelType.ANY, FeelType.ANY, "java.lang.Math", "max(int,int)");
+        assertThat(invoking(boxed, "f", JAVA_LANG).evaluate(name -> null)).isEqualTo(invoking(boxed, "f", JAVA_LANG).evaluate(name -> null));
+    }
+
+    /** DMN 1.5, 10.3.2.13.5: positional arguments must all be there, and a parameter that no named argument is for is null. */
+    @Test
+    void a_parameter_that_is_not_named_is_null_and_one_without_a_position_is_an_error() {
+        var seen = new ArrayList<List<Object>>();
+        var one = One.of(a -> seen.add(java.util.Arrays.asList(a)), "java.lang.String", "java.lang.Integer");
+
+        assertThat(call(one, "p1: 2")).isEqualTo(true);
+        assertThat(call(one, "p0: \"a\"")).isEqualTo(true);
+        assertThat(errors).isEmpty();
+        assertThat(seen).containsExactly(java.util.Arrays.asList(null, 2), java.util.Arrays.asList("a", null));
+        for (var arguments : List.of("", "\"a\"", "\"a\", 2, 3", "p0: \"a\", p2: 2", "p0: \"a\", p0: \"b\"")) {
+            errors.clear();
+            assertThat(call(one, arguments)).as(arguments).isNull();
+            assertThat(errors).as(arguments).hasSize(1);
+        }
+        assertThat(seen).hasSize(2);
+
+        errors.clear();
+        assertThat(evaluate("(%s)(a: 1)".formatted(MAX), JAVA_LANG)).as("a double has no null").isNull();
+        assertThat(errors).containsExactly("parameter 2 of the Java function java.lang.Math.max(double,double) does not take null: not called");
+    }
+
     @Test
     void parsing_typing_and_composing_call_no_function() {
         var calls = new AtomicInteger();

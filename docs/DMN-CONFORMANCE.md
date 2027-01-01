@@ -1184,7 +1184,8 @@ A literal expression's own `typeRef` that differs from its decision's was a know
 - **Only the Java functions that the application lists are called, and functions in PMML are rejected, by design.** DMN
   1.5 lets a model define a function in Java or PMML. The model does so in FEEL
   (`function(d1, d2) external {java: {class: "java.lang.Math", method signature: "max(double,double)"}}`, 10.3.2.13.3)
-  or as a boxed function definition of kind `Java` or `PMML` (10.2.1.7, 10.5.3). Evaluating a DMN file must not reach
+  or as a boxed function definition of kind `Java` or `PMML` (10.2.1.7, 10.5.3). The class it names is one on the class
+  path, whose configuration 10.3.2.13.3 leaves to the implementation. Evaluating a DMN file must not reach
   the class path, the file system or anything else of the application around it, whatever the file says
   ([security assurance](SECURITY-ASSURANCE.md)). So the application decides which Java functions models may call
   ([#250](https://github.com/brunopacheco1/praecepta/issues/250)):

@@ -395,7 +395,7 @@ not on the list, and the ERROR shows the model's text: each of the two up to 512
 Null is passed as null, but not to a primitive type. The result converts back the same way; a list or a map is copied.
 Ranges and functions do not convert, nor does a result such as an `Optional`, an array, a `NaN` or a date of `java.time`.
 
-**What does not convert is null, with an error.** So has DMN 1.5 it (10.3.2.13.3), for a result and for an argument: the
+**What does not convert is null, with an error.** DMN 1.5 has it so (10.3.2.13.3), for a result and for an argument: the
 function is called with null in the argument's place. Where one element of a list, a context or an array does not
 convert, the whole of it is null. Only a parameter of a primitive type has no null: then the function is not called, and
 the value is null ([case 48](DMN-CONFORMANCE.md#48-an-argument-that-a-java-function-does-not-take)). So a function that
