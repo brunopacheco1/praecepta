@@ -1134,6 +1134,31 @@ class Camunda7ConverterTest {
         assertThat(conversion.changes()).anyMatch(line -> line.startsWith("NOT CONVERTED: the file: Praecepta does not read it: "));
     }
 
+    /** The engine refuses a file for one entry, whatever else of the file is not converted. */
+    @Test
+    void that_Praecepta_does_not_read_the_file_is_reported_beside_what_is_not_converted() {
+        var refused = table("A", input("v", "string"), output("r", ""), rule(List.of("true"), "1"));
+        var line = "NOT CONVERTED: the file: Praecepta does not read it: Decision 'A', rule 1, column 'v': ";
+        assertThat(convert(model(refused, literal("B", "b", "", "is empty(v)"))).changes()).anyMatch(change -> change.startsWith(line));
+        // the line of the entry itself is enough
+        assertThat(convert(model(table("A", input("v", "string"), output("r", ""), rule(List.of("v between 1"), "1")))).changes())
+                .anyMatch(change -> change.startsWith("NOT CONVERTED: decision 'A', rule 1, input 1 'v': 'v between 1' is not a valid "))
+                .noneMatch(change -> change.startsWith(line));
+    }
+
+    /** As DMN reads it: such a text was the name of an input to the engine, which Camunda 7 does not evaluate either. */
+    @ParameterizedTest
+    @ValueSource(strings = {"customer.age between 18", "customer.vip or", "customer.check in"})
+    void words_that_are_no_expression_are_reported(String words) {
+        for (var declared : List.of("", CUSTOMER)) {
+            for (var table : List.of(table("A", input(words, "boolean"), output("r", ""), rule(List.of("true"), "1")),
+                    table("A", input("v", "string"), output("r", ""), rule(List.of(words), "1")))) {
+                assertThat(convert(model(declared, table)).changes()).anyMatch(line -> line.startsWith("NOT CONVERTED: decision 'A', ")
+                        && line.contains("'" + words + "' is not a valid FEEL expression"));
+            }
+        }
+    }
+
     private static List<BigDecimal> numbers(int... numbers) {
         return Arrays.stream(numbers).mapToObj(BigDecimal::new).toList();
     }

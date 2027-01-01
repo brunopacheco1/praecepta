@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
@@ -47,6 +48,9 @@ public final class Camunda7Converter {
     private static final Set<Kind> PROBLEMS = EnumSet.of(Kind.MISSING_REQUIREMENT, Kind.TYPE_MISMATCH,
             Kind.UNSUPPORTED_FEATURE, Kind.INVALID_EXPRESSION, Kind.ALWAYS_NULL);
 
+    /** How the engine's message starts where it refuses a file for what a decision holds. */
+    private static final Pattern REFUSED_PLACE = Pattern.compile("Decision ('[^']*')(, rule \\d+,)?");
+
     private Camunda7Converter() {
     }
 
@@ -69,7 +73,8 @@ public final class Camunda7Converter {
     }
 
     /**
-     * Converts a file. Do so once: converting the result again mostly changes nothing, but may write an input in another way.
+     * Converts a file. Do so once: converting the result again mostly changes nothing, but may write an input or a type in another
+     * way, and lists that too.
      *
      * @param dmn the file, which the caller closes
      * @throws InvalidDecisionTableException if it is not a DMN model, if it has a DTD, which is never read, or if converting it
@@ -93,8 +98,9 @@ public final class Camunda7Converter {
             graph = DecisionGraph.builder().model(model).logValidationReport(false).build();
         } catch (InvalidDecisionTableException | IllegalArgumentException e) {
             // the engine rejects some models with the latter, such as a function with two parameters of one name
-            if (!changes.isIncomplete("")) {
-                changes.notConverted("the file", "Praecepta does not read it: " + e.getMessage());
+            var refusal = String.valueOf(e.getMessage());
+            if (!changes.isIncomplete("the file") && !isSaid(refusal, changes)) {
+                changes.notConverted("the file", "Praecepta does not read it: " + refusal);
             }
             return;
         }
@@ -123,6 +129,17 @@ public final class Camunda7Converter {
                 }
             }
         }
+    }
+
+    /** Whether a line says that the rule, or the input or the literal expression, for which the engine refuses the file was not converted. */
+    private static boolean isSaid(String refusal, Changes changes) {
+        var place = REFUSED_PLACE.matcher(refusal);
+        if (!place.lookingAt()) {
+            return false;
+        }
+        var decision = "decision " + place.group(1);
+        return place.group(2) == null ? changes.isIncomplete(decision + ":") || changes.isIncomplete(decision + ", input")
+                : changes.isIncomplete(decision + place.group(2));
     }
 
     private static void problem(String decision, Kind kind, String detail, Changes changes) {
