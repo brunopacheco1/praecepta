@@ -54,7 +54,7 @@ final class Adaptations {
         types();
         lineBreaks();
         quotedBooleans();
-        outputNames();
+        requiredDecisionNames();
         while (true) {
             var model = DmnReader.readModel(new ByteArrayInputStream(Dmn.bytes(document)));
             var graph = DecisionGraph.builder().model(model).logValidationReport(false).build();
@@ -133,31 +133,65 @@ final class Adaptations {
         }
     }
 
-    /** Camunda gives a required decision table's value under its output's name; DMN under its decision's. */
-    private void outputNames() {
+    /**
+     * Camunda gives a required decision's value under its variable's name, and a required decision table's under its
+     * outputs', one value each; DMN gives it under the decision's own name.
+     */
+    private void requiredDecisionNames() {
         var feel = new StringBuilder();
         for (var name : List.of("outputEntry", "inputEntry", "inputExpression", "literalExpression")) {
             all(document, name).forEach(element -> feel.append(Dmn.withoutStrings(text(element))).append('\n'));
         }
         for (var decision : decisions.subList(1, decisions.size())) {
-            for (var table : children(decision, "decisionTable")) {
-                var outputs = children(table, "output");
-                var name = outputs.getFirst().getAttribute("name");
-                if (outputs.size() == 1 && !name.isEmpty() && !names(decision).contains(name)
-                        && Pattern.compile("\\b" + Pattern.quote(name) + "\\b").matcher(feel).find()) {
-                    decision.setAttribute("name", name);
-                    children(decision, "variable").forEach(variable -> variable.setAttribute("name", name));
-                    applied.add("a required decision read by its output's name");
-                }
+            var names = new LinkedHashSet<String>();
+            children(decision, "variable").forEach(variable -> names.add(variable.getAttribute("name")));
+            children(decision, "decisionTable").forEach(table -> children(table, "output")
+                    .forEach(output -> names.add(output.getAttribute("name"))));
+            names.removeIf(name -> name.isEmpty() || name.equals(decision.getAttribute("name"))
+                    || !Pattern.compile("(?<![\\w.])" + Pattern.quote(name) + "\\b").matcher(feel).find());
+            if (names.isEmpty()) {
+                continue;
+            }
+            applied.add("a required decision read by its variable's or output's name");
+            if (children(decision, "decisionTable").stream().anyMatch(table -> children(table, "output").size() > 1)) {
+                names.forEach(name -> component(decision, name));
+            } else {
+                var name = names.iterator().next();
+                decision.setAttribute("name", name);
+                children(decision, "variable").forEach(variable -> variable.setAttribute("name", name));
             }
         }
     }
 
-    private static Set<String> names(Element decision) {
-        var names = new LinkedHashSet<String>();
-        names.add(decision.getAttribute("name"));
-        children(decision, "variable").forEach(variable -> names.add(variable.getAttribute("name")));
-        return names;
+    /** A decision of the name of one output of a table, whose value it is, required wherever the table is. */
+    private void component(Element table, String output) {
+        var namespace = document.getDocumentElement().getNamespaceURI();
+        var id = table.getAttribute("id") + "_" + output;
+        var decision = document.createElementNS(namespace, "decision");
+        decision.setAttribute("id", id);
+        decision.setAttribute("name", output);
+        var variable = document.createElementNS(namespace, "variable");
+        variable.setAttribute("name", output);
+        decision.appendChild(variable);
+        decision.appendChild(requirement("requiredDecision", table.getAttribute("id")));
+        var logic = document.createElementNS(namespace, "literalExpression");
+        decision.appendChild(logic);
+        text(logic, table.getAttribute("name") + "." + output);
+        for (var required : all(document, "requiredDecision")) {
+            if (required.getAttribute("href").equals("#" + table.getAttribute("id"))) {
+                required.getParentNode().getParentNode().insertBefore(requirement("requiredDecision", id), required.getParentNode());
+            }
+        }
+        document.getDocumentElement().appendChild(decision);
+    }
+
+    private Element requirement(String kind, String id) {
+        var namespace = document.getDocumentElement().getNamespaceURI();
+        var requirement = document.createElementNS(namespace, "informationRequirement");
+        var required = document.createElementNS(namespace, kind);
+        required.setAttribute("href", "#" + id);
+        requirement.appendChild(required);
+        return requirement;
     }
 
     /** The names each decision reads that the file does not declare; once it declares them all, an exception for any other error. */
@@ -197,13 +231,9 @@ final class Adaptations {
         }
         for (var decision : decisions) {
             if (decision.getAttribute("name").equals(decisionName)) {
-                var requirement = document.createElementNS(namespace, "informationRequirement");
-                var required = document.createElementNS(namespace, "requiredInput");
-                required.setAttribute("href", "#" + id);
-                requirement.appendChild(required);
                 var logic = children(decision, "decisionTable").isEmpty() ? children(decision, "literalExpression")
                         : children(decision, "decisionTable");
-                decision.insertBefore(requirement, logic.getFirst());
+                decision.insertBefore(requirement("requiredInput", id), logic.getFirst());
             }
         }
     }
