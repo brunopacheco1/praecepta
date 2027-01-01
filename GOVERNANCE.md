@@ -65,6 +65,24 @@ The maintainer releases by pushing a signed `v*` tag; CI builds, signs and publi
 Central and GitHub ([docs/RELEASING.md](docs/RELEASING.md)). Security fixes follow
 [SECURITY.md](SECURITY.md).
 
+A release needs a reason that reaches users. What is not in the table does not start one:
+
+| Reason | Release |
+|---|---|
+| A critical or high vulnerability that reaches users through Praecepta | A patch, at once |
+| Wrong results, or a serious regression | A patch, at once |
+| A medium vulnerability that reaches users through Praecepta | A patch, within 60 days |
+| New features, or an incompatible change before 1.0 | A minor, at most one a month |
+| Updates of build tools, test libraries or the framework versions the modules are built with | None: they go out with the next release |
+
+- **A vulnerability reaches users through Praecepta** when it is in Praecepta's own code or in a dependency that a
+  published module brings into an application, such as Apache POI. Spring Boot, Micronaut and Quarkus come from the
+  application's own version of the framework: the application updates them, without a release of Praecepta.
+- **A patch release has fixes only.** If `main` already has a new feature, the fix is released from a branch of the
+  latest release's tag, or with the feature as a minor release.
+- **Maven Central limits** the files and releases a publisher may publish in a month, and refuses what goes over.
+  Releasing seldom leaves room for the patches that cannot wait.
+
 ## Continuity
 If the maintainer can no longer continue, the project should go on with minimal interruption: within
 a week, someone should be able to triage issues, accept changes and publish a release.
