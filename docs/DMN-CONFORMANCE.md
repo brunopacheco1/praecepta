@@ -1168,7 +1168,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
     ([case 19](#19-hour-24-in-a-time-and-a-date-and-time)).
   - **Durations.** FEEL has two kinds, with years and months or with days to seconds (10.3.2.3.7, 10.3.2.3.8). A Java
     duration with fields of both kinds set does not convert, also where those of one are 0: which kind it is would then
-    depend on its value. `DatatypeFactory.newDuration(long)` makes such durations.
+    depend on its value. `DatatypeFactory.newDuration(long)` makes such durations. Nor does one beyond 9223372036854775807
+    seconds, or as many months, either way.
   - **Other classes**, such as those of `java.time`, are not in Table 47 and do not convert.
 - **Other engines.** Not compared.
 - **Pinned by** `ConformanceCasesTest.case_49_a_date_time_or_duration_converts_exactly_or_not_at_all`, and

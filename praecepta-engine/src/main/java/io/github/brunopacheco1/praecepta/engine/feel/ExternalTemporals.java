@@ -162,7 +162,11 @@ final class ExternalTemporals {
         return LocalTime.of(hour, minute, second, fraction == null ? 0 : nanos(fraction).intValueExact());
     }
 
-    /** The duration of the kind whose fields it has; one with fields of both kinds set, also where they are 0, is of neither. */
+    /**
+     * The duration of the kind whose fields it has; one with fields of both kinds set, also where they are 0, is of neither.
+     * The sign comes last, so that the one duration of each kind that has no opposite, {@link Long#MIN_VALUE} months or
+     * seconds, does not convert.
+     */
     static Object toFeel(javax.xml.datatype.Duration duration) {
         var years = duration.getField(DatatypeConstants.YEARS);
         var months = duration.getField(DatatypeConstants.MONTHS);
@@ -179,12 +183,14 @@ final class ExternalTemporals {
         try {
             if (ofMonths) {
                 var total = amount(years).multiply(new BigDecimal(MONTHS_PER_YEAR)).add(amount(months));
-                return new YearsAndMonths((negative ? total.negate() : total).longValueExact());
+                long length = total.longValueExact();
+                return new YearsAndMonths(negative ? -length : length);
             }
             var total = amount(days).multiply(SECONDS_PER_DAY).add(amount(hours).multiply(BigDecimal.valueOf(SECONDS_PER_HOUR)))
                     .add(amount(minutes).multiply(BigDecimal.valueOf(SECONDS_PER_MINUTE))).add(amount(seconds));
-            var nanos = nanos(negative ? total.negate() : total).divideAndRemainder(NANOS_PER_SECOND);
-            return Duration.ofSeconds(nanos[0].longValueExact(), nanos[1].longValue());
+            var nanos = nanos(total).divideAndRemainder(NANOS_PER_SECOND);
+            var length = Duration.ofSeconds(nanos[0].longValueExact(), nanos[1].longValue());
+            return negative ? length.negated() : length;
         } catch (ArithmeticException e) {
             return ExternalValues.NOT_CONVERTED;
         }

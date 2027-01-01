@@ -160,6 +160,11 @@ class ExternalTemporalsTest {
                 Arguments.of(new YearsAndMonths(Long.MIN_VALUE), "yearMonthDuration", "-1 [768614336404564650, 8, null, null, null, null]"));
     }
 
+    /** What a duration passed to a function that returns it is then: itself, but for the one of each kind that has no opposite. */
+    private static Object comesBackAs(Object duration) {
+        return duration.equals(Duration.ofSeconds(Long.MIN_VALUE)) || duration.equals(new YearsAndMonths(Long.MIN_VALUE)) ? NONE : duration;
+    }
+
     @ParameterizedTest
     @MethodSource
     void a_duration_becomes_one_of_the_same_kind(Object value, String type, String fields) {
@@ -167,7 +172,7 @@ class ExternalTemporalsTest {
             assertThat(toJava(value, parameter)).isInstanceOfSatisfying(javax.xml.datatype.Duration.class, duration -> {
                 assertThat(duration.getXMLSchemaType().getLocalPart()).isEqualTo(type);
                 assertThat(fields(duration)).isEqualTo(fields);
-                assertThat(toFeel(duration)).isEqualTo(value);
+                assertThat(toFeel(duration)).isEqualTo(comesBackAs(value));
             });
         }
     }
@@ -290,6 +295,13 @@ class ExternalTemporalsTest {
         assertThat(value).isEqualTo(feel(expected)).hasSameClassAs(feel(expected));
     }
 
+    @Test
+    void the_least_duration_of_each_kind_that_has_an_opposite_becomes_feels() {
+        assertThat(toFeel(XML.newDuration("-PT9223372036854775807.5S"))).isEqualTo(Duration.ofSeconds(-Long.MAX_VALUE).minusMillis(500));
+        assertThat(toFeel(XML.newDuration("-PT9223372036854775807.999999999S"))).isEqualTo(Duration.ofSeconds(Long.MIN_VALUE, 1));
+        assertThat(toFeel(XML.newDuration("-P768614336404564650Y7M"))).isEqualTo(new YearsAndMonths(-Long.MAX_VALUE));
+    }
+
     private static javax.xml.datatype.Duration seconds(String seconds) {
         return XML.newDuration(true, null, null, BigInteger.ONE, null, null, new BigDecimal(seconds));
     }
@@ -301,6 +313,9 @@ class ExternalTemporalsTest {
                 XML.newDuration("P1Y2M0D"), XML.newDuration("P0Y0M0DT0H0M0S"), XML.newDuration(3_600_000L),
                 XML.newDuration("PT0.0000000001S"), seconds("9223372036854775808"),
                 XML.newDuration(false, null, null, null, null, null, new BigDecimal("9223372036854775808.5")),
+                // the least that Java's classes hold, which alone have no opposite
+                XML.newDuration("-PT9223372036854775808S"), XML.newDuration("-P106751991167300DT15H30M8S"),
+                XML.newDurationYearMonth(false, null, new BigInteger("9223372036854775808")), XML.newDuration("-P768614336404564650Y8M"),
                 XML.newDurationYearMonth(true, BigInteger.valueOf(Long.MAX_VALUE / 12 + 1), null));
     }
 
@@ -618,7 +633,7 @@ class ExternalTemporalsTest {
     @Property
     void a_duration_comes_back_as_it_was(@ForAll long amount, @ForAll @IntRange(max = 999_999_999) int nano) {
         for (var value : List.of(Duration.ofSeconds(amount, nano), new YearsAndMonths(amount))) {
-            assertThat(toFeel(toJava(value, DURATION))).isEqualTo(value);
+            assertThat(toFeel(toJava(value, DURATION))).isEqualTo(comesBackAs(value));
         }
     }
 }
