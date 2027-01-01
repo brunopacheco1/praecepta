@@ -96,7 +96,13 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
     The application does not start either where a dependency's configuration file sets the list beside the application's: Spring
     Boot and Micronaut would let it replace the application's list, or add to it. One log line names the functions and where
     they are listed. Spring AOT is supported.
-  - **The Quarkus extensions have no setting for the list yet**, and work as before.
+  - **Quarkus (3 and 4) has the setting `quarkus.praecepta.external-functions`**, read when the application is built
+    ([how](docs/INTEGRATIONS.md#java-functions-in-quarkus)). The build finds each method in its class file, writes a direct
+    call to it into the application, and fails if there is no such public static method or the application cannot use its
+    class. It also fails if the list, or an entry of it, is set by a dependency's configuration file rather than the
+    application's. Without the setting nothing changes. With one, even an empty one, the tables are read when the application
+    starts, in a native executable too. A Java function that a file under `quarkus.praecepta.tables` defines and nothing
+    lists is reported, also where the file compiles as a table.
 
   **Upgrade notes:** the record `DecisionLogic.FunctionDefinition` has a fourth component, its `kind` (FEEL or JAVA), so a
   record pattern must name it; the constructor with three stays, for FEEL. The record `CompilerOptions` has a tenth

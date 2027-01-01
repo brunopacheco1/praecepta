@@ -335,7 +335,7 @@ Settings (Quarkus reads them under `quarkus.praecepta`, at build time):
 | `praecepta.locations` | `classpath*:rules/**/*.dmn` | The DMN files to load: a comma-separated list or a YAML list of patterns. `classpath:` and `classpath*:` search every class path root; `file:` searches the file system. `*` matches within a directory, `**` across directories. A class path pattern must start with a directory. |
 | `praecepta.fail-on` | `ERROR` | The validation severity that stops startup or the build: `ERROR`, `WARNING` or `NONE`. |
 | `praecepta.enabled` | `true` | Spring Boot and Micronaut: `false` turns the integration off. |
-| `praecepta.external-functions` | not set | Spring Boot and Micronaut: the [Java functions that models may call](#java-functions-in-spring-boot-and-micronaut), a comma-separated list or a YAML list. Empty allows none. |
+| `praecepta.external-functions` | not set | The Java functions that models may call ([Spring Boot and Micronaut](#java-functions-in-spring-boot-and-micronaut), [Quarkus](#java-functions-in-quarkus)), a comma-separated list or a YAML list. Empty allows none. |
 
 **Decision graphs.** A file whose decisions require one another, or are not decision tables, loads as a
 [decision requirement graph](GUIDE.md#decision-requirement-graphs), and so does one whose tables only a model
@@ -362,8 +362,9 @@ decisions.evaluate("Payment", Map.of("Loan.principal", "600000", "Loan.rate", "0
   files it loads. A file without decisions, such as a library of business knowledge models, decision services or
   types, gives no decision. Loading fails if no file with decisions imports it.
 - A file that defines an external function loads its decision tables alone, and the integration logs one
-  INFO line that says so. Without a table, loading fails. In Spring Boot and Micronaut, a file whose external functions
-  are in Java loads as a graph once [the application lists Java functions](#java-functions-in-spring-boot-and-micronaut).
+  INFO line that says so. Without a table, loading fails. A file whose external functions are in Java loads as a graph once
+  the application lists Java functions ([Spring Boot and Micronaut](#java-functions-in-spring-boot-and-micronaut),
+  [Quarkus](#java-functions-in-quarkus)).
 
 **Excel and CSV.** The frameworks read DMN only. Compile spreadsheets with a build plugin, and add the
 package of the DMN resources it writes to `praecepta.locations`
@@ -431,6 +432,43 @@ AOT checks the models with the setting and the bean, without calling a function,
 
 **Micronaut.** In a test, replace the bean with `@Primary` or `@Replaces`.
 
+### Java functions in Quarkus
+In Quarkus the setting is all it takes, in the application's `application.properties`:
+
+```properties
+quarkus.praecepta.external-functions=java.lang.Math.max(double,double),com.acme.Fraud.score(java.lang.String,int)
+```
+
+| The setting | What models may call |
+|---|---|
+| is not set | Nothing, as before. A file that defines such a function loads its tables alone. |
+| is empty | Nothing. |
+| lists functions | Those, and no other. |
+
+- **The build writes the calls.** It finds each method in its class file, without loading the class, and writes a direct
+  call to it into the application. It fails, with every problem listed, if a method is not there with exactly these parameter
+  types, is not `public static`, returns nothing, or belongs to a class that the application cannot use: one that is not
+  public, or in a package the JDK keeps to itself. An inherited method counts. No listed function runs in the build.
+- **The list is fixed when the application is built.** Changing it takes a new build; dev mode builds again when the list or
+  a listed class changes. To change a result in a test, replace what the listed method calls.
+- **Setting a list, even an empty one, can stop a build that works today.** A file whose tables loaded alone is then
+  checked as a graph, and a decision that needs a function that is not listed is an ERROR, which fails the build.
+  `quarkus.praecepta.fail-on=NONE` builds it all the same; then only the decisions that need the function fail, when they are
+  evaluated.
+- **Every model loaded can call every function listed**, and so can the DMN files under `quarkus.praecepta.tables`. List fast
+  functions without side effects, written for decisions.
+- **Only your application can set the list.** Quarkus reads settings from the files of every jar. The build fails if one
+  outside your application sets the list or adds to it, and names the file. Accepted are the files in your application's
+  resources (in a test, the test's too), `.env` and `config/` where you build, system properties, environment variables and
+  the build tool's properties, such as those of `pom.xml`. An expression such as `${functions}` is not accepted, as a
+  dependency could set what it stands for. The build's log names the functions, and where they are set, in one INFO line.
+- **In YAML**, write an empty list as `external-functions: ""`. Quarkus does not see a key without a value, nor `[]` in
+  Quarkus 4: that is no list, and allows no function either.
+- **When the tables are read.** With a list, even an empty one, the application reads the DMN when it starts, in a native
+  executable too, rather than while the image is built. Java functions are not tested in native executables yet.
+- **Generated code.** Typed decisions that a build plugin compiled call what was compiled with them; this setting does not
+  apply to them.
+
 ### Typed decisions in a framework application
 The framework modules' engines take and return maps of text. For typed inputs and outputs, compile the tables
 with the [Maven](#maven-plugin) or [Gradle](#gradle-plugin) plugin. With a framework module, every decision the
@@ -490,7 +528,7 @@ Beyond what they share, each module fits its framework's own way of working:
 | Excel and CSV tables | through a build plugin | through a build plugin | compiled in the Quarkus build, declared in `application.properties` |
 | Changing a table | read again when the application next starts | read again when the application next starts | dev mode restarts the application with it |
 | Settings | `praecepta.*`, with completion in the IDE | `praecepta.*`, bound without reflection | `quarkus.praecepta.*`, fixed at build time |
-| Native images and AOT | Spring AOT validates the tables at build time | compile-time beans, no reflection | the engines are built into the image |
+| Native images and AOT | Spring AOT validates the tables at build time | compile-time beans, no reflection | the engines are built into the image, or read at startup [with a list of Java functions](#java-functions-in-quarkus) |
 
 None of them evaluates a decision over HTTP, adds a health check or changes how your application serves
 requests: the decisions are beans your code calls. The sections below have the details.
