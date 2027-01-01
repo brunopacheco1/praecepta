@@ -108,7 +108,7 @@ record Cells(List<String> names, FeelExpression.Scope scope, Function<String, @N
      * @param alias the name Camunda 7 gives the value
      */
     boolean readsValue(String cell, String alias) {
-        var read = cell.replace("[true, ?]", "").replace("or ? in (", "(").replace("else ? in (", "(");
+        var read = cell.replace("[true, ?]", "[true]").replace("or ? in (", "or true in (").replace("else ? in (", "else true in (");
         return FeelText.holdsWord(read, "?") || reads(read, alias);
     }
 

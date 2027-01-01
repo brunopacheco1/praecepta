@@ -301,6 +301,13 @@ class Camunda7ConverterTest {
     }
 
     @Test
+    void no_type_is_given_that_the_value_cannot_have() {
+        var conversion = convert(model(table("A", input("count(l)", "number"), output("r", ""), rule(List.of("\"x\""), "1"))));
+        assertThat(conversion.changes()).noneMatch(line -> line.contains("its type is now"));
+        assertThat(conversion.isComplete()).isFalse();
+    }
+
+    @Test
     void its_type_goes_where_an_entry_reads_the_value_in_an_expression() {
         var conversion = convert(model(table("A", input("kind", "", "string"), output("r", ""), rule(List.of("\"x\", ends with(kind, "
                 + "\"y\")"), "1"))));

@@ -174,7 +174,7 @@ final class TableConverter {
             asConditions(i, expression, variable, source);
         } else {
             conditions(i, source.equals(variable) ? null : variable);
-            inferType(i, expression, false);
+            inferType(i, expression, variable, false);
         }
     }
 
@@ -203,12 +203,8 @@ final class TableConverter {
         } else if (entries(i).anyMatch(cells::testsValue) && !mayGiveStructure(variable)) {
             setText(expression, variable);
             changes.changed(where, "has no expression: it now reads " + quoted(variable) + ", the variable Camunda 7 reads");
-            if (Types.builtIn(expression.getAttribute(TYPE_REF)) == ColumnType.STRING && isRead(i, variable)) {
-                expression.removeAttribute(TYPE_REF);
-                changes.changed(where, "removed its type 'string', which Camunda 7 ignores here: its entries read the value as it is");
-            }
             conditions(i, null);
-            inferType(i, expression, true);
+            inferType(i, expression, variable, true);
         } else {
             asConditions(i, expression, variable, null);
         }
@@ -287,24 +283,31 @@ final class TableConverter {
     }
 
     /**
-     * Gives an input whose type Camunda 7 ignores the type of the literals its entries test, where they have one.
+     * Gives an input whose type Camunda 7 ignores the type of the literals its entries test, where they have one and the
+     * input's value may be of it; none instead of a string where an entry reads the value, which may be no string.
      *
      * @param ignored whether Camunda ignores the type whatever it is, as it does without an expression
      */
-    private void inferType(int i, Element expression, boolean ignored) {
+    private void inferType(int i, Element expression, String variable, boolean ignored) {
         var literals = new LinkedHashSet<ColumnType>();
         entries(i).map(cells::literalTypes).forEach(literals::addAll);
-        var typeRef = expression.getAttribute(TYPE_REF);
         dateAndTime(expression, literals, where(i));
+        var typeRef = expression.getAttribute(TYPE_REF);
         var type = Types.builtIn(typeRef);
-        if (literals.size() != 1 || literals.contains(type) || type == null && (!typeRef.isBlank() || literals.contains(ColumnType.STRING))
-                || !ignored && Types.isConverted(typeRef)) {
+        if (!ignored && Types.isConverted(typeRef) || type == null && !typeRef.isBlank()) {
             return;
         }
-        var tested = literals.getFirst();
-        if (tested != null) {
-            expression.setAttribute(TYPE_REF, Types.typeRef(tested));
-            changes.changed(where(i), "its type is now " + quoted(Types.typeRef(tested)) + ", which its entries test"
+        var tested = literals.size() == 1 ? literals.getFirst() : null;
+        var given = cells.type(text(expression));
+        boolean fits = tested != null && (given instanceof FeelType.Any || given.equals(FeelType.of(tested)));
+        var inferred = fits && !(type == null && tested == ColumnType.STRING) ? tested : type;
+        if (inferred == ColumnType.STRING && isRead(i, variable)) {
+            expression.removeAttribute(TYPE_REF);
+            changes.changed(where(i), "removed its type " + quoted(typeRef) + ", which Camunda 7 ignores here: its entries read the value as "
+                    + "it is");
+        } else if (inferred != null && inferred != type) {
+            expression.setAttribute(TYPE_REF, Types.typeRef(inferred));
+            changes.changed(where(i), "its type is now " + quoted(Types.typeRef(inferred)) + ", which its entries test"
                     + (typeRef.isBlank() ? "" : ": Camunda 7 ignores the type " + quoted(typeRef) + " here"));
         }
     }
