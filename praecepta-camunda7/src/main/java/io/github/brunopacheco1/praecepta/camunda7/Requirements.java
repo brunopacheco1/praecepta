@@ -379,7 +379,7 @@ final class Requirements {
         }
         if (element != null && !isInputData(element)) {
             changes.notConverted(where, reads(name) + ", a variable in Camunda 7, where a decision's value has the name of its output: "
-                    + "in DMN it is the value of the " + (element.getLocalName().equals(DECISION) ? "decision" : "element") + " of that name");
+                    + "in DMN it is the value of the " + (element.getLocalName().equals(DECISION) ? DECISION : "element") + " of that name");
             return;
         }
         if (!FeelText.isName(name) || called.getOrDefault(decision, Set.of()).contains(name)) {

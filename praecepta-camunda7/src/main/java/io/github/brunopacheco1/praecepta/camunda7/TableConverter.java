@@ -301,8 +301,8 @@ final class TableConverter {
      * @param isAny     whether no rule tests it
      */
     private void expression(int i, Element expression, String variable, boolean structure, boolean isAny) {
-        var source = text(expression);
         var type = converted(expression);
+        var source = text(expression);
         if (structure && isAny) {
             setText(expression, constant("null", variable, i));
             changes.changed(where(i), "may give a list or a structure, which no column holds, and no rule tests it: it is now null");
