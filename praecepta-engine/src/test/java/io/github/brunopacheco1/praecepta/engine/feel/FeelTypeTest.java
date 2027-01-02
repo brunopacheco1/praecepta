@@ -7,6 +7,7 @@ package io.github.brunopacheco1.praecepta.engine.feel;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -67,5 +68,26 @@ class FeelTypeTest {
         Assertions.assertThat(numberToAny.conformsTo(anyToNumber)).isFalse();
         Assertions.assertThat(anyToNumber.conformsTo(new FeelType.FunctionOf(List.of(NUMBER, NUMBER), FeelType.ANY))).isFalse();
         Assertions.assertThat(NUMBER.conformsTo(numberToAny)).isFalse();
+    }
+
+    @Test
+    void types_are_equal_where_their_parts_are() {
+        var types = List.<Supplier<FeelType>>of(
+                () -> NUMBER, () -> STRING, () -> FeelType.ANY, () -> FeelType.ANY_CONTEXT,
+                () -> new FeelType.ListOf(NUMBER), () -> new FeelType.ListOf(STRING), () -> new FeelType.ListOf(new FeelType.ListOf(NUMBER)),
+                () -> new FeelType.RangeOf(NUMBER), () -> new FeelType.RangeOf(STRING),
+                () -> new FeelType.Context(Map.of()), () -> new FeelType.Context(Map.of("a", NUMBER)),
+                () -> new FeelType.Context(Map.of("b", NUMBER)),
+                () -> new FeelType.Context(Map.of("a", new FeelType.ListOf(NUMBER), "b", new FeelType.ListOf(NUMBER))),
+                () -> new FeelType.Context(Map.of("a", new FeelType.ListOf(NUMBER), "b", new FeelType.ListOf(STRING))),
+                () -> new FeelType.FunctionOf(List.of(), NUMBER), () -> new FeelType.FunctionOf(List.of(NUMBER), NUMBER),
+                () -> new FeelType.FunctionOf(List.of(STRING), NUMBER), () -> new FeelType.FunctionOf(List.of(NUMBER), STRING));
+
+        for (int i = 0; i < types.size(); i++) {
+            for (int j = 0; j < types.size(); j++) {
+                Assertions.assertThat(types.get(i).get().equals(types.get(j).get())).as("%d and %d", i, j).isEqualTo(i == j);
+            }
+            Assertions.assertThat(types.get(i).get()).hasSameHashCodeAs(types.get(i).get()).isNotEqualTo(null).isNotEqualTo("a type");
+        }
     }
 }

@@ -50,6 +50,17 @@ public sealed interface FeelType {
         public ListOf {
             Objects.requireNonNull(element, "element");
         }
+
+        /** Whether it is such a type with equal parts, each pair of which is compared once: types share them. */
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return other instanceof FeelType type && SharedTypes.equal(this, type);
+        }
+
+        @Override
+        public int hashCode() {
+            return element.hashCode();
+        }
     }
 
     /**
@@ -65,6 +76,17 @@ public sealed interface FeelType {
             });
             components = Collections.unmodifiableMap(new LinkedHashMap<>(components));
         }
+
+        /** Whether it is such a type with equal parts, each pair of which is compared once: types share them. */
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return other instanceof FeelType type && SharedTypes.equal(this, type);
+        }
+
+        @Override
+        public int hashCode() {
+            return components.hashCode();
+        }
     }
 
     /** Any type (FEEL's {@code Any}): the type of a value whose type the model leaves undeclared. */
@@ -79,6 +101,17 @@ public sealed interface FeelType {
         public RangeOf {
             Objects.requireNonNull(element, "element");
         }
+
+        /** Whether it is such a type with equal parts, each pair of which is compared once: types share them. */
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return other instanceof FeelType type && SharedTypes.equal(this, type);
+        }
+
+        @Override
+        public int hashCode() {
+            return element.hashCode();
+        }
     }
 
     /**
@@ -92,6 +125,17 @@ public sealed interface FeelType {
         public FunctionOf {
             parameters = List.copyOf(parameters);
             Objects.requireNonNull(result, "result");
+        }
+
+        /** Whether it is such a type with equal parts, each pair of which is compared once: types share them. */
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return other instanceof FeelType type && SharedTypes.equal(this, type);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * parameters.hashCode() + result.hashCode();
         }
     }
 
