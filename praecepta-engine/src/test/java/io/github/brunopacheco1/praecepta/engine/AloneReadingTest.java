@@ -120,6 +120,7 @@ class AloneReadingTest {
             label;age                 | label                           | string  | "a"              | none   | age * 2
             age                       | age > 17                        | boolean | -                | number | age * 2
             age                       | age                             | none    | ? > 5            | number | 1
+            age                       | age                             | none    | ? = null or ? > 5 | number | 1
             age                       | age                             | none    | > 5              | number | 1
             age;limit                 | age                             | none    | > limit          | number | 1
             label;customer            | label                           | string  | "a"              | string | customer.age
@@ -151,6 +152,10 @@ class AloneReadingTest {
             label           | label                    | none    | "a"           | none   | 1
             age             | age                      | none    | -             | number | 1
             age             | age                      | none    | not(null)     | number | 1
+            age             | age                      | none    | ? = null      | number | 1
+            age             | age                      | none    | not(? = null) | number | 1
+            items           | items                    | none    | ? != null     | number | 1
+            label;age       | age                      | none    | ? != null and label = "a" | number | 1
             born            | born.year                | number  | 2000          | number | 1
             customer        | customer.since.year      | number  | 2000          | number | 1
             label           | label.length             | number  | 3             | number | 1

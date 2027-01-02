@@ -214,6 +214,12 @@ public final class FeelUnaryTests {
         return FeelExpression.namesRead(tests.stream().map(Node.Test::expression).toList(), false, names);
     }
 
+    /** Whether the tests read more of the value tested, {@code ?}, than its text: {@code ? = null} does not. */
+    public boolean readsValue() {
+        return tests.stream().anyMatch(test -> !test.questionMark()
+                || FeelExpression.namesRead(List.of(test.expression()), false, List.of("?")).contains("?"));
+    }
+
     /**
      * Whether a value satisfies the tests, as a decision table's rule matches it: when they are true for it. A test that
      * is null for it (a comparison FEEL does not define, or with a missing value) is not satisfied, and neither is its

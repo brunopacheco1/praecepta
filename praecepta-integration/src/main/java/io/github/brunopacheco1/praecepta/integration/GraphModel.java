@@ -352,8 +352,9 @@ public final class GraphModel {
         for (var column : columns) {
             var words = column.startsWith("(") ? column.substring(1, column.length() - 1) : "";
             if (present(text.get(words)) != null) {
-                var names = FeelExpression.parse(words, needed).names();
-                if (!names.stream().allMatch(name -> text.keySet().stream()
+                var expression = FeelExpression.parse(words, needed);
+                var names = expression.names();
+                if (!expression.isPath() && !names.stream().allMatch(name -> text.keySet().stream()
                         .anyMatch(key -> !key.equals(words) && (key.equals(name) || key.startsWith(name + "."))))) {
                     throw new InvalidInputException(words, text.get(words),
                             "is an expression; give the input data it reads: " + String.join(", ", names));

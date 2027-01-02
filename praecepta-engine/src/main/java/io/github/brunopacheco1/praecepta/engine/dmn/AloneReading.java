@@ -208,6 +208,9 @@ record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
                     var tests = FeelUnaryTests.parse(text, scope.get());
                     reads.feel().put("rule " + r + ", column " + c,
                             new Feel(text, tests.names(), FeelType.of(column.type()), tests.namesRead(), types -> tests.mismatches(type, types)));
+                    if (!tests.readsValue()) {
+                        continue;
+                    }
                 }
                 reads.valued().put(c, type);
             }

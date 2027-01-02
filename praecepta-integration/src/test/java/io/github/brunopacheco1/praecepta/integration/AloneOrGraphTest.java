@@ -308,6 +308,18 @@ class AloneOrGraphTest {
                 .hasMessageContaining(column).hasMessageContaining("is an expression; give the input data it reads");
     }
 
+    /** A name in parentheses is the input itself, and no words that stand for others. */
+    @ParameterizedTest
+    @CsvSource({"(amount), amount", "(customer.age), customer.age", "(Pre-tax), Pre-tax"})
+    void a_name_in_parentheses_is_the_input_it_names(String column, String input) {
+        var decisions = load(CUSTOMER + AGE + input("amount", "number") + input("Pre-tax", "number")
+                + second(between("D", requires("customer") + requires("amount") + requires("Pre-tax"), "\"yes\""), column,
+                        " typeRef=\"number\"", "&gt; 11"));
+
+        assertThat(decisions.evaluate("D", Map.of("age", "20", input, "12"))).containsExactly(YES);
+        assertThat(decisions.evaluate("D", Map.of("age", "20", input, "11"))).isEmpty();
+    }
+
     /** A component that a column names is read from its path, as in the table alone, though the whole value is given beside it. */
     @Test
     void a_component_of_an_input_data_without_a_type_is_read_by_its_path() {

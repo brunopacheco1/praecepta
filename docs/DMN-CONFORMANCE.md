@@ -726,7 +726,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   - **Read as text.** Nor does a simple value or a list that the table takes as text, where its FEEL reads no more than that:
     it gives the value in a string output or one of no type (`amount`, `if vip then amount else null`), makes a string of it
     (`string(amount)`) or tests it for null. The table then gives a number as it is written, `5.50`, where the model gives
-    `5.5`. SUM, MIN and MAX need the numbers of an output of no type, which is text alone, so such a table needs its model.
+    `5.5`, and compares that text in `string(amount) = "5.5"`. SUM, MIN and MAX need the numbers of an output of no type,
+    which is text alone, so such a table needs its model.
   - **Input data without a type.** A table that needs its model reads a value given as text as the type it has in the table
     alone: `amount` in `amount * 2` of a number column is a number. Where the FEEL does not work on that type
     (`customer.age > 17`, or `amount > 5` in a column of strings), the value stays a string. Where it does not work on a
