@@ -177,7 +177,10 @@ class TextInputsTest {
             graph.literalDecision("D" + i, "{x: D%d, y: D%1$d}".formatted(i - 1));
             entries.append(", v%d: {x: v%d, y: v%2$d}".formatted(i, i - 1));
         }
-        graph.literalDecision("again", "D60").literalDecision("compared", "D60 > 5").literalDecision("tested", "5 in D60")
+        graph.literalDecision("T0", "name");
+        IntStream.rangeClosed(1, 60).forEach(i -> graph.literalDecision("T" + i, "{x: T%d, y: T%1$d}".formatted(i - 1)));
+        graph.literalDecision("either", "if name = \"a\" then D60 else T60").literalDecision("both", "[{a: D60}, {a: D60}, {a: T60}]")
+                .literalDecision("again", "D60").literalDecision("compared", "D60 > 5").literalDecision("tested", "5 in D60")
                 .literalDecision("ranked", "max(D60, again, 5)").literalDecision("one", entries + ", z: \"s\" + amount}")
                 .literalDecision("equal", "one.v60")
                 .literalDecision("functions", nested("{x: function() v%1$d, y: function(a) v%1$d}", first, 60, ", s: \"s\" + amount}"))

@@ -19,7 +19,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -82,7 +81,6 @@ final class MisreadFeel {
     // does not remember them takes twice the time for each such level.
     private final Map<FeelType, FeelType> asText = new IdentityHashMap<>();
     private final Map<FeelType, FeelType> unknown = new IdentityHashMap<>();
-    private final Map<FeelType, Map<FeelType, Boolean>> equal = new IdentityHashMap<>();
     private final Map<FeelType, Integer> levels = new IdentityHashMap<>();
 
     private MisreadFeel(GraphAnalysis graph, boolean fromText) {
@@ -168,28 +166,6 @@ final class MisreadFeel {
         return known;
     }
 
-    /** Whether two types are equal, as {@code equals} has it. */
-    private boolean equal(FeelType a, @Nullable FeelType b) {
-        if (a == b || b == null) {
-            return a == b;
-        }
-        var results = equal.computeIfAbsent(a, type -> new IdentityHashMap<>());
-        var known = results.get(b);
-        if (known == null) {
-            known = switch (a) {
-                case FeelType.ListOf(var x) when b instanceof FeelType.ListOf(var y) -> equal(x, y);
-                case FeelType.RangeOf(var x) when b instanceof FeelType.RangeOf(var y) -> equal(x, y);
-                case FeelType.FunctionOf(var x, var given) when b instanceof FeelType.FunctionOf(var y, var other) -> x.size() == y.size()
-                        && equal(given, other) && IntStream.range(0, x.size()).allMatch(i -> equal(x.get(i), y.get(i)));
-                case FeelType.Context(var x) when b instanceof FeelType.Context(var y) -> x.keySet().equals(y.keySet())
-                        && x.entrySet().stream().allMatch(component -> equal(component.getValue(), y.get(component.getKey())));
-                default -> a.equals(b); // of no parts, or of two kinds
-            };
-            results.put(b, known);
-        }
-        return known;
-    }
-
     /** Whether a type has so many others within one another that it is not looked into. */
     private boolean isDeep(FeelType type) {
         return levels(type, 0) > MAX_DEPTH;
@@ -235,7 +211,7 @@ final class MisreadFeel {
             given.put(name, type);
             boolean text = unknown(type) != type;
             var from = text && graph.slots.isInputData(resolution.slot()) ? Set.of(named(resolution, type)) : origins.get(resolution.slot());
-            if (!from.isEmpty() && (text || !equal(type, resolution.type()))) {
+            if (!from.isEmpty() && (text || !type.equals(resolution.type()))) {
                 textual.put(name, from);
             }
             known.put(name, text ? unknown(type) : Objects.requireNonNullElse(resolution.type(), FeelType.ANY));
@@ -267,7 +243,7 @@ final class MisreadFeel {
         if (!textual.isEmpty() && expression != null && logic.type() instanceof FeelType.Any) {
             var value = expression.type(given::get);
             if (!(value instanceof FeelType.Null) && !isDeep(value)
-                    && (unknown(value) != value || !equal(value, types[slot]))) { // text, or what it makes of it
+                    && (unknown(value) != value || !value.equals(types[slot]))) { // text, or what it makes of it
                 types[slot] = value;
                 var from = new LinkedHashSet<String>();
                 textual.values().forEach(from::addAll);
