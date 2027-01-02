@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -50,6 +51,8 @@ final class MisreadFeel {
 
     private static final FeelType STRING = FeelType.of(ColumnType.STRING);
     private static final String COMPARED = "it compares two values as text, where \"40\" is before \"5\"";
+    /** How many parts of an input data an issue names. */
+    private static final int MAX_PARTS = 20;
 
     /**
      * Some FEEL of a decision.
@@ -70,6 +73,11 @@ final class MisreadFeel {
     /** The input data whose text each slot's value is, or holds, as the issues name them; empty where it is not. */
     private final List<Set<String>> origins = new ArrayList<>();
     private final List<Issue> issues = new ArrayList<>();
+    // What each type was found to be, by its identity. The types of decisions share their parts, as {x: D1, y: D1} does, so a walk that
+    // does not remember them takes twice the time for each such level.
+    private final Map<FeelType, FeelType> asText = new IdentityHashMap<>();
+    private final Map<FeelType, FeelType> unknown = new IdentityHashMap<>();
+    private final Map<FeelType, Map<FeelType, Boolean>> equal = new IdentityHashMap<>();
 
     private MisreadFeel(GraphAnalysis graph, boolean fromText) {
         this.graph = graph;
@@ -109,33 +117,64 @@ final class MisreadFeel {
      * nothing of a value, but within a list of lists or contexts, which no text holds. The same type, and not one equal to it, where
      * nothing is text.
      */
-    private static FeelType asText(FeelType type) {
+    private FeelType asText(FeelType type) {
         return switch (type) {
             case FeelType.Any any -> FeelExpression.TEXT;
             case FeelType.AnyContext any -> FeelExpression.TEXT_CONTEXT;
             case FeelType.ListOf(FeelType.Any any) -> new FeelType.ListOf(FeelExpression.TEXT);
-            case FeelType.Context context -> changed(context, MisreadFeel::asText);
+            case FeelType.Context context -> changed(context, this::asText, asText);
             default -> type;
         };
     }
 
     /** A type that is or holds text, with any type in its place; the same type, and not one equal to it, where nothing is text. */
-    private static FeelType unknown(FeelType type) {
+    private FeelType unknown(FeelType type) {
         return switch (type) {
             case FeelType.Simple text when text == FeelExpression.TEXT -> FeelType.ANY;
             case FeelType.AnyContext text when text == FeelExpression.TEXT_CONTEXT -> FeelType.ANY_CONTEXT;
-            case FeelType.ListOf(var element) when unknown(element) != element -> new FeelType.ListOf(unknown(element));
-            case FeelType.Context context -> changed(context, MisreadFeel::unknown);
-            default -> type;
+            default -> changed(type, this::unknown, unknown);
         };
     }
 
-    /** A context with each component's type changed; the same one if none is another. */
-    private static FeelType changed(FeelType.Context context, UnaryOperator<FeelType> change) {
-        var components = new LinkedHashMap<>(context.components());
-        components.replaceAll((name, component) -> change.apply(component));
-        boolean same = components.entrySet().stream().allMatch(component -> component.getValue() == context.components().get(component.getKey()));
-        return same ? context : new FeelType.Context(components);
+    /** A list or a context with the type of each part changed; the same one if none is another, as any other type. */
+    private static FeelType changed(FeelType type, UnaryOperator<FeelType> change, Map<FeelType, FeelType> done) {
+        var known = done.get(type);
+        if (known == null) {
+            known = switch (type) {
+                case FeelType.ListOf(var element) -> {
+                    var other = change.apply(element);
+                    yield other == element ? type : new FeelType.ListOf(other);
+                }
+                case FeelType.Context(var components) -> {
+                    var others = new LinkedHashMap<>(components);
+                    others.replaceAll((name, component) -> change.apply(component));
+                    yield others.entrySet().stream().allMatch(other -> other.getValue() == components.get(other.getKey())) ? type
+                            : new FeelType.Context(others);
+                }
+                default -> type;
+            };
+            done.put(type, known);
+        }
+        return known;
+    }
+
+    /** Whether two types are equal, as {@code equals} has it. */
+    private boolean equal(FeelType a, @Nullable FeelType b) {
+        if (a == b || b == null) {
+            return a == b;
+        }
+        var results = equal.computeIfAbsent(a, type -> new IdentityHashMap<>());
+        var known = results.get(b);
+        if (known == null) {
+            known = switch (a) {
+                case FeelType.ListOf(var x) when b instanceof FeelType.ListOf(var y) -> equal(x, y);
+                case FeelType.Context(var x) when b instanceof FeelType.Context(var y) -> x.keySet().equals(y.keySet())
+                        && x.entrySet().stream().allMatch(component -> equal(component.getValue(), y.get(component.getKey())));
+                default -> a.equals(b);
+            };
+            results.put(b, known);
+        }
+        return known;
     }
 
     private void check(int d) {
@@ -147,7 +186,7 @@ final class MisreadFeel {
             given.put(name, type);
             boolean text = unknown(type) != type;
             var from = text && graph.slots.isInputData(resolution.slot()) ? Set.of(named(resolution, type)) : origins.get(resolution.slot());
-            if (!from.isEmpty() && (text || !type.equals(resolution.type()))) {
+            if (!from.isEmpty() && (text || !equal(type, resolution.type()))) {
                 textual.put(name, from);
             }
             known.put(name, text ? unknown(type) : Objects.requireNonNullElse(resolution.type(), FeelType.ANY));
@@ -178,7 +217,7 @@ final class MisreadFeel {
         int slot = graph.slots.ofDecision(d);
         if (!textual.isEmpty() && expression != null && logic.type() instanceof FeelType.Any) {
             var value = expression.type(given::get);
-            if (!(value instanceof FeelType.Null) && (unknown(value) != value || !value.equals(types[slot]))) { // text, or what it makes of it
+            if (!(value instanceof FeelType.Null) && (unknown(value) != value || !equal(value, types[slot]))) { // text, or what it makes of it
                 types[slot] = value;
                 var from = new LinkedHashSet<String>();
                 textual.values().forEach(from::addAll);
@@ -192,12 +231,18 @@ final class MisreadFeel {
         var parts = new ArrayList<String>();
         if (types[resolution.slot()] != FeelExpression.TEXT) {
             addParts(type, String.join(".", resolution.path()), parts);
+            if (parts.size() > MAX_PARTS) {
+                parts.set(MAX_PARTS, "others");
+            }
         }
         return "'" + graph.model.inputData().get(resolution.slot()).name() + "'" + (parts.isEmpty() ? "" : " (" + String.join(" or ", parts) + ")");
     }
 
-    /** Adds the parts of a type that are text, each by its path. */
-    private static void addParts(FeelType type, String path, List<String> parts) {
+    /** Adds the parts of a type that are text, each by its path: {@link #MAX_PARTS} of them, and one more if there are more. */
+    private void addParts(FeelType type, String path, List<String> parts) {
+        if (unknown(type) == type || parts.size() > MAX_PARTS) {
+            return;
+        }
         var of = path.isEmpty() ? "" : " of '" + path + "'";
         switch (type) {
             case FeelType.Context(var components) ->

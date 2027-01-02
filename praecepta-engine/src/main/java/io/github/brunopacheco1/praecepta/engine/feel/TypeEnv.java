@@ -117,7 +117,7 @@ final class TypeEnv {
     void compares(FeelType left, FeelType right) {
         var a = operand(left);
         var b = operand(right);
-        warn(Checks.COMPARISONS, !CellTypes.comparable(a, b), () -> "it compares a %s with a %s".formatted(a.feelName(), b.feelName()));
+        warn(Checks.COMPARISONS, !CellTypes.comparable(a, b), () -> "it compares a %s with a %s".formatted(CellTypes.nameOf(a), CellTypes.nameOf(b)));
     }
 
     /**
@@ -127,7 +127,11 @@ final class TypeEnv {
     void orders(FeelType a, FeelType b) {
         compares(a, b);
         warn(Checks.USES, CellTypes.comparable(a, b) && CellTypes.isKnown(operand(a)) && !CellTypes.isOrdered(a),
-                () -> "it compares values by an order that a %s has not".formatted(a.feelName()));
+                () -> "it compares values by an order that a %s has not".formatted(CellTypes.nameOf(a)));
+        ordersText(a, b);
+    }
+
+    private void ordersText(FeelType a, FeelType b) {
         warn(Checks.USES, a == FeelExpression.TEXT && b == FeelExpression.TEXT, () -> "it compares two values as text, where \"40\" is before \"5\"");
     }
 
@@ -162,13 +166,20 @@ final class TypeEnv {
         }
     }
 
+    /** Whether two types are ordered with others alike. */
     private static boolean same(FeelType a, FeelType b) {
-        return a.equals(b) && (a == FeelExpression.TEXT) == (b == FeelExpression.TEXT);
+        return a instanceof FeelType.Simple ? a.equals(b) && (a == FeelExpression.TEXT) == (b == FeelExpression.TEXT) : a.getClass() == b.getClass();
+    }
+
+    /** Records, where uses are asked for, that an end of an iteration's range is of a type that has no such range. */
+    void counts(FeelType given) {
+        warn(Checks.USES, given instanceof FeelType.Simple(var type) && type != ColumnType.NUMBER && type != ColumnType.DATE,
+                () -> "an iteration's range is of numbers or dates, not of a " + given.feelName());
     }
 
     /** Records, where uses are asked for, that a condition is of a type that no boolean has. */
     void condition(FeelType given) {
-        takes("a condition", FeelType.of(ColumnType.BOOLEAN), given);
+        takes("a condition", FeelType.of(ColumnType.BOOLEAN), given, "");
     }
 
     /**
@@ -176,11 +187,12 @@ final class TypeEnv {
      *
      * @param what  what takes it ({@code a condition}, {@code floor})
      * @param taken the type it takes; null where it is not known
+     * @param but   what the reason ends with, where there is a value that works
      */
-    void takes(String what, @Nullable FeelType taken, FeelType given) {
+    void takes(String what, @Nullable FeelType taken, FeelType given, String but) {
         warn(Checks.USES, taken instanceof FeelType.Simple && given instanceof FeelType.Simple && !given.equals(taken)
                 && !(taken.equals(FeelType.of(ColumnType.DATE_TIME)) && given.equals(FeelType.of(ColumnType.DATE))),
-                () -> "%s takes a %s, not a %s".formatted(what, Objects.requireNonNull(taken).feelName(), given.feelName()));
+                () -> "%s takes a %s, not a %s%s".formatted(what, Objects.requireNonNull(taken).feelName(), given.feelName(), but));
     }
 
     private void warn(Checks check, boolean holds, Supplier<String> reason) {
@@ -196,7 +208,13 @@ final class TypeEnv {
     void tests(FeelType value, List<Node.Test> tests) {
         if (checks != Checks.COMPARISONS) {
             var tested = with(Map.of("?", value));
-            tests.forEach(test -> test.expression().type(tested));
+            for (var test : tests) {
+                boolean equates = test.expression() instanceof Node.UnaryRange(var operator, var endpoint)
+                        && (operator == FeelRange.Comparison.EQUAL || operator == FeelRange.Comparison.NOT_EQUAL);
+                if (test.expression().type(tested) instanceof FeelType.RangeOf(var end) && !equates) {
+                    ordersText(value, end);
+                }
+            }
         }
         if (checks != Checks.NULLS && warnings != null) {
             tests.stream().map(test -> new CellTypes(value, this::lookup).mismatch(List.of(test), false)).filter(Objects::nonNull)

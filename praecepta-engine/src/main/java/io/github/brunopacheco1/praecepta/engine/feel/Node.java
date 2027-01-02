@@ -1165,12 +1165,13 @@ sealed interface Node {
                 int position = names.isEmpty() ? i : function.parameters().indexOf(names.get(i));
                 boolean list = function.takesList(position, arguments.size());
                 var value = list && given instanceof FeelType.ListOf(var element) ? element : given;
-                env.takes(function.name(), function.taken(position, value), value);
+                boolean ofNone = value != given && function.worksOnNone();
+                env.takes(function.name(), function.taken(position, value), value, ofNone ? " (an empty list aside)" : "");
                 if (list) {
                     env.lists(function.name(), given);
                 }
             } else if (names.isEmpty() && type instanceof FeelType.FunctionOf(var parameters, var result) && i < parameters.size()) {
-                env.takes("the parameter %d of a function".formatted(i + 1), parameters.get(i), given);
+                env.takes("the parameter %d of a function".formatted(i + 1), parameters.get(i), given, "");
             }
         }
 
@@ -1370,8 +1371,11 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            var type = TypeEnv.join(from.type(env), to.type(env));
-            return new FeelType.ListOf(type);
+            var first = from.type(env);
+            var last = to.type(env);
+            env.counts(first);
+            env.counts(last);
+            return new FeelType.ListOf(TypeEnv.join(first, last));
         }
 
         @Override

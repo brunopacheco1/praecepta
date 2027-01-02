@@ -207,6 +207,11 @@ final class BuiltInFunction implements FeelFunction {
         return i >= 0 && !elements && !parameters.isEmpty() && parameters.get(Math.min(i, parameters.size() - 1)).equals("list");
     }
 
+    /** Whether it has a value for an empty list, whatever elements it takes: {@code all([])} is true. */
+    boolean worksOnNone() {
+        return name.equals("all") || name.equals("any");
+    }
+
     /** Whether it puts the values it is given in order. */
     boolean orders() {
         return name.equals("min") || name.equals("max");

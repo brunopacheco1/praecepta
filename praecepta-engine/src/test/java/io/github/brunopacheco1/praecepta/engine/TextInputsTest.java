@@ -7,6 +7,7 @@ package io.github.brunopacheco1.praecepta.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -69,6 +70,8 @@ class TextInputsTest {
             concatenate(amount, [1])               | concatenate takes a list, not a string
             list contains(amount, 5)               | list contains takes a list, not a string
             for x in amount return x               | an iteration takes a list, not a string
+            for i in 1..amount return i * 2        | an iteration's range is of numbers or dates, not of a string
+            some i in amount..9 satisfies i > 5    | an iteration's range is of numbers or dates, not of a string
             amount[1]                              | a filter takes a list, not a string
             [1, 2][amount]                         | a filter takes an index, which is a number, or a condition, which is a boolean, not a string
             name in (floor(amount), 5)             | floor takes a number, not a string
@@ -138,6 +141,62 @@ class TextInputsTest {
                         detail -> assertThat(detail).startsWith("NEEDS_MODEL decision 'C' reads input data 'values' (an element), which"));
     }
 
+    /** Of no element, {@code all} is true and {@code any} false, whatever a list is declared to hold. */
+    @ParameterizedTest
+    @CsvSource({"all, true", "any, false"})
+    void an_empty_list_works_as_any_list_of_booleans(String function, boolean value) {
+        var graph = untyped().inputData("names", FeelType.listOf(ColumnType.STRING)).literalDecision("D", function + "(names)").build();
+
+        assertThat(graph.evaluate("D", Map.of("names", List.of()))).isEqualTo(value);
+        assertThat(graph.validationReport().issues()).singleElement().satisfies(issue -> assertThat(issue.detail())
+                .endsWith(function + " takes a boolean, not a string (an empty list aside)"));
+    }
+
+    /** The bounds of an iteration are numbers or dates, whatever gives them. */
+    @Test
+    void an_iteration_to_a_declared_string_never_works() {
+        assertThat(untyped().inputData("day", ColumnType.DATE).literalDecision("D", "for i in 1..name return i")
+                .literalDecision("E", "for i in 1..price return i").literalDecision("F", "for i in day..day return i").build()
+                .validationReport().issues()).singleElement().satisfies(issue -> {
+                    assertThat(issue.kind()).isEqualTo(Kind.NEVER_WORKS);
+                    assertThat(issue.detail()).endsWith("an iteration's range is of numbers or dates, not of a string");
+                });
+    }
+
+    /**
+     * Each of 60 types has the one before it twice, so what walks them as trees, by far more than {@code 2^60} steps, never ends: what
+     * each decision gives is one object, however many read it.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"amount", "\"x\" + amount", "string(amount)", "name"})
+    void types_that_share_their_parts_are_walked_once(String first) {
+        var graph = untyped().literalDecision("D0", first);
+        var entries = new StringBuilder("{v0: " + first);
+        for (int i = 1; i <= 60; i++) {
+            graph.literalDecision("D" + i, "{x: D%d, y: D%1$d}".formatted(i - 1));
+            entries.append(", v%d: {x: v%d, y: v%2$d}".formatted(i, i - 1));
+        }
+        graph.literalDecision("again", "D60").literalDecision("compared", "D60 > 5").literalDecision("tested", "5 in D60")
+                .literalDecision("ranked", "max(D60, again, 5)").literalDecision("one", entries + ", z: \"s\" + amount}")
+                .literalDecision("equal", "one.v60")
+                .literalDecision("nested", "[".repeat(200) + first + "]".repeat(200)).literalDecision("size", "count(nested)");
+
+        var issues = assertTimeoutPreemptively(Duration.ofMinutes(1), () -> graph.build().validationReport().issues());
+
+        assertThat(issues).extracting(issue -> issue.detail().split("'")[1]).containsExactlyInAnyOrder("compared", "tested", "ranked");
+        assertThat(issues).allSatisfy(issue -> assertThat(issue.detail()).hasSizeLessThan(500));
+    }
+
+    /** An issue names so many parts of an input data, and not thousands. */
+    @Test
+    void of_very_many_parts_some_are_named() {
+        var components = new LinkedHashMap<String, FeelType>();
+        IntStream.rangeClosed(1, 30).forEach(i -> components.put("c" + i, FeelType.ANY));
+
+        assertThat(warnings(untyped().inputData("form", new FeelType.Context(components)).literalDecision("D", "[form, form][1].c9 > 5")))
+                .singleElement().asString().contains("'form' (component 'c1' or ", " or component 'c20' or others), which declares no type");
+    }
+
     /** Input data of very many names cost no more than reading them. */
     @Test
     void a_thousand_such_values_are_checked_at_once() {
@@ -166,6 +225,9 @@ class TextInputsTest {
     @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
             amount > limit                          | it compares two values as text, where "40" is before "5"
             price > 5 and amount between 1 and limit | it compares
+            amount in [limit..limit]                | it compares two values as text, where "40" is before "5"
+            amount in (> limit)                     | it compares two values as text, where "40" is before "5"
+            amount in (1, < limit)                  | it
             amount + limit                          | + joins two values as text, where "40" + "5" is "405"
             """)
     void two_such_values_are_compared_and_added_as_text(String expression, String why) {
@@ -177,7 +239,8 @@ class TextInputsTest {
     @ParameterizedTest
     @ValueSource(strings = {"amount", "amount = \"a\"", "amount in (\"a\", \"b\")", "amount = limit", "string length(amount)",
             "contains(amount, name)", "\"Fee \" + amount", "if amount = null then 1 else 2", "number(amount) > number(limit)",
-            "date(amount) > date(limit)", "string(amount) + limit", "min(amount, \"b\")", "\"x\" in amount", "name in amount", "count([amount, limit])", "mode(amount, limit)",
+            "date(amount) > date(limit)", "string(amount) + limit", "min(amount, \"b\")", "\"x\" in amount", "name in amount", "amount in (= limit)", "amount in (!= limit)", "amount in (> \"a\")",
+            "amount in [name..limit]", "for i in 1..number(amount) return i", "count([amount, limit])", "mode(amount, limit)",
             "amount in (? != \"a\")", "upper case(amount) > \"M\"", "price > 5", "name > \"a\"",
             "customer.age = \"5\"", "order.code = 5", "not(\"a\")", "{a: amount}.a"})
     void text_that_works_as_text_is_not_reported(String expression) {
