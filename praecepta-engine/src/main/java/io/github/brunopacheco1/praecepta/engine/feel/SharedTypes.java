@@ -24,7 +24,7 @@ final class SharedTypes {
     private SharedTypes() {
     }
 
-    static boolean equal(FeelType a, FeelType b) {
+    static boolean areEqual(FeelType a, FeelType b) {
         return a == b || a.getClass() == b.getClass() && new SharedTypes().sameParts(a, b);
     }
 

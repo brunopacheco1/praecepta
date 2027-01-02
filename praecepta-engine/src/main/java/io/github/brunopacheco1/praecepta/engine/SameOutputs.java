@@ -51,7 +51,7 @@ record SameOutputs(Set<String> numeric, Map<String, ColumnType> byValue) {
     private record Entry(@Nullable Object written, boolean known, @Nullable Object value) {
 
         boolean sameAs(Entry other) {
-            return written != null && written.equals(other.written) || known && other.known && FeelExpression.equal(value, other.value);
+            return written != null && written.equals(other.written) || known && other.known && FeelExpression.areEqual(value, other.value);
         }
     }
 

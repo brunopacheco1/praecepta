@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 import javax.xml.datatype.Duration;
 import javax.xml.datatype.XMLGregorianCalendar;
@@ -94,10 +95,8 @@ final class ExternalValues {
             case "short", "java.lang.Short" -> exact(value, BigDecimal::shortValueExact);
             case "int", "java.lang.Integer" -> exact(value, BigDecimal::intValueExact);
             case "long", "java.lang.Long" -> exact(value, BigDecimal::longValueExact);
-            case "float", "java.lang.Float" -> value instanceof BigDecimal number && Float.isFinite(number.floatValue()) ? number.floatValue()
-                    : NOT_CONVERTED;
-            case "double", "java.lang.Double" -> value instanceof BigDecimal number && Double.isFinite(number.doubleValue()) ? number.doubleValue()
-                    : NOT_CONVERTED;
+            case "float", "java.lang.Float" -> toFloat(value);
+            case "double", "java.lang.Double" -> toDouble(value);
             case "char", "java.lang.Character" -> value instanceof String text && text.length() == 1 ? (Object) text.charAt(0) : NOT_CONVERTED;
             case "java.lang.String" -> value instanceof String ? value : NOT_CONVERTED;
             case "java.math.BigDecimal" -> value instanceof BigDecimal ? value : NOT_CONVERTED;
@@ -110,6 +109,14 @@ final class ExternalValues {
             case "java.util.Map" -> value instanceof Map ? copy(value, ExternalValues::argument, env, 1) : NOT_CONVERTED;
             default -> copy(value, ExternalValues::argument, env, 1); // java.lang.Object: of the type the value has
         };
+    }
+
+    private static Object toFloat(Object value) {
+        return value instanceof BigDecimal number && Float.isFinite(number.floatValue()) ? number.floatValue() : NOT_CONVERTED;
+    }
+
+    private static Object toDouble(Object value) {
+        return value instanceof BigDecimal number && Double.isFinite(number.doubleValue()) ? number.doubleValue() : NOT_CONVERTED;
     }
 
     /** A whole number in the range of the type that the conversion gives. */
@@ -227,7 +234,7 @@ final class ExternalValues {
      * @param simple converts a value that is neither null, a list nor a map, and a map's key
      * @param level  how many lists and maps it would be within, itself included
      */
-    private static @Nullable Object copy(@Nullable Object value, Function<Object, Object> simple, Env env, int level) {
+    private static @Nullable Object copy(@Nullable Object value, UnaryOperator<Object> simple, Env env, int level) {
         return switch (value) {
             case null -> null;
             case List<?> list -> level > MAX_LEVELS ? NOT_CONVERTED : list(list, simple, env, level);
@@ -236,7 +243,7 @@ final class ExternalValues {
         };
     }
 
-    private static Object list(List<?> list, Function<Object, Object> simple, Env env, int level) {
+    private static Object list(List<?> list, UnaryOperator<Object> simple, Env env, int level) {
         var copy = new ArrayList<@Nullable Object>();
         for (var element : list) {
             var converted = env.step() ? copy(element, simple, env, level + 1) : NOT_CONVERTED;
@@ -248,7 +255,7 @@ final class ExternalValues {
         return Collections.unmodifiableList(copy);
     }
 
-    private static Object map(Map<?, ?> map, Function<Object, Object> simple, Env env, int level) {
+    private static Object map(Map<?, ?> map, UnaryOperator<Object> simple, Env env, int level) {
         var copy = new LinkedHashMap<String, @Nullable Object>();
         for (var entry : map.entrySet()) {
             if (!env.step() || !(entry.getKey() instanceof String key) || simple.apply(key) == NOT_CONVERTED) {

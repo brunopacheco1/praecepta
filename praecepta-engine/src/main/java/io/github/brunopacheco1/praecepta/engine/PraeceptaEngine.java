@@ -267,8 +267,7 @@ public final class PraeceptaEngine<I, O> {
         }
         // DMN 1.5, 10.3.2.10, step 2: no match gives the default output, else null, before any aggregation
         var defaultErrors = new ArrayList<String>();
-        noMatch = builder.defaultOutput == null ? List.of() : List.of(nonNull(transformed(
-                ComputedOutputs.ofDefault(builder.defaultOutput, builder.types, outputContext, defaultErrors::add)), "the default output"));
+        noMatch = defaultOutput(builder, outputContext, defaultErrors::add);
         noMatchErrors = List.copyOf(defaultErrors);
         noMatchOne = noMatch.isEmpty() ? null : noMatch.getFirst();
         singleResult = hitPolicy.isSingleHit() || builder.aggregation != null;
@@ -668,6 +667,15 @@ public final class PraeceptaEngine<I, O> {
      */
     private O transform(int bit, ComputedOutputs.Output output) {
         return nonNull(transformed(output), "the output of rule " + idByBit[bit]);
+    }
+
+    /** The default output, computed and converted once; empty if there is none. */
+    private List<O> defaultOutput(Builder<I, O> builder, ComputedOutputs.Context context, Consumer<String> errors) {
+        if (builder.defaultOutput == null) {
+            return List.of();
+        }
+        var output = ComputedOutputs.ofDefault(builder.defaultOutput, builder.types, context, errors);
+        return List.of(nonNull(transformed(output), "the default output"));
     }
 
     private @Nullable O transformed(ComputedOutputs.Output output) {

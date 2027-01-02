@@ -652,7 +652,8 @@ class ConformanceCasesTest {
         assertThat(graph(any.formatted("{a: 1.0, b: 2}", "{b: 2, a: 1}")).evaluate("t", inputs("x", BigDecimal.ONE)))
                 .isEqualTo(Map.of("a", new BigDecimal("1.0"), "b", BigDecimal.valueOf(2)));
         var different = graph(any.formatted("\"10\"", "10"));
-        assertThatThrownBy(() -> different.evaluate("t", inputs("x", BigDecimal.ONE))).isInstanceOf(HitPolicyViolationException.class);
+        var one = inputs("x", BigDecimal.ONE);
+        assertThatThrownBy(() -> different.evaluate("t", one)).isInstanceOf(HitPolicyViolationException.class);
     }
 
     /** Case 48: null takes the place of an argument that does not convert, but for a primitive type, which has no null. */
@@ -796,7 +797,7 @@ class ConformanceCasesTest {
 
             assertThat(table.value()).isNull();
             assertThat(table.errors().get("t")).singleElement().asString().startsWith(function + "(...) takes values that compare").contains(why);
-            assertThat(table.errors().get("t")).isEqualTo(feel.errors().get("d"));
+            assertThat(table.errors()).containsEntry("t", feel.errors().get("d"));
         }
     }
 

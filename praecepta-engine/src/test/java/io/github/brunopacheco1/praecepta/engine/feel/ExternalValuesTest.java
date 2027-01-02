@@ -8,6 +8,7 @@ package io.github.brunopacheco1.praecepta.engine.feel;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.InstanceOfAssertFactories.MAP;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -205,7 +206,7 @@ class ExternalValuesTest {
         inner.add("later");
 
         assertThat(map.keySet().stream().map(Object::toString)).containsExactly("z", "a");
-        assertThat(map.get("z")).isEqualTo(List.of(ONE));
+        assertThat(map).asInstanceOf(MAP).containsEntry("z", List.of(ONE));
         assertThat(list).isEqualTo(List.of(ONE));
         assertThatThrownBy(map::clear).isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(list::clear).isInstanceOf(UnsupportedOperationException.class);
@@ -266,7 +267,7 @@ class ExternalValuesTest {
                 number("1E-6177"), BigInteger.TEN.pow(6145), Optional.of("a"), LocalDate.EPOCH, Duration.ZERO, new int[] {1}, new Object[] {"a"},
                 Set.of("a"), new AtomicInteger(1), new StringBuilder("a"), Thread.State.NEW, new Object(), Map.of(1, "a"),
                 Collections.singletonMap(null, "a"))
-                .map(result -> Arguments.of(result));
+                .map(Arguments::of);
     }
 
     @ParameterizedTest

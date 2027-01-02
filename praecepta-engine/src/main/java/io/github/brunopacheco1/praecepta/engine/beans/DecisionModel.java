@@ -160,6 +160,7 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
     }
 
     /** Imports of the same models, each with its input data and its types alone, and once however many imports reach it. */
+    @SuppressWarnings("java:S3824") // computeIfAbsent does not allow what the recursion does: to add to the map while a value is computed
     private static List<Import> withInputDataAlone(List<Import> imports, Map<DecisionModel, DecisionModel> done) {
         var without = new ArrayList<Import>();
         for (var imported : imports) {

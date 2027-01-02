@@ -484,8 +484,11 @@ final class FeelValues {
     /** A name that a model gives, {@linkplain FeelStrings#visible visible}: its first {@code length} characters, and an ellipsis if it is longer. */
     static String printable(String name, int length) {
         var seen = FeelStrings.visible(name);
-        return seen.length() <= length ? seen
-                : seen.substring(0, Character.isHighSurrogate(seen.charAt(length - 1)) ? length - 1 : length) + "…";
+        if (seen.length() <= length) {
+            return seen;
+        }
+        int end = Character.isHighSurrogate(seen.charAt(length - 1)) ? length - 1 : length; // not within a character of two
+        return seen.substring(0, end) + "…";
     }
 
     /** The name of a value's type, as messages give it: {@code number}, {@code list}, {@code null}. */

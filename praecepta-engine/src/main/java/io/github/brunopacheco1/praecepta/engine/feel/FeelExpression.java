@@ -307,7 +307,7 @@ public final class FeelExpression {
      * element, contexts whatever the order of their entries, and null only with null; false where {@code a = b} is null, as
      * it is for values of two types ({@code "10" = 10}).
      */
-    public static boolean equal(@Nullable Object a, @Nullable Object b) {
+    public static boolean areEqual(@Nullable Object a, @Nullable Object b) {
         return a == b || Boolean.TRUE.equals(FeelValues.equality(a, b));
     }
 
@@ -493,15 +493,15 @@ public final class FeelExpression {
      * as any other, but one that may stand for a value of another type, such as a number or a list. It is told by its
      * identity. The components of such a value are given as text too, and are of this type.
      */
-    public static final FeelType TEXT = new FeelType.Simple(ColumnType.STRING);
+    public static final FeelType UNTYPED_TEXT = new FeelType.Simple(ColumnType.STRING);
 
-    /** The type of a context that declares no components, each of which is {@link #TEXT}; told by its identity. */
+    /** The type of a context that declares no components, each of which is {@link #UNTYPED_TEXT}; told by its identity. */
     public static final FeelType TEXT_CONTEXT = new FeelType.AnyContext();
 
     /**
      * Why parts of the expression never work on values of these types, though they may on others: its {@link #mismatches},
      * its conditions that are no booleans, and the arguments its functions take no value of, such as a number for
-     * {@code string length}. For a name of type {@link #TEXT} also where FEEL reads the text as a string and most likely
+     * {@code string length}. For a name of type {@link #UNTYPED_TEXT} also where FEEL reads the text as a string and most likely
      * should not: two such values compared by order or added, and one read as a list.
      *
      * @param types the type of each name it reads; null for a name of unknown type

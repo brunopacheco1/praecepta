@@ -161,7 +161,10 @@ record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
             Map<String, FeelType> alone) {
         Function<String, @Nullable FeelType> types = read -> {
             var type = declared.get(read);
-            return type != null && !(type instanceof FeelType.Any) ? type : read.equals(name) ? given : alone.get(read);
+            if (type != null && !(type instanceof FeelType.Any)) {
+                return type;
+            }
+            return read.equals(name) ? given : alone.get(read);
         };
         return feel.stream().allMatch(reading -> {
             var without = reading.mismatches().apply(read -> read.equals(name) ? null : types.apply(read));
@@ -190,31 +193,40 @@ record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
         }
         for (int c = 0; c < table.inputs().size(); c++) {
             var column = table.inputs().get(c);
-            var type = typeOf(table, column.name(), column.type());
-            var texts = new HashSet<@Nullable String>();
+            var texts = new HashSet<String>();
             for (int r = 0; r < table.rules().size(); r++) {
-                var rule = table.rules().get(r);
-                var text = rule.input().values().get(column.name());
-                if (text == null || !texts.add(text)) {
-                    continue;
+                var text = table.rules().get(r).input().values().get(column.name());
+                if (text != null && texts.add(text) && readsValue(table, r, c, text, scope, reads)) {
+                    reads.valued().put(c, typeOf(table, column.name(), column.type()));
                 }
-                try {
-                    var cell = table.cell(rule, column);
-                    UnaryTests.names(cell).forEach(name -> reads.typed().putIfAbsent(name, typeOf(table, name, column.type())));
-                    if (cell.tests().stream().allMatch(AloneReading::testsNull)) {
-                        continue;
-                    }
-                } catch (CellSyntaxException beyondSimpleTests) {
-                    var tests = FeelUnaryTests.parse(text, scope.get());
-                    reads.feel().put("rule " + r + ", column " + c,
-                            new Feel(text, tests.names(), FeelType.of(column.type()), tests.namesRead(), types -> tests.mismatches(type, types)));
-                    if (!tests.readsValue()) {
-                        continue;
-                    }
-                }
-                reads.valued().put(c, type);
             }
         }
+        addOutputs(table, scope, reads);
+        return reads;
+    }
+
+    /**
+     * Adds what a cell reads beside the value of its column to {@code reads}.
+     *
+     * @return whether it tests the value of its column
+     */
+    private static boolean readsValue(DecisionTable table, int r, int c, String text, Supplier<FeelExpression.Scope> scope, Reads reads) {
+        var column = table.inputs().get(c);
+        try {
+            var cell = table.cell(table.rules().get(r), column);
+            UnaryTests.names(cell).forEach(name -> reads.typed().putIfAbsent(name, typeOf(table, name, column.type())));
+            return !cell.tests().stream().allMatch(AloneReading::testsNull);
+        } catch (CellSyntaxException beyondSimpleTests) {
+            var tests = FeelUnaryTests.parse(text, scope.get());
+            var type = typeOf(table, column.name(), column.type());
+            reads.feel().put("rule " + r + ", column " + c,
+                    new Feel(text, tests.names(), FeelType.of(column.type()), tests.namesRead(), types -> tests.mismatches(type, types)));
+            return tests.readsValue();
+        }
+    }
+
+    /** Adds what the output entries read, and the type of the output whose values an aggregation adds or compares. */
+    private static void addOutputs(DecisionTable table, Supplier<FeelExpression.Scope> scope, Reads reads) {
         var outputs = new LinkedHashMap<String, ColumnType>();
         table.outputs().forEach(output -> outputs.put(output.name(), output.type()));
         if (table.aggregation() != null && table.aggregation() != AggregationOperator.COUNT) {
@@ -225,7 +237,6 @@ record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
             table.rules().get(r).output().expressions(outputs.keySet()).forEach((output, text) ->
                     reads.feel().put(rule + output, feel(text, Objects.requireNonNull(outputs.get(output), "an entry is of an output"), scope)));
         }
-        return reads;
     }
 
     private static boolean testsNull(UnaryTests.Test test) {

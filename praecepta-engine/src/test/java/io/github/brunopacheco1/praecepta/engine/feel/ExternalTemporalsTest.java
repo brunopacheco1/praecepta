@@ -335,7 +335,7 @@ class ExternalTemporalsTest {
                 new OwnCalendar(calendar("10:30:00"), new BigDecimal("1E+999999999"), null),
                 XML.newDurationYearMonth(true, huge, null), XML.newDuration(true, null, null, huge, null, null, null),
                 seconds("1E+999999999"), seconds("1E-999999999"))) {
-            assertThat(toFeel(value) == NONE).isTrue();
+            assertThat(toFeel(value)).withFailMessage("it converts").isSameAs(NONE);
         }
     }
 
@@ -597,7 +597,8 @@ class ExternalTemporalsTest {
         // fields that the class Duration rules out
         assertThat(toFeel(new OwnDuration(BigInteger.TWO.negate()))).isSameAs(NONE);
         assertThat(toFeel(new OwnDuration(2))).isSameAs(NONE);
-        assertThatExceptionOfType(IllegalStateException.class).isThrownBy(() -> toFeel(new OwnCalendar(calendar("10:30:00"), null, 0)));
+        var throwing = new OwnCalendar(calendar("10:30:00"), null, 0);
+        assertThatExceptionOfType(IllegalStateException.class).isThrownBy(() -> toFeel(throwing));
     }
 
     @ParameterizedTest

@@ -13,7 +13,6 @@ import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.INPUT_DATA;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.LABEL;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.OUTPUT_ENTRY;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.TYPE_REF;
-import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.child;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.children;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.descendants;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.nameOr;
@@ -237,9 +236,13 @@ final class ModelTypes {
         if (shared.isPresent()) {
             return OutputType.typed(shared.get());
         }
-        boolean keptAsText = typeRef.isBlank() && (hasText(output.clause(), "outputValues") || hasText(output.clause(), DEFAULT_OUTPUT_ENTRY))
+        return typeRef.isBlank() && isKeptAsText(output, texts, entries) ? OutputType.typed(ColumnType.STRING) : OutputType.UNTYPED;
+    }
+
+    /** Whether the entries of an output whose clause declares no type are text because of its default or its output values. */
+    private boolean isKeptAsText(Output output, List<@Nullable String> texts, Entries entries) {
+        return (hasText(output.clause(), "outputValues") || hasText(output.clause(), DEFAULT_OUTPUT_ENTRY))
                 && (output.ranked() || output.aggregated() || types(texts, entries).allMatch(ModelTypes::isSingle));
-        return keptAsText ? OutputType.typed(ColumnType.STRING) : OutputType.UNTYPED;
     }
 
     private static boolean hasText(Element clause, String child) {

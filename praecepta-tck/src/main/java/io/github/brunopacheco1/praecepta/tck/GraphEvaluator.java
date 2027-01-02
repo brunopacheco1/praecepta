@@ -159,10 +159,8 @@ final class GraphEvaluator {
         var itself = "decision '%s' ".formatted(check.decision());
         var function = report.issues(ValidationReport.Kind.EXTERNAL_FUNCTION).stream().map(ValidationReport.Issue::detail)
                 .filter(detail -> detail.startsWith(itself)).findFirst();
-        if (check.expectsError() && function.isPresent()) {
-            return new Evaluation.Error(function.get());
-        }
-        return new Evaluation.Failure("the decision requirements graph reports the decision and does not evaluate it: " + report);
+        return function.filter(detail -> check.expectsError()).<Evaluation>map(Evaluation.Error::new).orElseGet(
+                () -> new Evaluation.Failure("the decision requirements graph reports the decision and does not evaluate it: " + report));
     }
 
     /**
