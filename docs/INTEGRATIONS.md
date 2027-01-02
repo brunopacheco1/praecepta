@@ -845,7 +845,7 @@ The framework modules take values as text, and read them by these types, of whic
 - A value has the type of the table's columns that read it. Where only other FEEL reads it, it may be text: `amount > 5` in an entry of a
   `string` input and `customer.age > 17` then never match.
 - The module logs a warning (`NEEDS_MODEL`) that names the decision and such input data, also where two such values meet:
-  `amount > limit` compares them as text, and `amount + limit` joins them.
+  `amount > limit` compares them as text, and `amount + limit` joins them. Not for `x in allowed`, which also works on one string.
 
 [`DecisionGraph`](GUIDE.md#decision-requirement-graphs) takes Java values, and needs no types.
 

@@ -140,15 +140,18 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   what it reads and what to do. Released versions have these faults too. No evaluation of a working decision, no input, engine
   bean or generated class changes, and there is no new ERROR.
   - **Input data without a type, given as text** to a framework integration, are strings to FEEL. Where FEEL reads them as
-    something else, the integrations report it (`NEEDS_MODEL`) for every decision: one of a file that is evaluated through its
-    graph, a table evaluated alone, and a table that needs its model. It is found for a condition (`if flag then ...`, which
-    never held), an argument (`floor(amount)`, `count(items)`, which is 1), a list (`x in allowed`, `for`, a filter), a
-    comparison (`amount > 5`) and a value of a declared type, and where two such values meet: `amount > limit` compares `40`
-    and `5` as text. Declare the type. `DecisionGraph.Builder.inputDataFromText(true)` asks a graph built in code for the same.
-  - **FEEL that never works on the types of what it reads** is `ALWAYS_NULL`: a comparison of two types (`amount > 5` where
-    `amount` is a string), a condition that is no boolean, and a function given a value of a wrong type (`string length(age)`).
-    It is in the report of a table evaluated alone, and for a graph, in the graph's. Until now the whole had to be null.
-    `FeelExpression.misreadParts` and `FeelUnaryTests.misreadParts` give the reasons.
+    something else, the integrations report it (`NEEDS_MODEL`) for every decision: one of a file that is evaluated through
+    its graph, a table evaluated alone, and a table that needs its model. It is found for a condition (`if flag then ...`,
+    which never held), an argument (`floor(amount)`, `count(items)`, which is 1), a list (`for`, a filter), an index, a
+    comparison (`amount > 5`) and a value of a declared type, and where two such values meet: `amount > limit` and
+    `max(amount, limit)` compare `40` and `5` as text. Each such input data is named. Declare the type. Not found is `x in
+    allowed`, which for one string is `x = allowed`. `DecisionGraph.Builder.inputDataFromText(true)` asks a graph built in
+    code for the same, and `DecisionGraph.misreadText(model)` gives the issues without building one.
+  - **FEEL that never works on the types of what it reads** is an issue of a new kind, `NEVER_WORKS`: a comparison of two
+    types (`amount > 5` where `amount` is a string), a condition that is no boolean, and a function given a value of a wrong
+    type (`string length(age)`). It is in the report of a table evaluated alone, and for a graph, in the graph's. Until now
+    only FEEL that is null was, in a graph only as a whole. `FeelExpression.misreadParts` and `FeelUnaryTests.misreadParts`
+    give the reasons.
   - **The engine bean of a table in a file that is evaluated through its graph** may take other inputs than the model declares,
     as `Fine` in Drools' Traffic Violation takes `Violation` as one number. The bean stays, and the decision's report says so
     (`NEEDS_MODEL`): call `decisions.evaluate`.
