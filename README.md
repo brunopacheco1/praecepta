@@ -216,7 +216,7 @@ If you need one of these, use an engine that has it, such as Camunda or Drools.
 - The 9 failures are [known](praecepta-tck/README.md#known-failures): loan payments that the kit states to about
   15 digits, several of them off in their last digits, where FEEL has 34 decimal digits.
 - 18 of those that pass are the kit's Java functions: the run
-  [lists the ones they call](praecepta-tck/README.md#java-functions).
+  [lists the ones they call](praecepta-tck/README.md#java-functions). Without a list, 3,518 pass.
 - [praecepta-tck/RESULTS.md](praecepta-tck/RESULTS.md) has the results per model.
 - The build fails when a check that passed stops passing.
 - Praecepta judges semantics by DMN 1.5 and the TCK alone. Where both leave a case open,

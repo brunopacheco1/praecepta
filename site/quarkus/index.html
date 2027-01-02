@@ -122,6 +122,7 @@ class Pricing {
           <tbody>
             <tr><td><code>quarkus.praecepta.locations</code></td><td><code>classpath*:rules/**/*.dmn</code></td><td>The DMN files to load, as a comma-separated list of patterns. <code>classpath:</code> and <code>classpath*:</code> search every class path root of the application, its dependencies too; <code>file:</code> searches the file system. <code>*</code> matches within a directory, <code>**</code> across directories. A location you set that finds nothing fails the build.</td></tr>
             <tr><td><code>quarkus.praecepta.fail-on</code></td><td><code>ERROR</code></td><td>The validation severity that fails the build: <code>ERROR</code>, <code>WARNING</code> or <code>NONE</code>, in any case. A table that cannot be read fails it whatever this says. Lesser issues are logged as warnings.</td></tr>
+            <tr><td><code>quarkus.praecepta.external-functions</code></td><td>not set</td><td>The <a href="#functions">Java functions</a> that models may call, from 0.18.0. Without it, or when it is empty, none.</td></tr>
             <tr><td><code>quarkus.praecepta.tables.&lt;key&gt;.*</code></td><td>none</td><td>Excel and CSV tables to compile, by a key of your choice (below).</td></tr>
           </tbody>
         </table>
@@ -200,6 +201,25 @@ Map&lt;String, Object&gt; described = decisions.describe();   // columns, hit po
         <li>Load a model and the models it imports together: the extension finds them by namespace among the files
           it loads.</li>
         <li>There is no report endpoint: <code>decisions.describe()</code> gives the same data at run time.</li>
+        <li>A file that defines a function in Java or PMML loads its decision tables alone, and the log says so. Java functions can
+          be <a href="#functions">allowed by a list</a>.</li>
+      </ul>
+
+      <h3 id="functions">Java functions a model calls</h3>
+      <p>DMN lets a model name a Java method to call. From 0.18.0, Praecepta calls those you list, and no others. Without a list it
+        calls none. In Quarkus one setting is all it takes:</p>
+      <figure class="code">
+        <figcaption>application.properties</figcaption>
+<pre><code>quarkus.praecepta.external-functions=java.lang.Math.max(double,double),com.acme.Fraud.score(java.lang.String,int)</code></pre>
+      </figure>
+      <ul class="plain">
+        <li>The build finds each method and writes the call to it into the application. It fails if a method does not exist
+          as listed, or is not public and static.</li>
+        <li>The list is fixed when the application is built. Only your application can set it: the build fails if a dependency's
+          file does.</li>
+        <li>With the setting, even an empty one, a file that defines a Java function loads as any other. A decision that needs a
+          function that is not listed then fails the build.</li>
+        <li>The <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#java-functions-in-quarkus">integrations guide</a> has the rest.</li>
       </ul>
 
       <h3 id="typed">Typed decisions from the build plugins</h3>
@@ -231,7 +251,8 @@ BigDecimal limit = monthlyLimit.evaluate(new MonthlyLimitInput(new BigDecimal(30
       <h3 id="native">Native images</h3>
       <p>Build a native executable with Quarkus' native build (<code>mvn package -Dnative</code>). The engines are
         built while the image is built and live in its heap, so nothing is read or validated when the executable
-        starts.</p>
+        starts. With a <a href="#functions">list of Java functions</a>, even an empty one, the application reads the DMN when it starts
+        instead.</p>
 
       <h3 id="quarkus3-or-4">Quarkus 3 or 4</h3>
       <p><code>praecepta-quarkus3</code> hands the tables to the application through Quarkus 3's bytecode recorders;
@@ -346,7 +367,8 @@ class Rules {
           and one for <a href="https://github.com/brunopacheco1/praecepta/tree/main/praecepta-native-tests/src/it/quarkus4-app">Quarkus 4</a>,
           with a CSV table compiled by the extension and a decision graph.</li>
         <li>The other guides: the <a href="../maven-plugin/">Maven</a> and <a href="../gradle-plugin/">Gradle</a>
-          plugins, <a href="../spring-boot/">Spring Boot</a> and <a href="../micronaut/">Micronaut</a>.</li>
+          plugins, <a href="../spring-boot/">Spring Boot</a>, <a href="../micronaut/">Micronaut</a> and
+          <a href="../camunda7/">files from Camunda 7</a>.</li>
         <li><a href="https://github.com/brunopacheco1/praecepta/issues">Issues and questions</a> ·
           <a href="https://github.com/brunopacheco1/praecepta/blob/main/CHANGELOG.md">Changelog</a> ·
           Apache-2.0.</li>

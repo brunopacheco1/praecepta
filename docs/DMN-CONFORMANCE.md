@@ -1037,7 +1037,7 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   and `date and time(...)`), and `not`, `date`, `time` and `duration` are both literal terminal symbols (grammar
   rules 17 and 60) and built-in functions' names (10.3.4).
 - **TCK.** No model has a name that starts with a keyword. The only name a model gives that is also a built-in
-  function's is a context entry `max` in `0076-feel-external-java`, whose functions are external and not evaluated.
+  function's is a context entry `max` in `0076-feel-external-java`, which holds a function in Java and is called by that name.
 - **Praecepta.** A decision graph reports a name of its model that starts with a keyword as an ERROR
   (`INVALID_NAME`), quoting 10.3.1.4, as it reports the other "SHALL"s of a model: of an input data, a decision, a
   business knowledge model, an item definition component or a context entry. The keywords are the words of FEEL's
