@@ -13,6 +13,7 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
 
 /**
@@ -154,6 +156,49 @@ class ValidationLoggingTest {
             logger.removeHandler(capture);
             logger.setLevel(previous);
         }
+    }
+
+    /**
+     * A file whose graph was built to see whether it evaluates every table, and is not used, as one table reads what nothing
+     * declares: the graph logs nothing, and a Java function that is not on the list is logged once.
+     */
+    @Test
+    void loading_on_its_own_logs_nothing_of_a_graph_it_does_not_use() {
+        var file = TableSource.of("m.dmn", """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="m" name="m" namespace="urn:m">
+                  <itemDefinition name="tList" isCollection="true"><typeRef>string</typeRef></itemDefinition>
+                  <inputData id="a" name="amount"><variable name="amount" typeRef="number"/></inputData>
+                  <businessKnowledgeModel id="f" name="F"><encapsulatedLogic kind="Java"><formalParameter name="x" typeRef="number"/><context>
+                    <contextEntry><variable name="class"/><literalExpression><text>"com.acme.F"</text></literalExpression></contextEntry>
+                    <contextEntry><variable name="method signature"/><literalExpression><text>"a(double)"</text></literalExpression></contextEntry>
+                  </context></encapsulatedLogic></businessKnowledgeModel>
+                  %s%s</definitions>""".formatted(table("List", "tList", "- "), table("Other", "string", "&gt; limit"))
+                .getBytes(StandardCharsets.UTF_8));
+        var praecepta = Logger.getLogger("io.github.brunopacheco1.praecepta");
+        var previous = praecepta.getLevel();
+        praecepta.setLevel(Level.ALL);
+        praecepta.addHandler(handler);
+        engineLogger.removeHandler(handler);
+        try {
+            Decisions.load(List.of(file), null, true, ExternalFunctions.builder().build());
+        } finally {
+            praecepta.removeHandler(handler);
+            praecepta.setLevel(previous);
+        }
+
+        var logged = engineRecords.stream().filter(logRecord -> logRecord.getLevel().intValue() >= Level.WARNING.intValue())
+                .map(new SimpleFormatter()::formatMessage).toList();
+        Assertions.assertThat(logged).filteredOn(message -> message.contains("com.acme.F.a(double)")).hasSize(1);
+        Assertions.assertThat(logged).noneMatch(message -> message.startsWith("Decision model 'm' has"));
+    }
+
+    private static String table(String name, String outputType, String cell) {
+        return """
+                <decision id="d%s" name="%1$s"><informationRequirement><requiredInput href="#a"/></informationRequirement>
+                  <decisionTable><input><inputExpression typeRef="number"><text>amount</text></inputExpression></input>
+                    <output name="o" typeRef="%s"/>
+                    <rule><inputEntry><text>%s</text></inputEntry><outputEntry><text>"a"</text></outputEntry></rule></decisionTable></decision>
+                """.formatted(name, outputType, cell);
     }
 
     @Test

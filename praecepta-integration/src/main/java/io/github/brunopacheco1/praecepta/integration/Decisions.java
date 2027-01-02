@@ -446,7 +446,7 @@ public final class Decisions {
             return new Read(source, List.of(), List.of(), null, null, model, List.of());
         }
         if (model != null && GraphModel.needed(model)) {
-            return graph(source, model, loading);
+            return graph(source, model, loading, loading.reporting().engines());
         }
         var problems = new ArrayList<String>();
         var tables = tables(source, model, loading, problems);
@@ -538,12 +538,12 @@ public final class Decisions {
      * read, and what the graph reports of them, are the problems.
      */
     private static Read graphInstead(TableSource source, DecisionModel model, Loading loading, List<String> tableProblems) {
-        var read = graph(source, model, loading);
+        var read = graph(source, model, loading, false);
         var graphProblems = new ArrayList<>(read.problems());
         if (!read.decisions().isEmpty() && graphProblems.isEmpty()) {
             var graph = read.models().getFirst();
             if (graph.graph().decisions().stream().allMatch(graph.graph()::canEvaluate)) {
-                return read;
+                return loading.reporting().engines() ? graph(source, model, loading, true) : read;
             }
             graphProblems.add("%s: decision model '%s': %s".formatted(source.location(), model.name(), graph.report()));
         }
@@ -560,10 +560,10 @@ public final class Decisions {
     }
 
     /** The decisions of a model that needs its graph, each evaluated through it. */
-    private static Read graph(TableSource source, DecisionModel model, Loading loading) {
+    private static Read graph(TableSource source, DecisionModel model, Loading loading, boolean logReports) {
         GraphModel graph;
         try {
-            graph = GraphModel.of(source.location(), model, loading.reporting().engines(), loading.functions());
+            graph = GraphModel.of(source.location(), model, logReports, loading.functions());
         } catch (IllegalArgumentException e) {
             return Read.failed(source, e.getMessage());
         }

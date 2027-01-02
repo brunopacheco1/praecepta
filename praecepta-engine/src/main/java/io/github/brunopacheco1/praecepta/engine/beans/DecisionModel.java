@@ -306,7 +306,7 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
             requiredDecisions = List.copyOf(requiredDecisions);
             requiredInputs = List.copyOf(requiredInputs);
             requiredKnowledge = List.copyOf(requiredKnowledge);
-            untypedInputs = Map.copyOf(untypedInputs);
+            untypedInputs = Collections.unmodifiableMap(new LinkedHashMap<>(untypedInputs)); // in the order its FEEL reads them
             if (logic instanceof DecisionLogic.Table(var table, var type) && !table.name().equals(name)) {
                 throw new IllegalArgumentException("Decision '%s' has a decision table named '%s'; a decision's table takes its name"
                         .formatted(name, table.name()));

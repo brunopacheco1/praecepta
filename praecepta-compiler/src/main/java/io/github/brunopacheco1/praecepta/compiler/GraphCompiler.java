@@ -45,7 +45,6 @@ final class GraphCompiler {
     }
 
     /**
-    /**
      * A DMN source read as a decision model.
      *
      * @param model the model, whole: it says which Java functions the source defines

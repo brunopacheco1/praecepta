@@ -306,7 +306,7 @@ class RealFileFormsTest {
         Assertions.assertThat(compiled.sources().get("DInput")).contains("public record DInput(java.lang.String state)");
     }
 
-    /** Case 48: words with a keyword among them are an expression where the file declares the first name. */
+    /** Case 50: words with a keyword among them are an expression where the file declares the first name. */
     @ParameterizedTest
     @ValueSource(strings = {"", OTHER})
     void an_input_expression_that_holds_a_keyword_has_a_component_for_each_input_it_reads(String other) throws Exception {
