@@ -43,7 +43,7 @@ final class CheckFunctions implements Action<Task> {
             throw new GradleException("Cannot check the Java functions of %s: %s".formatted(setting(), e), e);
         }
         if (!problems.isEmpty()) {
-            throw new GradleException("Functions of %s do not exist as listed:%n%s".formatted(setting(), String.join("\n", problems)));
+            throw new GradleException("Functions of " + setting() + " do not exist as listed:\n" + String.join("\n", problems));
         }
     }
 
