@@ -47,7 +47,7 @@ RECORDING=praecepta-benchmarks/real-files/target/recording praecepta-benchmarks/
 ```
 
 Some results depend on the day, and so do the inputs: HMCTS's tests count days from today. So a recording made on another
-day has other counts. Replayed on another day, a recording shows differences that come from the date alone: that of 2027-01-01
+day may have other counts. Replayed on another day, a recording shows differences that come from the date alone: that of 2027-01-01
 had 328 different answers of 4,517 on the next day, and 2 with the clock set to its own day. To replay one, set the clock and
 the time zone to the recording's, such as with [libfaketime](https://github.com/wolfcw/libfaketime):
 `TZ=Europe/Luxembourg faketime '2027-01-01 15:00:00'` before the script.
