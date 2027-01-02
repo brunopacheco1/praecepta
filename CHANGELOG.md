@@ -138,7 +138,7 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 ### Fixed
 - **Results that were wrong without a word are now right, or are a WARNING of a validation report**, which names the decision,
   what it reads and what to do. Released versions have these faults too. No evaluation of a working decision, no input, engine
-  bean or generated class changes, and there is no new ERROR.
+  bean or generated class changes, but where a table computes with `xs[i]` (below), and there is no new ERROR.
   - **Input data without a type, given as text** to a framework integration, are strings to FEEL. Where FEEL reads them as
     something else, the integrations report it (`NEEDS_MODEL`) for every decision: one of a file that is evaluated through
     its graph, a table evaluated alone, and a table that needs its model. It is found for a condition (`if flag then ...`,
@@ -159,7 +159,8 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
     `evaluate`. They are null, with the error of FEEL's `min` and `max` (DMN 1.5, 8.2.11 and 10.3.4.4). So are times of two
     zones, which gave no error.
   - **An element at a position without a type is an operand** ([case 21](docs/DMN-CONFORMANCE.md#21-a-filter-whose-condition-is-a-number-for-some-elements-only)):
-    `xs[i] + 1` was null, and was reported as always null, where nothing declares that `i` is a number.
+    `xs[i] + 1` was null, and was reported as always null, where nothing declares that `i` is a number. The class generated for a
+    table that computes so in an output without a `typeRef` may have another type there, or for `i`.
   - **Quarkus loads every decision declared from one DMN file** under `quarkus.praecepta.tables`. It loaded one of them only.
     Where two cannot be loaded together, as one needs the whole model of the file, a warning names what is not.
 

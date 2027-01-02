@@ -48,6 +48,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
 final class MisreadFeel {
 
     private static final FeelType STRING = FeelType.of(ColumnType.STRING);
+    private static final int MOST_OTHERS = 100;
     private static final String COMPARED = "it compares two values as text, where \"40\" is before \"5\"";
 
     /**
@@ -145,6 +146,9 @@ final class MisreadFeel {
                 read -> textual.containsKey(read) && !names.contains(read) ? known.get(read) : given.get(read);
         for (var feel : feel(d, logic)) {
             var texts = feel.names().stream().filter(textual::containsKey).toList();
+            if (added(feel, asText.apply(Set.copyOf(texts)), asText.apply(Set.of())).isEmpty()) {
+                texts = List.of(); // it reads them all as the text they are
+            }
             for (var name : texts) {
                 var origin = Objects.requireNonNull(textual.get(name), "a name that is text has an origin");
                 if (!reported.contains(origin)) {
@@ -169,20 +173,24 @@ final class MisreadFeel {
 
     /**
      * Why some FEEL reads a name wrongly as text, though it may read a value of another type: by itself, or beside one other name
-     * that is text, as in {@code amount > limit}. Every further one is of any type meanwhile, as the same may be wrong with it.
+     * that is text, as in {@code amount > limit}: one of the first hundred, which bounds the time that FEEL of very many names takes.
+     * Every further one is of any type meanwhile, as the same may be wrong with it.
      *
      * @param texts  the names that are text
      * @param asText the types of what the FEEL reads, where only these of them are text
      */
     private static Optional<String> misread(Feel feel, String name, List<String> texts,
             Function<Set<String>, Function<String, @Nullable FeelType>> asText) {
-        return Stream.concat(Stream.of(Set.<String>of()), texts.stream().filter(other -> !other.equals(name)).map(Set::of)).flatMap(others -> {
-            var names = new HashSet<>(others);
-            names.add(name);
-            var reasons = new LinkedHashSet<>(feel.reasons().apply(asText.apply(names)));
-            feel.reasons().apply(asText.apply(others)).forEach(reasons::remove);
-            return reasons.stream();
-        }).findFirst();
+        var others = texts.stream().filter(other -> !other.equals(name)).limit(MOST_OTHERS);
+        return Stream.concat(added(feel, asText.apply(Set.of(name)), asText.apply(Set.of())).stream(),
+                others.flatMap(other -> added(feel, asText.apply(Set.of(name, other)), asText.apply(Set.of(other))).stream())).findFirst();
+    }
+
+    /** Why some FEEL does not work on values of some types, beyond why it does not on those of others. */
+    private static Set<String> added(Feel feel, Function<String, @Nullable FeelType> types, Function<String, @Nullable FeelType> others) {
+        var reasons = new LinkedHashSet<>(feel.reasons().apply(types));
+        feel.reasons().apply(others).forEach(reasons::remove);
+        return reasons;
     }
 
     /** Reports an expression of which a part never works, whatever text it is given, unless it is null as a whole, which is reported otherwise. */
