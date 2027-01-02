@@ -417,7 +417,8 @@ through a graph of that one decision. The other tables of the file stay as they 
   logs a warning that names the decision and the input data, and the generated class takes any object there.
 - **The same holds in a file that is evaluated through its graph, and for a table evaluated alone**: text for an input data
   without a type is a string to FEEL, unless a column reads it. So `if flag then ...` never holds, `count(items)` is 1, and
-  `amount > limit` compares `40` and `5` as text. The warning says where, and which input data declare no type.
+  `amount > limit` compares `40` and `5` as text. Declare the type of each input data. A warning says where such FEEL is found,
+  and which input data declare no type, but [it does not find all](DMN-CONFORMANCE.md#17-an-input-data-without-a-type).
 - **In a file that is evaluated through its graph, each table still has its engine bean**, which evaluates the table alone. Where
   it takes other inputs than the model declares, as `customer` as one value for `customer.age > 17`, a warning says so: call
   `decisions.evaluate`.
@@ -841,12 +842,13 @@ Declare the types of the file's input data, above all of those that the converte
 The framework modules take values as text, and read them by these types, of which the classes of the build plugins are too. With
 `amount` declared a `number`, and `customer` a structure, the tables that read `amount > 5`, `customer.age > 17` or
 `customer.vip or customer.employee` give Camunda 7's results, in a file of one table as well
-([a table that needs its model](#a-table-that-needs-its-model)). Without a type:
+([a table that needs its model](#a-table-that-needs-its-model)). Declare the type of each input data. Without a type:
 - A value has the type of the table's columns that read it. Where only other FEEL reads it, it may be text: `amount > 5` in an entry of a
   `string` input and `customer.age > 17` then never match.
-- The module logs a warning (`NEEDS_MODEL`) that names the decision and the input data without a type that the misread FEEL reads,
-  also where two such values meet: `amount > limit` compares them as text, and `amount + limit` joins them. [What is not
-  found](DMN-CONFORMANCE.md#17-an-input-data-without-a-type) is, among others, `x in allowed`, which also works on one string.
+- The module logs a warning (`NEEDS_MODEL`) where it finds FEEL that misreads such text, with the decision and the input data
+  without a type that the FEEL reads, also where two such values meet: `amount > limit` compares them as text, and `amount + limit`
+  joins them. It is a help and no proof: [not found](DMN-CONFORMANCE.md#17-an-input-data-without-a-type) are, among others, `x in
+  allowed`, which also works on one string, and `max(n, k) < amount`.
 
 [`DecisionGraph`](GUIDE.md#decision-requirement-graphs) takes Java values, and needs no types.
 

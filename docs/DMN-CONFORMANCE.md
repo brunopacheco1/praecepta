@@ -530,20 +530,26 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   framework integrations take such an input data as text under its name, which is a string, or as text under the
   paths a decision reads into it (`Applicant.age`), a context of those components.
 
+  **Declare the type of each input data.** Its text is then read as that type, and nothing below arises.
+
   Text that is a string is read wrongly where it stands for a number, a boolean, a date or a list: `if flag then ...`
   takes `true` for no condition, `amount > 5` is null, `count(items)` is 1, and `amount > limit`, of two such input
   data, compares characters, by which `40` is before `5`, as do `min` and `max`. The answers are FEEL's for a string,
-  so they stay, but the framework integrations report a WARNING (`NEEDS_MODEL`) where FEEL does not work on strings
-  for a reason that it does not have for values of any type. It says where and why, and names all the input data
-  without a type that this FEEL reads, those that it reads rightly too: declare their types.
+  so they stay, but the framework integrations look for FEEL that does not work on strings for a reason that it does not
+  have for values of any type, and report a WARNING (`NEEDS_MODEL`). It says where and why, and names all the input
+  data without a type that this FEEL reads, those that it reads rightly too.
   `DecisionGraph.Builder.inputDataFromText` asks any graph for it.
 
-  Read are the decision's own FEEL, and that of the decisions that take the text from a literal or boxed expression of
-  another. Not found is such text
+  This is a help and no proof: a file without the warning may still read such text wrongly. Looked at are the types of
+  the decision's own FEEL, and of that of the decisions that take the text from a literal or boxed expression of
+  another. Not found are, among others, such text
   - in the logic of a business knowledge model, in a decision table within a boxed expression, and where a decision
     table's output passes it on;
   - in a list beside values of another type (`sum([amount, 5])`), and in the function that `sort` is given;
   - compared by order with a column without a type, but in a cell such as `> limit`;
+  - beside a value whose type is known only when it is evaluated: `max(n, k) < a`, `abs(n - k) < a`;
+  - given to a function that takes other than values of one simple type or a list of them: `list contains(ns, a)`,
+    `date(y, m, 1)`;
   - in `x in allowed`, which for one string is `x = allowed` (7.3.2): right, unless the text was to be a list;
   - in FEEL that has the same fault with a value of a declared type, which is reported (`NEVER_WORKS`), until that is
     repaired.

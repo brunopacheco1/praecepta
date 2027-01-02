@@ -136,31 +136,26 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   ClusterFuzzLite image uses a newer `base-builder-jvm`.
 
 ### Fixed
-- **Results that were wrong without a word are now right, or are a WARNING of a validation report**, which names the decision,
-  what it reads and what to do. Released versions have these faults too. No evaluation of a working decision, no input, engine
-  bean or generated class changes, but where a table computes with `xs[i]` (below), and there is no new ERROR.
-  - **Input data without a type, given as text** to a framework integration, are strings to FEEL. Where FEEL reads them as
-    something else, the integrations report it (`NEEDS_MODEL`) for every decision: one of a file that is evaluated through
-    its graph, a table evaluated alone, and a table that needs its model. So `if flag then ...` never holds, `floor(amount)`
-    is null, `count(items)` is 1, and `amount > limit` and `max([amount, limit])` compare `40` and `5` as text. One issue
-    names all the input data without a type that the FEEL reads: declare their types. [Case
-    17](docs/DMN-CONFORMANCE.md#17-an-input-data-without-a-type) has what is not found.
+- **Many results that were wrong without a word are now right, or a WARNING of a validation report.** Released versions have
+  these faults too. Working decisions keep their answers, inputs, engine beans and generated classes, but where a table computes
+  with `xs[i]` (below), and no file has a new ERROR.
+  - **Input data without a type, given as text** to a framework integration, are strings to FEEL: `if flag then ...` never holds,
+    `floor(amount)` is null, `count(items)` is 1, and `amount > limit` compares `40` and `5` as text. **Declare the type of each
+    input data.** The integrations now look for such FEEL in every decision and report what they find (`NEEDS_MODEL`), which is a
+    help and no proof: [case 17](docs/DMN-CONFORMANCE.md#17-an-input-data-without-a-type) has kinds that are not found.
     `DecisionGraph.Builder.inputDataFromText(true)` asks a graph built in code for the same, and
     `DecisionGraph.misreadText(model)` gives the issues without building one.
-  - **FEEL that never works on the types of what it reads** is an issue of a new kind, `NEVER_WORKS`: a comparison of two
-    types (`amount > 5` where `amount` is a string), a condition that is no boolean, and a function given a value, or a list
-    of values, of a wrong type (`string length(age)`, `sum(names)`). It is in the report of a table evaluated alone, and for a graph, in the graph's. Until now
-    only FEEL that is null was, in a graph only as a whole. `FeelExpression.misreadParts` and `FeelUnaryTests.misreadParts`
-    give the reasons.
-  - **The engine bean of a table in a file that is evaluated through its graph** may take other inputs than the model declares,
-    as `Fine` in Drools' Traffic Violation takes `Violation` as one number. The bean stays, and the decision's report says so
-    (`NEEDS_MODEL`): call `decisions.evaluate`.
-  - **MIN and MAX over values that FEEL does not order**, such as `false` and `[{a: 1}]`, threw a `ClassCastException` out of
-    `evaluate`. They are null, with the error of FEEL's `min` and `max` (DMN 1.5, 8.2.11 and 10.3.4.4). So are times of two
-    zones, which gave no error.
-  - **An element at a position without a type is an operand** ([case 21](docs/DMN-CONFORMANCE.md#21-a-filter-whose-condition-is-a-number-for-some-elements-only)):
-    `xs[i] + 1` was null, and was reported as always null, where nothing declares that `i` is a number. The class generated for a
-    table that computes so in an output without a `typeRef` may have another type there, or for `i`.
+  - **FEEL that never works on the types of what it reads** is an issue of a new kind, `NEVER_WORKS`: `amount > 5` where `amount`
+    is a string, a condition that is no boolean, `string length(age)`, `sum(names)`. `FeelExpression.misreadParts` and
+    `FeelUnaryTests.misreadParts` give the reasons.
+  - **The engine bean of a table in a file that is evaluated through its graph** may take other inputs than the model declares. The
+    bean stays, and the decision's report says so (`NEEDS_MODEL`): call `decisions.evaluate`.
+  - **MIN and MAX over values that FEEL does not order**, such as `false` and `[{a: 1}]`, are null, with the error of FEEL's `min`
+    and `max`. They threw a `ClassCastException` out of `evaluate`, and gave no error for times of two zones.
+  - **An element at a position without a type is an operand** ([case
+    21](docs/DMN-CONFORMANCE.md#21-a-filter-whose-condition-is-a-number-for-some-elements-only)): `xs[i] + 1` was null where
+    nothing declares that `i` is a number. The class generated for a table that computes so in an output without a `typeRef` may
+    have another type there, or for `i`.
   - **Quarkus loads every decision declared from one DMN file** under `quarkus.praecepta.tables`. It loaded one of them only.
     Where two cannot be loaded together, as one needs the whole model of the file, a warning names what is not.
 
