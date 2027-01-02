@@ -139,14 +139,14 @@ class ExternalFunctionsSettingTest {
     // ---- the check ------------------------------------------------------------------------------------
 
     @Test
-    void the_class_passes_if_it_calls_what_is_listed() throws IOException {
+    void the_class_passes_if_it_calls_what_is_listed() {
         generateAndCompile(MAX, SQRT);
 
         assertThatNoException().isThrownBy(this::check);
     }
 
     @Test
-    void a_function_that_java_replaced_by_another_fails_the_compilation() throws IOException {
+    void a_function_that_java_replaced_by_another_fails_the_compilation() {
         generateAndCompile("java.lang.Math.sqrt(int)", MAX);
 
         assertThatExceptionOfType(GradleException.class).isThrownBy(this::check).withMessage("""
@@ -197,7 +197,7 @@ class ExternalFunctionsSettingTest {
         new CheckFunctions().execute(project.getTasks().getByName("compileJava"));
     }
 
-    private void generateAndCompile(String... listed) throws IOException {
+    private void generateAndCompile(String... listed) {
         extension.getExternalFunctions().set(List.of(listed));
         task().generate();
         var classes = ((JavaCompile) project.getTasks().getByName("compileJava")).getDestinationDirectory().get().getAsFile();

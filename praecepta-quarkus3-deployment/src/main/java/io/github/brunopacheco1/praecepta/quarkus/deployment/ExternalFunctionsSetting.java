@@ -80,8 +80,10 @@ record ExternalFunctionsSetting(List<String> entries, String source, List<String
     private static List<ConfigValue> oneForm(Stream<ConfigValue> ofPlace) {
         var values = ofPlace.toList();
         var text = values.getFirst();
-        return values.size() == 1 || !text.getName().equals(NAME) ? values
-                : text.getRawValue().isBlank() ? List.of(text) : values.subList(1, values.size());
+        if (values.size() == 1 || !text.getName().equals(NAME)) {
+            return values;
+        }
+        return text.getRawValue().isBlank() ? List.of(text) : values.subList(1, values.size());
     }
 
     /** The entries of a value: a text is split as Quarkus does, which reads {@code \,} as a comma. */

@@ -76,14 +76,19 @@ final class MergedList {
         if (adds || entries >= entries(merged.stream())) {
             return Optional.empty();
         }
-        return Optional.of("%s, but Maven merges it with the list of a parent pom, a profile or the plugin's other <configuration>: %s. Write %s"
-                .formatted(entries == 0 ? " has an empty <externalFunctions/>, which allows no Java function"
-                                : " has an <externalFunctions> with %d %s".formatted(entries, entries == 1 ? "entry" : "entries"),
-                        String.join(", ", merged),
-                        entries == 0 ? "<externalFunctions combine.self=\"override\"/> for an empty list, or remove the element to take that list"
-                                : "<externalFunctions combine.self=\"override\"> for its own entries alone, or combine.children=\"append\" to add "
-                                        + "them to the others") + ". If the other list is in an <execution>, write yours in the same one: Maven "
-                + "takes an execution's list before the plugin's own");
+        String has;
+        String write;
+        if (entries == 0) {
+            has = "an empty <externalFunctions/>, which allows no Java function";
+            write = "<externalFunctions combine.self=\"override\"/> for an empty list, or remove the element to take that list";
+        } else {
+            has = "an <externalFunctions> with %d %s".formatted(entries, entries == 1 ? "entry" : "entries");
+            write = "<externalFunctions combine.self=\"override\"> for its own entries alone, or combine.children=\"append\" to add them to the "
+                    + "others";
+        }
+        return Optional.of((" has %s, but Maven merges it with the list of a parent pom, a profile or the plugin's other <configuration>: %s. "
+                + "Write %s. If the other list is in an <execution>, write yours in the same one: Maven takes an execution's list before the "
+                + "plugin's own").formatted(has, String.join(", ", merged), write));
     }
 
     private static long entries(Stream<String> texts) {

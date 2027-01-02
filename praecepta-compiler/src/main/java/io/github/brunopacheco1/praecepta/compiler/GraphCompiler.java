@@ -322,16 +322,17 @@ final class GraphCompiler {
 
     /** Whether a source that compiles as a graph with a list has its decision table compiled alone without one. */
     private static boolean isTableWithoutList(Path source, @Nullable String decision) {
+        byte[] dmn;
         try {
-            var dmn = Files.readAllBytes(source);
-            try {
-                readModel(dmn, source.toString(), null);
-                return false;
-            } catch (UnsupportedFeatureException e) {
-                return readsAlone(dmn, decision);
-            }
+            dmn = Files.readAllBytes(source);
         } catch (IOException e) {
             return false; // it was read before: nothing to add to the failure
+        }
+        try {
+            readModel(dmn, source.toString(), null);
+            return false;
+        } catch (UnsupportedFeatureException e) {
+            return readsAlone(dmn, decision);
         }
     }
 

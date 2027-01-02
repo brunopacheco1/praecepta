@@ -245,7 +245,8 @@ public final class DecisionsLoader {
         } catch (IllegalArgumentException e) {
             String.valueOf(e.getMessage()).lines().forEach(problem -> problems.add(functionsSetting() + ": " + problem));
             // loading fails for it, and calls no function: with all of them, no model is a problem for one that is listed
-            return Objects.requireNonNullElseGet(ask(provided, problems), () -> ExternalFunctions.builder().build());
+            var provides = ask(provided, problems);
+            return provides != null ? provides : ExternalFunctions.builder().build();
         }
         return names.isEmpty() ? ExternalFunctions.builder().build() : provided(names, provided, problems);
     }

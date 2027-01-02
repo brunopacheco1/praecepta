@@ -66,7 +66,7 @@ class CompilerOptionsTest {
         var expected = name.replace('.', '/');
         assertThat(written).extracting(Path::getParent).contains(sources.resolve(expected), resources.resolve(expected))
                 .allMatch(parent -> parent.equals(sources.resolve(expected)) || parent.equals(resources.resolve(expected)));
-        assertThat(ExternalFunctionSources.write(sources, options).getParent()).isEqualTo(sources.resolve(expected));
+        assertThat(ExternalFunctionSources.write(sources, options)).hasParentRaw(sources.resolve(expected));
     }
 
     @Test

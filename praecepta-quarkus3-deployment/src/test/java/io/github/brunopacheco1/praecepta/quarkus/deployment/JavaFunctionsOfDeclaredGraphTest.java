@@ -6,7 +6,6 @@
 package io.github.brunopacheco1.praecepta.quarkus.deployment;
 
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
@@ -32,7 +31,7 @@ class JavaFunctionsOfDeclaredGraphTest {
             .overrideConfigKey("quarkus.praecepta.external-functions", "java.lang.Math.abs(double)")
             .setLogRecordPredicate(logRecord -> logRecord.getLoggerName().equals(PraeceptaProcessor.class.getName()))
             .assertLogRecords(records -> Assertions.assertThat(records.stream().map(logRecord -> logRecord.getLevel() + " " + logRecord.getMessage())
-                    .filter(line -> line.contains("WARNING")).collect(Collectors.toList()))
+                    .filter(line -> line.contains("WARNING")).toList())
                     .singleElement().asString()
                     .startsWith("WARN quarkus.praecepta.tables.\"visit\": WARNING business knowledge model 'larger' defines the Java function "
                             + "java.lang.Math.max(double,double) with "));

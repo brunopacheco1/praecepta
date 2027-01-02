@@ -6,7 +6,6 @@
 package io.github.brunopacheco1.praecepta.integration;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -54,11 +53,10 @@ class LibraryModelsTest {
     private static final TableSource MAIN = source("main", calling("lib", "twice"));
 
     private static List<String> problems(TableSource... sources) {
-        var problems = new ArrayList<String>();
         var all = List.of(sources);
-        Assertions.assertThatThrownBy(() -> Decisions.load(all, Severity.ERROR))
-                .isInstanceOfSatisfying(DecisionsException.class, e -> problems.addAll(e.problems()));
-        return problems;
+        var failure = Assertions.catchThrowableOfType(DecisionsException.class, () -> Decisions.load(all, Severity.ERROR));
+        Assertions.assertThat(failure).as("the models do not load").isNotNull();
+        return failure.problems();
     }
 
     private static final String UNUSED = ".dmn: no decision table, and no model with decisions that is loaded with it imports it";

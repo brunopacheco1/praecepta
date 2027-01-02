@@ -224,7 +224,8 @@ class JavaFunctionsTest {
         assertThat(warnings).containsExactly("Decision model rated: " + UNLISTED_RATE);
         assertThat(decisions.evaluate("Good", Map.of("Age", "3"))).containsExactly(Map.of("out", "any"));
         assertThat(decisions.evaluate("Tier", Map.of("Age", "3"))).containsExactly(Map.of("out", "any"));
-        assertThatExceptionOfType(InvalidDecisionTableException.class).isThrownBy(() -> decisions.evaluate("Rate", Map.of("Age", "3")))
+        var input = Map.of("Age", "3");
+        assertThatExceptionOfType(InvalidDecisionTableException.class).isThrownBy(() -> decisions.evaluate("Rate", input))
                 .withMessageContaining("the Java function java.lang.Math.abs(double) with 1 parameter(s), which the application has not listed");
     }
 

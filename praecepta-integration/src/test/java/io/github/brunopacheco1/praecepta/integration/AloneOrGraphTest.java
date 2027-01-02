@@ -270,7 +270,8 @@ class AloneOrGraphTest {
 
         assertThat(decisions.models()).isEmpty();
         assertThat(decisions.get("D").report().issues(Kind.NEEDS_MODEL)).singleElement().asString().contains("ERROR input data 'for it' starts with");
-        assertThatThrownBy(() -> Decisions.load(List.of(file("m", file)), Severity.WARNING, false)).isInstanceOf(DecisionsException.class);
+        var sources = List.of(file("m", file));
+        assertThatThrownBy(() -> Decisions.load(sources, Severity.WARNING, false)).isInstanceOf(DecisionsException.class);
     }
 
     private static final String DATED = """
@@ -290,7 +291,8 @@ class AloneOrGraphTest {
         assertThat(decisions.evaluate("D", Map.of(property, "2010"))).containsExactly(YES);
         assertThat(needing.evaluate("D", Map.of(date, "2010-01-01", "age", "20"))).containsExactly(YES);
         assertThat(needing.evaluate("D", Map.of(date, "2010-01-01", property, "2010", "age", "20"))).containsExactly(YES);
-        assertThatThrownBy(() -> needing.evaluate("D", Map.of(property, "2010", "age", "20"))).isInstanceOf(InvalidInputException.class)
+        var ofTheTable = Map.of(property, "2010", "age", "20");
+        assertThatThrownBy(() -> needing.evaluate("D", ofTheTable)).isInstanceOf(InvalidInputException.class)
                 .hasMessageContaining(property).hasMessageContaining("is a part of '" + date + "', which is a date; give '" + date + "' itself");
     }
 
@@ -304,7 +306,8 @@ class AloneOrGraphTest {
         var second = column.substring(column.lastIndexOf(' ') + 1);
 
         assertThat(decisions.evaluate("D", Map.of(first, "true", second, "false", column, "false"))).containsExactly(YES);
-        assertThatThrownBy(() -> decisions.evaluate("D", Map.of(column, "true"))).isInstanceOf(InvalidInputException.class)
+        var ofTheTable = Map.of(column, "true");
+        assertThatThrownBy(() -> decisions.evaluate("D", ofTheTable)).isInstanceOf(InvalidInputException.class)
                 .hasMessageContaining(column).hasMessageContaining("is an expression; give the input data it reads");
     }
 
@@ -473,7 +476,7 @@ class AloneOrGraphTest {
 
             assertThat(decisions.models()).isEmpty();
             assertThat(decisions.evaluate("D", Map.of("customer.age", "20"))).containsExactly(NO);
-            assertThat(decisions.get("D").report().issues()).extracting(issue -> issue.kind()).containsExactly(Kind.ALWAYS_NULL);
+            assertThat(decisions.get("D").report().issues()).extracting(Issue::kind).containsExactly(Kind.ALWAYS_NULL);
             assertThat(warnings).singleElement().asString().startsWith("D: WARNING input expression 'customer.age > 17' is null in part");
         }
     }
