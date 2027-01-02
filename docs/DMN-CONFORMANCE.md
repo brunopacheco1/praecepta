@@ -533,12 +533,20 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   Text that is a string is read wrongly where it stands for a number, a boolean, a date or a list: `if flag then ...`
   takes `true` for no condition, `amount > 5` is null, `count(items)` is 1, and `amount > limit`, of two such input
   data, compares characters, by which `40` is before `5`, as do `min` and `max`. The answers are FEEL's for a string,
-  so they stay, but the framework integrations report a WARNING (`NEEDS_MODEL`) for each decision and input data,
-  which says where and why: declare the type. `DecisionGraph.Builder.inputDataFromText` asks any graph for it. It is
-  found in the decision's own FEEL, and in that of the decisions that take the text from a literal or boxed expression
-  of another; not in the logic of a business knowledge model, in a decision table within a boxed expression, nor where
-  a decision table's output passes the text on. Nor is `x in allowed` reported, which for one string is `x = allowed`
-  (7.3.2): right, unless the text was to be a list.
+  so they stay, but the framework integrations report a WARNING (`NEEDS_MODEL`) where FEEL does not work on strings
+  for a reason that it does not have for values of any type. It says where and why, and names all the input data
+  without a type that this FEEL reads, those that it reads rightly too: declare their types.
+  `DecisionGraph.Builder.inputDataFromText` asks any graph for it.
+
+  Read are the decision's own FEEL, and that of the decisions that take the text from a literal or boxed expression of
+  another. Not found is such text
+  - in the logic of a business knowledge model, in a decision table within a boxed expression, and where a decision
+    table's output passes it on;
+  - in a list beside values of another type (`sum([amount, 5])`), and in the function that `sort` is given;
+  - compared by order with a column without a type, but in a cell such as `> limit`;
+  - in `x in allowed`, which for one string is `x = allowed` (7.3.2): right, unless the text was to be a list;
+  - in FEEL that has the same fault with a value of a declared type, which is reported (`NEVER_WORKS`), until that is
+    repaired.
 - **Other engines.** Given a number, all three agree. Given the text `"10"` for an input data without a type that a
   number column reads, Camunda and Drools take it as a string, which compares with no number, and match `-` only;
   Praecepta reads it as the number 10. Praecepta keeps its choice: an input data without a type takes the type of
@@ -779,8 +787,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
     that type (`customer.age > 17`, or `amount > 5` in a column of strings), the value stays a string. Its conditions and
     what its functions take do not count: `amount` in `if contains(amount, "-") then 0 else amount` of a number output is a
     number, and a WARNING (`NEVER_WORKS`) says that `contains` takes none. Where it does not work on a string either, the
-    framework integrations report a WARNING (`NEEDS_MODEL`) that names the decision and the input data, as they do for any
-    decision ([case 17](#17-an-input-data-without-a-type)); it does in `task in ("a", "b")`, the input of a boolean column.
+    framework integrations report a WARNING (`NEEDS_MODEL`), as they do for any decision ([case
+    17](#17-an-input-data-without-a-type)); it does in `task in ("a", "b")`, the input of a boolean column.
   - **Engines beside a graph.** Where a file is evaluated through its graph, the engine of each of its tables, which the
     frameworks give as a bean, still evaluates the table alone. Where it takes an input by another name or type than the
     model declares, as `customer` as one boolean for `customer.age > 17`, the integrations report a WARNING (`NEEDS_MODEL`) in
@@ -789,9 +797,9 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
     its inputs is a WARNING (`ALWAYS_NULL`): it reads a component of a simple value, or its arithmetic combines types FEEL
     does not. An input expression or an output entry is a WARNING (`NEVER_WORKS`) where a part of it never works on values of
     its types: a comparison of two types (`amount > 5` where `amount` is a string), a condition that is no boolean (`if
-    amount then ...`), or a built-in function given a value of a wrong type (`string length(age)`). In a graph, whose model
-    declares the types, the graph's report has the latter of its decisions' FEEL. Of a cell, such a part is not reported, as
-    `? = 5 or ? = "5"` has one by design; a cell that matches nothing is ([case
+    amount then ...`), or a built-in function given a value, or a list of values, of a wrong type (`string length(age)`). In
+    a graph, whose model declares the types, the graph's report has the latter of its decisions' FEEL. Of a cell, such a part
+    is not reported, as `? = 5 or ? = "5"` has one by design; a cell that matches nothing is ([case
     24](#24-a-unary-test-that-does-not-name--and-gives-a-boolean)). Not found are, among others, words read as one name.
 - **Other engines.** Camunda and Drools evaluate a decision table within its model only, so the case does not arise
   for them.

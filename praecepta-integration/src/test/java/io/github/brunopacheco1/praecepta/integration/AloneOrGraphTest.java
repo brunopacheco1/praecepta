@@ -515,8 +515,8 @@ class AloneOrGraphTest {
                     .flatMap(model -> model.report().issues().stream()))
                     .filter(issue -> issue.kind() == Kind.NEEDS_MODEL).map(Issue::detail).toList();
 
-            assertThat(issues).anySatisfy(detail -> assertThat(detail).startsWith("decision 'D' reads input data 'amount', which ")
-                    .contains("declares no type", why).endsWith("declare its type"));
+            assertThat(issues).anySatisfy(detail -> assertThat(detail).startsWith("decision 'D' reads input data 'amount'")
+                    .contains(why).matches(".* (declares|declare) no type, .*; declare (its type|their types)"));
             assertThat(decisions.get("D").report().issues(Kind.NEVER_WORKS)).as("the same is said once").isEmpty();
             assertThat(decisions.models()).allSatisfy(model -> assertThat(model.report().issues(Kind.NEVER_WORKS)).isEmpty());
             assertThat(decisions.evaluate("D", Map.of("age", "20", "amount", "40", "limit", "5"))).containsExactly(NO);

@@ -14,10 +14,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Stream;
+import java.util.function.UnaryOperator;
 
 import org.jspecify.annotations.Nullable;
 
@@ -39,16 +38,17 @@ import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
  * <ul>
  * <li>a part that never works on values of the types the model declares ({@link Kind#NEVER_WORKS}), such as {@code amount > 5}
  * where {@code amount} is a string;</li>
- * <li>where the input data are given as text ({@link DecisionGraph.Builder#inputDataFromText}), input data that declare no type
- * and that a decision reads wrongly ({@link Kind#NEEDS_MODEL}). Their text is a string to FEEL: {@code amount > 5} is then null,
- * and {@code amount > limit} compares characters. Input data that a decision table's column reads are converted to its type, and a
- * decision that only gives text on is text to those that require it (docs/DMN-CONFORMANCE.md, case 17).</li>
+ * <li>where the input data are given as text ({@link DecisionGraph.Builder#inputDataFromText}), FEEL that reads input data of no
+ * declared type wrongly ({@link Kind#NEEDS_MODEL}). Their text is a string to FEEL: {@code amount > 5} is then null, and
+ * {@code amount > limit} compares characters. FEEL is read wrongly if, with each of them a string, a part of it does not work for a
+ * reason that it does not have with all of them of any type. One issue then names them all: which of them the reason is of is not
+ * told, and the remedy, to declare their types, is right for each. Input data that a decision table's column reads are converted to
+ * its type, and a decision that only gives text on is text to those that require it (docs/DMN-CONFORMANCE.md, case 17).</li>
  * </ul>
  */
 final class MisreadFeel {
 
     private static final FeelType STRING = FeelType.of(ColumnType.STRING);
-    private static final int MOST_OTHERS = 100;
     private static final String COMPARED = "it compares two values as text, where \"40\" is before \"5\"";
 
     /**
@@ -67,15 +67,17 @@ final class MisreadFeel {
     private final boolean fromText;
     /** Each slot's type, as the graph has it but where the value is text, or holds text. */
     private final FeelType[] types;
-    /** The input data whose text each slot's value is, or holds; null where it is not. */
-    private final @Nullable String[] origins;
+    /** The input data whose text each slot's value is, or holds, as the issues name them; empty where it is not. */
+    private final List<Set<String>> origins = new ArrayList<>();
     private final List<Issue> issues = new ArrayList<>();
 
     private MisreadFeel(GraphAnalysis graph, boolean fromText) {
         this.graph = graph;
         this.fromText = fromText;
         types = Arrays.copyOf(graph.types, graph.types.length);
-        origins = new @Nullable String[types.length];
+        for (var type : types) {
+            origins.add(Set.of());
+        }
         if (!fromText) {
             return;
         }
@@ -85,13 +87,12 @@ final class MisreadFeel {
         for (int i = 0; i < graph.slots.inputCount; i++) {
             var input = graph.model.inputData().get(i);
             types[i] = input.type().equals(STRING) && read.contains(input.name()) ? FeelExpression.TEXT : asText(types[i]);
-            origins[i] = types[i] == graph.types[i] ? null : input.name();
         }
     }
 
     /**
      * The issues of each decision that can be evaluated, required ones first: one for each FEEL that never works, and one for each
-     * input data that it reads wrongly as text.
+     * that reads text wrongly, unless all the input data it would name are named by others of the decision.
      */
     static List<Issue> find(GraphAnalysis graph, boolean fromText) {
         var feel = new MisreadFeel(graph, fromText);
@@ -103,33 +104,53 @@ final class MisreadFeel {
         return feel.issues;
     }
 
-    /** A type with text wherever it says nothing of a value; the same type, and not one equal to it, where it does everywhere. */
+    /**
+     * The type of what is read from text for an input data of a type (the integrations' {@code GraphModel}): text wherever the type says
+     * nothing of a value, but within a list of lists or contexts, which no text holds. The same type, and not one equal to it, where
+     * nothing is text.
+     */
     private static FeelType asText(FeelType type) {
         return switch (type) {
             case FeelType.Any any -> FeelExpression.TEXT;
-            case FeelType.AnyContext any -> FeelExpression.TEXT; // its components, which are given by their paths
-            case FeelType.ListOf(var element) when asText(element) != element -> new FeelType.ListOf(asText(element));
-            case FeelType.Context(var components) when components.values().stream().anyMatch(component -> asText(component) != component) -> {
-                var texts = new LinkedHashMap<String, FeelType>();
-                components.forEach((name, component) -> texts.put(name, asText(component)));
-                yield new FeelType.Context(texts);
-            }
+            case FeelType.AnyContext any -> FeelExpression.TEXT_CONTEXT;
+            case FeelType.ListOf(FeelType.Any any) -> new FeelType.ListOf(FeelExpression.TEXT);
+            case FeelType.Context context -> changed(context, MisreadFeel::asText);
             default -> type;
         };
     }
 
+    /** A type that is or holds text, with any type in its place; the same type, and not one equal to it, where nothing is text. */
+    private static FeelType unknown(FeelType type) {
+        return switch (type) {
+            case FeelType.Simple text when text == FeelExpression.TEXT -> FeelType.ANY;
+            case FeelType.AnyContext text when text == FeelExpression.TEXT_CONTEXT -> FeelType.ANY_CONTEXT;
+            case FeelType.ListOf(var element) when unknown(element) != element -> new FeelType.ListOf(unknown(element));
+            case FeelType.Context context -> changed(context, MisreadFeel::unknown);
+            default -> type;
+        };
+    }
+
+    /** A context with each component's type changed; the same one if none is another. */
+    private static FeelType changed(FeelType.Context context, UnaryOperator<FeelType> change) {
+        var components = new LinkedHashMap<>(context.components());
+        components.replaceAll((name, component) -> change.apply(component));
+        boolean same = components.entrySet().stream().allMatch(component -> component.getValue() == context.components().get(component.getKey()));
+        return same ? context : new FeelType.Context(components);
+    }
+
     private void check(int d) {
         var given = new HashMap<String, FeelType>();
-        var textual = new LinkedHashMap<String, String>(); // the names it reads whose values are or hold text, and whose text that is
-        var known = new HashMap<String, FeelType>(); // what the model knows of those
+        var textual = new LinkedHashMap<String, Set<String>>(); // the names it reads whose values are or hold text, and whose text that is
+        var known = new HashMap<String, FeelType>(); // the types of all the names, without those
         graph.reads.get(d).forEach((name, resolution) -> {
             var type = typeAt(resolution);
             given.put(name, type);
-            var origin = origins[resolution.slot()];
-            if (origin != null && (type == FeelExpression.TEXT || !type.equals(resolution.type()))) {
-                textual.put(name, origin);
-                known.put(name, type.equals(resolution.type()) ? FeelType.ANY : resolution.type());
+            boolean text = unknown(type) != type;
+            var from = text && graph.slots.isInputData(resolution.slot()) ? Set.of(named(resolution, type)) : origins.get(resolution.slot());
+            if (!from.isEmpty() && (text || !type.equals(resolution.type()))) {
+                textual.put(name, from);
             }
+            known.put(name, text ? unknown(type) : Objects.requireNonNullElse(resolution.type(), FeelType.ANY));
         });
         var logic = graph.model.decisions().get(d).logic();
         var reported = new HashSet<String>();
@@ -140,57 +161,54 @@ final class MisreadFeel {
             table.inputs().forEach(column -> {
                 textual.remove(column.name()); // converted to the column's type
                 given.put(column.name(), columnType(table, column));
+                known.put(column.name(), columnType(table, column));
             });
         }
-        Function<Set<String>, Function<String, @Nullable FeelType>> asText = names ->
-                read -> textual.containsKey(read) && !names.contains(read) ? known.get(read) : given.get(read);
         for (var feel : feel(d, logic)) {
-            var texts = feel.names().stream().filter(textual::containsKey).toList();
-            if (added(feel, asText.apply(Set.copyOf(texts)), asText.apply(Set.of())).isEmpty()) {
-                texts = List.of(); // it reads them all as the text they are
+            var texts = new LinkedHashSet<String>();
+            feel.names().forEach(name -> texts.addAll(textual.getOrDefault(name, Set.of())));
+            if (!reported.containsAll(texts)) {
+                var reasons = new LinkedHashSet<>(feel.reasons().apply(given::get));
+                feel.reasons().apply(known::get).forEach(reasons::remove);
+                reasons.stream().findFirst().ifPresent(reason -> report(d, texts, feel.text(), reason, reported));
             }
-            for (var name : texts) {
-                var origin = Objects.requireNonNull(textual.get(name), "a name that is text has an origin");
-                if (!reported.contains(origin)) {
-                    misread(feel, name, texts, asText).ifPresent(reason -> report(d, origin, feel.text(), reason, reported));
-                }
-            }
-            neverWorks(d, feel, asText.apply(Set.of()));
-        }
-        if (textual.isEmpty()) {
-            return;
+            neverWorks(d, feel, known::get);
         }
         var expression = graph.expressions[d];
         int slot = graph.slots.ofDecision(d);
-        if (expression != null && logic.type() instanceof FeelType.Any) {
+        if (!textual.isEmpty() && expression != null && logic.type() instanceof FeelType.Any) {
             var value = expression.type(given::get);
-            if (!(value instanceof FeelType.Null) && !value.equals(types[slot])) { // it gives on text, or what it makes of text
+            if (!(value instanceof FeelType.Null) && (unknown(value) != value || !value.equals(types[slot]))) { // text, or what it makes of it
                 types[slot] = value;
-                origins[slot] = textual.values().iterator().next();
+                var from = new LinkedHashSet<String>();
+                textual.values().forEach(from::addAll);
+                origins.set(slot, from);
             }
         }
     }
 
-    /**
-     * Why some FEEL reads a name wrongly as text, though it may read a value of another type: by itself, or beside one other name
-     * that is text, as in {@code amount > limit}: one of the first hundred, which bounds the time that FEEL of very many names takes.
-     * Every further one is of any type meanwhile, as the same may be wrong with it.
-     *
-     * @param texts  the names that are text
-     * @param asText the types of what the FEEL reads, where only these of them are text
-     */
-    private static Optional<String> misread(Feel feel, String name, List<String> texts,
-            Function<Set<String>, Function<String, @Nullable FeelType>> asText) {
-        var others = texts.stream().filter(other -> !other.equals(name)).limit(MOST_OTHERS);
-        return Stream.concat(added(feel, asText.apply(Set.of(name)), asText.apply(Set.of())).stream(),
-                others.flatMap(other -> added(feel, asText.apply(Set.of(name, other)), asText.apply(Set.of(other))).stream())).findFirst();
+    /** An input data that declares no type, or whose value at a path holds some of no declared type, as an issue names it. */
+    private String named(Resolution resolution, FeelType type) {
+        var parts = new ArrayList<String>();
+        if (types[resolution.slot()] != FeelExpression.TEXT) {
+            addParts(type, String.join(".", resolution.path()), parts);
+        }
+        return "'" + graph.model.inputData().get(resolution.slot()).name() + "'" + (parts.isEmpty() ? "" : " (" + String.join(" or ", parts) + ")");
     }
 
-    /** Why some FEEL does not work on values of some types, beyond why it does not on those of others. */
-    private static Set<String> added(Feel feel, Function<String, @Nullable FeelType> types, Function<String, @Nullable FeelType> others) {
-        var reasons = new LinkedHashSet<>(feel.reasons().apply(types));
-        feel.reasons().apply(others).forEach(reasons::remove);
-        return reasons;
+    /** Adds the parts of a type that are text, each by its path. */
+    private static void addParts(FeelType type, String path, List<String> parts) {
+        var of = path.isEmpty() ? "" : " of '" + path + "'";
+        switch (type) {
+            case FeelType.Context(var components) ->
+                components.forEach((name, component) -> addParts(component, path.isEmpty() ? name : path + "." + name, parts));
+            case FeelType.Simple text when text == FeelExpression.TEXT -> parts.add("component '" + path + "'");
+            case FeelType.AnyContext text when text == FeelExpression.TEXT_CONTEXT -> parts.add("a component" + of);
+            case FeelType.ListOf(var element) when element == FeelExpression.TEXT -> parts.add("an element" + of);
+            default -> {
+                // of a declared type
+            }
+        }
     }
 
     /** Reports an expression of which a part never works, whatever text it is given, unless it is null as a whole, which is reported otherwise. */
@@ -219,7 +237,8 @@ final class MisreadFeel {
     private FeelType typeAt(Resolution resolution) {
         var type = types[resolution.slot()];
         for (var component : resolution.path()) {
-            var next = type == null || type == FeelExpression.TEXT ? type : type.component(component);
+            boolean text = type == FeelExpression.TEXT || type == FeelExpression.TEXT_CONTEXT;
+            var next = text ? FeelExpression.TEXT : type == null ? null : type.component(component);
             if (next == null) {
                 return Objects.requireNonNullElse(resolution.type(), FeelType.ANY);
             }
@@ -280,8 +299,8 @@ final class MisreadFeel {
     }
 
     /**
-     * Reports two input data without a type that a simple cell compares by order, as in {@code > limit}, where nothing else
-     * gives the column a type: both are then strings.
+     * Reports the input data without a type that a simple cell compares by order, as in {@code > limit}, where nothing else
+     * gives the column a type: all are then strings.
      */
     private void comparedCells(int d, DecisionTable table, Set<String> reported) {
         for (var column : table.inputs()) {
@@ -290,10 +309,14 @@ final class MisreadFeel {
             }
             for (var text : texts(table, rule -> rule.input().values().get(column.name()))) {
                 try {
+                    var texts = new LinkedHashSet<>(List.of("'" + column.name() + "'"));
                     CellParser.parseFeel(text, column.type()).tests().stream()
                             .filter(test -> test instanceof UnaryTests.Compare || test instanceof UnaryTests.Range)
                             .flatMap(test -> UnaryTests.names(test).stream()).filter(name -> isUntyped(d, name))
-                            .forEach(name -> report(d, column.name(), text, COMPARED, reported));
+                            .forEach(name -> texts.add("'" + name + "'"));
+                    if (texts.size() > 1) {
+                        report(d, texts, text, COMPARED, reported);
+                    }
                 } catch (CellSyntaxException e) {
                     // beyond the simple tests
                 }
@@ -307,11 +330,14 @@ final class MisreadFeel {
                 && graph.model.inputData().get(resolution.slot()).type() instanceof FeelType.Any;
     }
 
-    private void report(int d, String input, String feel, String reason, Set<String> reported) {
-        if (reported.add(input)) {
-            issues.add(new Issue(Kind.NEEDS_MODEL, List.of(), ("decision '%s' reads input data '%s', which declares no type, so a value given as "
-                    + "text is a string: in '%s', %s; declare its type")
-                    .formatted(graph.model.decisions().get(d).name(), input, UnmatchableCells.shortened(feel), reason), Map.of()));
+    /** Reports some FEEL that reads text of these input data wrongly, unless all of them are reported already. */
+    private void report(int d, Set<String> inputs, String feel, String reason, Set<String> reported) {
+        if (reported.addAll(inputs)) {
+            boolean one = inputs.size() == 1;
+            issues.add(new Issue(Kind.NEEDS_MODEL, List.of(), ("decision '%s' reads input data %s, which %s no type, so a value given as "
+                    + "text is a string: in '%s', %s; declare %s")
+                    .formatted(graph.model.decisions().get(d).name(), String.join(", ", inputs),
+                            one ? "declares" : "declare", UnmatchableCells.shortened(feel), reason, one ? "its type" : "their types"), Map.of()));
         }
     }
 }

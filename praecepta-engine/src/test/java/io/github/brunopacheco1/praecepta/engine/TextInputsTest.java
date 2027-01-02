@@ -6,12 +6,15 @@
 package io.github.brunopacheco1.praecepta.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -78,7 +81,7 @@ class TextInputsTest {
                 + "no type, so a value given as text is a string: in '" + expression + "', " + why + "; declare its type");
     }
 
-    /** Each input data that is misread is named, also where the same is wrong with another, or with a pair of them. */
+    /** One issue names all the input data that misread FEEL reads, those that it reads rightly too, as they declare no type either. */
     @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
             a > 5 and b > 4                              | a b
@@ -91,16 +94,59 @@ class TextInputsTest {
             a > b and b > c                              | a b c
             a > b and c > d                              | a b c d
             a > b and b > 5                              | a b
-            a > 5 and b = "x" and c > 4                  | a c
-            a + b > "x" and upper case(c) > "x"          | a b
-            [a, b, c][item > 5]                          |
+            a > 5 and b = "x" and c > 4                  | a b c
+            a + b > "x" and upper case(c) > "x"          | a b c
+            [a, b, c][item > 5]                          | a b c
+            max([a, b, c])                               | a b c
+            max([a, b, c, d])                            | a b c d
+            sum([a, b])                                  | a b
+            sum(a, b, c, d)                              | a b c d
+            a + b + c                                    | a b c
+            a * b * c * d                                | a b c d
+            some x in [a, b, c] satisfies x > 5          | a b c
+            {t: [a, b, c], r: sum(t)}.r                  | a b c
+            [a, b, "x"][1] = c                           |
             """)
-    void each_of_several_such_values_is_reported_once(String expression, String misread) {
+    void one_issue_names_all_such_values(String expression, String misread) {
         var graph = DecisionGraph.builder().inputDataFromText(true).logValidationReport(false);
         List.of("a", "b", "c", "d").forEach(name -> graph.inputData(name, FeelType.ANY));
 
-        assertThat(warnings(graph.literalDecision("D", expression)).stream().map(detail -> detail.replaceAll(".* input data '(.)'.*", "$1")))
-                .containsExactlyInAnyOrder(misread == null ? new String[0] : misread.split(" "));
+        var found = warnings(graph.literalDecision("D", expression));
+        if (misread == null) {
+            assertThat(found).isEmpty();
+        } else {
+            assertThat(found).singleElement().asString().endsWith("; declare their types").startsWith("decision 'D' reads input data '"
+                    + misread.replace(" ", "', '") + "', which declare no type, so a value given as text is a string: in '");
+        }
+    }
+
+    /** A function of a list takes no list of values of another type, given as text or declared so. */
+    @ParameterizedTest
+    @CsvSource({"sum, number", "mean, number", "product, number", "median, number", "stddev, number", "all, boolean", "any, boolean"})
+    void a_list_of_text_is_no_list_of_numbers_or_booleans(String function, String taken) {
+        var graph = untyped().inputData("names", FeelType.listOf(ColumnType.STRING)).inputData("prices", FeelType.listOf(ColumnType.NUMBER))
+                .inputData("flags", FeelType.listOf(ColumnType.BOOLEAN)).inputData("values", new FeelType.ListOf(FeelType.ANY));
+        var why = function + " takes a " + taken + ", not a string";
+
+        graph.literalDecision("A", function + "(names)").literalDecision("B", function + "([amount, limit])")
+                .literalDecision("C", function + "(values)")
+                .literalDecision("D", function + "(" + (taken.equals("number") ? "prices" : "flags") + ")");
+
+        assertThat(graph.build().validationReport().issues()).extracting(issue -> issue.kind() + " " + issue.detail())
+                .allMatch(detail -> detail.contains(why)).satisfiesExactly(detail -> assertThat(detail).startsWith("NEVER_WORKS decision 'A'"),
+                        detail -> assertThat(detail).startsWith("NEEDS_MODEL decision 'B' reads input data 'amount', 'limit', which"),
+                        detail -> assertThat(detail).startsWith("NEEDS_MODEL decision 'C' reads input data 'values' (an element), which"));
+    }
+
+    /** Input data of very many names cost no more than reading them. */
+    @Test
+    void a_thousand_such_values_are_checked_at_once() {
+        var graph = DecisionGraph.builder().inputDataFromText(true).logValidationReport(false);
+        var names = IntStream.range(0, 1000).mapToObj(i -> "n" + i).toList();
+        names.forEach(name -> graph.inputData(name, FeelType.ANY));
+        graph.literalDecision("D", "max(" + String.join(", ", names) + ")").literalDecision("E", "min([" + String.join(", ", names) + "])");
+
+        assertThat(assertTimeout(Duration.ofSeconds(10), () -> warnings(graph))).hasSize(2).allMatch(detail -> detail.contains("'n999'"));
     }
 
     /** What is wrong whatever the text is an issue of its own, and what is wrong with the text is no more than that. */
@@ -124,7 +170,7 @@ class TextInputsTest {
             """)
     void two_such_values_are_compared_and_added_as_text(String expression, String why) {
         assertThat(warnings(untyped().literalDecision("D", expression))).isNotEmpty().allSatisfy(detail ->
-                assertThat(detail).contains(why).endsWith("declare its type"));
+                assertThat(detail).contains(why).endsWith("declare their types"));
     }
 
     /** What works on text, and what has a type or is wrong whatever the text is. */
@@ -139,9 +185,33 @@ class TextInputsTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"customer.age > 5, customer", "order.total * 2, order"})
-    void a_component_without_a_type_is_text_too(String expression, String input) {
-        assertThat(warnings(untyped().literalDecision("D", expression))).singleElement().asString().contains("reads input data '" + input + "'");
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            customer.age > 5                | 'customer' (a component)
+            order.total * 2                 | 'order' (component 'total')
+            order.total > customer.age      | 'order' (component 'total'), 'customer' (a component)
+            amount > parcel.to.zip          | 'amount', 'parcel' (component 'to.zip' or an element of 'tags')
+            """)
+    void a_component_without_a_type_is_text_too(String expression, String inputs) {
+        var to = new FeelType.Context(Map.of("zip", FeelType.ANY));
+        var parcel = new LinkedHashMap<String, FeelType>();
+        parcel.put("to", to);
+        parcel.put("tags", new FeelType.ListOf(FeelType.ANY));
+        parcel.put("weight", NUMBER);
+
+        assertThat(warnings(untyped().inputData("parcel", new FeelType.Context(parcel)).literalDecision("D", expression))).singleElement().asString()
+                .startsWith("decision 'D' reads input data " + inputs + ", which declare");
+    }
+
+    /** No text holds a list of contexts or lists, nor a context but by its components: only Java values are given for those. */
+    @ParameterizedTest
+    @ValueSource(strings = {"count(lines[qty > 3])", "sum(lines.qty)", "for line in lines return line.qty * 2", "count(rows[1])", "rows[1][1] > 3",
+            "count(contexts)", "contexts[1].qty > 3", "count(customer)", "if customer = null then 1 else 2"})
+    void what_no_text_is_read_for_is_not_text(String expression) {
+        var line = new FeelType.Context(Map.of("sku", FeelType.of(ColumnType.STRING), "qty", FeelType.ANY));
+
+        assertThat(untyped().inputData("lines", new FeelType.ListOf(line)).inputData("contexts", new FeelType.ListOf(FeelType.ANY_CONTEXT))
+                .inputData("rows", new FeelType.ListOf(new FeelType.ListOf(FeelType.ANY))).literalDecision("D", expression)
+                .build().validationReport().issues()).isEmpty();
     }
 
     /** A decision that gives the text on gives text, and one of another declared type cannot. */
@@ -149,6 +219,8 @@ class TextInputsTest {
     void text_is_followed_through_decisions() {
         assertThat(warnings(untyped().literalDecision("A", "amount").literalDecision("B", "{net: A}").literalDecision("D", "B.net > 5")))
                 .singleElement().asString().startsWith("decision 'D' reads input data 'amount'");
+        assertThat(warnings(untyped().literalDecision("A", "[amount, limit]").literalDecision("B", "customer").literalDecision("D", "A[1] > B.age")))
+                .singleElement().asString().startsWith("decision 'D' reads input data 'amount', 'limit', 'customer' (a component), which declare");
         assertThat(warnings(untyped().literalDecision("A", "number(amount)").literalDecision("D", "A > 5"))).isEmpty();
         assertThat(warnings(untyped().literalDecision("D", NUMBER, "amount"))).singleElement().asString()
                 .contains("in 'amount', it gives a string where a number goes");
@@ -174,6 +246,7 @@ class TextInputsTest {
     @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
             number | amount | > limit                 | string | "a"                            |
+                   | amount | > limit                 | string | if limit then "a" else "b"     | in '> limit', it compares two values as text
             number | amount | -                       | number | limit                          | in 'limit', it gives a string where a number goes
             number | amount | -                       | string | limit                          |
             number | amount | -                       | string | if limit then "a" else "b"     | a condition takes a boolean, not a string

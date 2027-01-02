@@ -5,6 +5,7 @@
  */
 package io.github.brunopacheco1.praecepta.engine.feel;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -146,13 +147,23 @@ final class TypeEnv {
                 () -> "a filter takes an index, which is a number, or a condition, which is a boolean, not a " + given.feelName());
     }
 
-    /** As {@link #orders}, where uses are asked for, for each two of the values that a function puts in order. */
+    /** As {@link #orders}, where uses are asked for, for the values that a function puts in order: each with those of other types before it. */
     void ranks(List<FeelType> values) {
-        for (int i = 1; checks == Checks.USES && i < values.size(); i++) {
-            for (var other : values.subList(0, i)) {
-                orders(other, values.get(i));
+        if (checks != Checks.USES) {
+            return;
+        }
+        var types = new ArrayList<FeelType>();
+        for (var value : values) {
+            var type = operand(value);
+            types.forEach(other -> orders(other, type));
+            if (types.stream().noneMatch(other -> same(other, type))) {
+                types.add(type);
             }
         }
+    }
+
+    private static boolean same(FeelType a, FeelType b) {
+        return a.equals(b) && (a == FeelExpression.TEXT) == (b == FeelExpression.TEXT);
     }
 
     /** Records, where uses are asked for, that a condition is of a type that no boolean has. */
@@ -193,10 +204,13 @@ final class TypeEnv {
         }
     }
 
-    /** The type of a value that is one of two types: the type if they are one, the other if one is {@code Null}, else {@code Any}. */
+    /**
+     * The type of a value that is one of two types: the type if they are one (a string, and not {@link FeelExpression#TEXT}, if one is
+     * a string), the other if one is {@code Null}, else {@code Any}.
+     */
     static FeelType join(FeelType a, FeelType b) {
         if (a.equals(b) || b instanceof FeelType.Null) {
-            return a;
+            return a == FeelExpression.TEXT && !(b instanceof FeelType.Null) ? b : a;
         }
         return a instanceof FeelType.Null ? b : FeelType.ANY;
     }

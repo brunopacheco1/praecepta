@@ -495,6 +495,9 @@ public final class FeelExpression {
      */
     public static final FeelType TEXT = new FeelType.Simple(ColumnType.STRING);
 
+    /** The type of a context that declares no components, each of which is {@link #TEXT}; told by its identity. */
+    public static final FeelType TEXT_CONTEXT = new FeelType.AnyContext();
+
     /**
      * Why parts of the expression never work on values of these types, though they may on others: its {@link #mismatches},
      * its conditions that are no booleans, and the arguments its functions take no value of, such as a number for

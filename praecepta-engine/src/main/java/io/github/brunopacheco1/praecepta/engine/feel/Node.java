@@ -966,7 +966,7 @@ sealed interface Node {
                 case FeelType.Simple text when text == FeelExpression.TEXT -> type; // its components are given as text, too
                 case FeelType.ListOf(FeelType.Context(var components)) -> new FeelType.ListOf(components.getOrDefault(name, FeelType.ANY));
                 case FeelType.ListOf list -> new FeelType.ListOf(FeelType.ANY);
-                case FeelType.AnyContext any -> FeelType.ANY;
+                case FeelType.AnyContext any -> type == FeelExpression.TEXT_CONTEXT ? FeelExpression.TEXT : FeelType.ANY;
                 case FeelType.Context(var components) -> components.containsKey(name) ? components.get(name)
                         : env.alwaysNull("a %s has no entry '%s'".formatted(type.feelName(), name));
                 default -> {
@@ -1163,8 +1163,10 @@ sealed interface Node {
         private void checkArgument(FeelType type, int i, FeelType given, TypeEnv env) {
             if (callee instanceof Constant(BuiltInFunction function)) {
                 int position = names.isEmpty() ? i : function.parameters().indexOf(names.get(i));
-                env.takes(function.name(), function.taken(position, given), given);
-                if (function.takesList(position, arguments.size())) {
+                boolean list = function.takesList(position, arguments.size());
+                var value = list && given instanceof FeelType.ListOf(var element) ? element : given;
+                env.takes(function.name(), function.taken(position, value), value);
+                if (list) {
                     env.lists(function.name(), given);
                 }
             } else if (names.isEmpty() && type instanceof FeelType.FunctionOf(var parameters, var result) && i < parameters.size()) {

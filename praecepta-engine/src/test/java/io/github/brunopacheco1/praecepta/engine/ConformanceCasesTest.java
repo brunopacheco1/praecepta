@@ -282,7 +282,8 @@ class ConformanceCasesTest {
 
         assertThat(graph.evaluate("d", inputs("x", "40", "y", "5"))).isEqualTo(false);
         assertThat(graph.validationReport().issues(ValidationReport.Kind.NEEDS_MODEL)).extracting(ValidationReport.Issue::detail)
-                .hasSize(2).allMatch(detail -> detail.contains("compares two values as text, where \"40\" is before \"5\""));
+                .singleElement().asString().startsWith("decision 'd' reads input data 'x', 'y', which declare no type")
+                .contains("compares two values as text, where \"40\" is before \"5\"");
         assertThat(values.evaluate("d", inputs("x", 40, "y", 5))).isEqualTo(true);
         assertThat(values.validationReport().issues()).isEmpty();
     }

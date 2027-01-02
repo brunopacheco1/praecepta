@@ -179,8 +179,8 @@ public record ValidationReport(List<Issue> issues) {
         NEVER_WORKS(Severity.WARNING),
         /**
          * A decision whose model does not say enough, or whose table is evaluated without it. Reported where input data are given
-         * as text, as by the framework integrations ({@link DecisionGraph.Builder#inputDataFromText}): an input data that the
-         * decision's FEEL reads declares no type, so the text given for it is no number, date, boolean or list to that FEEL. Also by
+         * as text, as by the framework integrations ({@link DecisionGraph.Builder#inputDataFromText}): input data that the decision's
+         * FEEL reads declare no type, so the text given for them is no number, date, boolean or list to that FEEL. Also by
          * the integrations for a table that needs its model to read its inputs ({@code DecisionModel.Decision#needsModel}), where
          * the model does not evaluate it, so that it is evaluated alone; and for one of a file evaluated through its graph, where
          * its engine, which evaluates it alone, takes other inputs than the model declares. The detail names the decision, and
