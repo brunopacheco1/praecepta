@@ -102,8 +102,8 @@ public final class Camunda7Converter {
         } catch (InvalidDecisionTableException | IllegalArgumentException e) {
             // the engine rejects some models with the latter, such as a function with two parameters of one name
             var refusal = String.valueOf(e.getMessage());
-            if (!changes.isIncomplete("the file") && !isSaid(refusal, changes)) {
-                changes.notConverted("the file", "Praecepta does not read it: " + refusal);
+            if (!changes.isIncomplete(Changes.THE_FILE) && !isSaid(refusal, changes)) {
+                changes.notConverted(Changes.THE_FILE, "Praecepta does not read it: " + refusal);
             }
             return;
         }
@@ -112,7 +112,7 @@ public final class Camunda7Converter {
         graph.validationReport().issues().forEach(issue -> issues.put(String.valueOf(issue.detail()), issue.kind()));
         issues.forEach((detail, kind) -> {
             if (kind == Kind.DECISION_CYCLE) {
-                changes.notConverted("the file", detail);
+                changes.notConverted(Changes.THE_FILE, detail);
             }
         });
         for (var name : graph.decisions()) {

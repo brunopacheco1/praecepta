@@ -36,6 +36,7 @@ final class TableConverter {
     private static final String NAME = "praecepta.name";
     /** Whether an element's type was {@code date}, Camunda 7's date and time, kept with it in the same way. */
     private static final String WAS_DATE = "praecepta.date";
+    private static final String INPUT_EXPRESSION = "inputExpression";
     private static final String INPUT_VARIABLE = "inputVariable";
     /** The name Camunda 7 gives an input's value where {@code camunda:inputVariable} gives none. */
     private static final String DEFAULT_VARIABLE = "cellInput";
@@ -90,7 +91,7 @@ final class TableConverter {
         if (input.getUserData(NAME) instanceof String name) {
             return name;
         }
-        var called = Stream.of(input.getAttribute("label").strip(), text(child(input, "inputExpression")), input.getAttributeNS(CAMUNDA,
+        var called = Stream.of(input.getAttribute("label").strip(), text(child(input, INPUT_EXPRESSION)), input.getAttributeNS(CAMUNDA,
                 INPUT_VARIABLE))
                 .filter(text -> !text.isEmpty()).findFirst().orElse("");
         var name = "input " + (index + 1) + (called.isEmpty() ? "" : " " + quoted(called));
@@ -127,7 +128,7 @@ final class TableConverter {
     Stream<String> dates() {
         var read = Stream.<String>builder();
         for (int i = 0; i < inputs.size(); i++) {
-            var expression = child(inputs.get(i), "inputExpression");
+            var expression = child(inputs.get(i), INPUT_EXPRESSION);
             // without an expression Camunda 7 ignores the type
             if (expression == null || text(expression).isEmpty()) {
                 continue;
@@ -245,10 +246,10 @@ final class TableConverter {
         if (type == null || text.isEmpty()) {
             return;
         }
-        boolean isWhole = Set.of("integer", "long").contains(typeRef.toLowerCase(Locale.ROOT));
+        var number = Set.of("integer", "long").contains(typeRef.toLowerCase(Locale.ROOT)) ? "\"[+-]?\\d+\"" : "\"[+-]?\\d+(\\.\\d+)?\"";
         var literal = switch (type) {
             case BOOLEAN -> text.matches("\"(?i:true|false)\"") ? text.toLowerCase(Locale.ROOT).replace("\"", "") : null;
-            case NUMBER -> text.matches(isWhole ? "\"[+-]?\\d+\"" : "\"[+-]?\\d+(\\.\\d+)?\"") ? text.replaceAll("[\"+]", "") : null;
+            case NUMBER -> text.matches(number) ? text.replaceAll("[\"+]", "") : null;
             case DATE_TIME -> text.matches(Cells.DATE_AND_TIME) ? "date and time(" + text + ")" : null;
             default -> null;
         };
@@ -270,9 +271,9 @@ final class TableConverter {
                     + "other values");
             DmnXml.remove(values);
         }
-        var expression = child(input, "inputExpression");
+        var expression = child(input, INPUT_EXPRESSION);
         if (expression == null) {
-            expression = DmnXml.create(input, "inputExpression");
+            expression = DmnXml.create(input, INPUT_EXPRESSION);
             DmnXml.insert(input, expression, (Element) input.getElementsByTagNameNS("*", "*").item(0)); // the first of them
         }
         var source = text(expression);
@@ -289,19 +290,29 @@ final class TableConverter {
         } else if (source.isEmpty()) {
             tested(i, expression, variable, variable, mayGiveStructure(variable, paths));
         } else if (Cells.expression(source, cells.scope()) != null) { // or else it is reported with what the decision reads
-            var type = converted(expression);
-            boolean structure = mayGiveStructure(source, paths);
-            if (structure && isAny) {
-                setText(expression, constant("null", variable, i));
-                changes.changed(where(i), "may give a list or a structure, which no column holds, and no rule tests it: it is now null");
-            } else if (type == null) {
-                tested(i, expression, source, variable, structure);
-            } else {
-                if (!isVariable(source) || !isReadAs(source, type) || type == ColumnType.STRING && (structure || isRead(i, variable))) {
-                    value(expression, type, expression.getAttribute(TYPE_REF), cells, where(i), changes);
-                }
-                conditions(i, source.equals(variable) ? null : variable);
+            expression(i, expression, variable, mayGiveStructure(source, paths), isAny);
+        }
+    }
+
+    /**
+     * An input with an expression, which is FEEL.
+     *
+     * @param structure whether its value may be a list or a context
+     * @param isAny     whether no rule tests it
+     */
+    private void expression(int i, Element expression, String variable, boolean structure, boolean isAny) {
+        var source = text(expression);
+        var type = converted(expression);
+        if (structure && isAny) {
+            setText(expression, constant("null", variable, i));
+            changes.changed(where(i), "may give a list or a structure, which no column holds, and no rule tests it: it is now null");
+        } else if (type == null) {
+            tested(i, expression, source, variable, structure);
+        } else {
+            if (!isVariable(source) || !isReadAs(source, type) || type == ColumnType.STRING && (structure || isRead(i, variable))) {
+                value(expression, type, expression.getAttribute(TYPE_REF), cells, where(i), changes);
             }
+            conditions(i, source.equals(variable) ? null : variable);
         }
     }
 
@@ -385,12 +396,19 @@ final class TableConverter {
         if (tested == null || !isReadAs(source, tested) || tested == ColumnType.STRING && isRead(i, variable)) {
             return false;
         }
+        setType(i, expression, tested);
+        return true;
+    }
+
+    /** Has an input declare the type its entries test; without one it may stay, if they test strings. */
+    private void setType(int i, Element expression, ColumnType tested) {
+        var typeRef = expression.getAttribute(TYPE_REF);
+        var declared = Types.builtIn(typeRef);
         if (tested != declared && !(declared == null && tested == ColumnType.STRING)) {
             DmnXml.setAttribute(expression, TYPE_REF, Types.typeRef(tested));
             changes.changed(where(i), "its type is now " + quoted(Types.typeRef(tested)) + ", which its entries test"
                     + (typeRef.isBlank() ? "" : ": Camunda 7 ignores the type " + quoted(typeRef) + " here"));
         }
-        return true;
     }
 
     /** Makes each entry a condition that reads the value tested itself, where no column can hold the value. */

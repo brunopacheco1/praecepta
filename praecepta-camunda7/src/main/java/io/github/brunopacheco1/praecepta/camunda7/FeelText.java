@@ -23,6 +23,8 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
  */
 final class FeelText {
 
+    private static final String SATISFIES = "satisfies";
+
     private enum Kind {
         STRING,
         COMMENT,
@@ -66,9 +68,7 @@ final class FeelText {
                 end = afterString(text, i);
             } else if (text.startsWith("//", i) || text.startsWith("/*", i)) {
                 kind = Kind.COMMENT;
-                var close = c == text.charAt(i + 1) ? "\n" : "*/";
-                int at = text.indexOf(close, i + 2);
-                end = at < 0 ? text.length() : at + close.length();
+                end = afterComment(text, i);
             } else if (isSpace(c)) {
                 kind = Kind.SPACE;
             } else if (isWordPart(text.codePointAt(i))) {
@@ -89,6 +89,12 @@ final class FeelText {
             i += text.charAt(i) == '\\' ? 2 : 1;
         }
         return Math.min(i + 1, text.length());
+    }
+
+    private static int afterComment(String text, int start) {
+        var close = text.charAt(start + 1) == '/' ? "\n" : "*/";
+        int at = text.indexOf(close, start + 2);
+        return at < 0 ? text.length() : at + close.length();
     }
 
     private static boolean isSpace(char c) {
@@ -140,9 +146,16 @@ final class FeelText {
 
     /** The text to put within another, each comment to the end of its line closed. */
     static String embedded(String text) {
-        return mapped(text, token -> token.kind() == Kind.COMMENT && token.text().startsWith("//")
-                ? "/*" + token.text().substring(2).stripTrailing().replace("*/", "* /") + " */"
-                + (token.text().endsWith("\n") ? "\n" : "") : token.text()).strip();
+        return mapped(text, FeelText::closed).strip();
+    }
+
+    private static String closed(Token token) {
+        var text = token.text();
+        if (token.kind() != Kind.COMMENT || !text.startsWith("//")) {
+            return text;
+        }
+        var comment = "/*" + text.substring(2).stripTrailing().replace("*/", "* /") + " */";
+        return text.endsWith("\n") ? comment + "\n" : comment;
     }
 
     /** Whether the text holds a word, outside strings and comments. */
@@ -152,13 +165,14 @@ final class FeelText {
 
     /** Whether the text holds {@code ?} after {@code satisfies}, where FEEL evaluates it only for a list with an element. */
     static boolean readsInputWithinQuantifier(String text) {
-        return text.contains("satisfies") && tokens(text).stream().dropWhile(token -> !token.is("satisfies")).anyMatch(token -> token.is("?"));
+        return text.contains(SATISFIES) && tokens(text).stream().dropWhile(token -> !token.is(SATISFIES)).anyMatch(token -> token.is("?"));
     }
 
     /**
      * Whether {@code and}, {@code or} or a comparison follows a list after {@code in}, as in {@code a in list or b}: Camunda 7
      * reads it as part of what {@code in} tests, unless that is in brackets of its own or an interval.
      */
+    @SuppressWarnings("java:S6916") // Java has guards after patterns only, not after constants
     static boolean readsOnAfterIn(String text) {
         var code = code(text);
         var afterIn = new BitSet(); // whether what is read at each depth of brackets comes after "in"
@@ -167,7 +181,7 @@ final class FeelText {
             var next = i + 1 < code.size() ? code.get(i + 1).text() : "";
             switch (code.get(i).text()) {
                 case "in" -> afterIn.set(depth, !Set.of("(", "]", "<", ">", "=", "!").contains(next));
-                case ",", "then", "else", "satisfies", "return" -> afterIn.clear(depth);
+                case ",", "then", "else", SATISFIES, "return" -> afterIn.clear(depth);
                 case "(", "[", "{" -> afterIn.clear(++depth);
                 case ")", "]", "}" -> depth = Math.max(0, depth - 1);
                 case "." -> {
@@ -248,20 +262,24 @@ final class FeelText {
         var code = code(text);
         var results = new ArrayList<String>();
         for (int i = 0; i < code.size(); i++) {
-            if (i > 0 && !code.get(i - 1).is("then") && !code.get(i - 1).is("else")) {
-                continue;
-            }
-            if (code.get(i).is("[") || code.get(i).is("{")) {
-                results.add(code.get(i).text());
-                continue;
-            }
-            var path = pathAt(code, i);
-            int after = i + 2 * (int) path.chars().filter(c -> c == '.').count() + 1;
-            if (!path.isEmpty() && (after == code.size() || code.get(after).is("else") || code.get(after).is(")"))) {
-                results.add(path);
+            if (i == 0 || code.get(i - 1).is("then") || code.get(i - 1).is("else")) {
+                var result = resultAt(code, i);
+                if (!result.isEmpty()) {
+                    results.add(result);
+                }
             }
         }
         return results;
+    }
+
+    /** What the value that starts at a token is, a path or the bracket of a list or a context; empty if it is neither. */
+    private static String resultAt(List<Token> code, int start) {
+        if (code.get(start).is("[") || code.get(start).is("{")) {
+            return code.get(start).text();
+        }
+        var path = pathAt(code, start);
+        int after = start + 2 * (int) path.chars().filter(c -> c == '.').count() + 1;
+        return after == code.size() || code.get(after).is("else") || code.get(after).is(")") ? path : "";
     }
 
     /** The words that may name what the text reads: not a part of a path after its dot, a function called, or a context's key. */
@@ -352,6 +370,7 @@ final class FeelText {
             return open.size();
         }
 
+        @SuppressWarnings("java:S6916") // Java has guards after patterns only, not after constants
         void read(Token token) {
             if (!token.isCode()) {
                 return;
@@ -360,10 +379,10 @@ final class FeelText {
             switch (token.kind() == Kind.SYMBOL ? text : "") {
                 case "(", "{" -> open.push(false);
                 case "[" -> {
-                    if (open.isEmpty() || !open.peek()) {
-                        open.push(false);
-                    } else {
+                    if (Boolean.TRUE.equals(open.peek())) { // null if none is open
                         open.pop();
+                    } else {
+                        open.push(false);
                     }
                 }
                 case "]" -> {

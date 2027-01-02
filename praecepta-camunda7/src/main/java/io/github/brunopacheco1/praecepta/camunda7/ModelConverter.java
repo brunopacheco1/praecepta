@@ -44,8 +44,10 @@ final class ModelConverter {
             "http://www.omg.org/spec/DMN/20180521/MODEL/", DMN_1_3,
             "http://www.omg.org/spec/DMN/20180521/DMNDI/", "https://www.omg.org/spec/DMN/20191111/DMNDI/");
 
-    private static final String DECISION_TABLE = "decisionTable";
-    private static final String LITERAL_EXPRESSION = "literalExpression";
+    static final String DECISION_TABLE = "decisionTable";
+    static final String LITERAL_EXPRESSION = "literalExpression";
+    private static final String VARIABLE = "variable";
+    private static final String AGGREGATION = "aggregation";
     private static final String TYPE_REF = TableConverter.TYPE_REF;
 
     private final Element root;
@@ -87,14 +89,7 @@ final class ModelConverter {
             places(decision).forEach(place -> {
                 var text = text(place.element());
                 paths.addAll(FeelText.paths(text));
-                if (place.tests() && FeelText.readsInputWithinQuantifier(text)) {
-                    changes.notConverted(place.where(), quoted(text) + " reads the input only if the list has an element: where it has none, "
-                            + "Camunda 7 compares the value of the entry with the input");
-                }
-                if (FeelText.readsOnAfterIn(text)) {
-                    changes.notConverted(place.where(), quoted(text) + " has more after 'in' and a list, which Camunda 7 reads as part of that "
-                            + "list: put the test in parentheses, as '(a in list) or b', if it is not");
-                }
+                readOtherwise(place, text);
             });
             var table = child(decision, DECISION_TABLE);
             if (table != null) {
@@ -123,10 +118,22 @@ final class ModelConverter {
         feel.forEach(this::blankRules); // the last step, as the lines tell a rule by its number in the file
     }
 
+    /** Says what of an expression Camunda 7 reads in another way than DMN, which the file alone does not tell how to write. */
+    private void readOtherwise(Place place, String text) {
+        if (place.tests() && FeelText.readsInputWithinQuantifier(text)) {
+            changes.notConverted(place.where(), quoted(text) + " reads the input only if the list has an element: where it has none, "
+                    + "Camunda 7 compares the value of the entry with the input");
+        }
+        if (FeelText.readsOnAfterIn(text)) {
+            changes.notConverted(place.where(), quoted(text) + " has more after 'in' and a list, which Camunda 7 reads as part of that "
+                    + "list: put the test in parentheses, as '(a in list) or b', if it is not");
+        }
+    }
+
     /** The names a literal expression of Camunda 7's type {@code date} reads, a date and time. */
     private Stream<String> dates(Element decision) {
         var literal = child(decision, LITERAL_EXPRESSION);
-        var variable = child(decision, "variable");
+        var variable = child(decision, VARIABLE);
         var cells = requirements.cells(decision);
         boolean isDate = literal != null && variable != null
                 && TableConverter.dateAndTime(variable, List.of(text(literal)), List.of(), cells, decisionName(decision), changes);
@@ -136,7 +143,7 @@ final class ModelConverter {
     /** Makes input data of type {@code date} that is read where Camunda 7 has a date and time one too. */
     private void dateAndTime(String name) {
         var input = requirements.inputData(name);
-        var variable = input == null ? null : child(input, "variable");
+        var variable = input == null ? null : child(input, VARIABLE);
         if (variable != null && Types.builtIn(variable.getAttribute(TYPE_REF)) == ColumnType.DATE) {
             DmnXml.setAttribute(variable, TYPE_REF, Types.typeRef(ColumnType.DATE_TIME));
             changes.changed("input data " + quoted(name), "its type 'date' is now 'dateTime', as that of what reads it");
@@ -146,7 +153,7 @@ final class ModelConverter {
     /** A literal expression's value, which Camunda 7 converts to its variable's type. */
     private void literal(Element decision) {
         var literal = child(decision, LITERAL_EXPRESSION);
-        var variable = child(decision, "variable");
+        var variable = child(decision, VARIABLE);
         if (literal == null || variable == null) {
             return;
         }
@@ -172,17 +179,23 @@ final class ModelConverter {
             }
             var rules = children(table, "rule");
             for (int r = 0; r < rules.size(); r++) {
-                var rule = name + ", rule " + (r + 1);
-                var entries = children(rules.get(r), "inputEntry");
-                for (int i = 0; i < entries.size(); i++) {
-                    places.add(new Place(entries.get(i), rule + ", "
-                            + (i < inputs.size() ? TableConverter.inputName(inputs.get(i), i) : "input " + (i + 1)), true));
-                }
-                var outputs = children(rules.get(r), "outputEntry");
-                for (int o = 0; o < outputs.size(); o++) {
-                    places.add(new Place(outputs.get(o), rule + ", output " + (o + 1), false));
-                }
+                places.addAll(places(rules.get(r), name + ", rule " + (r + 1), inputs));
             }
+        }
+        return places;
+    }
+
+    /** The entries of a rule of a table with these inputs. */
+    private static List<Place> places(Element rule, String where, List<Element> inputs) {
+        var places = new ArrayList<Place>();
+        var entries = children(rule, "inputEntry");
+        for (int i = 0; i < entries.size(); i++) {
+            places.add(new Place(entries.get(i), where + ", "
+                    + (i < inputs.size() ? TableConverter.inputName(inputs.get(i), i) : "input " + (i + 1)), true));
+        }
+        var outputs = children(rule, "outputEntry");
+        for (int o = 0; o < outputs.size(); o++) {
+            places.add(new Place(outputs.get(o), where + ", output " + (o + 1), false));
         }
         return places;
     }
@@ -204,7 +217,7 @@ final class ModelConverter {
             }
         }
         namespaces(root);
-        changes.changed("the file", "is now DMN 1.3; its namespace was " + quoted(namespace));
+        changes.changed(Changes.THE_FILE, "is now DMN 1.3; its namespace was " + quoted(namespace));
     }
 
     private static void namespaces(Element element) {
@@ -259,7 +272,7 @@ final class ModelConverter {
         if (!children(root, "import").isEmpty()) {
             return;
         }
-        children(root, "inputData").forEach(input -> children(input, "variable")
+        children(root, "inputData").forEach(input -> children(input, VARIABLE)
                 .forEach(variable -> unknownType(variable, "input data " + quoted(nameOf(input)), defined)));
         for (var decision : decisions) {
             for (var table : children(decision, DECISION_TABLE)) {
@@ -284,14 +297,14 @@ final class ModelConverter {
      * table of several matches gives.
      */
     private void variableType(Element decision, Element table) {
-        var variable = child(decision, "variable");
+        var variable = child(decision, VARIABLE);
         var outputs = children(table, "output");
         if (variable == null || variable.getAttribute(TYPE_REF).isBlank()) {
             return;
         }
         var type = Types.builtIn(variable.getAttribute(TYPE_REF));
         var output = outputs.size() == 1 && !givesList(table) ? outputs.getFirst().getAttribute(TYPE_REF) : "";
-        var given = table.getAttribute("aggregation").strip().equals("COUNT") ? ColumnType.NUMBER : Types.builtIn(output);
+        var given = table.getAttribute(AGGREGATION).strip().equals("COUNT") ? ColumnType.NUMBER : Types.builtIn(output);
         if ((type == null || given != type) && !Types.localName(variable.getAttribute(TYPE_REF)).equals("Any")) {
             TableConverter.removeType(variable, decisionName(decision), changes);
         }
@@ -300,7 +313,7 @@ final class ModelConverter {
     /** Removes the rules of an aggregated table that Camunda 7 aggregates nothing of. */
     private void blankRules(Element decision) {
         for (var table : children(decision, DECISION_TABLE)) {
-            var aggregation = table.getAttribute("aggregation").strip();
+            var aggregation = table.getAttribute(AGGREGATION).strip();
             var rules = children(table, "rule");
             for (int r = 0; !aggregation.isEmpty() && r < rules.size(); r++) {
                 var entries = children(rules.get(r), "outputEntry");
@@ -315,13 +328,13 @@ final class ModelConverter {
 
     /** Whether a table gives a list of the values of all the rules that match. */
     static boolean givesList(Element table) {
-        return table.getAttribute("aggregation").isBlank()
+        return table.getAttribute(AGGREGATION).isBlank()
                 && Set.of("COLLECT", "RULE ORDER", "OUTPUT ORDER").contains(table.getAttribute("hitPolicy").strip());
     }
 
     /** The FEEL type an element's variable declares, as far as the lines need it: a built-in one, or any. */
     static FeelType declaredType(Element element) {
-        var variable = child(element, "variable");
+        var variable = child(element, VARIABLE);
         var type = variable == null ? null : Types.builtIn(variable.getAttribute(TYPE_REF));
         return type == null ? FeelType.ANY : FeelType.of(type);
     }

@@ -132,7 +132,8 @@ final class DmnXml {
         }
         var document = element.getOwnerDocument();
         Node written = document.createTextNode(value);
-        for (var node = text.getFirstChild(); node != null;) {
+        var node = text.getFirstChild();
+        while (node != null) {
             var next = node.getNextSibling();
             if (node.getNodeType() == Node.CDATA_SECTION_NODE && !value.contains("]]>") && PLAIN.matcher(value).matches()) {
                 written = document.createCDATASection(value);

@@ -51,6 +51,7 @@ final class Main {
     private Main() {
     }
 
+    @SuppressWarnings("java:S106") // what a command writes is for who runs it, not for a log
     public static void main(String[] args) {
         System.exit(run(List.of(args), System.out, System.err));
     }
