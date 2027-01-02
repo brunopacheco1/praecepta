@@ -104,6 +104,27 @@ class RealFileFormsTest {
         }
     }
 
+    /** An input data without a type has in the class the type of the output that reads it, whatever a function of it takes. */
+    @Test
+    void an_input_data_without_a_type_keeps_its_type_in_the_class() throws Exception {
+        var compiled = compile(file("fee", """
+                <inputData id="a" name="age"><variable name="age" typeRef="number"/></inputData>
+                <inputData id="m" name="amount"><variable name="amount"/></inputData>
+                <decision id="d" name="Fee"><informationRequirement><requiredInput href="#a"/></informationRequirement>
+                  <informationRequirement><requiredInput href="#m"/></informationRequirement><decisionTable>
+                    <input><inputExpression typeRef="boolean"><text>age between 18 and 65</text></inputExpression></input>
+                    <output name="o" typeRef="number"/>
+                    <rule><inputEntry><text>true</text></inputEntry>
+                      <outputEntry><text>if contains(amount, "-") then 0 else amount</text></outputEntry></rule>
+                </decisionTable></decision>"""), "Fee");
+
+        Assertions.assertThat(compiled.sources().get("FeeInput")).contains("BigDecimal amount");
+        try (var loader = GeneratedClasses.compileAndLoad(compiled, out)) {
+            Assertions.assertThat(GeneratedClasses.decision(loader, PACKAGE, "Fee").evaluate(new BigDecimal(20), new BigDecimal(7)))
+                    .isEqualTo(new BigDecimal(7));
+        }
+    }
+
     private static String named(String name, String column, String type, String cell) {
         var decision = CUSTOMER.substring(CUSTOMER.indexOf("<decision id"));
         return decision.formatted(type, column, cell).replace("id=\"d\" name=\"D\"", "id=\"%s\" name=\"%1$s\"".formatted(name));

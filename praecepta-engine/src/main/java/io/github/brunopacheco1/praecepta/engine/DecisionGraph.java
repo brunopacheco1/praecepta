@@ -239,8 +239,7 @@ public final class DecisionGraph {
         }
 
         // 6. the validation report
-        report = new ValidationReport(Stream.concat(analysis.issues().stream(),
-                fromText ? TextInputs.find(analysis).stream() : Stream.empty()).toList());
+        report = new ValidationReport(Stream.concat(analysis.issues().stream(), MisreadFeel.find(analysis, fromText).stream()).toList());
         if (log && !report.isEmpty()) {
             LOG.log(Level.WARNING, "Decision model ''{0}'' has {1} validation issue(s):\n{2}", model.name(), report.issues().size(), report);
         }
@@ -387,6 +386,18 @@ public final class DecisionGraph {
      */
     public static DecisionGraph read(InputStream dmn, @Nullable ExternalFunctions functions) {
         return builder().externalFunctions(functions).model(DmnReader.readModel(dmn, null, functions)).build();
+    }
+
+    /**
+     * The issues that the graph of a model would have of FEEL that does not work on what it reads, where its input data are given as
+     * text ({@link Builder#inputDataFromText}): {@link ValidationReport.Kind#NEEDS_MODEL} and {@link ValidationReport.Kind#NEVER_WORKS}.
+     * The graph is analysed and not built, which takes a small part of the time. A decision that cannot be evaluated has none here.
+     *
+     * @throws IllegalArgumentException      as {@link Builder#build}
+     * @throws InvalidDecisionTableException as {@link Builder#build}
+     */
+    public static List<ValidationReport.Issue> misreadText(DecisionModel model) {
+        return MisreadFeel.find(new GraphAnalysis(ImportedModels.flatten(model), false, null), true);
     }
 
     /** Starts assembling a graph in code, or from a {@link DecisionModel}. */

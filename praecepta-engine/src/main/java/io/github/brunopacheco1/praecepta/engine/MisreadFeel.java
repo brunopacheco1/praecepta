@@ -14,8 +14,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -33,33 +35,49 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
 
 /**
- * Finds the input data of a graph that declare no type and that its decisions read wrongly where their values are given as
- * text ({@link DecisionGraph.Builder#inputDataFromText}), which is a string to FEEL: {@code amount > 5} is then null, and
- * {@code amount > limit} compares characters. One rule for every decision: what its FEEL does not do with text
- * ({@link FeelExpression#misreadParts}) and may do with a value of another type is reported ({@link Kind#NEEDS_MODEL}).
- * Input data that a decision table's column reads are converted to its type, and a decision that only gives text on is
- * text to those that require it (docs/DMN-CONFORMANCE.md, case 17).
+ * Finds the FEEL of a graph's decisions that does not work on the values it reads ({@link FeelExpression#misreadParts}):
+ * <ul>
+ * <li>a part that never works on values of the types the model declares ({@link Kind#NEVER_WORKS}), such as {@code amount > 5}
+ * where {@code amount} is a string;</li>
+ * <li>where the input data are given as text ({@link DecisionGraph.Builder#inputDataFromText}), input data that declare no type
+ * and that a decision reads wrongly ({@link Kind#NEEDS_MODEL}). Their text is a string to FEEL: {@code amount > 5} is then null,
+ * and {@code amount > limit} compares characters. Input data that a decision table's column reads are converted to its type, and a
+ * decision that only gives text on is text to those that require it (docs/DMN-CONFORMANCE.md, case 17).</li>
+ * </ul>
  */
-final class TextInputs {
+final class MisreadFeel {
 
     private static final FeelType STRING = FeelType.of(ColumnType.STRING);
     private static final String COMPARED = "it compares two values as text, where \"40\" is before \"5\"";
 
-    /** Some FEEL of a decision: what it reads, and why it does not work on values of these types. */
-    private record Feel(String text, List<String> names, Function<Function<String, @Nullable FeelType>, List<String>> reasons) {
+    /**
+     * Some FEEL of a decision.
+     *
+     * @param names      what it reads
+     * @param reasons    why it does not work on values of these types
+     * @param expression the expression it is; null for a cell, one test of which may never hold by design, as in
+     *                   {@code ? = 5 or ? = "5"}
+     */
+    private record Feel(String text, List<String> names, Function<Function<String, @Nullable FeelType>, List<String>> reasons,
+            @Nullable FeelExpression expression) {
     }
 
     private final GraphAnalysis graph;
+    private final boolean fromText;
     /** Each slot's type, as the graph has it but where the value is text, or holds text. */
     private final FeelType[] types;
     /** The input data whose text each slot's value is, or holds; null where it is not. */
     private final @Nullable String[] origins;
     private final List<Issue> issues = new ArrayList<>();
 
-    private TextInputs(GraphAnalysis graph) {
+    private MisreadFeel(GraphAnalysis graph, boolean fromText) {
         this.graph = graph;
+        this.fromText = fromText;
         types = Arrays.copyOf(graph.types, graph.types.length);
         origins = new @Nullable String[types.length];
+        if (!fromText) {
+            return;
+        }
         // a table that needs its model has its untyped input data read as its FEEL alone would: where that is a string, as text
         var read = new HashSet<String>();
         graph.model.decisions().forEach(decision -> read.addAll(decision.untypedInputs().keySet()));
@@ -70,15 +88,18 @@ final class TextInputs {
         }
     }
 
-    /** One issue for each input data that a decision reads wrongly as text, required decisions first. */
-    static List<Issue> find(GraphAnalysis graph) {
-        var inputs = new TextInputs(graph);
+    /**
+     * The issues of each decision that can be evaluated, required ones first: one for each FEEL that never works, and one for each
+     * input data that it reads wrongly as text.
+     */
+    static List<Issue> find(GraphAnalysis graph, boolean fromText) {
+        var feel = new MisreadFeel(graph, fromText);
         for (int d : graph.order) {
             if (graph.blocked[d] == null) {
-                inputs.check(d);
+                feel.check(d);
             }
         }
-        return inputs.issues;
+        return feel.issues;
     }
 
     /** A type with text wherever it says nothing of a value; the same type, and not one equal to it, where it does everywhere. */
@@ -112,24 +133,28 @@ final class TextInputs {
         var logic = graph.model.decisions().get(d).logic();
         var reported = new HashSet<String>();
         if (logic instanceof DecisionLogic.Table(var table, var type)) {
-            comparedCells(d, table, reported);
+            if (fromText) {
+                comparedCells(d, table, reported);
+            }
             table.inputs().forEach(column -> {
                 textual.remove(column.name()); // converted to the column's type
-                given.put(column.name(), GraphTypes.columnType(table, column));
+                given.put(column.name(), columnType(table, column));
             });
+        }
+        Function<Set<String>, Function<String, @Nullable FeelType>> asText = names ->
+                read -> textual.containsKey(read) && !names.contains(read) ? known.get(read) : given.get(read);
+        for (var feel : feel(d, logic)) {
+            var texts = feel.names().stream().filter(textual::containsKey).toList();
+            for (var name : texts) {
+                var origin = Objects.requireNonNull(textual.get(name), "a name that is text has an origin");
+                if (!reported.contains(origin)) {
+                    misread(feel, name, texts, asText).ifPresent(reason -> report(d, origin, feel.text(), reason, reported));
+                }
+            }
+            neverWorks(d, feel, asText.apply(Set.of()));
         }
         if (textual.isEmpty()) {
             return;
-        }
-        for (var feel : feel(d, logic)) {
-            for (var name : feel.names()) {
-                var origin = textual.get(name);
-                if (origin != null && !reported.contains(origin)) {
-                    var reasons = new LinkedHashSet<>(feel.reasons().apply(given::get));
-                    feel.reasons().apply(read -> read.equals(name) ? known.get(read) : given.get(read)).forEach(reasons::remove);
-                    reasons.stream().findFirst().ifPresent(reason -> report(d, origin, feel.text(), reason, reported));
-                }
-            }
         }
         var expression = graph.expressions[d];
         int slot = graph.slots.ofDecision(d);
@@ -140,6 +165,46 @@ final class TextInputs {
                 origins[slot] = textual.values().iterator().next();
             }
         }
+    }
+
+    /**
+     * Why some FEEL reads a name wrongly as text, though it may read a value of another type: by itself, or beside one other name
+     * that is text, as in {@code amount > limit}. Every further one is of any type meanwhile, as the same may be wrong with it.
+     *
+     * @param texts  the names that are text
+     * @param asText the types of what the FEEL reads, where only these of them are text
+     */
+    private static Optional<String> misread(Feel feel, String name, List<String> texts,
+            Function<Set<String>, Function<String, @Nullable FeelType>> asText) {
+        return Stream.concat(Stream.of(Set.<String>of()), texts.stream().filter(other -> !other.equals(name)).map(Set::of)).flatMap(others -> {
+            var names = new HashSet<>(others);
+            names.add(name);
+            var reasons = new LinkedHashSet<>(feel.reasons().apply(asText.apply(names)));
+            feel.reasons().apply(asText.apply(others)).forEach(reasons::remove);
+            return reasons.stream();
+        }).findFirst();
+    }
+
+    /** Reports an expression of which a part never works, whatever text it is given, unless it is null as a whole, which is reported otherwise. */
+    private void neverWorks(int d, Feel feel, Function<String, @Nullable FeelType> types) {
+        var expression = feel.expression();
+        var reasons = expression == null ? List.<String>of() : expression.misreadParts(types);
+        if (!reasons.isEmpty() && !(expression.type(types) instanceof FeelType.Null)) {
+            var decision = graph.model.decisions().get(d);
+            var text = UnmatchableCells.shortened(feel.text());
+            var where = switch (decision.logic()) {
+                case DecisionLogic.Table table -> "'" + text + "'";
+                case DecisionLogic.LiteralExpression literal -> "literal expression '" + text + "'";
+                default -> text; // it names the boxed expression
+            };
+            issues.add(new Issue(Kind.NEVER_WORKS, List.of(), "decision '%s': %s never works in part, whatever its inputs: %s"
+                    .formatted(decision.name(), where, reasons.getFirst()), Map.of()));
+        }
+    }
+
+    /** The type of a table's column: its type, or a list of it for a column of lists. */
+    private static FeelType columnType(DecisionTable table, DecisionTable.InputColumn column) {
+        return table.listInputs().contains(column.name()) ? FeelType.listOf(column.type()) : FeelType.of(column.type());
     }
 
     /** The type of what a name reads, at its path in the value of its requirement. */
@@ -165,11 +230,11 @@ final class TextInputs {
         var parsed = graph.tableReads[d].parsed();
         graph.tableReads[d].computed().values().forEach(expression -> add(feel, expression, FeelType.ANY));
         for (var column : table.inputs()) {
-            var tested = GraphTypes.columnType(table, column);
+            var tested = columnType(table, column);
             texts(table, rule -> rule.input().values().get(column.name())).forEach(text -> {
                 var tests = parsed.cells().get(text);
                 if (tests != null) {
-                    feel.add(new Feel(text, tests.names(), types -> tests.misreadParts(tested, types)));
+                    feel.add(new Feel(text, tests.names(), types -> tests.misreadParts(tested, types), null));
                 }
             });
         }
@@ -203,7 +268,7 @@ final class TextInputs {
                 reasons.add("it gives a %s where a %s goes".formatted(given.feelName(), target.feelName()));
             }
             return reasons;
-        }));
+        }, expression));
     }
 
     /**

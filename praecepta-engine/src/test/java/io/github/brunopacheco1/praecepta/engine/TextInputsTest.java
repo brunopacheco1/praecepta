@@ -61,11 +61,14 @@ class TextInputsTest {
             day of week(amount)                    | day of week takes a date, not a string
             sum(amount)                            | sum takes a number, not a string
             count(amount)                          | count takes a list, not a string
-            max(amount, 5)                         | max takes a list, not a string
+            max(amount, 5)                         | it compares a string with a number
+            max(amount)                            | max takes a list, not a string
+            concatenate(amount, [1])               | concatenate takes a list, not a string
             list contains(amount, 5)               | list contains takes a list, not a string
             for x in amount return x               | an iteration takes a list, not a string
             amount[1]                              | a filter takes a list, not a string
-            name in amount                         | in takes a list, not a string
+            [1, 2][amount]                         | a filter takes an index, which is a number, or a condition, which is a boolean, not a string
+            name in (floor(amount), 5)             | floor takes a number, not a string
             (function(x: number) x + 1)(amount)    | the parameter 1 of a function takes a number, not a string
             amount.net > 5                         | it compares a string with a number
             {a: amount, b: a > 5}.b                | it compares a string with a number
@@ -73,6 +76,44 @@ class TextInputsTest {
     void text_that_feel_takes_for_something_else_is_reported(String expression, String why) {
         assertThat(warnings(untyped().literalDecision("D", expression))).containsExactly("decision 'D' reads input data 'amount', which declares "
                 + "no type, so a value given as text is a string: in '" + expression + "', " + why + "; declare its type");
+    }
+
+    /** Each input data that is misread is named, also where the same is wrong with another, or with a pair of them. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            a > 5 and b > 4                              | a b
+            a > 5 and b > 4 and c > 3                    | a b c
+            floor(a) + floor(b)                          | a b
+            if a then 1 else if b then 2 else 3          | a b
+            max(a, b)                                    | a b
+            max([a, b])                                  | a b
+            max(a, b, c)                                 | a b c
+            a > b and b > c                              | a b c
+            a > b and c > d                              | a b c d
+            a > b and b > 5                              | a b
+            a > 5 and b = "x" and c > 4                  | a c
+            a + b > "x" and upper case(c) > "x"          | a b
+            [a, b, c][item > 5]                          |
+            """)
+    void each_of_several_such_values_is_reported_once(String expression, String misread) {
+        var graph = DecisionGraph.builder().inputDataFromText(true).logValidationReport(false);
+        List.of("a", "b", "c", "d").forEach(name -> graph.inputData(name, FeelType.ANY));
+
+        assertThat(warnings(graph.literalDecision("D", expression)).stream().map(detail -> detail.replaceAll(".* input data '(.)'.*", "$1")))
+                .containsExactlyInAnyOrder(misread == null ? new String[0] : misread.split(" "));
+    }
+
+    /** What is wrong whatever the text is an issue of its own, and what is wrong with the text is no more than that. */
+    @Test
+    void one_fault_is_one_issue() {
+        var graph = untyped().literalDecision("A", "amount > 5").literalDecision("B", "name > 5")
+                .literalDecision("C", "if amount then 1 else if name > 5 then 2 else 3");
+
+        assertThat(graph.build().validationReport().issues()).extracting(issue -> issue.kind() + issue.detail().substring(0, 12)).containsExactly(
+                "NEEDS_MODELdecision 'A'", "NEVER_WORKSdecision 'B'", "NEEDS_MODELdecision 'C'", "NEVER_WORKSdecision 'C'");
+        assertThat(DecisionGraph.misreadText(graph.build().model())).isEqualTo(graph.build().validationReport().issues());
+        assertThat(graph.inputDataFromText(false).build().validationReport().issues()).extracting(Issue::kind)
+                .containsExactly(Kind.NEVER_WORKS, Kind.NEVER_WORKS);
     }
 
     @ParameterizedTest
@@ -90,7 +131,8 @@ class TextInputsTest {
     @ParameterizedTest
     @ValueSource(strings = {"amount", "amount = \"a\"", "amount in (\"a\", \"b\")", "amount = limit", "string length(amount)",
             "contains(amount, name)", "\"Fee \" + amount", "if amount = null then 1 else 2", "number(amount) > number(limit)",
-            "date(amount) > date(limit)", "string(amount) + limit", "upper case(amount) > \"M\"", "price > 5", "name > \"a\"",
+            "date(amount) > date(limit)", "string(amount) + limit", "min(amount, \"b\")", "\"x\" in amount", "name in amount", "count([amount, limit])", "mode(amount, limit)",
+            "amount in (? != \"a\")", "upper case(amount) > \"M\"", "price > 5", "name > \"a\"",
             "customer.age = \"5\"", "order.code = 5", "not(\"a\")", "{a: amount}.a"})
     void text_that_works_as_text_is_not_reported(String expression) {
         assertThat(warnings(untyped().literalDecision("D", expression))).isEmpty();

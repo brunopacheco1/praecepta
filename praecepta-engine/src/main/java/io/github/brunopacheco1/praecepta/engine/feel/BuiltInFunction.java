@@ -195,10 +195,21 @@ final class BuiltInFunction implements FeelFunction {
         return taken == null ? null : FeelType.of(taken);
     }
 
-    /** Whether an argument is the list a list function reads, or one of its elements ({@code max(list)}, {@code max(a, b)}). */
-    boolean takesList(int i) {
+    /**
+     * Whether an argument is a list that the function reads, and not one of the elements that some take instead ({@code max(a, b)}).
+     *
+     * @param i     the parameter's position; negative for none of the first signature's
+     * @param count how many arguments it is given
+     */
+    boolean takesList(int i, int count) {
         var parameters = parameters();
-        return i >= 0 && !parameters.isEmpty() && parameters.get(Math.min(i, parameters.size() - 1)).equals("list");
+        boolean elements = count > 1 && parameters.size() == 1 && arity.variadic() && arity.required() == 1; // concatenate() takes lists
+        return i >= 0 && !elements && !parameters.isEmpty() && parameters.get(Math.min(i, parameters.size() - 1)).equals("list");
+    }
+
+    /** Whether it puts the values it is given in order. */
+    boolean orders() {
+        return name.equals("min") || name.equals("max");
     }
 
     /** How many arguments it takes. */

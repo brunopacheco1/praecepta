@@ -166,11 +166,17 @@ public record ValidationReport(List<Issue> issues) {
          * do not combine, or it gives values of another type than its output's; the rule is evaluated, the output null,
          * and the issue names the rule ({@code ruleIds}) and the output. In the report of a table evaluated without its
          * model, also an input expression, a cell or an output entry of which a part is so null, as it reads a component
-         * ({@code customer.age > 17}) of an input, which is one simple value there. There, and in a graph's report, also FEEL of
-         * which a part never works on the types of what it reads, such as {@code amount > 5} for a string, a condition that
-         * is no boolean, or {@code string length} of a number.
+         * ({@code customer.age > 17}) of an input, which is one simple value there.
          */
         ALWAYS_NULL(Severity.WARNING),
+        /**
+         * FEEL of which a part never works on values of the types of what it reads, whatever they are, though the whole may give a
+         * value: {@code amount > 5} for a string, which is null, a condition that is no boolean, which never holds, or
+         * {@code string length} of a number. Reported for the input expressions and output entries of a decision table, evaluated
+         * through a graph or alone, and for a decision's literal or boxed expression; not for a cell, of which one test of several
+         * may never hold by design. The FEEL is evaluated; the detail says which it is, and why.
+         */
+        NEVER_WORKS(Severity.WARNING),
         /**
          * A decision whose model does not say enough, or whose table is evaluated without it. Reported where input data are given
          * as text, as by the framework integrations ({@link DecisionGraph.Builder#inputDataFromText}): an input data that the
@@ -233,7 +239,7 @@ public record ValidationReport(List<Issue> issues) {
      *                columns not mentioned may take any declared value; for the issues of a decision model
      *                ({@link Kind#DECISION_CYCLE}, {@link Kind#MISSING_REQUIREMENT}, {@link Kind#TYPE_MISMATCH},
      *                {@link Kind#UNSUPPORTED_FEATURE}, {@link Kind#INVALID_EXPRESSION}, {@link Kind#CONFLICTING_TYPE_REF},
-     *                {@link Kind#INVALID_NAME}, {@link Kind#ALWAYS_NULL}, {@link Kind#NEEDS_MODEL},
+     *                {@link Kind#INVALID_NAME}, {@link Kind#ALWAYS_NULL}, {@link Kind#NEVER_WORKS}, {@link Kind#NEEDS_MODEL},
      *                {@link Kind#EXTERNAL_FUNCTION}, {@link Kind#UNUSED_EXTERNAL_FUNCTION}), what is
      *                found, naming the decision; for a cell that matches no value ({@link Kind#UNMATCHABLE_CELL}), the
      *                rule, the column, the cell and why. Null otherwise.
@@ -269,7 +275,7 @@ public record ValidationReport(List<Issue> issues) {
                         + "(a complete table declares no default output: DMN 1.5, 10.3.2.10)";
                 case DECISION_CYCLE, MISSING_REQUIREMENT, TYPE_MISMATCH, UNSUPPORTED_FEATURE, INVALID_EXPRESSION, CONFLICTING_TYPE_REF,
                         INVALID_NAME, EXTERNAL_FUNCTION -> "ERROR " + detail;
-                case ALWAYS_NULL, NEEDS_MODEL, UNMATCHABLE_CELL, UNUSED_EXTERNAL_FUNCTION -> "WARNING " + detail;
+                case ALWAYS_NULL, NEVER_WORKS, NEEDS_MODEL, UNMATCHABLE_CELL, UNUSED_EXTERNAL_FUNCTION -> "WARNING " + detail;
             };
         }
     }

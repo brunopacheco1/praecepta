@@ -517,8 +517,25 @@ class AloneOrGraphTest {
 
             assertThat(issues).anySatisfy(detail -> assertThat(detail).startsWith("decision 'D' reads input data 'amount', which ")
                     .contains("declares no type", why).endsWith("declare its type"));
+            assertThat(decisions.get("D").report().issues(Kind.NEVER_WORKS)).as("the same is said once").isEmpty();
+            assertThat(decisions.models()).allSatisfy(model -> assertThat(model.report().issues(Kind.NEVER_WORKS)).isEmpty());
             assertThat(decisions.evaluate("D", Map.of("age", "20", "amount", "40", "limit", "5"))).containsExactly(NO);
         }
+    }
+
+    /** An input data without a type keeps the one that it has in the table alone, where FEEL that does not take that is reported. */
+    @Test
+    void an_input_data_without_a_type_keeps_its_type_where_a_function_takes_another() {
+        var table = decision("D", requires("age") + requires("amount"), "age between 18 and 65", "boolean", "true")
+                .replace("name=\"o\" typeRef=\"string\"", "name=\"o\" typeRef=\"number\"").replace("\"no\"", "1")
+                .replace("\"yes\"", "if contains(amount, \"-\") then 0 else amount");
+        var decisions = load(AGE + input("amount", "") + table);
+
+        assertThat(decisions.evaluate("D", Map.of("age", "20", "amount", "7"))).containsExactly(Map.of("o", "7"));
+        assertThat(decisions.models()).singleElement().satisfies(model -> assertThat(model.report().issues()).singleElement().satisfies(issue -> {
+            assertThat(issue.kind()).isEqualTo(Kind.NEVER_WORKS);
+            assertThat(issue.detail()).contains("contains takes a string, not a number");
+        }));
     }
 
     /** The engine of a table of a whole graph stays, as an application may inject it, but the report says what it takes instead. */

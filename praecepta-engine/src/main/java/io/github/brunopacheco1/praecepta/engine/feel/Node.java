@@ -558,7 +558,6 @@ sealed interface Node {
         @Override
         public FeelType type(TypeEnv env) {
             env.tests(env.operand(value.type(env)), tests);
-            tests.forEach(test -> env.lists("in", test.expression().type(env)));
             return FeelType.of(ColumnType.BOOLEAN);
         }
 
@@ -1062,9 +1061,7 @@ sealed interface Node {
             }
             scope.putIfAbsent("item", element);
             var test = condition.type(env.with(scope));
-            if (!test.equals(FeelType.of(ColumnType.NUMBER))) {
-                env.condition(test);
-            }
+            env.selects(test);
             if (type instanceof FeelType.Any || type instanceof FeelType.Null) {
                 return type;
             }
@@ -1167,7 +1164,7 @@ sealed interface Node {
             if (callee instanceof Constant(BuiltInFunction function)) {
                 int position = names.isEmpty() ? i : function.parameters().indexOf(names.get(i));
                 env.takes(function.name(), function.taken(position, given), given);
-                if (function.takesList(position)) {
+                if (function.takesList(position, arguments.size())) {
                     env.lists(function.name(), given);
                 }
             } else if (names.isEmpty() && type instanceof FeelType.FunctionOf(var parameters, var result) && i < parameters.size()) {
@@ -1186,8 +1183,12 @@ sealed interface Node {
         @Override
         public FeelType type(TypeEnv env) {
             var callee = this.callee.type(env);
-            for (int i = 0; i < arguments.size(); i++) {
-                checkArgument(callee, i, arguments.get(i).type(env), env);
+            var given = arguments.stream().map(argument -> argument.type(env)).toList();
+            for (int i = 0; i < given.size(); i++) {
+                checkArgument(callee, i, given.get(i), env);
+            }
+            if (this.callee instanceof Constant(BuiltInFunction function) && function.orders()) {
+                env.ranks(given.size() == 1 && given.getFirst() instanceof FeelType.ListOf(var element) ? List.of(element, element) : given);
             }
             return switch (callee) {
                 case FeelType.FunctionOf(var parameters, var result) -> result;

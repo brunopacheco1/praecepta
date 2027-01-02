@@ -266,8 +266,9 @@ class AloneReadingTest {
             true                     | boolean | loose = "a"                 | if loose = "b" then 1 else 2          | string
             loose = "a"              | boolean | true                        | loose * 2                             | Any
             loose.kind = "a"         | boolean | true                        | 1                                     | Any
-            age * 2                  | number  | -                           | string length(loose)                  | string
+            age * 2                  | number  | -                           | string length(loose)                  | number
             age * 2                  | string  | -                           | if loose then 1 else 2                | number
+            age * 2                  | number  | -                           | if contains(loose, "-") then 0 else loose | number
             """)
     void an_input_data_without_a_type_has_the_type_its_feel_works_with(String column, String type, String cell, String output,
             String loose) {
@@ -388,7 +389,7 @@ class AloneReadingTest {
     void feel_that_never_works_on_its_types_is_reported(String column, String type, String output, String where, String why) {
         var report = alone(decision("", column, type, "-", "number", output), Map.of()).validationReport();
 
-        assertThat(report.issues(Kind.ALWAYS_NULL)).singleElement().satisfies(issue ->
+        assertThat(report.issues(Kind.NEVER_WORKS)).singleElement().satisfies(issue ->
                 assertThat(issue.detail()).startsWith(where).contains(" never works in part, whatever its inputs: " + why,
                         "Each input of a table evaluated alone"));
     }
@@ -434,10 +435,23 @@ class AloneReadingTest {
         var graph = DecisionGraph.read(dmn(DATA + decision("label", "label", "string", "-", "string", "if label = 5 then 1 else 2")));
         var literal = DecisionGraph.builder().inputData("label", ColumnType.STRING).literalDecision("D", "if label > 5 then 1 else 2").build();
 
-        assertThat(graph.validationReport().issues(Kind.ALWAYS_NULL)).extracting(Issue::detail).containsExactly(
+        assertThat(graph.validationReport().issues(Kind.NEVER_WORKS)).extracting(Issue::detail).containsExactly(
                 "decision 'D': 'if label = 5 then 1 else 2' never works in part, whatever its inputs: it compares a string with a number");
-        assertThat(literal.validationReport().issues(Kind.ALWAYS_NULL)).extracting(Issue::detail).containsExactly("decision 'D': literal "
+        assertThat(literal.validationReport().issues(Kind.NEVER_WORKS)).extracting(Issue::detail).containsExactly("decision 'D': literal "
                 + "expression 'if label > 5 then 1 else 2' never works in part, whatever its inputs: it compares a string with a number");
+    }
+
+    /** In the tests of {@code in}, {@code ?} is the value they test, not the cell's. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            2 in (? * 2 > 3)               |
+            ? in (? * 2 > 3)               | * combines a string and a number
+            """)
+    void a_test_within_a_cell_reads_the_value_it_tests(String cell, String why) {
+        var report = alone(decision("", "label", "string", cell, "number", "1"), Map.of()).validationReport();
+
+        assertThat(report.issues(Kind.ALWAYS_NULL)).extracting(Issue::detail).hasSize(why == null ? 0 : 1)
+                .allSatisfy(detail -> assertThat(detail).contains("is null in part whatever its inputs: " + why));
     }
 
     /** An output that is null as a whole is one issue, as it was. */

@@ -31,12 +31,14 @@ import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
+import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
+import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
@@ -616,11 +618,21 @@ public final class Decisions {
             }
         }
         try {
-            var alone = Decision.of(source.location(), table.get(), logReports);
-            var more = refused == null ? readAsText(source, name, model, loading)
-                    : List.of(new Issue(Kind.NEEDS_MODEL, List.of(), ("decision '%s' is evaluated alone, where it does not read its inputs as its "
-                            + "model declares them, because the model does not evaluate it: %s").formatted(name, refused), Map.of()));
-            return Optional.of(withIssues(alone, more, logReports));
+            var misread = refused == null ? misreadText(name, model) : List.<Issue>of();
+            var alone = Decision.of(source.location(), table.get(), logReports && misread.isEmpty());
+            if (!misread.isEmpty()) {
+                // where the model lacks types only, what never works in the table alone is the same fault
+                boolean untyped = misread.stream().allMatch(issue -> issue.kind() == Kind.NEEDS_MODEL);
+                var own = alone.report().issues().stream().filter(issue -> !untyped || issue.kind() != Kind.NEVER_WORKS);
+                var report = new ValidationReport(Stream.concat(own, misread.stream().filter(issue -> issue.kind() == Kind.NEEDS_MODEL)).toList());
+                if (logReports) {
+                    LOG.log(Level.WARNING, "Decision table ''{0}'' has {1} validation issue(s):\n{2}", name, report.issues().size(), report);
+                }
+                return Optional.of(withReport(alone, report));
+            }
+            return Optional.of(refused == null ? alone : withIssues(alone, List.of(new Issue(Kind.NEEDS_MODEL, List.of(),
+                    ("decision '%s' is evaluated alone, where it does not read its inputs as its model declares them, because the model does not "
+                            + "evaluate it: %s").formatted(name, refused), Map.of())), logReports));
         } catch (RuntimeException e) {
             problems.add(source.location() + ": " + e.getMessage());
             return Optional.empty();
@@ -635,23 +647,26 @@ public final class Decisions {
         if (log) {
             more.forEach(issue -> LOG.log(Level.WARNING, issue.toString()));
         }
-        return new Decision(decision.name(), decision.location(), decision.table(), decision.engine(),
-                new ValidationReport(Stream.concat(decision.report().issues().stream(), more.stream()).toList()), decision.model());
+        return withReport(decision, new ValidationReport(Stream.concat(decision.report().issues().stream(), more.stream()).toList()));
+    }
+
+    private static Decision withReport(Decision decision, ValidationReport report) {
+        return new Decision(decision.name(), decision.location(), decision.table(), decision.engine(), report, decision.model());
     }
 
     /**
-     * The input data without a type that a table evaluated alone reads wrongly as text, as its model's graph finds them: the
-     * table itself does not know that they declare none.
+     * What a table evaluated alone reads wrongly, as its model's graph finds it, where the decision requires input data that declare
+     * no type: the table itself does not know that they declare none.
      */
-    private static List<Issue> readAsText(TableSource source, String name, @Nullable DecisionModel model, Loading loading) {
+    private static List<Issue> misreadText(String name, @Nullable DecisionModel model) {
         var decision = model == null ? null : model.decision(name).orElse(null);
         if (model == null || decision == null || decision.requiredInputs().stream().noneMatch(required -> model.inputData().stream()
                 .anyMatch(input -> input.name().equals(required) && input.type() instanceof FeelType.Any))) {
             return List.of();
         }
         try {
-            return GraphModel.of(source.location(), model.forDecision(name), false, loading.functions()).report().issues(Kind.NEEDS_MODEL);
-        } catch (IllegalArgumentException e) {
+            return DecisionGraph.misreadText(model.forDecision(name));
+        } catch (IllegalArgumentException | InvalidDecisionTableException e) {
             return List.of(); // the table is evaluated alone, whatever its model
         }
     }

@@ -140,6 +140,21 @@ final class TypeEnv {
         warn(Checks.USES, given == FeelExpression.TEXT, () -> what + " takes a list, not a string");
     }
 
+    /** Records, where uses are asked for, that what a filter selects by is of a type that no index and no condition has. */
+    void selects(FeelType given) {
+        warn(Checks.USES, given instanceof FeelType.Simple(var type) && type != ColumnType.NUMBER && type != ColumnType.BOOLEAN,
+                () -> "a filter takes an index, which is a number, or a condition, which is a boolean, not a " + given.feelName());
+    }
+
+    /** As {@link #orders}, where uses are asked for, for each two of the values that a function puts in order. */
+    void ranks(List<FeelType> values) {
+        for (int i = 1; checks == Checks.USES && i < values.size(); i++) {
+            for (var other : values.subList(0, i)) {
+                orders(other, values.get(i));
+            }
+        }
+    }
+
     /** Records, where uses are asked for, that a condition is of a type that no boolean has. */
     void condition(FeelType given) {
         takes("a condition", FeelType.of(ColumnType.BOOLEAN), given);
@@ -163,8 +178,15 @@ final class TypeEnv {
         }
     }
 
-    /** As {@link #compares}, for the tests of {@code in}, which no value of the type satisfies. */
+    /**
+     * As {@link #compares}, for the tests of {@code in}, which no value of the type satisfies; and types them, but where comparisons
+     * alone are checked ({@link #mayBeElement}).
+     */
     void tests(FeelType value, List<Node.Test> tests) {
+        if (checks != Checks.COMPARISONS) {
+            var tested = with(Map.of("?", value));
+            tests.forEach(test -> test.expression().type(tested));
+        }
         if (checks != Checks.NULLS && warnings != null) {
             tests.stream().map(test -> new CellTypes(value, this::lookup).mismatch(List.of(test), false)).filter(Objects::nonNull)
                     .forEach(warnings);

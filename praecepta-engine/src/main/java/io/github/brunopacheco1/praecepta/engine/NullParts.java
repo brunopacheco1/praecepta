@@ -15,9 +15,10 @@ import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
 /**
- * Finds the FEEL of a table evaluated alone of which a part never works on the types of its inputs ({@link Kind#ALWAYS_NULL}):
- * it is null, as {@code amount > 5} for a string, or a condition that is no boolean. Every input of such a table is one simple
- * value, or a list of them, so {@code customer.age > 17} reads a component, which none has (docs/DMN-CONFORMANCE.md, case 25).
+ * Finds the FEEL of a table evaluated alone that is null in part whatever its inputs ({@link Kind#ALWAYS_NULL}), because
+ * every input of such a table is one simple value, or a list of them: {@code customer.age > 17} reads a component, which
+ * none has (docs/DMN-CONFORMANCE.md, case 25). Also that of which a part never works on the types of its inputs
+ * ({@link Kind#NEVER_WORKS}), such as {@code amount > 5} for a string.
  * An output entry that is null as a whole is {@link ComputedOutputs}'s to report.
  */
 final class NullParts {
@@ -56,13 +57,13 @@ final class NullParts {
 
     /**
      * @param nulls   why parts are null
-     * @param misread why parts never work, those among them
+     * @param misread why parts never work, those that are null among them
      */
     private void add(List<Integer> rules, String where, List<String> nulls, List<String> misread) {
         if (!nulls.isEmpty() || !misread.isEmpty()) {
             var why = nulls.isEmpty() ? "never works in part, whatever its inputs: " + misread.getFirst()
                     : "is null in part whatever its inputs: " + nulls.getFirst();
-            issues.add(new Issue(Kind.ALWAYS_NULL, rules, ("%s %s. Each input of a table evaluated "
+            issues.add(new Issue(nulls.isEmpty() ? Kind.NEVER_WORKS : Kind.ALWAYS_NULL, rules, ("%s %s. Each input of a table evaluated "
                     + "alone is one simple value, of its column's type or of that of what reads it first: read a component by its own "
                     + "input expression, such as customer.age, or evaluate the table with its model, where its decision requires an input "
                     + "data that declares its type")

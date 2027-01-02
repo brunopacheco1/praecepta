@@ -10,10 +10,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
-import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 
@@ -25,7 +22,6 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel.Decision;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
-import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
 /**
@@ -294,12 +290,6 @@ final class GraphTypes {
         requiredServices(d).forEach(this::typeService); // their outputs, which do not require this decision, are typed already
         locateReads(d);
         var decision = model.decisions().get(d);
-        if (decision.logic() instanceof DecisionLogic.Table(var table, var declared)) {
-            var columns = new HashMap<String, FeelType>();
-            table.inputs().forEach(column -> columns.put(column.name(), columnType(table, column)));
-            new TreeMap<>(graph.tableReads[d].parsed().expressions())
-                    .forEach((text, expression) -> reportMisread(d, "'%s'".formatted(UnmatchableCells.shortened(text)), expression, columns));
-        }
         types[slots.ofDecision(d)] = switch (decision.logic()) {
             case DecisionLogic.Table(var table, var declared) -> bind(d, declared, valueType(table, declared), "decision table");
             default -> expressionType(d, decision.logic());
@@ -416,31 +406,7 @@ final class GraphTypes {
                     .formatted(model.decisions().get(d).name(), logic, reason));
             return decisionLogic.type();
         }
-        reportMisread(d, logic, expression, Map.of());
         return bind(d, decisionLogic.type(), type, logic);
-    }
-
-    /**
-     * Reports FEEL of a decision of which a part never works on values of the types the model declares ({@link Kind#ALWAYS_NULL}),
-     * such as {@code amount > 5} where {@code amount} is a string, unless it is null as a whole, which is reported otherwise.
-     *
-     * @param columns the types of the columns of its decision table, which its FEEL reads by their names
-     */
-    private void reportMisread(int d, String logic, FeelExpression expression, Map<String, FeelType> columns) {
-        Function<String, @Nullable FeelType> read = name -> {
-            var resolution = graph.reads.get(d).get(name);
-            return columns.getOrDefault(name, resolution == null ? null : resolution.type());
-        };
-        var misread = expression.misreadParts(read);
-        if (!misread.isEmpty() && !(expression.type(read) instanceof FeelType.Null)) {
-            graph.issue(Kind.ALWAYS_NULL, "decision '%s': %s never works in part, whatever its inputs: %s"
-                    .formatted(model.decisions().get(d).name(), logic, misread.getFirst()));
-        }
-    }
-
-    /** The type of a table's column: its type, or a list of it for a column of lists. */
-    static FeelType columnType(DecisionTable table, DecisionTable.InputColumn column) {
-        return table.listInputs().contains(column.name()) ? FeelType.listOf(column.type()) : FeelType.of(column.type());
     }
 
     /**

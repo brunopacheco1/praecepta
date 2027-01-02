@@ -44,7 +44,10 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableE
  */
 public final class Camunda7Converter {
 
-    /** The problems that keep Praecepta from evaluating a decision, or make it null whatever its inputs. */
+    /**
+     * The problems that keep Praecepta from evaluating a decision, or make it null whatever its inputs. {@link Kind#NEVER_WORKS} is
+     * none: such a part, as a list compared with a string, did not work in Camunda 7 either, and what is around it does.
+     */
     private static final Set<Kind> PROBLEMS = EnumSet.of(Kind.MISSING_REQUIREMENT, Kind.TYPE_MISMATCH,
             Kind.UNSUPPORTED_FEATURE, Kind.INVALID_EXPRESSION, Kind.ALWAYS_NULL);
 
@@ -143,8 +146,7 @@ public final class Camunda7Converter {
     }
 
     private static void problem(String decision, Kind kind, String detail, Changes changes) {
-        // a part that never works, such as a list compared with a string, did not work in Camunda 7 either: what is around it does
-        if (PROBLEMS.contains(kind) && !detail.contains(" never works in part, ")) {
+        if (PROBLEMS.contains(kind)) {
             changes.notConverted(decision, detail);
         }
     }
