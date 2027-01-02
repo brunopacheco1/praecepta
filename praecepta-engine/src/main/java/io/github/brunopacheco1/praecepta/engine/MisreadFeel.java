@@ -285,7 +285,10 @@ final class MisreadFeel {
     /** Reports an expression of which a part never works, whatever text it is given, unless it is null as a whole, which is reported otherwise. */
     private void neverWorks(int d, Feel feel, Function<String, @Nullable FeelType> types) {
         var expression = feel.expression();
-        var reasons = expression == null ? List.<String>of() : expression.misreadParts(types);
+        if (expression == null) {
+            return;
+        }
+        var reasons = expression.misreadParts(types);
         if (!reasons.isEmpty() && !(expression.type(types) instanceof FeelType.Null)) {
             var decision = graph.model.decisions().get(d);
             var text = UnmatchableCells.shortened(feel.text());

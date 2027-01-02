@@ -56,11 +56,12 @@ final class SharedTypes {
     }
 
     private boolean same(Map<String, FeelType> a, Map<String, FeelType> b) {
-        if (!a.keySet().equals(b.keySet())) {
+        if (a.size() != b.size()) {
             return false;
         }
         for (var component : a.entrySet()) {
-            if (!same(component.getValue(), b.get(component.getKey()))) {
+            var other = b.get(component.getKey());
+            if (other == null || !same(component.getValue(), other)) {
                 return false;
             }
         }
