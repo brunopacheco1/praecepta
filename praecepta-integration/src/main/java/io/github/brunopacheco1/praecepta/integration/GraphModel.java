@@ -166,8 +166,8 @@ public final class GraphModel {
 
     /**
      * The graph's validation report: decisions that require one another in a cycle, requirements the model does not
-     * have, and values that do not fit where they go, all ERRORs; and, for a table that needs its model, the input data whose
-     * values cannot be given as text, as they declare no type ({@code NEEDS_MODEL}, a WARNING). Where {@link Decisions#load} was
+     * have, and values that do not fit where they go, all ERRORs; and the input data that a decision reads wrongly from text, as
+     * they declare no type ({@code NEEDS_MODEL}, a WARNING). Where {@link Decisions#load} was
      * given a list of Java functions, the first such graph of a file also has those that the file defines and the list does
      * not have ({@code UNUSED_EXTERNAL_FUNCTION}, a WARNING). Each decision table's own analysis is its {@link Decision#report()}.
      */

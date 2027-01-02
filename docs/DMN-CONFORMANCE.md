@@ -529,11 +529,20 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   evaluated: FEEL's arithmetic applies to the values given, and gives null for those it does not combine. The
   framework integrations take such an input data as text under its name, which is a string, or as text under the
   paths a decision reads into it (`Applicant.age`), a context of those components.
+
+  Text that is a string is read wrongly where it stands for a number, a boolean, a date or a list: `if flag then ...` takes
+  `true` for no condition, `amount > 5` is null, `count(items)` is 1, and `amount > limit`, of two such input data, compares
+  characters, by which `40` is before `5`. The answers are FEEL's for a string, so they stay, but the framework integrations
+  report a WARNING (`NEEDS_MODEL`) for each decision and input data, which says where and why: declare the type.
+  `DecisionGraph.Builder.inputDataFromText` asks any graph for it. It is found in the decision's own FEEL, and in that of the
+  decisions that take the text from a literal or boxed expression of another; not in the logic of a business knowledge model, in a
+  decision table within a boxed expression, nor where a decision table's output passes the text on.
 - **Other engines.** Given a number, all three agree. Given the text `"10"` for an input data without a type that a
   number column reads, Camunda and Drools take it as a string, which compares with no number, and match `-` only;
   Praecepta reads it as the number 10. Praecepta keeps its choice: an input data without a type takes the type of
   the columns that read it, and the inputs it reads from text are text.
-- **Pinned by** `ConformanceCasesTest.case_17_an_untyped_input_data_takes_the_type_of_the_column_that_reads_it`.
+- **Pinned by** `ConformanceCasesTest.case_17_an_untyped_input_data_takes_the_type_of_the_column_that_reads_it`, and
+  `TextInputsTest`.
 
 ## 18. Times and date-times that differ below the millisecond
 - **DMN 1.5.** 10.3.2.3.4 makes a time a value of XML Schema's `time` datatype, and 10.3.2.3.6 a date and time one of
@@ -607,12 +616,15 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   index (whatever the condition gives for other elements), anything else a test, in which only `true` keeps an
   element. An empty list filtered by a number is null (case 20: no error); filtered by anything else, it is the
   empty list. To tell the two apart, Praecepta evaluates the condition with `item` null, and reports no error from
-  it. A value that is not a list is filtered as a list of one.
+  it. A value that is not a list is filtered as a list of one. Where the type of `i` in `xs[i]` is not known, the value may
+  be an element or a list: FEEL's operators take the one it is, so `xs[i] + 1` is a sum where `i` is 2. A decision that
+  gives `xs[i]` itself is still typed as the list.
 - **Other engines.** For `[1, 2, 3][if item = 1 then 1 else item > 1]`, Camunda agrees (`1`, an index), Drools gives
   `[2, 3]`. For `[1, 2, 3][if item = 1 then true else 1]`, Camunda and Drools give `1`, Praecepta `[1]`, the first
   element deciding a test. All three give null for `[][1]` and `[]` for `[][item > 1]`. For `3[item > 2]`, which DMN
   1.5 decides (`[3]`), Drools agrees and Camunda gives null.
-- **Pinned by** `ConformanceCasesTest.case_21_the_first_element_decides_index_or_test`.
+- **Pinned by** `ConformanceCasesTest.case_21_the_first_element_decides_index_or_test` and
+  `case_21_an_element_at_a_position_of_no_known_type_is_an_operand`.
 
 ## 22. A name in no scope
 - **DMN 1.5.** 10.3.1.2 lets names hold spaces, keywords and `. / - ' + *`, and resolves them by scope (10.3.2.11);
@@ -763,12 +775,21 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   - **Input data without a type.** A table that needs its model reads a value given as text as the type it has in the table
     alone: `amount` in `amount * 2` of a number column is a number. Where the FEEL does not work on that type
     (`customer.age > 17`, or `amount > 5` in a column of strings), the value stays a string. Where it does not work on a
-    string either, the framework integrations report a WARNING (`NEEDS_MODEL`) that names the decision and the input data; it
-    does in `task in ("a", "b")`, the input of a boolean column.
+    string either, the framework integrations report a WARNING (`NEEDS_MODEL`) that names the decision and the input data, as
+    they do for any decision ([case 17](#17-an-input-data-without-a-type)); it does in `task in ("a", "b")`, the input of a
+    boolean column.
+  - **Engines beside a graph.** Where a file is evaluated through its graph, the engine of each of its tables, which the
+    frameworks give as a bean, still evaluates the table alone. Where it takes an input by another name or type than the
+    model declares, as `customer` as one boolean for `customer.age > 17`, the integrations report a WARNING (`NEEDS_MODEL`) in
+    the decision's report.
   - **Reported.** In a table evaluated alone, an input expression, a cell or an output entry of which a part is null whatever
     its inputs is a WARNING (`ALWAYS_NULL`): it reads a component of a simple value, or its arithmetic combines types FEEL
-    does not. Not found are, among others, comparisons of two types (`amount > 5` where `amount` is a string), a built-in
-    function given a value of a wrong type (`string length(age)`), and words read as one name.
+    does not. So is an input expression or an output entry of which a part never works on values of its types: a comparison of two
+    types (`amount > 5` where `amount` is a string), a condition that is no boolean (`if amount then ...`), or a built-in
+    function given a value of a wrong type (`string length(age)`). In a graph, whose model declares the types, the graph's report has
+    the same of its decisions' FEEL. Of a cell, such a part is not reported, as `? = 5 or ? = "5"` has one by design; a cell that
+    matches nothing is ([case 24](#24-a-unary-test-that-does-not-name--and-gives-a-boolean)). Not found are, among others, words read
+    as one name.
 - **Other engines.** Camunda and Drools evaluate a decision table within its model only, so the case does not arise
   for them.
 - **Pinned by** `ConformanceCasesTest.case_25_a_table_read_alone_reads_a_name_it_does_not_have_as_an_input`,
@@ -1123,12 +1144,15 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   - Under COLLECT, RULE ORDER and OUTPUT ORDER, a decision of a list takes one element from each matching rule, so its
     output is of the elements' type, as before; an output clause of a list makes each of them a list.
   - Lists are not ranked or combined: a PRIORITY or OUTPUT ORDER table with output values, and SUM, MIN or MAX, reject
-    an output of such a type.
+    an output of such a type. An output that declares no type may give values of several. MIN and MAX of values that
+    FEEL does not order, such as `false` and `[{a: 1}]` or `1` and `"a"`, are null, with the error of FEEL's `min` and `max`, which
+    they are (8.2.11, 10.3.2.10) and whose domain is a "list of comparable items" (10.3.4.4).
   - A table read alone holds single values only, and rejects an output clause of such a type, as the framework
     integrations and build plugins would if they read it alone: they evaluate the file through its graph instead.
 - **Other engines.** Drools and Camunda 7 give the entry's list. Drools gives a default of a single value as a list of
   one, and keeps a literal of another type than the list's elements (`["one"]` for a list of numbers).
-- **Pinned by** `ConformanceCasesTest.case_45_an_output_entry_that_is_a_list_is_that_list`, and `ListOutputsTest`.
+- **Pinned by** `ConformanceCasesTest.case_45_an_output_entry_that_is_a_list_is_that_list` and
+  `case_45_min_and_max_of_values_that_feel_does_not_order_are_null`, and `ListOutputsTest`.
 
 ## 46. Two inputs that read the same value
 - **DMN 1.5.** Nothing says that the input expressions of a table must differ: a rule matches when every one of its

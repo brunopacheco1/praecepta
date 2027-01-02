@@ -136,6 +136,32 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   ClusterFuzzLite image uses a newer `base-builder-jvm`.
 
 ### Fixed
+- **Results that were wrong without a word are now right, or are a WARNING of a validation report**, which names the decision,
+  what it reads and what to do. Released versions have these faults too. No evaluation of a working decision, no input, engine
+  bean or generated class changes, and there is no new ERROR.
+  - **Input data without a type, given as text** to a framework integration, are strings to FEEL. Where FEEL reads them as
+    something else, the integrations report it (`NEEDS_MODEL`) for every decision: one of a file that is evaluated through its
+    graph, a table evaluated alone, and a table that needs its model. It is found for a condition (`if flag then ...`, which
+    never held), an argument (`floor(amount)`, `count(items)`, which is 1), a list (`x in allowed`, `for`, a filter), a
+    comparison (`amount > 5`) and a value of a declared type, and where two such values meet: `amount > limit` compares `40`
+    and `5` as text. Declare the type. `DecisionGraph.Builder.inputDataFromText(true)` asks a graph built in code for the same.
+  - **FEEL that never works on the types of what it reads** is `ALWAYS_NULL`: a comparison of two types (`amount > 5` where
+    `amount` is a string), a condition that is no boolean, and a function given a value of a wrong type (`string length(age)`).
+    It is in the report of a table evaluated alone, and for a graph, in the graph's. Until now the whole had to be null.
+    `FeelExpression.misreadParts` and `FeelUnaryTests.misreadParts` give the reasons.
+  - **The engine bean of a table in a file that is evaluated through its graph** may take other inputs than the model declares,
+    as `Fine` in Drools' Traffic Violation takes `Violation` as one number. The bean stays, and the decision's report says so
+    (`NEEDS_MODEL`): call `decisions.evaluate`.
+  - **MIN and MAX over values that FEEL does not order**, such as `false` and `[{a: 1}]`, threw a `ClassCastException` out of
+    `evaluate`. They are null, with the error of FEEL's `min` and `max` (DMN 1.5, 8.2.11 and 10.3.4.4). So are times of two
+    zones, which gave no error.
+  - **An element at a position without a type is an operand** ([case 21](docs/DMN-CONFORMANCE.md#21-a-filter-whose-condition-is-a-number-for-some-elements-only)):
+    `xs[i] + 1` was null, and was reported as always null, where nothing declares that `i` is a number.
+  - **Quarkus loads every decision declared from one DMN file** under `quarkus.praecepta.tables`. It loaded one of them only.
+    Where two cannot be loaded together, as one needs the whole model of the file, a warning names what is not.
+
+  **Upgrade note:** nothing fails at `failOn = ERROR`, the default. At `failOn = WARNING`, a file with such an issue now fails:
+  declare the types.
 - **A business knowledge model with two parameters of one name** is rejected with an `InvalidDecisionTableException` that
   names it. `DmnReader.readModel` threw an `IllegalArgumentException`.
 - **The build plugins reject a `packageName` that is not a package name.** One such as `../../evil` had them write the

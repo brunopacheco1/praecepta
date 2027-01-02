@@ -402,8 +402,8 @@ final class GraphNodes {
     /**
      * A table's outputs as the decision's value: its one output's value, or a context of its outputs' values by name,
      * each of its output's type ({@link GraphValues#outputValue}). The aggregations combine the one output's values as
-     * the framework integrations' map-based engine does: SUM with FEEL's 34 digits, MIN and MAX in FEEL's order (null for
-     * values that do not compare), COUNT as a number.
+     * the framework integrations' map-based engine does: SUM with FEEL's 34 digits, MIN and MAX in FEEL's order (null, with an error,
+     * for values that do not compare), COUNT as a number.
      */
     private static final class TableOutputs implements ValueOutputs<Object> {
         private static final FeelExpression MIN = FeelExpression.parse("min(a, b)", List.of("a", "b"));

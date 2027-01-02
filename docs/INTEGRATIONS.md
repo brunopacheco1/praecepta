@@ -415,6 +415,12 @@ through a graph of that one decision. The other tables of the file stay as they 
   `amount` in `amount * 2` of a number column is a number. Where that does not work, it stays a string. That is right where
   the FEEL reads text, as `task in ("a", "b")`. Where it does not, as for `customer.age > 17` or `amount > 5`, the integration
   logs a warning that names the decision and the input data, and the generated class takes any object there.
+- **The same holds in a file that is evaluated through its graph, and for a table evaluated alone**: text for an input data
+  without a type is a string to FEEL, unless a column reads it. So `if flag then ...` never holds, `count(items)` is 1, and
+  `amount > limit` compares `40` and `5` as text. The warning says where.
+- **In a file that is evaluated through its graph, each table still has its engine bean**, which evaluates the table alone. Where
+  it takes other inputs than the model declares, as `customer` as one value for `customer.age > 17`, a warning says so: call
+  `decisions.evaluate`.
 - **The decision must require the input data it reads**, with an information requirement. If the model does not evaluate the
   table, or has an ERROR there, the table is evaluated alone, as it is in files of Camunda Modeler without input data. The
   integration logs a warning that says why, and so does a build plugin at its informational level. Where a file declares no
@@ -741,6 +747,8 @@ quarkus.praecepta.tables.discount.outputs[0].type=NUMBER
 ```
 
 - The decision is named after the file, without its extension.
+- Several decisions of one DMN file may be declared, each by its `decision`. Where one needs the whole model of the file, which
+  has the other, a warning names what is not loaded: name the file in `quarkus.praecepta.locations` instead.
 - Keep spreadsheets out of `src/main/resources`, so Quarkus does not package them. Apache POI stays in
   the build and never reaches the application.
 - In dev mode, a change to a DMN file or a declared spreadsheet restarts the application. A table that
@@ -836,9 +844,8 @@ The framework modules take values as text, and read them by these types, of whic
 ([a table that needs its model](#a-table-that-needs-its-model)). Without a type:
 - A value has the type of the table's columns that read it. Where only other FEEL reads it, it may be text: `amount > 5` in an entry of a
   `string` input and `customer.age > 17` then never match.
-- The module logs a warning (`NEEDS_MODEL`) that names the decision and such input data, but not in every case: not where the
-  file's decisions require one another, and not where two such values meet. `amount > limit` compares them as text, and
-  `amount + limit` joins them.
+- The module logs a warning (`NEEDS_MODEL`) that names the decision and such input data, also where two such values meet:
+  `amount > limit` compares them as text, and `amount + limit` joins them.
 
 [`DecisionGraph`](GUIDE.md#decision-requirement-graphs) takes Java values, and needs no types.
 

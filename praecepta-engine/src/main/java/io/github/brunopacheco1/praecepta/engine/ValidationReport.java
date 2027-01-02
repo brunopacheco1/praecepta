@@ -166,15 +166,19 @@ public record ValidationReport(List<Issue> issues) {
          * do not combine, or it gives values of another type than its output's; the rule is evaluated, the output null,
          * and the issue names the rule ({@code ruleIds}) and the output. In the report of a table evaluated without its
          * model, also an input expression, a cell or an output entry of which a part is so null, as it reads a component
-         * ({@code customer.age > 17}) of an input, which is one simple value there.
+         * ({@code customer.age > 17}) of an input, which is one simple value there. There, and in a graph's report, also FEEL of
+         * which a part never works on the types of what it reads, such as {@code amount > 5} for a string, a condition that
+         * is no boolean, or {@code string length} of a number.
          */
         ALWAYS_NULL(Severity.WARNING),
         /**
-         * A decision table that needs its model to read its inputs ({@code DecisionModel.Decision#needsModel}), which does not
-         * say enough. Reported by the framework integrations, which evaluate tables from text: an input data that the
-         * table's FEEL reads declares no type, so the text given for it is no number, date or boolean to that FEEL; or the
-         * model does not evaluate the table, which is then evaluated alone. The detail names the decision, and the input data
-         * or why.
+         * A decision whose model does not say enough, or whose table is evaluated without it. Reported where input data are given
+         * as text, as by the framework integrations ({@link DecisionGraph.Builder#inputDataFromText}): an input data that the
+         * decision's FEEL reads declares no type, so the text given for it is no number, date, boolean or list to that FEEL. Also by
+         * the integrations for a table that needs its model to read its inputs ({@code DecisionModel.Decision#needsModel}), where
+         * the model does not evaluate it, so that it is evaluated alone; and for one of a file evaluated through its graph, where
+         * its engine, which evaluates it alone, takes other inputs than the model declares. The detail names the decision, and
+         * the input data or why.
          */
         NEEDS_MODEL(Severity.WARNING),
         /**
