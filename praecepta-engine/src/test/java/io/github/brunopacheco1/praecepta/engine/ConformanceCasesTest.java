@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import javax.xml.datatype.DatatypeFactory;
@@ -271,6 +272,21 @@ class ConformanceCasesTest {
         assertThatThrownBy(() -> graph.evaluate("t", ten)).isInstanceOf(InvalidInputException.class);
     }
 
+    /** Case 17: given as text, such an input data is a string to FEEL, which the report says where FEEL does not read one. */
+    @Test
+    void case_17_an_untyped_input_data_given_as_text_is_reported_where_feel_misreads_it() {
+        var model = DecisionGraph.builder().inputData("x", FeelType.ANY).inputData("y", FeelType.ANY).literalDecision("d", "x > y")
+                .logValidationReport(false);
+        var values = model.build();
+        var graph = model.inputDataFromText(true).build();
+
+        assertThat(graph.evaluate("d", inputs("x", "40", "y", "5"))).isEqualTo(false);
+        assertThat(graph.validationReport().issues(ValidationReport.Kind.NEEDS_MODEL)).extracting(ValidationReport.Issue::detail)
+                .hasSize(2).allMatch(detail -> detail.contains("compares two values as text, where \"40\" is before \"5\""));
+        assertThat(values.evaluate("d", inputs("x", 40, "y", 5))).isEqualTo(true);
+        assertThat(values.validationReport().issues()).isEmpty();
+    }
+
     // ---- names and scopes -----------------------------------------------------------------------
 
     /** Case 15: a name is the requirement of that whole name if there is one, else a path into the longest before a dot. */
@@ -463,6 +479,22 @@ class ConformanceCasesTest {
         assertThat(value("[][1]")).isNull();
         assertThat(value("[][item > 1]")).isEqualTo(List.of());
         assertThat(value("3[item > 2]")).isEqualTo(List.of(BigDecimal.valueOf(3)));
+    }
+
+    /** Case 21: a position whose type is not known may choose an element, so what takes the filter's value may take one. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            xs[i] + 1                 | 3
+            -xs[i]                    | -2
+            {a: xs[i]}.a * 10         | 20
+            if xs[i] = 2 then 1 else 0 | 1
+            """)
+    void case_21_an_element_at_a_position_of_no_known_type_is_an_operand(String expression, BigDecimal value) {
+        var graph = DecisionGraph.builder().inputData("xs", FeelType.listOf(ColumnType.NUMBER)).inputData("i", FeelType.ANY)
+                .literalDecision("d", expression).logValidationReport(false).build();
+
+        assertThat(graph.evaluate("d", Map.of("xs", List.of(1, 2, 3), "i", 2))).isEqualTo(value);
+        assertThat(graph.validationReport().issues()).isEmpty();
     }
 
     /** Case 23: beyond a million steps, or 800 levels of invocation, an evaluation is null, with an error. */
@@ -741,5 +773,38 @@ class ConformanceCasesTest {
         assertThat(graph.evaluate("D", Map.of("x", 1))).isEqualTo(List.of(BigDecimal.ONE, BigDecimal.valueOf(2)));
         assertThat(graph.evaluate("D", Map.of("x", 2))).as("a list of one").isEqualTo(List.of(BigDecimal.valueOf(3)));
         assertThat(graph.evaluate("D", Map.of("x", 3))).as("the default").isEqualTo(List.of(BigDecimal.valueOf(9)));
+    }
+
+    /** Case 45: MIN and MAX are FEEL's functions, which give null, with an error, for values that it does not order. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            false                                   | [{a: 1}]                                | not false
+            1                                       | "a"                                     | not 1 and "a"
+            x                                       | "a"                                     | not 1 and "a"
+            [1]                                     | [2]                                     | not [1]
+            {a: 1}                                  | 1                                       | not a context
+            time("10:00:00@Europe/Paris")           | time("10:00:00@Europe/Lisbon")          | not 10:00:00@Europe/Paris and
+            """)
+    void case_45_min_and_max_of_values_that_feel_does_not_order_are_null(String one, String other, String why) {
+        for (var function : List.of("min", "max")) {
+            var graph = graph(input("x", "number") + table("COLLECT\" aggregation=\"" + function.toUpperCase(Locale.ROOT),
+                    column("x", "number", null), "<output/>", rule("-", one) + rule("&gt; 1", "null") + rule("-", other), "x"));
+
+            var table = graph.evaluateWithErrors("t", Map.of("x", 1));
+            var feel = evaluate(function + "([" + one.replace("x", "1") + ", " + other + "])");
+
+            assertThat(table.value()).isNull();
+            assertThat(table.errors().get("t")).singleElement().asString().startsWith(function + "(...) takes values that compare").contains(why);
+            assertThat(table.errors().get("t")).isEqualTo(feel.errors().get("d"));
+        }
+    }
+
+    /** Case 45: times with and without a zone, and dates and times, are ordered, though they are values of two kinds of Java. */
+    @Test
+    void case_45_max_of_a_time_with_a_zone_and_one_without() {
+        var graph = graph(input("x", "number") + table("COLLECT\" aggregation=\"MAX", column("x", "number", null), "<output/>",
+                rule("-", "time(\"10:00:00Z\")") + rule("-", "time(\"11:00:00\")"), "x"));
+
+        assertThat(graph.evaluate("t", Map.of("x", 1))).isEqualTo(value("time(\"11:00:00\")"));
     }
 }

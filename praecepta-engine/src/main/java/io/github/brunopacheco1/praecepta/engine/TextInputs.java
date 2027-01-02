@@ -98,12 +98,15 @@ final class TextInputs {
 
     private void check(int d) {
         var given = new HashMap<String, FeelType>();
-        var textual = new LinkedHashMap<String, String>(); // the names it reads whose values are text, and whose text that is
+        var textual = new LinkedHashMap<String, String>(); // the names it reads whose values are or hold text, and whose text that is
+        var known = new HashMap<String, FeelType>(); // what the model knows of those
         graph.reads.get(d).forEach((name, resolution) -> {
-            given.put(name, typeAt(resolution));
+            var type = typeAt(resolution);
+            given.put(name, type);
             var origin = origins[resolution.slot()];
-            if (origin != null && given.get(name) != resolution.type()) {
+            if (origin != null && (type == FeelExpression.TEXT || !type.equals(resolution.type()))) {
                 textual.put(name, origin);
+                known.put(name, type.equals(resolution.type()) ? FeelType.ANY : resolution.type());
             }
         });
         var logic = graph.model.decisions().get(d).logic();
@@ -123,16 +126,16 @@ final class TextInputs {
                 var origin = textual.get(name);
                 if (origin != null && !reported.contains(origin)) {
                     var reasons = new LinkedHashSet<>(feel.reasons().apply(given::get));
-                    feel.reasons().apply(read -> read.equals(name) ? null : given.get(read)).forEach(reasons::remove);
+                    feel.reasons().apply(read -> read.equals(name) ? known.get(read) : given.get(read)).forEach(reasons::remove);
                     reasons.stream().findFirst().ifPresent(reason -> report(d, origin, feel.text(), reason, reported));
                 }
             }
         }
         var expression = graph.expressions[d];
         int slot = graph.slots.ofDecision(d);
-        if (expression != null && types[slot] instanceof FeelType.Any) {
+        if (expression != null && logic.type() instanceof FeelType.Any) {
             var value = expression.type(given::get);
-            if (value != asText(value) || value == FeelExpression.TEXT) {
+            if (!(value instanceof FeelType.Null) && !value.equals(types[slot])) { // it gives on text, or what it makes of text
                 types[slot] = value;
                 origins[slot] = textual.values().iterator().next();
             }
