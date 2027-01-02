@@ -133,6 +133,12 @@ class TypedDecisionTest {
         }
     }
 
+    /** A framework may have no class loader to give (Spring's {@code ResourceLoader#getClassLoader} may be null). */
+    @Test
+    void without_a_class_loader_the_system_one_is_searched() {
+        assertThat(TypedDecisions.load(null)).isEqualTo(TypedDecisions.load(ClassLoader.getSystemClassLoader()));
+    }
+
     @Test
     void two_typed_decisions_of_one_name_are_refused() {
         var providers = List.of(new Provider(), new Duplicate());

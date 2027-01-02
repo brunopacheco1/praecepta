@@ -26,6 +26,15 @@
     </properties>
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <!-- the line with the fixes of two denial-of-service vulnerabilities in Flux.bufferTimeout and
+                     Flux.windowTimeout (GHSA-5jp2-w3vg-5w3x, GHSA-p9xf-3946-vr35), which the 3.7 line Micronaut 4
+                     manages does not have; Micronaut 5 manages 3.8 too. The management endpoint brings it. Not
+                     published: an application gets the Reactor of its own Micronaut. -->
+                <groupId>io.projectreactor</groupId>
+                <artifactId>reactor-core</artifactId>
+                <version>${reactor-core.version}</version>
+            </dependency>
             <!-- here, not in the parent, so that no other module resolves Micronaut's versions; the JUnit
                  artifacts the parent declares take precedence over the older JUnit the platform manages -->
             <dependency>

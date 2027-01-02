@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        maven: ['3.9.16', '3.10.0']
+        maven: ['3.9.16', '3.10.3']
         preview: [false]
         include:
           - maven: '4.0.0-rc-7' # release candidate: reported, not blocking

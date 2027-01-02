@@ -129,6 +129,8 @@
 
         <!-- Micronaut module (#77): the Micronaut 4 platform BOM, imported by praecepta-micronaut4 alone -->
         <micronaut-platform.version>4.10.28</micronaut-platform.version>
+        <!-- Reactor in the Micronaut 4 module's tests: a later line than Micronaut 4's, for its security fixes -->
+        <reactor-core.version>3.8.10</reactor-core.version>
         <!-- the Micronaut 5 module (#94): the same, imported by praecepta-micronaut5 alone, which needs Java 25 -->
         <micronaut5-platform.version>5.2.11</micronaut5-platform.version>
         <!-- annotations on Micronaut 5's classes (@Contract), which its POMs do not declare: without them javac warns -->
