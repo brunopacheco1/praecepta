@@ -5,6 +5,7 @@
  */
 package io.github.brunopacheco1.praecepta.engine;
 
+import static java.util.stream.Collectors.joining;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -179,12 +180,31 @@ class TextInputsTest {
         graph.literalDecision("again", "D60").literalDecision("compared", "D60 > 5").literalDecision("tested", "5 in D60")
                 .literalDecision("ranked", "max(D60, again, 5)").literalDecision("one", entries + ", z: \"s\" + amount}")
                 .literalDecision("equal", "one.v60")
+                .literalDecision("functions", nested("{x: function() v%1$d, y: function(a) v%1$d}", first, 60, ", s: \"s\" + amount}"))
+                .literalDecision("ranges", nested("{x: (> v%1$d), y: (> v%1$d)}", first, 60, ", s: \"s\" + amount}"))
                 .literalDecision("nested", "[".repeat(200) + first + "]".repeat(200)).literalDecision("size", "count(nested)");
 
         var issues = assertTimeoutPreemptively(Duration.ofMinutes(1), () -> graph.build().validationReport().issues());
 
         assertThat(issues).extracting(issue -> issue.detail().split("'")[1]).containsExactlyInAnyOrder("compared", "tested", "ranked");
         assertThat(issues).allSatisfy(issue -> assertThat(issue.detail()).hasSizeLessThan(500));
+    }
+
+    /** Types far within one another are no reason for a load to fail: what is that deep is not looked into. */
+    @ParameterizedTest
+    @ValueSource(strings = {"[v%d]", "{x: v%d}", "function() v%d", "(> v%d)"})
+    void types_within_one_another_do_not_overflow_the_stack(String each) {
+        var graph = untyped().literalDecision("last", nested(each, "amount", 1200, "}.v1200"));
+        graph.literalDecision("D0", "amount");
+        IntStream.rangeClosed(1, 3000).forEach(i -> graph.literalDecision("D" + i, each.replace("v%d", "D" + (i - 1))));
+        graph.literalDecision("E", "{f: function() D3000, g: (> D3000), s: \"s\" + amount}").literalDecision("F", "amount > 5");
+
+        assertThat(warnings(graph)).singleElement().asString().startsWith("decision 'F'");
+    }
+
+    /** A context of so many entries after the first, each made of the one before it. */
+    private static String nested(String each, String first, int levels, String end) {
+        return "{v0: " + first + IntStream.rangeClosed(1, levels).mapToObj(i -> ", v" + i + ": " + each.formatted(i - 1)).collect(joining()) + end;
     }
 
     /** An issue names so many parts of an input data, and not thousands. */
@@ -239,7 +259,7 @@ class TextInputsTest {
     @ParameterizedTest
     @ValueSource(strings = {"amount", "amount = \"a\"", "amount in (\"a\", \"b\")", "amount = limit", "string length(amount)",
             "contains(amount, name)", "\"Fee \" + amount", "if amount = null then 1 else 2", "number(amount) > number(limit)",
-            "date(amount) > date(limit)", "string(amount) + limit", "min(amount, \"b\")", "\"x\" in amount", "name in amount", "amount in (= limit)", "amount in (!= limit)", "amount in (> \"a\")",
+            "date(amount) > date(limit)", "string(amount) + limit", "min(amount, \"b\")", "\"x\" in amount", "name in amount", "amount in (= limit)", "amount in (!= limit)", "amount in {r: (= limit)}.r", "amount in (> \"a\")",
             "amount in [name..limit]", "for i in 1..number(amount) return i", "count([amount, limit])", "mode(amount, limit)",
             "amount in (? != \"a\")", "upper case(amount) > \"M\"", "price > 5", "name > \"a\"",
             "customer.age = \"5\"", "order.code = 5", "not(\"a\")", "{a: amount}.a"})

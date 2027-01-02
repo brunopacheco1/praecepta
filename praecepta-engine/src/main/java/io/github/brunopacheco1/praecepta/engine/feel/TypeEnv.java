@@ -209,9 +209,11 @@ final class TypeEnv {
         if (checks != Checks.COMPARISONS) {
             var tested = with(Map.of("?", value));
             for (var test : tests) {
-                boolean equates = test.expression() instanceof Node.UnaryRange(var operator, var endpoint)
-                        && (operator == FeelRange.Comparison.EQUAL || operator == FeelRange.Comparison.NOT_EQUAL);
-                if (test.expression().type(tested) instanceof FeelType.RangeOf(var end) && !equates) {
+                // a range that is not written here may be (= limit), which is right on text
+                boolean orders = test.expression() instanceof Node.RangeLiteral
+                        || test.expression() instanceof Node.UnaryRange(var operator, var endpoint) && operator != FeelRange.Comparison.EQUAL
+                                && operator != FeelRange.Comparison.NOT_EQUAL;
+                if (test.expression().type(tested) instanceof FeelType.RangeOf(var end) && orders) {
                     ordersText(value, end);
                 }
             }

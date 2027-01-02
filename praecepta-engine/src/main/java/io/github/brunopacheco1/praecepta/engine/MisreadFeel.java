@@ -18,6 +18,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
+import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -53,6 +54,8 @@ final class MisreadFeel {
     private static final String COMPARED = "it compares two values as text, where \"40\" is before \"5\"";
     /** How many parts of an input data an issue names. */
     private static final int MAX_PARTS = 20;
+    /** How many types within one another are looked into: a model has a few, and what is deeper must not overflow the stack. */
+    private static final int MAX_DEPTH = 100;
 
     /**
      * Some FEEL of a decision.
@@ -78,6 +81,7 @@ final class MisreadFeel {
     private final Map<FeelType, FeelType> asText = new IdentityHashMap<>();
     private final Map<FeelType, FeelType> unknown = new IdentityHashMap<>();
     private final Map<FeelType, Map<FeelType, Boolean>> equal = new IdentityHashMap<>();
+    private int depth;
 
     private MisreadFeel(GraphAnalysis graph, boolean fromText) {
         this.graph = graph;
@@ -137,9 +141,13 @@ final class MisreadFeel {
     }
 
     /** A list or a context with the type of each part changed; the same one if none is another, as any other type. */
-    private static FeelType changed(FeelType type, UnaryOperator<FeelType> change, Map<FeelType, FeelType> done) {
+    private FeelType changed(FeelType type, UnaryOperator<FeelType> change, Map<FeelType, FeelType> done) {
         var known = done.get(type);
         if (known == null) {
+            if (depth == MAX_DEPTH) {
+                return type;
+            }
+            depth++;
             known = switch (type) {
                 case FeelType.ListOf(var element) -> {
                     var other = change.apply(element);
@@ -153,12 +161,13 @@ final class MisreadFeel {
                 }
                 default -> type;
             };
+            depth--;
             done.put(type, known);
         }
         return known;
     }
 
-    /** Whether two types are equal, as {@code equals} has it. */
+    /** Whether two types are equal, as {@code equals} has it; or not found to differ in what is looked into. */
     private boolean equal(FeelType a, @Nullable FeelType b) {
         if (a == b || b == null) {
             return a == b;
@@ -166,12 +175,20 @@ final class MisreadFeel {
         var results = equal.computeIfAbsent(a, type -> new IdentityHashMap<>());
         var known = results.get(b);
         if (known == null) {
+            if (depth == MAX_DEPTH) {
+                return true;
+            }
+            depth++;
             known = switch (a) {
                 case FeelType.ListOf(var x) when b instanceof FeelType.ListOf(var y) -> equal(x, y);
+                case FeelType.RangeOf(var x) when b instanceof FeelType.RangeOf(var y) -> equal(x, y);
+                case FeelType.FunctionOf(var x, var given) when b instanceof FeelType.FunctionOf(var y, var other) -> x.size() == y.size()
+                        && equal(given, other) && IntStream.range(0, x.size()).allMatch(i -> equal(x.get(i), y.get(i)));
                 case FeelType.Context(var x) when b instanceof FeelType.Context(var y) -> x.keySet().equals(y.keySet())
                         && x.entrySet().stream().allMatch(component -> equal(component.getValue(), y.get(component.getKey())));
-                default -> a.equals(b);
+                default -> a.equals(b); // of no parts, or of two kinds
             };
+            depth--;
             results.put(b, known);
         }
         return known;
