@@ -386,6 +386,27 @@ class JavaFunctionModelsTest {
         assertThat(lines).singleElement().asString().contains("its decision table is compiled alone", BOXED);
     }
 
+    /** The library is shipped beside the table's model with what the table reads of it, and its function is reported once. */
+    @Test
+    void the_graph_of_one_table_reads_the_input_data_of_a_library_and_none_of_its_functions() throws Exception {
+        var library = "https://example.com/library";
+        definitions("library.dmn", "Library", library, "", ABS);
+        var file = definitions("main.dmn", "Main", "https://example.com/main", """
+                  <import name="lib" namespace="%s" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
+                """.formatted(library), ADULT.replace("href=\"#age\"", "href=\"" + library + "#age\"").replace("<text>Age", "<text>lib.Age"));
+        var compiled = TableCompiler.compile(TableDefinition.dmn(file), listing());
+        assertThat(compiled.report()).hasToString(UNUSED_ABS.replace("'Abs'", "'lib.Abs'"));
+        assertThat(compiled.imports()).containsOnlyKeys("AdultModel-0.dmn").allSatisfy((name, dmn) -> assertThat(dmn)
+                .contains("name=\"Age\"").doesNotContain("Abs"));
+
+        // without functions, as their class is not written here
+        definitions("library.dmn", "Library", library, "", "");
+        try (var loader = GeneratedClasses.compileAndLoad(TableCompiler.compile(TableDefinition.dmn(file), options()), directory)) {
+            var adult = TypedCheck.provided(loader, PACKAGE + ".AdultModelDecisions").getFirst();
+            assertThat(adult.evaluate(loader, PACKAGE + ".AdultInput", BigDecimal.valueOf(20))).isEqualTo("yes");
+        }
+    }
+
     /** What the graph of the table itself reports comes first, and is not said to be a matter of the list's functions. */
     @Test
     void a_failure_of_the_graph_of_one_table_does_not_name_the_list_s_functions() throws IOException {
