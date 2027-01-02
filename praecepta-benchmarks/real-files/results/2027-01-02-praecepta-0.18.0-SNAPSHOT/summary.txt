@@ -1,0 +1,42 @@
+HMCTS
+  files: 87
+  files read as tables, as published: 60
+  files read as a graph, as published: 0
+  files an application loads, as published: 52
+  of them with a warning of a cell that matches nothing: 1
+  files converted: 87
+  files converted completely: 84
+  files evaluated, converted: 86
+  rules: 3993
+  rules that fired: 3328
+  cases: 8044
+  same: 7188
+  same but for a time's text: 812
+  different: 2
+  value outside the input values: 0
+  other rejected input: 0
+  rejected by Camunda: 42
+What the converter changed, and in how many of the files
+  data the file does not declare: 73
+  an input without an expression that no rule tests: 47
+  a value the file does not show to have its declared type: 42
+  an input named only by camunda:inputVariable: 15
+  a type Camunda 7 ignores: 8
+  an input whose value may be of any type: 6
+  a required decision read by its variable's or output's name: 4
+  a list of input values, which Camunda 7 ignores: 4
+  a line break within a string: 4
+  something not converted: 3
+  a condition that does not name ?: 2
+  a text where the type is a boolean or a number: 1
+Philadelphia
+  models: 40
+  requests: 211
+  expected results: 237
+  expected results met by Drools: 237
+  models loaded by Praecepta, without a list of Java functions: 6
+  models without an error in Praecepta, without a list of Java functions: 6
+  expected results met by Praecepta, without a list of Java functions: 0
+  models loaded by Praecepta, with an empty list: 40
+  models without an error in Praecepta, with an empty list: 39
+  expected results met by Praecepta, with an empty list: 234

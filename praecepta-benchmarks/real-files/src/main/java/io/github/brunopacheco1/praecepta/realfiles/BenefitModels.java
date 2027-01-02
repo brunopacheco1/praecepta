@@ -5,11 +5,8 @@
  */
 package io.github.brunopacheco1.praecepta.realfiles;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -30,7 +27,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
-import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 
 /**
  * The benefit rules of Code for Philly's Benefit Decision Toolkit, which Philadelphia's property tax relief screener is
@@ -43,10 +40,6 @@ public final class BenefitModels {
     private static final Pattern BODY = Pattern.compile("(?ms)^body:json \\{\\n(.*?)^}");
     private static final Pattern ASSERTIONS = Pattern.compile("(?ms)^assert \\{\\n(.*?)^}");
     private static final Pattern ASSERTION = Pattern.compile("(?m)^\\s*res\\.body\\.([\\w.]+): eq (.*)$");
-    /** A function in Java that one model of the toolkit's API uses, and no benefit does. */
-    private static final Pattern JAVA_FUNCTION = Pattern.compile(
-            "(?s)<dmn:businessKnowledgeModel id=\"_INVOKE-DECISION-SERVICE-BKM\".*?</dmn:businessKnowledgeModel>");
-
     /** One request of the toolkit's tests. */
     private record Case(String name, String model, Map<String, Object> input, Map<String, String> expected) {
     }
@@ -75,9 +68,8 @@ public final class BenefitModels {
         total("requests", cases.size());
         total("expected results", expected);
         total("expected results met by Drools", run.drools(cases));
-        run.praecepta("as published", cases, false, false);
-        run.praecepta("adapted", cases, true, false);
-        run.praecepta("adapted, missing entries given as null", cases, true, true);
+        run.praecepta("without a list of Java functions", cases, null);
+        run.praecepta("with an empty list", cases, ExternalFunctions.builder().build());
     }
 
     private static void total(String name, int count) {
@@ -151,13 +143,16 @@ public final class BenefitModels {
         return models.resolve(one.model() + ".dmn");
     }
 
-    private void praecepta(String stage, List<Case> cases, boolean adapted, boolean missingAsNull) throws IOException {
+    private void praecepta(String stage, List<Case> cases, ExternalFunctions functions) throws IOException {
+        int loaded = 0;
         int read = 0;
         int met = 0;
         for (var file : files) {
             try {
-                var graph = graph(file, adapted);
-                read += graph.validationReport().issues().stream().anyMatch(issue -> issue.severity() == Severity.ERROR) ? 0 : 1;
+                var errors = graph(file, functions).validationReport().issues().stream().filter(issue -> issue.severity() == Severity.ERROR).toList();
+                loaded++;
+                read += errors.isEmpty() ? 1 : 0;
+                errors.forEach(error -> System.out.printf("ERROR\t%s\t%s\t%s%n", stage, models.relativize(file), error));
             } catch (RuntimeException e) {
                 System.out.printf("NOT READ\t%s\t%s\t%s%n", stage, models.relativize(file), e.getMessage());
             }
@@ -165,51 +160,26 @@ public final class BenefitModels {
         for (var one : cases) {
             DecisionGraph graph;
             try {
-                graph = graph(file(one), adapted);
+                graph = graph(file(one), functions);
             } catch (RuntimeException e) {
                 continue; // reported above
             }
-            var input = new LinkedHashMap<String, Object>();
-            one.input().forEach((name, value) -> input.put(name, missingAsNull ? withMissing(value, graph.inputData().get(name)) : value));
             var service = graph.decisionServices().stream().filter(name -> !name.contains(".") && name.endsWith("Service")).findFirst().orElseThrow();
-            var outcome = graph.evaluateService(service, input);
+            var outcome = graph.evaluateService(service, one.input());
             met += met("Praecepta, " + stage, one, outcome.value(), outcome.errors().toString());
         }
-        total("models read by Praecepta, " + stage, read);
+        total("models loaded by Praecepta, " + stage, loaded);
+        total("models without an error in Praecepta, " + stage, read);
         total("expected results met by Praecepta, " + stage, met);
     }
 
-    private DecisionGraph graph(Path file, boolean adapted) throws IOException {
-        try (var dmn = open(file, adapted)) {
+    /** @param functions the Java functions models may call; null for no list, as an application without the setting */
+    private DecisionGraph graph(Path file, ExternalFunctions functions) throws IOException {
+        try (var dmn = Files.newInputStream(file)) {
             var model = DmnReader.readModel(dmn, (namespace, location) -> byNamespace.containsKey(namespace)
-                    ? open(byNamespace.get(namespace), adapted) : null);
-            return DecisionGraph.builder().model(model).logValidationReport(false).build();
+                    ? Files.newInputStream(byNamespace.get(namespace)) : null, functions);
+            return DecisionGraph.builder().externalFunctions(functions).model(model).logValidationReport(false).build();
         }
-    }
-
-    /** A model without the function in Java that it does not use, and without {@code typeRef="context"}. */
-    private static InputStream open(Path file, boolean adapted) throws IOException {
-        if (!adapted) {
-            return Files.newInputStream(file);
-        }
-        var dmn = JAVA_FUNCTION.matcher(Files.readString(file)).replaceAll("").replace(" typeRef=\"context\"", "");
-        return new ByteArrayInputStream(dmn.getBytes(StandardCharsets.UTF_8));
-    }
-
-    /** A value whose contexts have every entry their type declares, null where the request leaves one out. */
-    private static Object withMissing(Object value, FeelType type) {
-        if (type instanceof FeelType.Context(var components) && value instanceof Map<?, ?> context) {
-            var entries = new LinkedHashMap<String, Object>();
-            components.keySet().forEach(name -> entries.put(name, null));
-            context.forEach((name, entry) -> entries.put(String.valueOf(name), withMissing(entry, components.get(name))));
-            return entries;
-        }
-        if (type instanceof FeelType.ListOf(var element) && value instanceof List<?> list) {
-            var elements = new ArrayList<Object>();
-            list.forEach(one -> elements.add(withMissing(one, element)));
-            return elements;
-        }
-        return value;
     }
 
     /** How many of a request's expected results an engine's value meets. */

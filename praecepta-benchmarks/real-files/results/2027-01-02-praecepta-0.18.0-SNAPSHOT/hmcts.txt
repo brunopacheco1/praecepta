@@ -1,0 +1,334 @@
+FILE	court_location_for_tasks.dmn	280 rules, 0 fired	420 cases: {same=420}	needs [a type Camunda 7 ignores, an input named only by camunda:inputVariable, an input whose value may be of any type, data the file does not declare]
+FILE	wa-task-cancellation-civil-civil.dmn	102 rules, 102 fired	153 cases: {same=153}	needs [data the file does not declare]
+FILE	wa-task-cancellation-civil-generalapplication.dmn	14 rules, 14 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-completion-civil-civil.dmn	81 rules, 81 fired	121 cases: {same=121}	needs [data the file does not declare]
+FILE	wa-task-completion-civil-generalapplication.dmn	28 rules, 28 fired	60 cases: {same=60}	needs [data the file does not declare]
+NOT LOADED	wa-task-configuration-civil-civil.dmn	Cannot load decision tables: wa-task-configuration-civil-civil.dmn: decision model 'DRD' has validation issues at ERROR or above: ERROR decision 'Civil Task configuration DMN' reads 'caseData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Civil Task configuration DMN' reads 'specifiedListTrialMulti', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Civil Task configuration DMN' reads 'taskAttributes', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Civil Task configuration DMN' reads 'taskType', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'queryId' reads 'taskAttributes', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'messageId' reads 'taskAttributes', which none of its information requirements provides (DMN 1.5, 7.3.4)
+FILE	wa-task-configuration-civil-civil.dmn	187 rules, 187 fired	280 cases: {same but for a time's text=280}	needs [a condition that does not name ?, a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+FILE	wa-task-configuration-civil-generalapplication.dmn	56 rules, 56 fired	84 cases: {same but for a time's text=84}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-initiation-civil-civil.dmn	Cannot load decision tables: wa-task-initiation-civil-civil.dmn: Decision 'Civil Task initiation DMN', output 'delayUntil': type 'json' is not supported (string, number, date, boolean, time, dateTime, dayTimeDuration, yearMonthDuration and item definitions of them are)
+FILE	wa-task-initiation-civil-civil.dmn	272 rules, 184 fired	408 cases: {same=408}	needs [a list of input values, which Camunda 7 ignores, a type Camunda 7 ignores, a value the file does not show to have its declared type, an input named only by camunda:inputVariable, data the file does not declare]
+NOT LOADED	wa-task-initiation-civil-generalapplication.dmn	Cannot load decision tables: wa-task-initiation-civil-generalapplication.dmn: Decision 'Civil GA Task initiation DMN', output 'delayUntil': type 'json' is not supported (string, number, date, boolean, time, dateTime, dayTimeDuration, yearMonthDuration and item definitions of them are)
+FILE	wa-task-initiation-civil-generalapplication.dmn	196 rules, 41 fired	294 cases: {same=294}	needs [a type Camunda 7 ignores, a value the file does not show to have its declared type, an input named only by camunda:inputVariable, data the file does not declare]
+FILE	wa-task-permissions-civil-civil.dmn	100 rules, 100 fired	150 cases: {same=150}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+FILE	wa-task-permissions-civil-generalapplication.dmn	22 rules, 22 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-types-civil-civil.dmn	Cannot load decision tables: wa-task-types-civil-civil.dmn: Decision 'Civil Task Types DMN': input 1 has no input expression
+FILE	wa-task-types-civil-civil.dmn	104 rules, 104 fired	156 cases: {same=156}	needs [an input without an expression that no rule tests]
+NEEDS	a condition that does not name ?	1
+NEEDS	a list of input values, which Camunda 7 ignores	1
+NEEDS	a type Camunda 7 ignores	3
+NEEDS	a value the file does not show to have its declared type	6
+NEEDS	an input named only by camunda:inputVariable	3
+NEEDS	an input whose value may be of any type	1
+NEEDS	an input without an expression that no rule tests	5
+NEEDS	data the file does not declare	11
+TOTAL	files	12
+TOTAL	files read as tables, as published	9
+TOTAL	files read as a graph, as published	0
+TOTAL	files an application loads, as published	8
+TOTAL	of them with a warning of a cell that matches nothing	0
+TOTAL	files converted	12
+TOTAL	files converted completely	12
+TOTAL	files evaluated, converted	12
+TOTAL	rules	1442
+TOTAL	rules that fired	919
+TOTAL	cases	2246
+TOTAL	same	1882
+TOTAL	same but for a time's text	364
+TOTAL	different	0
+TOTAL	value outside the input values	0
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0
+FILE	wa-task-cancellation-employment-et_englandwales.dmn	17 rules, 17 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-cancellation-employment-et_englandwales_multiple.dmn	2 rules, 2 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-cancellation-employment-et_scotland.dmn	17 rules, 17 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-cancellation-employment-et_scotland_multiple.dmn	2 rules, 2 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-completion-employment-et_englandwales.dmn	30 rules, 30 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-completion-employment-et_englandwales_multiple.dmn	7 rules, 7 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-completion-employment-et_scotland.dmn	30 rules, 30 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-completion-employment-et_scotland_multiple.dmn	7 rules, 7 fired	60 cases: {same=60}	needs [data the file does not declare]
+NOT LOADED	wa-task-configuration-employment-et_englandwales.dmn	Cannot load decision tables: wa-task-configuration-employment-et_englandwales.dmn: Decision 'ET Task configuration DMN', rule 23, output 'value': '"**Review the Referral Response** You can also [Reply to the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/replyToReferral/replyToReferral1) or [Close the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/closeReferral/closeReferral1)"' is not a FEEL expression ('"**Review the Referral Response** You can also [Reply to the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/replyToReferral/replyToReferral1) or [Close the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/closeReferral/closeReferral1)"' is not a valid FEEL expression: a string literal may not hold a line break; write \n or \r)
+LINE	wa-task-configuration-employment-et_englandwales.dmn	NOT CONVERTED: decision 'ET Task configuration DMN', rule 57, output 2: calls 'month', no function of DMN, which gives null or an error here: the result differs if Camunda 7 has it, or your application, and may still agree if neither does
+FILE	wa-task-configuration-employment-et_englandwales.dmn	86 rules, 86 fired	129 cases: {same but for a time's text=129}	needs [a line break within a string, a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare, something not converted]
+NOT LOADED	wa-task-configuration-employment-et_englandwales_multiple.dmn	Cannot load decision tables: wa-task-configuration-employment-et_englandwales_multiple.dmn: Decision 'ET Multiple Task configuration DMN', rule 13, output 'value': '"**Review the Referral Response** You can also [Reply to the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/replyToReferral/replyToReferral1) or [Close the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/closeReferral/closeReferral1)"' is not a FEEL expression ('"**Review the Referral Response** You can also [Reply to the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/replyToReferral/replyToReferral1) or [Close the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/closeReferral/closeReferral1)"' is not a valid FEEL expression: a string literal may not hold a line break; write \n or \r)
+FILE	wa-task-configuration-employment-et_englandwales_multiple.dmn	28 rules, 28 fired	60 cases: {same but for a time's text=60}	needs [a line break within a string, a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-configuration-employment-et_scotland.dmn	Cannot load decision tables: wa-task-configuration-employment-et_scotland.dmn: Decision 'ET Task configuration DMN', rule 23, output 'value': '"**Review the Referral Response** You can also [Reply to the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/replyToReferral/replyToReferral1) or [Close the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/closeReferral/closeReferral1)"' is not a FEEL expression ('"**Review the Referral Response** You can also [Reply to the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/replyToReferral/replyToReferral1) or [Close the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/closeReferral/closeReferral1)"' is not a valid FEEL expression: a string literal may not hold a line break; write \n or \r)
+LINE	wa-task-configuration-employment-et_scotland.dmn	NOT CONVERTED: decision 'ET Task configuration DMN', rule 57, output 2: calls 'month', no function of DMN, which gives null or an error here: the result differs if Camunda 7 has it, or your application, and may still agree if neither does
+FILE	wa-task-configuration-employment-et_scotland.dmn	86 rules, 86 fired	129 cases: {same but for a time's text=129}	needs [a line break within a string, a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare, something not converted]
+NOT LOADED	wa-task-configuration-employment-et_scotland_multiple.dmn	Cannot load decision tables: wa-task-configuration-employment-et_scotland_multiple.dmn: Decision 'ET Multiple Task configuration DMN', rule 13, output 'value': '"**Review the Referral Response** You can also [Reply to the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/replyToReferral/replyToReferral1) or [Close the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/closeReferral/closeReferral1)"' is not a FEEL expression ('"**Review the Referral Response** You can also [Reply to the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/replyToReferral/replyToReferral1) or [Close the Referral](/cases/case-details/${[CASE_REFERENCE]}/trigger/closeReferral/closeReferral1)"' is not a valid FEEL expression: a string literal may not hold a line break; write \n or \r)
+FILE	wa-task-configuration-employment-et_scotland_multiple.dmn	28 rules, 28 fired	60 cases: {same but for a time's text=60}	needs [a line break within a string, a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-initiation-employment-et_englandwales.dmn	Cannot load decision tables: wa-task-initiation-employment-et_englandwales.dmn: decision model 'DRD' has validation issues at ERROR or above: ERROR decision 'ET Task initiation DMN' reads 'eventId', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'ET Task initiation DMN' reads 'postEventState', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'ET Task initiation DMN' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_APPLICATION_TYPE' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_APPLICATION_RESPOND_TYPE' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_NOTIFICATION_RESPONSE_IS_ECC' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_NOTIFICATION_RESPONSE_IS_FROM_CLAIMANT' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'CURRENT_REFERRAL_SERIAL_NUMBER' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'CURRENT_REFERRAL_SUBJECT' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'CURRENT_REFERRAL_RESPONSE_SERIAL_NUMBER' reads 'additionalData', which none of its information r?
+FILE	wa-task-initiation-employment-et_englandwales.dmn	59 rules, 18 fired	88 cases: {same=70, rejected by Camunda=18}	needs [a value the file does not show to have its declared type, an input named only by camunda:inputVariable, data the file does not declare]
+NOT LOADED	wa-task-initiation-employment-et_englandwales_multiple.dmn	Cannot load decision tables: wa-task-initiation-employment-et_englandwales_multiple.dmn: decision model 'DRD' has validation issues at ERROR or above: ERROR decision 'ET Multiple Task initiation DMN' reads 'eventId', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'ET Multiple Task initiation DMN' reads 'postEventState', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'ET Multiple Task initiation DMN' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_REFERRAL_REPLY_NUMBER' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_REFERRAL_REPLY_SUBJECT' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_REFERRAL_NUMBER' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_REFERRAL_SUBJECT' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4)
+FILE	wa-task-initiation-employment-et_englandwales_multiple.dmn	6 rules, 0 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input named only by camunda:inputVariable, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-initiation-employment-et_scotland.dmn	Cannot load decision tables: wa-task-initiation-employment-et_scotland.dmn: decision model 'DRD' has validation issues at ERROR or above: ERROR decision 'ET Task initiation DMN' reads 'eventId', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'ET Task initiation DMN' reads 'postEventState', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'ET Task initiation DMN' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_APPLICATION_TYPE' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_APPLICATION_RESPOND_TYPE' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_NOTIFICATION_RESPONSE_IS_ECC' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_NOTIFICATION_RESPONSE_IS_FROM_CLAIMANT' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'CURRENT_REFERRAL_SERIAL_NUMBER' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'CURRENT_REFERRAL_SUBJECT' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'CURRENT_REFERRAL_RESPONSE_SERIAL_NUMBER' reads 'additionalData', which none of its information requi?
+FILE	wa-task-initiation-employment-et_scotland.dmn	59 rules, 18 fired	88 cases: {same=64, rejected by Camunda=24}	needs [a value the file does not show to have its declared type, an input named only by camunda:inputVariable, data the file does not declare]
+NOT LOADED	wa-task-initiation-employment-et_scotland_multiple.dmn	Cannot load decision tables: wa-task-initiation-employment-et_scotland_multiple.dmn: decision model 'DRD' has validation issues at ERROR or above: ERROR decision 'ET Multiple Task initiation DMN' reads 'eventId', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'ET Multiple Task initiation DMN' reads 'postEventState', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'ET Multiple Task initiation DMN' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_REFERRAL_TASK_NAME' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_REFERRAL_REPLY_TASK_NAME' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_REFERRAL_NUMBER' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_REFERRAL_SUBJECT' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_REFERRAL_REPLY_NUMBER' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'LATEST_REFERRAL_REPLY_SUBJECT' reads 'additionalData', which none of its information requirements provides (DMN 1.5, 7.3.4)
+FILE	wa-task-initiation-employment-et_scotland_multiple.dmn	6 rules, 0 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input named only by camunda:inputVariable, an input without an expression that no rule tests, data the file does not declare]
+FILE	wa-task-permissions-employment-et_englandwales.dmn	21 rules, 21 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+FILE	wa-task-permissions-employment-et_englandwales_multiple.dmn	14 rules, 14 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+FILE	wa-task-permissions-employment-et_scotland.dmn	21 rules, 21 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+FILE	wa-task-permissions-employment-et_scotland_multiple.dmn	14 rules, 14 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-types-employment-et_englandwales.dmn	Cannot load decision tables: wa-task-types-employment-et_englandwales.dmn: Decision 'ET Task Types DMN': input 1 has no input expression
+FILE	wa-task-types-employment-et_englandwales.dmn	37 rules, 37 fired	60 cases: {same=60}	needs [an input without an expression that no rule tests]
+NOT LOADED	wa-task-types-employment-et_englandwales_multiple.dmn	Cannot load decision tables: wa-task-types-employment-et_englandwales_multiple.dmn: Decision 'ET Multiple Task Types DMN': input 1 has no input expression
+FILE	wa-task-types-employment-et_englandwales_multiple.dmn	6 rules, 6 fired	60 cases: {same=60}	needs [an input without an expression that no rule tests]
+NOT LOADED	wa-task-types-employment-et_scotland.dmn	Cannot load decision tables: wa-task-types-employment-et_scotland.dmn: Decision 'ET Task Types DMN': input 1 has no input expression
+FILE	wa-task-types-employment-et_scotland.dmn	37 rules, 37 fired	60 cases: {same=60}	needs [an input without an expression that no rule tests]
+NOT LOADED	wa-task-types-employment-et_scotland_multiple.dmn	Cannot load decision tables: wa-task-types-employment-et_scotland_multiple.dmn: Decision 'ET Multiple Task Types DMN': input 1 has no input expression
+FILE	wa-task-types-employment-et_scotland_multiple.dmn	6 rules, 6 fired	60 cases: {same=60}	needs [an input without an expression that no rule tests]
+NEEDS	a line break within a string	4
+NEEDS	a value the file does not show to have its declared type	12
+NEEDS	an input named only by camunda:inputVariable	4
+NEEDS	an input without an expression that no rule tests	14
+NEEDS	data the file does not declare	20
+NEEDS	something not converted	2
+TOTAL	files	24
+TOTAL	files read as tables, as published	16
+TOTAL	files read as a graph, as published	0
+TOTAL	files an application loads, as published	12
+TOTAL	of them with a warning of a cell that matches nothing	0
+TOTAL	files converted	24
+TOTAL	files converted completely	22
+TOTAL	files evaluated, converted	24
+TOTAL	rules	626
+TOTAL	rules that fired	532
+TOTAL	cases	1634
+TOTAL	same	1214
+TOTAL	same but for a time's text	378
+TOTAL	different	0
+TOTAL	value outside the input values	0
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	42
+FILE	wa-task-allowed-days-divorce-financialremedymvp2.dmn	0 rules, 0 fired	60 cases: {same=60}	needs [an input without an expression that no rule tests]
+FILE	wa-task-cancellation-divorce-financialremedymvp2.dmn	1 rules, 1 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-completion-divorce-financialremedymvp2.dmn	16 rules, 16 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-configuration-divorce-financialremedymvp2.dmn	47 rules, 47 fired	70 cases: {same but for a time's text=70}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-initiation-divorce-financialremedymvp2.dmn	Cannot load decision tables: wa-task-initiation-divorce-financialremedymvp2.dmn: Decision 'Task initiation DMN', output 'delayUntil': type 'json' is not supported (string, number, date, boolean, time, dateTime, dayTimeDuration, yearMonthDuration and item definitions of them are)
+FILE	wa-task-initiation-divorce-financialremedymvp2.dmn	8 rules, 8 fired	60 cases: {same=60}	needs [a type Camunda 7 ignores, a value the file does not show to have its declared type, an input named only by camunda:inputVariable, data the file does not declare]
+FILE	wa-task-permissions-divorce-financialremedymvp2.dmn	21 rules, 21 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-types-divorce-financialremedymvp2.dmn	Cannot load decision tables: wa-task-types-divorce-financialremedymvp2.dmn: Decision 'Task Types DMN': input 1 has no input expression
+FILE	wa-task-types-divorce-financialremedymvp2.dmn	8 rules, 8 fired	60 cases: {same=60}	needs [an input without an expression that no rule tests]
+NEEDS	a type Camunda 7 ignores	1
+NEEDS	a value the file does not show to have its declared type	3
+NEEDS	an input named only by camunda:inputVariable	1
+NEEDS	an input without an expression that no rule tests	4
+NEEDS	data the file does not declare	5
+TOTAL	files	7
+TOTAL	files read as tables, as published	5
+TOTAL	files read as a graph, as published	0
+TOTAL	files an application loads, as published	5
+TOTAL	of them with a warning of a cell that matches nothing	0
+TOTAL	files converted	7
+TOTAL	files converted completely	7
+TOTAL	files evaluated, converted	7
+TOTAL	rules	101
+TOTAL	rules that fired	101
+TOTAL	cases	430
+TOTAL	same	360
+TOTAL	same but for a time's text	70
+TOTAL	different	0
+TOTAL	value outside the input values	0
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0
+FILE	wa-task-cancellation-publiclaw-care_supervision_epo.dmn	5 rules, 5 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-completion-publiclaw-care_supervision_epo.dmn	25 rules, 25 fired	60 cases: {same=60}	needs [an input named only by camunda:inputVariable, data the file does not declare]
+NOT LOADED	wa-task-configuration-publiclaw-care_supervision_epo.dmn	Cannot load decision tables: wa-task-configuration-publiclaw-care_supervision_epo.dmn: decision model 'DRD' has validation issues at ERROR or above: ERROR decision 'Task configuration DMN' reads 'caseData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Task configuration DMN' reads 'listingActionType', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Task configuration DMN' reads 'taskAttributes', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Task configuration DMN' reads 'taskType', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Task configuration DMN' reads 'urgency', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Listing Action Type': 'if (taskAttributes != null) then replace({ "__prefix": "__processCategory__actionType_", "__attribute_entries": get entries(taskAttributes), "__matching_keys": for __item in __attribute_entries return if starts with(__item.key, __prefix) then substring(__item.key, string length(__prefix) + 1) else null, "__filtered_keys": __matching_keys[ item != null ], "__nullable_action_type": if (is empty(__filtered_keys)) then null else __filtered_keys[1] }.__nullable_action_type, ";", ", ") else null' is not a valid FEEL expression: ')' expected at 'empty(__filtered_keys)) then null else __filtered_keys[1] }.__nullable_action_type, ";", ", ") else null' ERROR decisi?
+LINE	wa-task-configuration-publiclaw-care_supervision_epo.dmn	NOT CONVERTED: decision 'Listing Action Type': calls 'is empty', no function of DMN, which gives null or an error here: the result differs if Camunda 7 has it, or your application, and may still agree if neither does
+LINE	wa-task-configuration-publiclaw-care_supervision_epo.dmn	NOT CONVERTED: decision 'Task configuration DMN': cannot be evaluated: it requires decision 'Listing Action Type', which cannot be evaluated: decision 'Listing Action Type': 'if (taskAttributes != null) then replace({  "__prefix": "__processCategory__actionType_",  "__attribute_entries": get entries(taskAttributes),  "__matching_keys": for __item in __attribute_entries return if starts with(__item.key, __prefix) then substring(__item.key, string length(__prefix) + 1) else null,  "__filtered_keys": __matching_keys[ item != null ],  "__nullable_action_type": if (is empty(__filtered_keys)) then null else __filtered_keys[1] }.__nullable_action_type, ";", ", ") else null' is not a valid FEEL expression: ')' expected at 'empty(__filtered_keys)) then null else __filtered_keys[1] }.__nullable_action_type, ";", ", ") else null'
+LINE	wa-task-configuration-publiclaw-care_supervision_epo.dmn	NOT CONVERTED: decision 'listingActionType': cannot be evaluated: it requires decision 'Listing Action Type', which cannot be evaluated: decision 'Listing Action Type': 'if (taskAttributes != null) then replace({  "__prefix": "__processCategory__actionType_",  "__attribute_entries": get entries(taskAttributes),  "__matching_keys": for __item in __attribute_entries return if starts with(__item.key, __prefix) then substring(__item.key, string length(__prefix) + 1) else null,  "__filtered_keys": __matching_keys[ item != null ],  "__nullable_action_type": if (is empty(__filtered_keys)) then null else __filtered_keys[1] }.__nullable_action_type, ";", ", ") else null' is not a valid FEEL expression: ')' expected at 'empty(__filtered_keys)) then null else __filtered_keys[1] }.__nullable_action_type, ";", ", ") else null'
+FILE	wa-task-configuration-publiclaw-care_supervision_epo.dmn	not evaluated	needs [a required decision read by its variable's or output's name, a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare, something not converted]
+NOT LOADED	wa-task-initiation-publiclaw-care_supervision_epo.dmn	Cannot load decision tables: wa-task-initiation-publiclaw-care_supervision_epo.dmn: Decision 'Task initiation DMN', output 'delayUntil': type 'json' is not supported (string, number, date, boolean, time, dateTime, dayTimeDuration, yearMonthDuration and item definitions of them are)
+FILE	wa-task-initiation-publiclaw-care_supervision_epo.dmn	32 rules, 27 fired	60 cases: {same=60}	needs [a list of input values, which Camunda 7 ignores, a type Camunda 7 ignores, a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+FILE	wa-task-permissions-publiclaw-care_supervision_epo.dmn	36 rules, 36 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, data the file does not declare]
+NOT LOADED	wa-task-types-publiclaw-care_supervision_epo.dmn	Cannot load decision tables: wa-task-types-publiclaw-care_supervision_epo.dmn: Decision 'Task Types DMN': input 1 has no input expression
+FILE	wa-task-types-publiclaw-care_supervision_epo.dmn	34 rules, 34 fired	60 cases: {same=60}	needs [an input without an expression that no rule tests]
+NEEDS	a list of input values, which Camunda 7 ignores	1
+NEEDS	a required decision read by its variable's or output's name	1
+NEEDS	a type Camunda 7 ignores	1
+NEEDS	a value the file does not show to have its declared type	3
+NEEDS	an input named only by camunda:inputVariable	1
+NEEDS	an input without an expression that no rule tests	3
+NEEDS	data the file does not declare	5
+NEEDS	something not converted	1
+TOTAL	files	6
+TOTAL	files read as tables, as published	4
+TOTAL	files read as a graph, as published	0
+TOTAL	files an application loads, as published	3
+TOTAL	of them with a warning of a cell that matches nothing	0
+TOTAL	files converted	6
+TOTAL	files converted completely	5
+TOTAL	files evaluated, converted	5
+TOTAL	rules	132
+TOTAL	rules that fired	127
+TOTAL	cases	300
+TOTAL	same	300
+TOTAL	same but for a time's text	0
+TOTAL	different	0
+TOTAL	value outside the input values	0
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0
+FILE	wa-task-allowed-days-ia-asylum.dmn	7 rules, 7 fired	60 cases: {same=60}	needs [an input whose value may be of any type, data the file does not declare]
+FILE	wa-task-cancellation-ia-asylum.dmn	32 rules, 32 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-cancellation-ia-bail.dmn	11 rules, 11 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-completion-ia-asylum.dmn	97 rules, 97 fired	145 cases: {same=145}	needs [data the file does not declare]
+FILE	wa-task-completion-ia-bail.dmn	3 rules, 3 fired	60 cases: {same=60}	needs [data the file does not declare]
+NOT LOADED	wa-task-configuration-ia-asylum.dmn	Cannot load decision tables: wa-task-configuration-ia-asylum.dmn: decision model 'DRD' has validation issues at ERROR or above: ERROR decision 'Task configuration DMN' reads 'caseData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Task configuration DMN' reads 'taskAttributes', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Task configuration DMN' reads 'taskType', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'queryId' reads 'taskAttributes', which none of its information requirements provides (DMN 1.5, 7.3.4)
+FILE	wa-task-configuration-ia-asylum.dmn	37 rules, 37 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+FILE	wa-task-configuration-ia-bail.dmn	17 rules, 17 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-initiation-ia-asylum.dmn	Cannot load decision tables: wa-task-initiation-ia-asylum.dmn: Decision 'Task initiation DMN', output 'delayUntil': type 'json' is not supported (string, number, date, boolean, time, dateTime, dayTimeDuration, yearMonthDuration and item definitions of them are)
+FILE	wa-task-initiation-ia-asylum.dmn	205 rules, 205 fired	307 cases: {same=307}	needs [a list of input values, which Camunda 7 ignores, a type Camunda 7 ignores, a value the file does not show to have its declared type, an input named only by camunda:inputVariable, data the file does not declare]
+NOT LOADED	wa-task-initiation-ia-bail.dmn	Cannot load decision tables: wa-task-initiation-ia-bail.dmn: Decision 'Task initiation DMN - Bail', output 'delayUntil': type 'json' is not supported (string, number, date, boolean, time, dateTime, dayTimeDuration, yearMonthDuration and item definitions of them are)
+FILE	wa-task-initiation-ia-bail.dmn	10 rules, 10 fired	60 cases: {same=60}	needs [a type Camunda 7 ignores, a value the file does not show to have its declared type, an input named only by camunda:inputVariable, an input without an expression that no rule tests, data the file does not declare]
+FILE	wa-task-permissions-ia-asylum.dmn	18 rules, 18 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+FILE	wa-task-permissions-ia-bail.dmn	2 rules, 2 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-types-ia-asylum.dmn	Cannot load decision tables: wa-task-types-ia-asylum.dmn: Decision 'Task Types DMN': input 1 has no input expression
+FILE	wa-task-types-ia-asylum.dmn	142 rules, 142 fired	213 cases: {same=213}	needs [an input without an expression that no rule tests]
+NOT LOADED	wa-task-types-ia-bail.dmn	Cannot load decision tables: wa-task-types-ia-bail.dmn: Decision 'Task Types DMN - Bail': input 1 has no input expression
+FILE	wa-task-types-ia-bail.dmn	9 rules, 9 fired	60 cases: {same=60}	needs [an input without an expression that no rule tests]
+NEEDS	a list of input values, which Camunda 7 ignores	1
+NEEDS	a type Camunda 7 ignores	2
+NEEDS	a value the file does not show to have its declared type	6
+NEEDS	an input named only by camunda:inputVariable	2
+NEEDS	an input whose value may be of any type	1
+NEEDS	an input without an expression that no rule tests	7
+NEEDS	data the file does not declare	11
+TOTAL	files	13
+TOTAL	files read as tables, as published	9
+TOTAL	files read as a graph, as published	0
+TOTAL	files an application loads, as published	8
+TOTAL	of them with a warning of a cell that matches nothing	0
+TOTAL	files converted	13
+TOTAL	files converted completely	13
+TOTAL	files evaluated, converted	13
+TOTAL	rules	590
+TOTAL	rules that fired	590
+TOTAL	cases	1265
+TOTAL	same	1265
+TOTAL	same but for a time's text	0
+TOTAL	different	0
+TOTAL	value outside the input values	0
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0
+FILE	wa-task-cancellation-privatelaw-privatelaw_exceptionrecord.dmn	0 rules, 0 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-cancellation-privatelaw-prlapps.dmn	28 rules, 25 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-completion-privatelaw-privatelaw_exceptionrecord.dmn	1 rules, 1 fired	60 cases: {same=60}	needs [data the file does not declare]
+NOT LOADED	wa-task-completion-privatelaw-prlapps.dmn	Cannot load decision tables: wa-task-completion-privatelaw-prlapps.dmn: Decision 'Private Law Task completion DMN': input 2 has no input expression
+FILE	wa-task-completion-privatelaw-prlapps.dmn	82 rules, 82 fired	123 cases: {same=123}	needs [an input without an expression that no rule tests, data the file does not declare]
+FILE	wa-task-configuration-privatelaw-privatelaw_exceptionrecord.dmn	6 rules, 6 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-configuration-privatelaw-prlapps.dmn	Cannot load decision tables: wa-task-configuration-privatelaw-prlapps.dmn: Decision 'Private Law Task configuration DMN', rule 1, output 'canReconfigure': '"true"' is not a literal boolean
+FILE	wa-task-configuration-privatelaw-prlapps.dmn	119 rules, 108 fired	178 cases: {same=178}	needs [a required decision read by its variable's or output's name, a text where the type is a boolean or a number, a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+FILE	wa-task-initiation-privatelaw-privatelaw_exceptionrecord.dmn	1 rules, 1 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input named only by camunda:inputVariable, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-initiation-privatelaw-prlapps.dmn	Cannot load decision tables: wa-task-initiation-privatelaw-prlapps.dmn: Decision 'Private Law Task initiation DMN', output 'delayUntil': type 'json' is not supported (string, number, date, boolean, time, dateTime, dayTimeDuration, yearMonthDuration and item definitions of them are)
+FILE	wa-task-initiation-privatelaw-prlapps.dmn	125 rules, 115 fired	187 cases: {same=187}	needs [a list of input values, which Camunda 7 ignores, a type Camunda 7 ignores, a value the file does not show to have its declared type, an input named only by camunda:inputVariable, data the file does not declare]
+FILE	wa-task-permissions-privatelaw-privatelaw_exceptionrecord.dmn	2 rules, 2 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 2, column 'caseData': 'caseData.gatekeepingTaskType = "JUDGE_OR_LEGAL_ADVISER"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 11, column 'caseData': 'caseData.gatekeepingTaskType = "JUDGE_OR_LEGAL_ADVISER" or caseData.gatekeepingTaskType = "JUDGE"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 14, column 'caseData': 'caseData.gatekeepingTaskType = "JUDGE_OR_LEGAL_ADVISER" or caseData.gatekeepingTaskType = "JUDGE"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 16, column 'caseData': 'caseData.gatekeepingTaskType = "JUDGE_OR_LEGAL_ADVISER"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 18, column 'caseData': 'caseData.gatekeepingTaskType = "JUDGE_OR_LEGAL_ADVISER" or caseData.gatekeepingTaskType = "LEGAL_ADVISER"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 43, column 'caseData': 'caseData.caseTypeOfApplication = "FL401"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 44, column 'caseData': 'caseData.caseTypeOfApplication = "C100"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 45, column 'caseData': 'caseData.caseTypeOfApplication = "FL401"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 46, column 'caseData': 'caseData.caseTypeOfApplication = "C100"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 47, column 'caseData': 'caseData.caseTypeOfApplication = "FL401"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 48, column 'caseData': 'caseData.caseTypeOfApplication = "C100"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 50, column 'caseData': 'caseData.caseTypeOfApplication = "FL401"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 51, column 'caseData': 'caseData.caseTypeOfApplication = "C100"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 54, column 'caseData': 'caseData.caseTypeOfApplication = "FL401"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+WARNING	wa-task-permissions-privatelaw-prlapps.dmn	rule 55, column 'caseData': 'caseData.caseTypeOfApplication = "FL401"' matches no value of the column: it does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no string (DMN 1.5, 7.3.2); for a condition on other inputs, use a boolean column whose input expression is the condition, with true here
+FILE	wa-task-permissions-privatelaw-prlapps.dmn	61 rules, 57 fired	91 cases: {same=91}	needs [a value the file does not show to have its declared type, an input whose value may be of any type, data the file does not declare]
+NOT LOADED	wa-task-types-privatelaw-privatelaw_exceptionrecord.dmn	Cannot load decision tables: wa-task-types-privatelaw-privatelaw_exceptionrecord.dmn: Decision 'Private Law Bulk scan Task Types DMN': input 1 has no input expression
+FILE	wa-task-types-privatelaw-privatelaw_exceptionrecord.dmn	1 rules, 1 fired	60 cases: {same=60}	needs [an input without an expression that no rule tests]
+NOT LOADED	wa-task-types-privatelaw-prlapps.dmn	Cannot load decision tables: wa-task-types-privatelaw-prlapps.dmn: Decision 'Private Law Task Types DMN': input 1 has no input expression
+FILE	wa-task-types-privatelaw-prlapps.dmn	69 rules, 69 fired	103 cases: {same=103}	needs [an input without an expression that no rule tests]
+NEEDS	a list of input values, which Camunda 7 ignores	1
+NEEDS	a required decision read by its variable's or output's name	1
+NEEDS	a text where the type is a boolean or a number	1
+NEEDS	a type Camunda 7 ignores	1
+NEEDS	a value the file does not show to have its declared type	6
+NEEDS	an input named only by camunda:inputVariable	2
+NEEDS	an input whose value may be of any type	1
+NEEDS	an input without an expression that no rule tests	7
+NEEDS	data the file does not declare	10
+TOTAL	files	12
+TOTAL	files read as tables, as published	7
+TOTAL	files read as a graph, as published	0
+TOTAL	files an application loads, as published	7
+TOTAL	of them with a warning of a cell that matches nothing	1
+TOTAL	files converted	12
+TOTAL	files converted completely	12
+TOTAL	files evaluated, converted	12
+TOTAL	rules	495
+TOTAL	rules that fired	467
+TOTAL	cases	1102
+TOTAL	same	1102
+TOTAL	same but for a time's text	0
+TOTAL	different	0
+TOTAL	value outside the input values	0
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0
+FILE	wa-task-allowed-days-sscs-benefit.dmn	1 rules, 1 fired	60 cases: {same=60}	needs [an input whose value may be of any type, data the file does not declare]
+FILE	wa-task-cancellation-sscs-benefit.dmn	43 rules, 43 fired	64 cases: {same=64}	needs [data the file does not declare]
+FILE	wa-task-completion-sscs-benefit.dmn	44 rules, 44 fired	66 cases: {same=66}	needs [data the file does not declare]
+NOT LOADED	wa-task-configuration-sscs-benefit.dmn	Cannot load decision tables: wa-task-configuration-sscs-benefit.dmn: decision model 'DRD' has validation issues at ERROR or above: ERROR decision 'Task configuration DMN' reads 'caseData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Task configuration DMN' reads 'taskAttributes', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Task configuration DMN' reads 'taskType', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Task configuration DMN' reads 'nextHearingVenue', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Task configuration DMN' reads 'nonWorkingDayCalendar', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Task configuration DMN' reads 'nextHearingId', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Task configuration DMN' reads 'nextHearingDate', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Non Working Days' reads 'caseData', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Next Hearing' reads 'hearings', which none of its information requirements provides (DMN 1.5, 7.3.4) ERROR decision 'Get Current Hearings' reads 'caseData', which none of its information requirements provides (DMN 1.5, 7.3.4)
+FILE	wa-task-configuration-sscs-benefit.dmn	80 rules, 80 fired	120 cases: {same=120}	needs [a required decision read by its variable's or output's name, a value the file does not show to have its declared type, an input whose value may be of any type, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-initiation-sscs-benefit.dmn	Cannot load decision tables: wa-task-initiation-sscs-benefit.dmn: Decision 'Date Calculation Defaults': input 1 has no input expression
+FILE	wa-task-initiation-sscs-benefit.dmn	75 rules, 60 fired	112 cases: {same=110, different=2}	needs [a condition that does not name ?, a required decision read by its variable's or output's name, a value the file does not show to have its declared type, an input named only by camunda:inputVariable, an input whose value may be of any type, an input without an expression that no rule tests, data the file does not declare]
+DIFFERENT	wa-task-initiation-sscs-benefit.dmn	input {eventId=validSendToInterloc, postEventState=postHearing, additionalData={Data={ftaResponseReviewRequired=true, languagePreferenceWelsh=false, scannedDocumentTypes=urgentHearingRequest, workType=pre, dwpEditedEvidenceReason=7, action={value={code=reviewByJudge}}, panel={assignedTo=100, medicalMember=100, disabilityQualifiedMember=null}, benefitCode=7, daysToHearing=5, assignedCaseRoles=tribunal-member-3, directionTypeDl={value={code=Yes}}, sscsHearingRecordings=7, interlocReferralReason=reviewPermissionToAppealApplication, furtherEvidenceAction=null, setAside={requestStatementOfReasons=true}, issueFinalDecisionDate=P1M, issueInterlocDecisionDate=P1M, jointParty=No, otherParties=No, postHearingReviewType=7, sendToFirstTier={action=remade}, dwpDueDate=2026-05-18, caseManagementCategory={value={code=No}}, isScottishCase=null, processingVenue=Yes}}, scannedDocumentTypes=audioDocument, assignedCaseRoles=appraiser-2, interlocReferralReason=reviewConfidentialityRequest, d=P1M, decisionDates=P1M, issueFinalDecisionDate=P1M, delayUntilOrigin=2026-02-13, delayUtilNonWorkingCalendar=Yes}, Camunda [{name=Review Permission to Appeal Application - Judge, processCategories=reviewPermissiontoAppealApplication, taskId=reviewPermissiontoAppealApplication, workingDaysAllowed=2}], Praecepta [{delayDuration=21, name=Review Permission to Appeal Application - Judge, processCategories=reviewPermissiontoAppealApplication, taskId=reviewPermissiontoAppealApplication, workingDaysAllowed=2}]
+DIFFERENT	wa-task-initiation-sscs-benefit.dmn	input {eventId=validSendToInterloc, postEventState=dormantAppealState, additionalData={Data={ftaResponseReviewRequired=false, languagePreferenceWelsh=false, scannedDocumentTypes=reinstatementRequest, workType=post, dwpEditedEvidenceReason=Yes, action={value={code=reviewByJudge}}, panel=null, benefitCode=No, daysToHearing=5000, assignedCaseRoles=null, directionTypeDl={value={code=null}}, sscsHearingRecordings=null, interlocReferralReason=reviewSetAsideApplication, furtherEvidenceAction={value={code=adminActionCorrection}}, setAside={requestStatementOfReasons=false}, issueFinalDecisionDate=null, issueInterlocDecisionDate=P1M, jointParty=No, otherParties=No, postHearingReviewType=7, sendToFirstTier={action=remitted}, dwpDueDate=2026-06-17, caseManagementCategory={value={code=Yes}}, isScottishCase=Yes, processingVenue=Yes}}, scannedDocumentTypes=reinstatementRequest, assignedCaseRoles=hearing-judge, interlocReferralReason=reviewLibertyToApplyApplication, d=P1M, decisionDates=P1M, issueFinalDecisionDate=2026-09-16, delayUntilOrigin=null, delayUtilNonWorkingCalendar=text}, Camunda [{name=Review Set Aside Application - Judge, processCategories=reviewSetAsideApplication, taskId=reviewSetAsideApplication, workingDaysAllowed=2}], Praecepta [{delayDuration=21, name=Review Set Aside Application - Judge, processCategories=reviewSetAsideApplication, taskId=reviewSetAsideApplication, workingDaysAllowed=2}]
+FILE	wa-task-permissions-sscs-benefit.dmn	102 rules, 102 fired	153 cases: {same=153}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-types-sscs-benefit.dmn	Cannot load decision tables: wa-task-types-sscs-benefit.dmn: Decision 'Task Types DMN': input 1 has no input expression
+FILE	wa-task-types-sscs-benefit.dmn	58 rules, 58 fired	87 cases: {same=87}	needs [an input without an expression that no rule tests]
+NEEDS	a condition that does not name ?	1
+NEEDS	a required decision read by its variable's or output's name	2
+NEEDS	a value the file does not show to have its declared type	3
+NEEDS	an input named only by camunda:inputVariable	1
+NEEDS	an input whose value may be of any type	3
+NEEDS	an input without an expression that no rule tests	4
+NEEDS	data the file does not declare	6
+TOTAL	files	7
+TOTAL	files read as tables, as published	5
+TOTAL	files read as a graph, as published	0
+TOTAL	files an application loads, as published	4
+TOTAL	of them with a warning of a cell that matches nothing	0
+TOTAL	files converted	7
+TOTAL	files converted completely	7
+TOTAL	files evaluated, converted	7
+TOTAL	rules	403
+TOTAL	rules that fired	388
+TOTAL	cases	662
+TOTAL	same	660
+TOTAL	same but for a time's text	0
+TOTAL	different	2
+TOTAL	value outside the input values	0
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0
+FILE	wa-task-cancellation-st_cic-criminalinjuriescompensation.dmn	4 rules, 4 fired	60 cases: {same=60}	needs [data the file does not declare]
+FILE	wa-task-completion-st_cic-criminalinjuriescompensation.dmn	50 rules, 50 fired	75 cases: {same=75}	needs [data the file does not declare]
+FILE	wa-task-configuration-st_cic-criminalinjuriescompensation.dmn	40 rules, 40 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+FILE	wa-task-initiation-st_cic-criminalinjuriescompensation.dmn	50 rules, 50 fired	75 cases: {same=75}	needs [a value the file does not show to have its declared type, an input named only by camunda:inputVariable, data the file does not declare]
+FILE	wa-task-permissions-st_cic-criminalinjuriescompensation.dmn	10 rules, 10 fired	60 cases: {same=60}	needs [a value the file does not show to have its declared type, an input without an expression that no rule tests, data the file does not declare]
+NOT LOADED	wa-task-types-st_cic-criminalinjuriescompensation.dmn	Cannot load decision tables: wa-task-types-st_cic-criminalinjuriescompensation.dmn: Decision 'Task Types DMN': input 1 has no input expression
+FILE	wa-task-types-st_cic-criminalinjuriescompensation.dmn	50 rules, 50 fired	75 cases: {same=75}	needs [an input without an expression that no rule tests]
+NEEDS	a value the file does not show to have its declared type	3
+NEEDS	an input named only by camunda:inputVariable	1
+NEEDS	an input without an expression that no rule tests	3
+NEEDS	data the file does not declare	5
+TOTAL	files	6
+TOTAL	files read as tables, as published	5
+TOTAL	files read as a graph, as published	0
+TOTAL	files an application loads, as published	5
+TOTAL	of them with a warning of a cell that matches nothing	0
+TOTAL	files converted	6
+TOTAL	files converted completely	6
+TOTAL	files evaluated, converted	6
+TOTAL	rules	204
+TOTAL	rules that fired	204
+TOTAL	cases	405
+TOTAL	same	405
+TOTAL	same but for a time's text	0
+TOTAL	different	0
+TOTAL	value outside the input values	0
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0
