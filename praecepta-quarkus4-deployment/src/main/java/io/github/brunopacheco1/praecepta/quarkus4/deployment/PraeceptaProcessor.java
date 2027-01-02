@@ -234,12 +234,10 @@ public class PraeceptaProcessor {
     @BuildStep
     void beans(PraeceptaTablesBuildItem validated, Optional<ExternalFunctionsBuildItem> functions, ServiceRegistrar services,
             BuildProducer<GeneratedResourceBuildItem> resources, BuildProducer<NativeImageResourceBuildItem> nativeResources,
-            BuildProducer<SyntheticBeanBuildItem> beans, BuildProducer<ServiceProviderBuildItem> providers,
-            BuildProducer<NativeImageResourcePatternsBuildItem> resourcePatterns) {
+            BuildProducer<SyntheticBeanBuildItem> beans) {
         var tables = tableResources(validated, resources, nativeResources);
         if (functions.isPresent()) {
             beansWithFunctions(validated, functions.get().functions(), tables, beans);
-            typedBeans(services, beans, providers, resourcePatterns);
             return;
         }
         // the start action is recorded with what it captures, which must be types the application can load
@@ -254,7 +252,6 @@ public class PraeceptaProcessor {
                 .serviceValue(Decisions.class, DECISIONS_SERVICE)
                 .done());
         mapEngines(validated, services, beans);
-        typedBeans(services, beans, providers, resourcePatterns);
     }
 
     /**
@@ -353,8 +350,9 @@ public class PraeceptaProcessor {
      * by a service as the map engines are; for a native image, the services file and the DMN resources the generated
      * classes read are included.
      */
-    private static void typedBeans(ServiceRegistrar services, BuildProducer<SyntheticBeanBuildItem> beans,
-            BuildProducer<ServiceProviderBuildItem> providers, BuildProducer<NativeImageResourcePatternsBuildItem> resourcePatterns) {
+    @BuildStep
+    void typedBeans(ServiceRegistrar services, BuildProducer<SyntheticBeanBuildItem> beans, BuildProducer<ServiceProviderBuildItem> providers,
+            BuildProducer<NativeImageResourcePatternsBuildItem> resourcePatterns) {
         var typed = TypedDecisions.load(Thread.currentThread().getContextClassLoader());
         if (typed.isEmpty()) {
             return;

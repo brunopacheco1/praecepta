@@ -185,8 +185,9 @@ public final class Decisions {
         for (var read : reads) {
             var source = read.source();
             problems.addAll(read.problems());
-            if (read.library() != null && !used.contains(source)) {
-                problems.add(source.location() + ": " + unused(read.library()));
+            var library = read.library();
+            if (library != null && !used.contains(source)) {
+                problems.add(source.location() + ": " + unused(library));
             }
             var fallback = read.fallback();
             if (fallback != null) {
@@ -201,13 +202,7 @@ public final class Decisions {
                 unlisted.report().issues().forEach(issue -> reporting.warning().accept(issueMessage(unlisted.model(), issue)));
             }
             for (var decision : read.decisions()) {
-                var other = byName.putIfAbsent(decision.name(), decision);
-                if (other != null) {
-                    problems.add("%s: decision '%s' is also defined in %s".formatted(source.location(), decision.name(), other.location()));
-                } else if (failOn != null && decision.report().hasIssuesAtLeast(failOn)) {
-                    problems.add("%s: decision '%s' has validation issues at %s or above:%n  %s".formatted(source.location(),
-                            decision.name(), failOn, decision.report().toString().replace("\n", "\n  ")));
-                }
+                loading.add(source, decision, byName);
             }
         }
         if (!problems.isEmpty()) {
@@ -239,6 +234,17 @@ public final class Decisions {
     private record Loading(ImportedSources imports, @Nullable Severity failOn, @Nullable ExternalFunctions functions, Reporting reporting,
             List<String> problems) {
 
+        /** Adds a decision to those loaded; to the problems, if another has its name or an issue is at least as severe as {@code failOn}. */
+        void add(TableSource source, Decision decision, Map<String, Decision> byName) {
+            var other = byName.putIfAbsent(decision.name(), decision);
+            if (other != null) {
+                problems.add("%s: decision '%s' is also defined in %s".formatted(source.location(), decision.name(), other.location()));
+            } else if (failOn != null && decision.report().hasIssuesAtLeast(failOn)) {
+                problems.add("%s: decision '%s' has validation issues at %s or above:%n  %s".formatted(source.location(),
+                        decision.name(), failOn, decision.report().toString().replace("\n", "\n  ")));
+            }
+        }
+
         /**
          * Adds to the problems what a model's graph reports, if an issue is at least as severe as {@code failOn}.
          *
@@ -265,9 +271,9 @@ public final class Decisions {
                 return "";
             }
             var allow = unlisted ? "%n  %s.".formatted(toAllow()) : "";
-            return !isTablesWithoutList(source) ? allow : allow + ("%n  The file is checked as a decision requirements graph, and not only as "
+            return isTablesWithoutList(source) ? allow + ("%n  The file is checked as a decision requirements graph, and not only as "
                     + "its decision tables, because of %s; with %s, what can be evaluated is loaded.")
-                            .formatted(reporting.functions(), reporting.noFailure());
+                            .formatted(reporting.functions(), reporting.noFailure()) : allow;
         }
 
         /** How to let models call a Java function. */
@@ -293,15 +299,22 @@ public final class Decisions {
 
         /** Whether a file that is read as a model with a list of Java functions has its decision tables read alone without one. */
         private boolean isTablesWithoutList(TableSource source) {
-            try (var dmn = source.opener().open(); var tables = source.opener().open()) {
-                try {
-                    DmnReader.readModel(dmn, imports);
-                    return false;
-                } catch (UnsupportedFeatureException e) {
-                    return !DmnReader.readAll(tables).isEmpty();
-                }
+            try (var dmn = source.opener().open()) {
+                DmnReader.readModel(dmn, imports);
+                return false;
+            } catch (UnsupportedFeatureException e) {
+                return hasTables(source);
             } catch (IOException | RuntimeException e) {
-                return false; // no tables to read alone; or it was read before, and there is nothing to add to its issues
+                return false; // it was read before, and there is nothing to add to its issues
+            }
+        }
+
+        /** Whether a file has decision tables that can be read alone. */
+        private static boolean hasTables(TableSource source) {
+            try (var dmn = source.opener().open()) {
+                return !DmnReader.readAll(dmn).isEmpty();
+            } catch (IOException | RuntimeException e) {
+                return false;
             }
         }
     }
@@ -609,8 +622,8 @@ public final class Decisions {
                 var error = Stream.of(graph.report(), decision.report()).flatMap(report -> report.issues().stream())
                         .filter(issue -> issue.severity() == Severity.ERROR).findFirst();
                 if (error.isEmpty()) {
-                    return Optional.of(!logReports ? decision
-                            : Decision.of(GraphModel.of(source.location(), own, true, loading.functions()), name, false));
+                    return Optional.of(logReports
+                            ? Decision.of(GraphModel.of(source.location(), own, true, loading.functions()), name, false) : decision);
                 }
                 refused = error.get().toString();
             } catch (IllegalArgumentException e) {
@@ -621,14 +634,7 @@ public final class Decisions {
             var misread = refused == null ? misreadText(name, model) : List.<Issue>of();
             var alone = Decision.of(source.location(), table.get(), logReports && misread.isEmpty());
             if (!misread.isEmpty()) {
-                // where the model lacks types only, what never works in the table alone is the same fault
-                boolean untyped = misread.stream().allMatch(issue -> issue.kind() == Kind.NEEDS_MODEL);
-                var own = alone.report().issues().stream().filter(issue -> !untyped || issue.kind() != Kind.NEVER_WORKS);
-                var report = new ValidationReport(Stream.concat(own, misread.stream().filter(issue -> issue.kind() == Kind.NEEDS_MODEL)).toList());
-                if (logReports) {
-                    LOG.log(Level.WARNING, "Decision table ''{0}'' has {1} validation issue(s):\n{2}", name, report.issues().size(), report);
-                }
-                return Optional.of(withReport(alone, report));
+                return Optional.of(withMisread(alone, name, misread, logReports));
             }
             return Optional.of(refused == null ? alone : withIssues(alone, List.of(new Issue(Kind.NEEDS_MODEL, List.of(),
                     ("decision '%s' is evaluated alone, where it does not read its inputs as its model declares them, because the model does not "
@@ -637,6 +643,18 @@ public final class Decisions {
             problems.add(source.location() + ": " + e.getMessage());
             return Optional.empty();
         }
+    }
+
+    /** A table evaluated alone, with what it misreads in its report, which is logged here as its engine has not logged its own. */
+    private static Decision withMisread(Decision alone, String name, List<Issue> misread, boolean log) {
+        // where the model lacks types only, what never works in the table alone is the same fault
+        boolean untyped = misread.stream().allMatch(issue -> issue.kind() == Kind.NEEDS_MODEL);
+        var own = alone.report().issues().stream().filter(issue -> !untyped || issue.kind() != Kind.NEVER_WORKS);
+        var report = new ValidationReport(Stream.concat(own, misread.stream().filter(issue -> issue.kind() == Kind.NEEDS_MODEL)).toList());
+        if (log) {
+            LOG.log(Level.WARNING, "Decision table ''{0}'' has {1} validation issue(s):\n{2}", name, report.issues().size(), report);
+        }
+        return withReport(alone, report);
     }
 
     /** A decision with more issues in its report, each of which is logged if its engine's are. */

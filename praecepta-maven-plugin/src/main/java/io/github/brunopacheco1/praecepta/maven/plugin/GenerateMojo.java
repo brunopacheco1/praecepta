@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.maven.model.Resource;
@@ -181,11 +182,7 @@ public class GenerateMojo extends AbstractMojo {
             for (var table : tables) {
                 resolveSource(table);
                 var result = compile(table, options);
-                for (var className : result.classNames()) {
-                    if (!classNames.add(className)) {
-                        throw new MojoFailureException("Two tables generate the class " + className + "; set <name> on one");
-                    }
-                }
+                addDistinct(result.classNames(), classNames);
                 result.reports().forEach((className, report) -> report.issues().forEach(issue -> getLog().warn(className + ": " + issue)));
                 result.write(outputDirectory.toPath(), resourceDirectory.toPath());
                 compiled.add(result);
@@ -203,6 +200,15 @@ public class GenerateMojo extends AbstractMojo {
         var resource = new Resource();
         resource.setDirectory(resourceDirectory.getPath());
         project.addResource(resource);
+    }
+
+    /** Adds a table's classes to those of the tables before it, none of which may have the same name. */
+    private static void addDistinct(List<String> ofTable, Set<String> classNames) throws MojoFailureException {
+        for (var className : ofTable) {
+            if (!classNames.add(className)) {
+                throw new MojoFailureException("Two tables generate the class " + className + "; set <name> on one");
+            }
+        }
     }
 
     /** The options without those of a language; a package name that is none fails the build as a wrong table does. */

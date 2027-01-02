@@ -360,7 +360,7 @@ class JavaFunctionModelsTest {
         var adult = TableCompiler.compile(named(file, "Adult"), listing());
         assertThat(adult.classNames()).containsExactly("AdultModel", "AdultInput", "Adult", "AdultModelDecisions");
         assertThat(adult.report()).hasToString(UNUSED_ABS);
-        assertThat(adult.reports().get("AdultModel")).isEqualTo(adult.report());
+        assertThat(adult.reports()).containsEntry("AdultModel", adult.report());
         assertThat(adult.reports().get("Adult").issues()).isEmpty();
         assertThat(adult.sources().get("AdultModel")).contains("PraeceptaFunctions.functions()");
         assertThat(adult.dmn()).contains("\"Adult\"").doesNotContain("java", "Abs", "Tier");

@@ -213,14 +213,14 @@ final class KotlinGraphSourceGenerator {
     private final GraphModel model;
     private final String modelClass;
     /** Whether models may call listed Java functions, which the model object then gives its graph. */
-    private final boolean functions;
+    private final boolean callsFunctions;
 
     /** @param options the package, the tool named in the files and the file header; Kotlin has no options of its own yet */
     KotlinGraphSourceGenerator(CompilerOptions options, GraphModel model) {
         this.packageName = options.packageName();
         this.generator = options.generator();
         this.fileHeader = Generator.headerLines(options.fileHeader(), options.setting("fileHeader"));
-        this.functions = options.externalFunctions() != null;
+        this.callsFunctions = options.externalFunctions() != null;
         this.model = model;
         this.modelClass = model.modelClass();
     }
@@ -261,15 +261,15 @@ final class KotlinGraphSourceGenerator {
     /** How the model object builds its graph, reading the resources of the models its model imports, if any. */
     private String build() {
         if (model.imports().isEmpty()) {
-            return fill(BUILD, Map.of("functions", functions ? ", " + FUNCTIONS : ""));
+            return fill(BUILD, Map.of("functions", callsFunctions ? ", " + FUNCTIONS : ""));
         }
         var entries = new StringJoiner(", ");
         model.imports().forEach((namespace, resource) -> entries.add(KotlinSyntax.stringLiteral(namespace) + " to "
                 + KotlinSyntax.stringLiteral(resource)));
         // the resolver is the last argument without the functions, and then follows the parentheses
-        return fill(BUILD_WITH_IMPORTS, Map.of("imports", entries.toString(), "resolver", functions ? "," : ")",
-                "functions", functions ? ", " + FUNCTIONS + ")" : "",
-                "allowed", functions ? ".externalFunctions(" + FUNCTIONS + ")" : ""));
+        return fill(BUILD_WITH_IMPORTS, Map.of("imports", entries.toString(), "resolver", callsFunctions ? "," : ")",
+                "functions", callsFunctions ? ", " + FUNCTIONS + ")" : "",
+                "allowed", callsFunctions ? ".externalFunctions(" + FUNCTIONS + ")" : ""));
     }
 
     // ---- a decision's classes ---------------------------------------------------------------------

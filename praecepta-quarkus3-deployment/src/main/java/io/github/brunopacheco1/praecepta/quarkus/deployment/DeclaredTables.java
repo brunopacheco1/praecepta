@@ -122,13 +122,13 @@ final class DeclaredTables {
                 .withExternalFunctions(functions);
         try {
             var compiled = TableCompiler.compile(definition, options);
+            var model = compiled.model();
             var unlisted = unlisted(compiled.report());
-            if (!unlisted.isEmpty() && compiled.model() != null && functions != null) {
+            if (!unlisted.isEmpty() && model != null && functions != null) {
                 // a whole decision model's DMN has them; that of one table that needs its model has not
-                unlisted.removeAll(unlisted(DecisionGraph.builder().model(compiled.model()).logValidationReport(false)
+                unlisted.removeAll(unlisted(DecisionGraph.builder().model(model).logValidationReport(false)
                         .externalFunctions(functions.uncalled()).build().validationReport()));
             }
-            var model = compiled.model();
             var decisions = model == null ? Set.of(compiled.table().name())
                     : model.decisions().stream().map(DecisionModel.Decision::name).collect(Collectors.toUnmodifiableSet());
             return new Compiled(setting(key), new Table(source.toString(), compiled.dmn().getBytes(StandardCharsets.UTF_8)), decisions, unlisted);

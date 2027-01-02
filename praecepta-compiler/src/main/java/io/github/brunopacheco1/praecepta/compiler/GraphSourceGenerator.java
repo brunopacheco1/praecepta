@@ -256,7 +256,7 @@ final class GraphSourceGenerator {
     /** Whether the generated files carry JSpecify's nullness annotations ({@link JavaOptions#nullMarked}). */
     private final boolean nullMarked;
     /** Whether models may call listed Java functions, which the model class then gives its graph. */
-    private final boolean functions;
+    private final boolean callsFunctions;
 
     /** @param options the package, the tool named in the files, the file header and the {@link JavaOptions} */
     GraphSourceGenerator(CompilerOptions options, GraphModel model) {
@@ -264,14 +264,14 @@ final class GraphSourceGenerator {
         this.generator = options.generator();
         this.fileHeader = Generator.headerLines(options.fileHeader(), options.setting("fileHeader"));
         this.nullMarked = options.javaOptions().nullMarked();
-        this.functions = options.externalFunctions() != null;
+        this.callsFunctions = options.externalFunctions() != null;
         this.model = model;
         this.modelClass = model.modelClass();
     }
 
     /** How the model class builds its graph, reading the resources of the models its model imports, if any. */
     private String build() {
-        var argument = functions ? ", " + FUNCTIONS : "";
+        var argument = callsFunctions ? ", " + FUNCTIONS : "";
         if (model.imports().isEmpty()) {
             return fill(BUILD, Map.of(MODEL_SLOT, modelClass, "functions", argument));
         }
@@ -279,7 +279,7 @@ final class GraphSourceGenerator {
         model.imports().forEach((namespace, resource) -> entries.add(SourceGenerator.stringLiteral(namespace) + ", "
                 + SourceGenerator.stringLiteral(resource)));
         return fill(BUILD_WITH_IMPORTS, Map.of(MODEL_SLOT, modelClass, "imports", entries.toString(), "functions", argument,
-                "allowed", functions ? ".externalFunctions(" + FUNCTIONS + ")" : ""));
+                "allowed", callsFunctions ? ".externalFunctions(" + FUNCTIONS + ")" : ""));
     }
 
     /** The generated sources by class name: the model class, then for each decision its input, output and class. */

@@ -274,7 +274,8 @@ class RealFileFormsTest {
     void an_output_no_column_type_holds_is_described_by_its_type() {
         for (var clause : Map.of("tStrings", "list<string>", "Any", "Any").entrySet()) {
             var decisions = load(table("", clause.getKey(), "", "[\"a\"]", "5"));
-            Assertions.assertThat(decisions.get("D").describe().get("outputs")).isEqualTo(List.of(Map.of("name", "o", "type", clause.getValue())));
+            Assertions.assertThat(decisions.get("D").describe())
+                    .containsEntry("outputs", List.of(Map.of("name", "o", "type", clause.getValue())));
         }
     }
 

@@ -163,19 +163,19 @@ class PraeceptaAotTest {
         Assertions.assertThat(WithFunctions.calls).isZero();
 
         TestCompiler.forSystem().with(generationContext).compile(compiled -> {
-            var application = start(compiled.getInstance(ApplicationContextInitializer.class, initializer.toString()),
-                    withFunctions(PraeceptaFunctions.MAX));
+            var aotInitializer = compiled.getInstance(ApplicationContextInitializer.class, initializer.toString());
+            var application = start(aotInitializer, withFunctions(PraeceptaFunctions.MAX));
             Assertions.assertThat(application.getBean(Decisions.class).evaluate("Total", Map.of("Amount", "42")))
                     .containsExactly(Map.of("Total", "42"));
             application.close();
 
-            Assertions.assertThatThrownBy(() -> start(compiled.getInstance(ApplicationContextInitializer.class, initializer.toString()),
-                    withFunctions(PraeceptaFunctions.MIN)))
+            var another = withFunctions(PraeceptaFunctions.MIN);
+            Assertions.assertThatThrownBy(() -> start(aotInitializer, another))
                     .rootCause().isInstanceOf(DecisionsException.class)
                     .hasMessageContaining("praecepta.external-functions lists what the application's ExternalFunctions bean does not provide: "
                             + PraeceptaFunctions.MIN);
-            Assertions.assertThatThrownBy(() -> start(compiled.getInstance(ApplicationContextInitializer.class, initializer.toString()),
-                    withFunctions("")))
+            var none = withFunctions("");
+            Assertions.assertThatThrownBy(() -> start(aotInitializer, none))
                     .rootCause().isInstanceOf(DecisionsException.class).hasMessageContaining("which the application has not listed");
         });
     }
@@ -185,7 +185,8 @@ class PraeceptaAotTest {
     void an_unlisted_java_function_stops_the_processing_ahead_of_time() {
         var context = context(withFunctions(""));
         var generationContext = new TestGenerationContext();
-        Assertions.assertThatThrownBy(() -> new ApplicationContextAotGenerator().processAheadOfTime(context, generationContext))
+        var generator = new ApplicationContextAotGenerator();
+        Assertions.assertThatThrownBy(() -> generator.processAheadOfTime(context, generationContext))
                 .isInstanceOf(DecisionsException.class).hasMessageContaining("which the application has not listed");
     }
 

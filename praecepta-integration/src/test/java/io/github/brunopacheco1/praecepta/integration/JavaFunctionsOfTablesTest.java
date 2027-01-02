@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
@@ -170,7 +171,7 @@ class JavaFunctionsOfTablesTest {
         var decisions = Decisions.load(Arrays.asList(files), Severity.ERROR, NONE,
                 new Decisions.Reporting(logs, infos::add, warnings::add, "the list", "the list", "none"));
         assertThat(warnings).as("without a loader, which logs the reports of the graphs").isEqualTo(logs ? List.of(unused) : List.of());
-        assertThat(decisions.models().stream().flatMap(model -> model.report().issues().stream()).map(issue -> issue.kind()))
+        assertThat(decisions.models().stream().flatMap(model -> model.report().issues().stream()).map(Issue::kind))
                 .containsExactly(Kind.UNUSED_EXTERNAL_FUNCTION);
     }
 
@@ -208,7 +209,8 @@ class JavaFunctionsOfTablesTest {
         var decisions = load("NONE", NONE, file);
         evaluatesEveryTable(decisions);
         assertThat(warnings).containsExactly("Decision model m: ERROR " + UNLISTED, engineOf("Adult"), engineOf("Senior"));
-        assertThatExceptionOfType(InvalidDecisionTableException.class).isThrownBy(() -> decisions.evaluate("Size", Map.of("amount", "-3")))
+        var input = Map.of("amount", "-3");
+        assertThatExceptionOfType(InvalidDecisionTableException.class).isThrownBy(() -> decisions.evaluate("Size", input))
                 .withMessageContaining("which the application has not listed");
     }
 
@@ -230,7 +232,7 @@ class JavaFunctionsOfTablesTest {
     void a_table_that_its_model_refuses_is_evaluated_alone_beside_the_function() {
         var refused = ADULT.replace("&gt; 17", "&gt; limit");
         var decisions = load("ERROR", NONE, file("m", INPUTS, ABS, refused, SENIOR));
-        assertThat(decisions.get("Adult").report().issues()).extracting(issue -> issue.kind()).contains(Kind.NEEDS_MODEL);
+        assertThat(decisions.get("Adult").report().issues()).extracting(Issue::kind).contains(Kind.NEEDS_MODEL);
         assertThat(decisions.models()).singleElement().satisfies(model -> assertThat(model.report()).hasToString(UNUSED));
         assertThat(Stream.of(warnings).flatMap(List::stream).filter(line -> line.contains("the Java function"))).hasSize(1);
     }
