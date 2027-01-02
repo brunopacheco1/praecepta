@@ -51,7 +51,7 @@ public final class FeelExpressionFuzzer {
                 throw new AssertionError("the function was called with %s%s".formatted(Arrays.toString(arguments),
                         evaluating.getAsBoolean() ? "" : ", while nothing is evaluated"));
             }
-            return arguments[2] == null ? arguments[0] : arguments[2];
+            return arguments[arguments[2] == null ? 0 : 2];
         }).add("a.B.g(java.lang.Object)", arguments -> {
             if (arguments.length != 1 || !isOfJava(arguments[0]) || !evaluating.getAsBoolean()) {
                 throw new AssertionError("the function was called with " + Arrays.toString(arguments));

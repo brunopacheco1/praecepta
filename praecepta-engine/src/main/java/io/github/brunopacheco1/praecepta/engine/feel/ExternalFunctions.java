@@ -91,6 +91,7 @@ public final class ExternalFunctions {
          *                  a primitive type, where the model passes null or a value that does not convert
          * @return the function's result
          */
+        @SuppressWarnings("java:S112") // as Callable: the application's functions throw exceptions of any class
         @Nullable Object invoke(@Nullable Object[] arguments) throws Exception;
     }
 

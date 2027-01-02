@@ -8,6 +8,7 @@ package io.github.brunopacheco1.praecepta.engine;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.InstanceOfAssertFactories.MAP;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -207,9 +208,8 @@ class JavaFunctionsGraphTest {
                 + "</outputEntry></rule></decisionTable>");
         var context = "<context>" + java + count + entry.formatted("total", literal("count(3)")) + big + "</context>";
 
-        var value = (Map<?, ?>) graph(decision("D", context), functions).evaluate("D", Map.of());
-        assertThat(value.get("total")).isEqualTo(new BigDecimal(6));
-        assertThat(value.get("big")).isEqualTo("yes");
+        assertThat(graph(decision("D", context), functions).evaluate("D", Map.of())).asInstanceOf(MAP)
+                .containsEntry("total", new BigDecimal(6)).containsEntry("big", "yes");
         assertThat(calls).hasValue(3);
         assertThat(graph(decision("D", context), EMPTY).validationReport().issues()).extracting(Issue::kind).containsExactly(Kind.EXTERNAL_FUNCTION);
     }
@@ -217,7 +217,8 @@ class JavaFunctionsGraphTest {
     @Test
     void without_a_list_each_of_those_models_is_rejected_when_read() {
         for (var shape : shapes()) {
-            assertThatExceptionOfType(UnsupportedFeatureException.class).as(shape).isThrownBy(() -> DecisionGraph.read(dmn(shape)));
+            var dmn = dmn(shape);
+            assertThatExceptionOfType(UnsupportedFeatureException.class).as(shape).isThrownBy(() -> DecisionGraph.read(dmn));
             assertThatExceptionOfType(UnsupportedFeatureException.class).as(shape).isThrownBy(() -> graph(shape, null));
         }
     }
@@ -271,10 +272,11 @@ class JavaFunctionsGraphTest {
         assertThat(lines(graph)).containsExactly("WARNING business knowledge model 'unused' defines the Java function " + UNLISTED
                 + "; no decision needs it");
         assertThat(graph.evaluate("D", Map.of())).isEqualTo(BigDecimal.TWO);
-        assertThatExceptionOfType(InvalidDecisionTableException.class).isThrownBy(() -> graph.invokeKnowledgeModel("unused", Map.of("n", 1)))
+        var one = Map.<String, Object>of("n", 1);
+        assertThatExceptionOfType(InvalidDecisionTableException.class).isThrownBy(() -> graph.invokeKnowledgeModel("unused", one))
                 .withMessage("Business knowledge model 'unused' cannot be evaluated: business knowledge model 'unused' defines the Java function "
                         + UNLISTED);
-        assertThatExceptionOfType(InvalidDecisionTableException.class).isThrownBy(() -> graph.invokeKnowledgeModel("alsoUnused", Map.of("n", 1)))
+        assertThatExceptionOfType(InvalidDecisionTableException.class).isThrownBy(() -> graph.invokeKnowledgeModel("alsoUnused", one))
                 .withMessageContaining("requires business knowledge model 'unused', which cannot be evaluated");
     }
 
@@ -438,8 +440,8 @@ class JavaFunctionsGraphTest {
                 + "</contextEntry></context></functionDefinition></contextEntry><contextEntry>" + literal("f()")
                 + "</contextEntry></context></decision>";
 
-        assertThatExceptionOfType(UnsupportedFeatureException.class)
-                .isThrownBy(() -> DecisionGraph.read(dmn(model.formatted(literal("\"" + exists + "\"")))));
+        var dmn = dmn(model.formatted(literal("\"" + exists + "\"")));
+        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> DecisionGraph.read(dmn));
         for (var list : List.of(EMPTY, functions)) {
             var there = graph(model.formatted(literal("\"" + exists + "\"")), list);
             var missing = graph(model.formatted(literal("\"" + exists.replace("Trap", "None") + "\"")), list);

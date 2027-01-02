@@ -383,7 +383,7 @@ final class GraphValues {
         }
         return switch (declared) {
             case FeelType.Simple(var type) -> {
-                var single = value instanceof List<?> list && list.size() == 1 ? list.getFirst() : value;
+                var single = singleValue(value);
                 if (single != null && isValueOf(single, type)) {
                     yield single;
                 }
@@ -397,10 +397,15 @@ final class GraphValues {
                 yield list.stream().allMatch(item -> conformsOrNull(item, element, depth + 1)) ? list : null;
             }
             default -> {
-                var single = value instanceof List<?> list && list.size() == 1 ? list.getFirst() : value;
+                var single = singleValue(value);
                 yield single != null && conforms(single, declared, depth) ? single : null;
             }
         };
+    }
+
+    /** The element of a list of one, which is a single value to a type that is no list; any other value as it is. */
+    private static @Nullable Object singleValue(Object value) {
+        return value instanceof List<?> list && list.size() == 1 ? list.getFirst() : value;
     }
 
     /** Whether a value is null, which conforms to every type, or conforms to the type ({@link #conforms}). */

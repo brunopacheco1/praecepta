@@ -169,7 +169,7 @@ class CodeRulesTest {
     }
 
     private static final Set<String> JDK = ModuleFinder.ofSystem().findAll().stream()
-            .flatMap(module -> module.descriptor().packages().stream()).collect(toUnmodifiableSet());
+            .flatMap(system -> system.descriptor().packages().stream()).collect(toUnmodifiableSet());
 
     /** Everything of the JDK that a class uses beyond the lists. */
     private static List<Use> uses(JavaClass user) {

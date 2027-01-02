@@ -710,9 +710,10 @@ class ExternalInvocationTest {
         // were the nesting of each, or its steps, not given back, this would fail
         assertThat(evaluate("{f: function(n) if n = 0 then 0 else 1 + f(n - 1), r: f(100)}.r", NONE)).isEqualTo(number("100"));
         assertThat(errors).isEmpty();
-        assertThatExceptionOfType(AssertionError.class).isThrownBy(() -> call(One.of(a -> {
+        var own = One.of(a -> {
             throw new AssertionError("the application's own");
-        }), "")).withMessage("the application's own");
+        });
+        assertThatExceptionOfType(AssertionError.class).isThrownBy(() -> call(own, "")).withMessage("the application's own");
     }
 
     private static int depth(int n) {

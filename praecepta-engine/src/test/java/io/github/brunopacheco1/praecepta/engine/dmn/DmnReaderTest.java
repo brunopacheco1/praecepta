@@ -231,9 +231,11 @@ class DmnReaderTest {
     @ValueSource(strings = {"https://www.omg.org/spec/DMN/20240513/B-FEEL/", "jq", "http://www.ecma-international.org/ecma-262"})
     void a_table_of_a_model_in_another_language_is_rejected(String language) {
         var xml = tableInLanguages(language, "", "");
-        Assertions.assertThatThrownBy(() -> DmnReader.read(stream(xml))).isInstanceOf(InvalidDecisionTableException.class)
+        var table = stream(xml);
+        var model = stream(xml);
+        Assertions.assertThatThrownBy(() -> DmnReader.read(table)).isInstanceOf(InvalidDecisionTableException.class)
                 .hasMessage("Decision 't', input 'a': its input expression is in '%s'; Praecepta reads FEEL", language);
-        Assertions.assertThatThrownBy(() -> DmnReader.readModel(stream(xml))).isInstanceOf(InvalidDecisionTableException.class);
+        Assertions.assertThatThrownBy(() -> DmnReader.readModel(model)).isInstanceOf(InvalidDecisionTableException.class);
     }
 
     /** The names DMN files give FEEL, over the versions of DMN, on the model and on an entry. */

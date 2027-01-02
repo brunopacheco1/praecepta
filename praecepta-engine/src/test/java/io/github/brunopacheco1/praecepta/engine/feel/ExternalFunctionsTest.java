@@ -101,7 +101,8 @@ class ExternalFunctionsTest {
         var functions = ExternalFunctions.builder().add("b.B.b( [I )", FIRST).add("a.A.a(int, int)", FIRST).build();
 
         assertThat(functions.names()).containsExactly("b.B.b(int[])", "a.A.a(int,int)");
-        assertThatThrownBy(() -> functions.names().add("a.A.b()")).isInstanceOf(UnsupportedOperationException.class);
+        var names = functions.names();
+        assertThatThrownBy(() -> names.add("a.A.b()")).isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test

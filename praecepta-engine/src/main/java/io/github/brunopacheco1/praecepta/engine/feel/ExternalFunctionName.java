@@ -47,13 +47,13 @@ import org.jspecify.annotations.Nullable;
  */
 public record ExternalFunctionName(String className, String method, List<String> parameterTypes) {
 
-    private static final Pattern NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+    private static final Pattern NAME = Pattern.compile("[A-Za-z_]\\w*");
 
-    private static final Set<String> RESERVED = Set.of("abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class",
-            "const", "continue", "default", "do", "double", "else", "enum", "extends", "final", "finally", "float", "for", "goto", "if",
-            "implements", "import", "instanceof", "int", "interface", "long", "native", "new", "package", "private", "protected", "public",
-            "return", "short", "static", "strictfp", "super", "switch", "synchronized", "this", "throw", "throws", "transient", "try", "void",
-            "volatile", "while", "_", "true", "false", "null");
+    /** The reserved words of Java, but for the primitive types, which are reserved too. */
+    private static final Set<String> RESERVED = Set.of("abstract", "assert", "break", "case", "catch", "class", "const", "continue",
+            "default", "do", "else", "enum", "extends", "final", "finally", "for", "goto", "if", "implements", "import", "instanceof",
+            "interface", "native", "new", "package", "private", "protected", "public", "return", "static", "strictfp", "super", "switch",
+            "synchronized", "this", "throw", "throws", "transient", "try", "void", "volatile", "while", "_", "true", "false", "null");
 
     /** The primitive types, by the letter that names them in an array's class. */
     private static final Map<String, String> PRIMITIVES = Map.of("Z", "boolean", "B", "byte", "S", "short", "C", "char", "I", "int",
@@ -178,7 +178,7 @@ public record ExternalFunctionName(String className, String method, List<String>
             throw new IllegalArgumentException("'%s' is not a name, which has letters from A to Z, digits and underscores, and no digit first"
                     .formatted(shown(name)));
         }
-        if (RESERVED.contains(name)) {
+        if (RESERVED.contains(name) || isPrimitive(name)) {
             throw new IllegalArgumentException("'%s' is a reserved word of Java".formatted(name));
         }
     }

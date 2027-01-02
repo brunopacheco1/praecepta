@@ -202,14 +202,23 @@ final class RuleReader {
                 values.put(column.name(), literal.text());
             } else {
                 // an entry that names an input the cells compare with is a reference (see checkComputedOutputs)
-                parseExpression(text, columns.scope().get(), outputWhere);
-                if (literal == null && (column.typed() || column.valueType() instanceof FeelType.ListOf(FeelType.Simple element))) {
-                    rejectLiteralOfAnotherType(text, column.type(), columns.scope().get(), outputWhere);
-                }
-                expressions.put(column.name(), FeelType.listOf(ColumnType.STRING).equals(column.valueType()) ? Literals.asStringElement(text) : text);
+                expressions.put(column.name(), outputExpression(text, literal != null, column, columns.scope().get(), outputWhere));
             }
         }
         return new PraeceptaOutput(values, references, expressions);
+    }
+
+    /**
+     * An output entry as the FEEL expression that computes its value.
+     *
+     * @param literal whether it is a literal of the output's type
+     */
+    private static String outputExpression(String text, boolean literal, OutputColumn column, FeelExpression.Scope scope, String where) {
+        parseExpression(text, scope, where);
+        if (!literal && (column.typed() || column.valueType() instanceof FeelType.ListOf(FeelType.Simple element))) {
+            rejectLiteralOfAnotherType(text, column.type(), scope, where);
+        }
+        return FeelType.listOf(ColumnType.STRING).equals(column.valueType()) ? Literals.asStringElement(text) : text;
     }
 
     /** An input a cell compares with that is not a column of the table, with the type of the column whose cell names it. */
@@ -351,22 +360,20 @@ final class RuleReader {
      */
     private static @Nullable InputColumn namedInput(String text, List<InputColumn> inputs, Set<String> lists, OutputColumn output,
             String where) {
-        for (var input : inputs) {
-            if (!input.name().equals(text)) {
-                continue;
-            }
-            boolean list = lists.contains(text);
-            if (list && output.typed()) {
-                throw new InvalidDecisionTableException("%s: names input '%s', a list, which outputs cannot hold".formatted(where, text));
-            }
-            boolean ofType = input.type() == output.type() || !list && output.type() == ColumnType.STRING;
-            if (!ofType && (output.typed() || output.valueType() instanceof FeelType.ListOf(FeelType.Simple element))) {
-                var type = output.valueType() == null ? FeelType.of(output.type()) : output.valueType();
-                throw new InvalidDecisionTableException("%s: names input '%s', a %s, but the output is a %s".formatted(where, text,
-                        (list ? FeelType.listOf(input.type()) : FeelType.of(input.type())).feelName(), type.feelName()));
-            }
-            return list ? null : input;
+        var input = inputs.stream().filter(column -> column.name().equals(text)).findFirst().orElse(null);
+        if (input == null) {
+            return null;
         }
-        return null;
+        boolean list = lists.contains(text);
+        if (list && output.typed()) {
+            throw new InvalidDecisionTableException("%s: names input '%s', a list, which outputs cannot hold".formatted(where, text));
+        }
+        boolean ofType = input.type() == output.type() || !list && output.type() == ColumnType.STRING;
+        if (!ofType && (output.typed() || output.valueType() instanceof FeelType.ListOf(FeelType.Simple element))) {
+            var type = output.valueType() == null ? FeelType.of(output.type()) : output.valueType();
+            throw new InvalidDecisionTableException("%s: names input '%s', a %s, but the output is a %s".formatted(where, text,
+                    (list ? FeelType.listOf(input.type()) : FeelType.of(input.type())).feelName(), type.feelName()));
+        }
+        return list ? null : input;
     }
 }

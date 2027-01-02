@@ -205,7 +205,8 @@ class OpenTypesTest {
         assertThat(graph.evaluate("D", Map.of())).isEqualTo(List.of(ONE, "a", Map.of("b", ONE)));
         assertThat(graph.evaluate("E", Map.of())).isEqualTo(List.of(ONE));
         assertThat(graph.evaluate("F", Map.of("x", List.of("a", "b")))).isEqualTo("b");
-        assertThatThrownBy(() -> graph.evaluate("F", Map.of("x", 5))).isInstanceOf(InvalidInputException.class);
+        var number = Map.<String, Object>of("x", 5);
+        assertThatThrownBy(() -> graph.evaluate("F", number)).isInstanceOf(InvalidInputException.class);
     }
 
     @Test

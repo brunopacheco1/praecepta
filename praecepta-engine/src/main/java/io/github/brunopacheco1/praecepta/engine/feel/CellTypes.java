@@ -44,14 +44,7 @@ final class CellTypes {
             return null;
         }
         if (negated) {
-            // not(...) holds where every test is false: never, if one is null for every value
-            for (var test : tests) {
-                var reason = test.questionMark() || !neverNull(test.expression(), names) ? null : mismatch(test);
-                if (reason != null) {
-                    return "a test in its not(...) " + reason;
-                }
-            }
-            return null;
+            return mismatchOfNot(tests);
         }
         String first = null;
         for (var test : tests) {
@@ -62,6 +55,17 @@ final class CellTypes {
             first = first == null ? reason : first;
         }
         return (tests.size() == 1 ? "it " : "its first test ") + first;
+    }
+
+    /** Why {@code not(...)} never holds: it does where every test is false, and one of them is null for every value; null if it may hold. */
+    private @Nullable String mismatchOfNot(List<Node.Test> tests) {
+        for (var test : tests) {
+            var reason = test.questionMark() || !neverNull(test.expression(), names) ? null : mismatch(test);
+            if (reason != null) {
+                return "a test in its not(...) " + reason;
+            }
+        }
+        return null;
     }
 
     /** Why a test is true of no value of the column; null if it may be true of one. */

@@ -54,7 +54,7 @@ public sealed interface FeelType {
         /** Whether it is such a type with equal parts, each pair of which is compared once: types share them. */
         @Override
         public boolean equals(@Nullable Object other) {
-            return other instanceof FeelType type && SharedTypes.equal(this, type);
+            return other instanceof FeelType type && SharedTypes.areEqual(this, type);
         }
 
         @Override
@@ -80,7 +80,7 @@ public sealed interface FeelType {
         /** Whether it is such a type with equal parts, each pair of which is compared once: types share them. */
         @Override
         public boolean equals(@Nullable Object other) {
-            return other instanceof FeelType type && SharedTypes.equal(this, type);
+            return other instanceof FeelType type && SharedTypes.areEqual(this, type);
         }
 
         @Override
@@ -105,7 +105,7 @@ public sealed interface FeelType {
         /** Whether it is such a type with equal parts, each pair of which is compared once: types share them. */
         @Override
         public boolean equals(@Nullable Object other) {
-            return other instanceof FeelType type && SharedTypes.equal(this, type);
+            return other instanceof FeelType type && SharedTypes.areEqual(this, type);
         }
 
         @Override
@@ -130,7 +130,7 @@ public sealed interface FeelType {
         /** Whether it is such a type with equal parts, each pair of which is compared once: types share them. */
         @Override
         public boolean equals(@Nullable Object other) {
-            return other instanceof FeelType type && SharedTypes.equal(this, type);
+            return other instanceof FeelType type && SharedTypes.areEqual(this, type);
         }
 
         @Override

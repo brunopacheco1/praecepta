@@ -251,9 +251,7 @@ final class TableReader {
                             .formatted(inputWhere(where, name), first + 1, i + 1, typeOf(other.type(), lists.contains(name)),
                                     typeOf(column.type(), !columnLists.isEmpty())));
                 }
-                while (!taken.add(name)) {
-                    name = name.contains("//") ? "(" + name + "\n)" : "(" + name + ")"; // a comment ends with its line
-                }
+                name = inParentheses(name, taken);
                 column = new InputColumn(name, column.type(), column.allowedValues());
             }
             if (!columnLists.isEmpty()) {
@@ -262,6 +260,15 @@ final class TableReader {
             inputs.add(column);
         }
         return inputs;
+    }
+
+    /** An expression in as many parentheses as make it another than those taken, which it is then one of. */
+    private static String inParentheses(String expression, Set<String> taken) {
+        var name = expression;
+        while (!taken.add(name)) {
+            name = name.contains("//") ? "(" + name + "\n)" : "(" + name + ")"; // a comment ends with its line
+        }
+        return name;
     }
 
     /** The type some input that reads a value declares for it, which is that of those that declare none; empty if none does. */

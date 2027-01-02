@@ -286,8 +286,11 @@ final class GraphNodes {
                 // as 10.3.2.9.4 has it: to a decision typed by a list as a list of one (the DMN TCK's
                 // 0109-ruleOrder-hitpolicy), and to one of no declared type as it is (docs/DMN-CONFORMANCE.md, case 14)
                 var single = value(results.getFirst());
-                return checked(single, declared instanceof FeelType.Any ? single
-                        : GraphValues.bind(single, binding == GraphValues.Binding.NULL ? binding : GraphValues.Binding.CHECKED, declared), errors);
+                if (declared instanceof FeelType.Any) {
+                    return single;
+                }
+                var singleBinding = binding == GraphValues.Binding.NULL ? binding : GraphValues.Binding.CHECKED;
+                return checked(single, GraphValues.bind(single, singleBinding, declared), errors);
             }
             var list = new ArrayList<>(results.size());
             results.forEach(result -> list.add(value(result)));

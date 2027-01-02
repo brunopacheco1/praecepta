@@ -98,7 +98,7 @@ final class MisreadFeel {
         for (int i = 0; i < graph.slots.inputCount; i++) {
             var input = graph.model.inputData().get(i);
             if (input.type().equals(STRING) && read.contains(input.name())) {
-                types[i] = FeelExpression.TEXT;
+                types[i] = FeelExpression.UNTYPED_TEXT;
             } else if (!isDeep(types[i])) {
                 types[i] = asText(types[i]);
             }
@@ -126,9 +126,9 @@ final class MisreadFeel {
      */
     private FeelType asText(FeelType type) {
         return switch (type) {
-            case FeelType.Any any -> FeelExpression.TEXT;
+            case FeelType.Any any -> FeelExpression.UNTYPED_TEXT;
             case FeelType.AnyContext any -> FeelExpression.TEXT_CONTEXT;
-            case FeelType.ListOf(FeelType.Any any) -> new FeelType.ListOf(FeelExpression.TEXT);
+            case FeelType.ListOf(FeelType.Any any) -> new FeelType.ListOf(FeelExpression.UNTYPED_TEXT);
             case FeelType.Context context -> changed(context, this::asText, asText);
             default -> type;
         };
@@ -137,7 +137,7 @@ final class MisreadFeel {
     /** A type that is or holds text, with any type in its place; the same type, and not one equal to it, where nothing is text. */
     private FeelType unknown(FeelType type) {
         return switch (type) {
-            case FeelType.Simple text when text == FeelExpression.TEXT -> FeelType.ANY;
+            case FeelType.Simple text when text == FeelExpression.UNTYPED_TEXT -> FeelType.ANY;
             case FeelType.AnyContext text when text == FeelExpression.TEXT_CONTEXT -> FeelType.ANY_CONTEXT;
             default -> changed(type, this::unknown, unknown);
         };
@@ -209,7 +209,7 @@ final class MisreadFeel {
             var type = typeAt(resolution);
             given.put(name, type);
             boolean text = unknown(type) != type;
-            var from = text && graph.slots.isInputData(resolution.slot()) ? Set.of(named(resolution, type)) : origins.get(resolution.slot());
+            var from = originsOf(resolution, type);
             if (!from.isEmpty() && (text || !type.equals(resolution.type()))) {
                 textual.put(name, from);
             }
@@ -237,15 +237,28 @@ final class MisreadFeel {
             }
             neverWorks(d, feel, known::get);
         }
+        if (!textual.isEmpty() && logic.type() instanceof FeelType.Any) {
+            passTextOn(d, given::get, textual.values());
+        }
+    }
+
+    /** The input data whose text what a name reads is, or holds; its type is that of what it reads ({@link #typeAt}). */
+    private Set<String> originsOf(Resolution resolution, FeelType type) {
+        return unknown(type) != type && graph.slots.isInputData(resolution.slot()) ? Set.of(named(resolution, type))
+                : origins.get(resolution.slot());
+    }
+
+    /** Keeps the type that a decision of no declared type has of the text it reads, and whose text that is, for those that require it. */
+    private void passTextOn(int d, Function<String, @Nullable FeelType> given, Collection<Set<String>> texts) {
         var expression = graph.expressions[d];
-        int slot = graph.slots.ofDecision(d);
-        if (!textual.isEmpty() && expression != null && logic.type() instanceof FeelType.Any) {
-            var value = expression.type(given::get);
+        if (expression != null) {
+            int slot = graph.slots.ofDecision(d);
+            var value = expression.type(given);
             if (!(value instanceof FeelType.Null) && !isDeep(value)
                     && (unknown(value) != value || !value.equals(types[slot]))) { // text, or what it makes of it
                 types[slot] = value;
                 var from = new LinkedHashSet<String>();
-                textual.values().forEach(from::addAll);
+                texts.forEach(from::addAll);
                 origins.set(slot, from);
             }
         }
@@ -254,7 +267,7 @@ final class MisreadFeel {
     /** An input data that declares no type, or whose value at a path holds some of no declared type, as an issue names it. */
     private String named(Resolution resolution, FeelType type) {
         var parts = new ArrayList<String>();
-        if (types[resolution.slot()] != FeelExpression.TEXT) {
+        if (types[resolution.slot()] != FeelExpression.UNTYPED_TEXT) {
             addParts(type, String.join(".", resolution.path()), parts);
             if (parts.size() > MAX_PARTS) {
                 parts.set(MAX_PARTS, "others");
@@ -272,9 +285,9 @@ final class MisreadFeel {
         switch (type) {
             case FeelType.Context(var components) ->
                 components.forEach((name, component) -> addParts(component, path.isEmpty() ? name : path + "." + name, parts));
-            case FeelType.Simple text when text == FeelExpression.TEXT -> parts.add("component '" + path + "'");
+            case FeelType.Simple text when text == FeelExpression.UNTYPED_TEXT -> parts.add("component '" + path + "'");
             case FeelType.AnyContext text when text == FeelExpression.TEXT_CONTEXT -> parts.add("a component" + of);
-            case FeelType.ListOf(var element) when element == FeelExpression.TEXT -> parts.add("an element" + of);
+            case FeelType.ListOf(var element) when element == FeelExpression.UNTYPED_TEXT -> parts.add("an element" + of);
             default -> {
                 // of a declared type
             }
@@ -310,14 +323,20 @@ final class MisreadFeel {
     private FeelType typeAt(Resolution resolution) {
         var type = types[resolution.slot()];
         for (var component : resolution.path()) {
-            boolean text = type == FeelExpression.TEXT || type == FeelExpression.TEXT_CONTEXT;
-            var next = text ? FeelExpression.TEXT : type == null ? null : type.component(component);
+            var next = componentOf(type, component);
             if (next == null) {
-                return Objects.requireNonNullElse(resolution.type(), FeelType.ANY);
+                var declared = resolution.type();
+                return declared == null ? FeelType.ANY : declared;
             }
             type = next;
         }
-        return type == null ? FeelType.ANY : type;
+        return type;
+    }
+
+    /** The type of a component of a value of a type, which is text where the value is; null if it has no such component. */
+    private static @Nullable FeelType componentOf(FeelType type, String component) {
+        boolean text = type == FeelExpression.UNTYPED_TEXT || type == FeelExpression.TEXT_CONTEXT;
+        return text ? FeelExpression.UNTYPED_TEXT : type.component(component);
     }
 
     /** The FEEL of a decision, each text once. */
@@ -334,7 +353,7 @@ final class MisreadFeel {
             texts(table, rule -> rule.input().values().get(column.name())).forEach(text -> {
                 var tests = parsed.cells().get(text);
                 if (tests != null) {
-                    feel.add(new Feel(text, tests.names(), types -> tests.misreadParts(tested, types), null));
+                    feel.add(new Feel(text, tests.names(), typeOf -> tests.misreadParts(tested, typeOf), null));
                 }
             });
         }
@@ -362,9 +381,9 @@ final class MisreadFeel {
         if (expression == null) {
             return;
         }
-        feel.add(new Feel(expression.text().strip(), expression.names(), types -> {
-            var reasons = new ArrayList<>(expression.misreadParts(types));
-            if (target instanceof FeelType.Simple && expression.type(types) instanceof FeelType.Simple given && !given.equals(target)) {
+        feel.add(new Feel(expression.text().strip(), expression.names(), typeOf -> {
+            var reasons = new ArrayList<>(expression.misreadParts(typeOf));
+            if (target instanceof FeelType.Simple && expression.type(typeOf) instanceof FeelType.Simple given && !given.equals(target)) {
                 reasons.add("it gives a %s where a %s goes".formatted(given.feelName(), target.feelName()));
             }
             return reasons;

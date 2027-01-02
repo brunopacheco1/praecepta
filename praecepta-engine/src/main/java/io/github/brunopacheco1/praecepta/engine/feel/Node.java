@@ -90,11 +90,7 @@ sealed interface Node {
      */
     static void addNamesRead(Node node, boolean asText, Set<String> names) {
         switch (node) {
-            case Name(var name) -> {
-                if (!asText) {
-                    names.add(name);
-                }
-            }
+            case Name(var name) when !asText -> names.add(name);
             case If(var condition, var then, var otherwise) -> {
                 addNamesRead(condition, false, names);
                 addNamesRead(then, asText, names);
@@ -103,7 +99,7 @@ sealed interface Node {
             case External external -> {
                 // it reads its definition's parameters only, which are no names from outside; an invocation reads its arguments
             }
-            default -> {
+            default -> { // nothing for a name read as text, which has no children
                 boolean text = node instanceof Invocation(Constant(BuiltInFunction function), var arguments, var named)
                         && function.name().equals("string") || node instanceof Comparison && node.children().contains(new Constant(null));
                 node.children().forEach(child -> addNamesRead(child, text, names));
@@ -140,6 +136,7 @@ sealed interface Node {
     }
 
     /** Whether two nodes of one kind hold the same values beside their children. */
+    @SuppressWarnings("java:S1479") // a case for each kind of node and no default, so that a new kind does not compile until it has one
     private static boolean sameAttributes(Node a, Node b) {
         return switch (a) {
             case Constant(var value) -> java.util.Objects.equals(value, ((Constant) b).value());
@@ -963,10 +960,10 @@ sealed interface Node {
             var component = switch (type) {
                 case FeelType.Any any -> type;
                 case FeelType.Null nothing -> type;
-                case FeelType.Simple text when text == FeelExpression.TEXT -> type; // its components are given as text, too
+                case FeelType.Simple text when text == FeelExpression.UNTYPED_TEXT -> type; // its components are given as text, too
                 case FeelType.ListOf(FeelType.Context(var components)) -> new FeelType.ListOf(components.getOrDefault(name, FeelType.ANY));
                 case FeelType.ListOf list -> new FeelType.ListOf(FeelType.ANY);
-                case FeelType.AnyContext any -> type == FeelExpression.TEXT_CONTEXT ? FeelExpression.TEXT : FeelType.ANY;
+                case FeelType.AnyContext any -> type == FeelExpression.TEXT_CONTEXT ? FeelExpression.UNTYPED_TEXT : FeelType.ANY;
                 case FeelType.Context(var components) -> components.containsKey(name) ? components.get(name)
                         : env.alwaysNull("a %s has no entry '%s'".formatted(type.feelName(), name));
                 default -> {

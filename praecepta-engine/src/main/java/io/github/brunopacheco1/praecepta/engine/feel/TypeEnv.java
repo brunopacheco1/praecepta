@@ -40,7 +40,10 @@ final class TypeEnv {
         NULLS,
         /** Which comparisons are of values FEEL does not compare. */
         COMPARISONS,
-        /** Which conditions and arguments are of types that no condition and no such parameter has, and how {@link FeelExpression#TEXT} misreads. */
+        /**
+         * Which conditions and arguments are of types that no condition and no such parameter has, and how
+         * {@link FeelExpression#UNTYPED_TEXT} misreads.
+         */
         USES
     }
 
@@ -132,17 +135,19 @@ final class TypeEnv {
     }
 
     private void ordersText(FeelType a, FeelType b) {
-        warn(Checks.USES, a == FeelExpression.TEXT && b == FeelExpression.TEXT, () -> "it compares two values as text, where \"40\" is before \"5\"");
+        warn(Checks.USES, a == FeelExpression.UNTYPED_TEXT && b == FeelExpression.UNTYPED_TEXT,
+                () -> "it compares two values as text, where \"40\" is before \"5\"");
     }
 
     /** Records, where uses are asked for, that {@code +} joins two values given as text, which may be numbers. */
     void adds(FeelType a, FeelType b) {
-        warn(Checks.USES, a == FeelExpression.TEXT && b == FeelExpression.TEXT, () -> "+ joins two values as text, where \"40\" + \"5\" is \"405\"");
+        warn(Checks.USES, a == FeelExpression.UNTYPED_TEXT && b == FeelExpression.UNTYPED_TEXT,
+                () -> "+ joins two values as text, where \"40\" + \"5\" is \"405\"");
     }
 
     /** Records, where uses are asked for, that what reads a list is given text, one string whatever list it writes. */
     void lists(String what, FeelType given) {
-        warn(Checks.USES, given == FeelExpression.TEXT, () -> what + " takes a list, not a string");
+        warn(Checks.USES, given == FeelExpression.UNTYPED_TEXT, () -> what + " takes a list, not a string");
     }
 
     /** Records, where uses are asked for, that what a filter selects by is of a type that no index and no condition has. */
@@ -168,7 +173,8 @@ final class TypeEnv {
 
     /** Whether two types are ordered with others alike. */
     private static boolean same(FeelType a, FeelType b) {
-        return a instanceof FeelType.Simple ? a.equals(b) && (a == FeelExpression.TEXT) == (b == FeelExpression.TEXT) : a.getClass() == b.getClass();
+        return a instanceof FeelType.Simple ? a.equals(b) && (a == FeelExpression.UNTYPED_TEXT) == (b == FeelExpression.UNTYPED_TEXT)
+                : a.getClass() == b.getClass();
     }
 
     /** Records, where uses are asked for, that an end of an iteration's range is of a type that has no such range. */
@@ -225,12 +231,12 @@ final class TypeEnv {
     }
 
     /**
-     * The type of a value that is one of two types: the type if they are one (a string, and not {@link FeelExpression#TEXT}, if one is
-     * a string), the other if one is {@code Null}, else {@code Any}.
+     * The type of a value that is one of two types: the type if they are one (a string, and not
+     * {@link FeelExpression#UNTYPED_TEXT}, if one is a string), the other if one is {@code Null}, else {@code Any}.
      */
     static FeelType join(FeelType a, FeelType b) {
         if (a.equals(b) || b instanceof FeelType.Null) {
-            return a == FeelExpression.TEXT && !(b instanceof FeelType.Null) ? b : a;
+            return a == FeelExpression.UNTYPED_TEXT && !(b instanceof FeelType.Null) ? b : a;
         }
         return a instanceof FeelType.Null ? b : FeelType.ANY;
     }

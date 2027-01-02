@@ -52,7 +52,11 @@ public class InvalidInputException extends IllegalArgumentException {
     }
 
     private static boolean nestsBeyond(@Nullable Object value, int levels) {
-        var elements = value instanceof Map<?, ?> map ? map.values() : value instanceof Collection<?> collection ? collection : List.of();
+        Collection<?> elements = switch (value) {
+            case Map<?, ?> map -> map.values();
+            case Collection<?> collection -> collection;
+            case null, default -> List.of();
+        };
         if (levels == 0 && !elements.isEmpty()) {
             return true;
         }

@@ -105,12 +105,12 @@ class JavaFunctionsDmnTest {
     @ValueSource(strings = {"Java", "FEEL", ""})
     void a_function_with_two_parameters_of_one_name_is_rejected_with_an_error_that_names_its_place(String kind) {
         var function = "<%1$s kind=\"" + kind + "\">" + FORMAL + FORMAL + "<context>" + CLASS + SIGNATURE + "</context></%1$s>";
+        var knowledge = knowledge(function.formatted("encapsulatedLogic"));
+        var decision = decision(function.formatted("functionDefinition"));
 
-        assertThatExceptionOfType(InvalidDecisionTableException.class)
-                .isThrownBy(() -> read(knowledge(function.formatted("encapsulatedLogic")), EMPTY))
+        assertThatExceptionOfType(InvalidDecisionTableException.class).isThrownBy(() -> read(knowledge, EMPTY))
                 .withMessage("Business knowledge model 'K': the function has two parameters named 'a'");
-        assertThatExceptionOfType(InvalidDecisionTableException.class)
-                .isThrownBy(() -> read(decision(function.formatted("functionDefinition")), EMPTY))
+        assertThatExceptionOfType(InvalidDecisionTableException.class).isThrownBy(() -> read(decision, EMPTY))
                 .withMessage("Decision 'D': the function has two parameters named 'a'");
     }
 
@@ -137,17 +137,20 @@ class JavaFunctionsDmnTest {
         assertThat(read(xml, EMPTY)).isEqualTo(read(xml, MAX));
 
         assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> read(xml, null)).withMessageContaining("external function");
-        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> DmnReader.readModel(stream(xml)));
-        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> DmnReader.readModel(stream(xml), (namespace, uri) -> null));
+        var alone = stream(xml);
+        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> DmnReader.readModel(alone));
+        var withImports = stream(xml);
+        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> DmnReader.readModel(withImports, (namespace, uri) -> null));
     }
 
     @Test
     void a_rejection_without_a_list_says_what_is_missing() {
-        assertThatExceptionOfType(UnsupportedFeatureException.class)
-                .isThrownBy(() -> read(decision(java("functionDefinition", "<context>" + CLASS + SIGNATURE + "</context>")), null))
+        var boxed = decision(java("functionDefinition", "<context>" + CLASS + SIGNATURE + "</context>"));
+        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> read(boxed, null))
                 .withMessage("Decision 'D' defines a function in Java, an external function, which Praecepta does not evaluate, by design, unless "
                         + "the application lists it: the application has listed no Java functions");
-        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> read(decision(literal(FEEL_MAX)), null))
+        var inFeel = decision(literal(FEEL_MAX));
+        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> read(inFeel, null))
                 .withMessage("Decision 'D': its literal expression uses an external function (Java or PMML), which Praecepta does not evaluate, "
                         + "by design");
     }
@@ -195,7 +198,8 @@ class JavaFunctionsDmnTest {
 
         var imported = DmnReader.readModel(stream(xml), imports, EMPTY).imports().getFirst().model();
         assertThat(imported.knowledgeModels().getFirst().logic().kind()).isEqualTo(FunctionDefinition.Kind.JAVA);
-        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> DmnReader.readModel(stream(xml), imports))
+        var withoutList = stream(xml);
+        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> DmnReader.readModel(withoutList, imports))
                 .withMessageContaining("Business knowledge model 'max' defines a function in Java");
     }
 
@@ -220,13 +224,14 @@ class JavaFunctionsDmnTest {
         "<literalExpression><text>\"java.lang.Math.max(double,double)\"</text></literalExpression>",
         "<literalExpression><text>1</text></literalExpression>"})
     void names_that_are_not_two_string_literals_are_rejected_with_a_list_too(String mapping) {
-        var function = java("functionDefinition", mapping.replace("CLASS", CLASS).replace("SIGNATURE", SIGNATURE));
+        var boxed = decision(java("functionDefinition", mapping.replace("CLASS", CLASS).replace("SIGNATURE", SIGNATURE)));
 
-        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> read(decision(function), MAX))
+        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> read(boxed, MAX))
                 .withMessage("Decision 'D': its logic uses an external function (Java or PMML), which Praecepta does not evaluate, by design"
                         + GIVES_TWO_NAMES);
-        var inFeel = literal("function(a, b) external {java: {class: \"java.lang.\" + \"Math\", method signature: \"max(double,double)\"}}");
-        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> read(decision(inFeel), MAX))
+        var inFeel = decision(
+                literal("function(a, b) external {java: {class: \"java.lang.\" + \"Math\", method signature: \"max(double,double)\"}}"));
+        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> read(inFeel, MAX))
                 .withMessageEndingWith("by design" + GIVES_TWO_NAMES);
     }
 
@@ -240,8 +245,8 @@ class JavaFunctionsDmnTest {
                     .withMessage("Decision 'D' defines a function in %s, an external function, which Praecepta does not evaluate, by design%s", kind,
                             functions == null ? ": it runs no code from outside the model" : "");
         }
-        assertThatExceptionOfType(UnsupportedFeatureException.class)
-                .isThrownBy(() -> read(decision(literal("function(x) external {pmml: {document: \"d\", model: \"m\"}}")), MAX));
+        var inFeel = decision(literal("function(x) external {pmml: {document: \"d\", model: \"m\"}}"));
+        assertThatExceptionOfType(UnsupportedFeatureException.class).isThrownBy(() -> read(inFeel, MAX));
     }
 
     @Test
