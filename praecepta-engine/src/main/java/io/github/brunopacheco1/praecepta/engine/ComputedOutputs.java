@@ -288,7 +288,8 @@ final class ComputedOutputs {
             }
             case VALUE -> {
                 var given = computed.reference() ? value : GraphValues.literalValue(value);
-                var conformed = given != null && isText(given, computed.type()) ? List.of(text(value, computed)) : GraphValues.conform(given, computed.type(), 0);
+                var conformed = given != null && isText(given, computed.type()) ? List.of(text(value, computed))
+                        : GraphValues.conform(given, computed.type(), 0);
                 if (conformed == null && errors != null) {
                     errors.accept(notOfType(value, computed));
                 }
