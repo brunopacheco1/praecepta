@@ -198,8 +198,24 @@ class TextInputsTest {
         graph.literalDecision("D0", "amount");
         IntStream.rangeClosed(1, 3000).forEach(i -> graph.literalDecision("D" + i, each.replace("v%d", "D" + (i - 1))));
         graph.literalDecision("E", "{f: function() D3000, g: (> D3000), s: \"s\" + amount}").literalDecision("F", "amount > 5");
+        // what compares such a value, which an issue would name
+        graph.literalDecision("held", "5 in D3000").literalDecision("equal", "D3000 = 5").literalDecision("some", "some x in D3000 satisfies x = 1")
+                .literalDecision("one", nested(each, "amount", 1200, ", last: [5 in v1200, v1200 = 5, some x in v1200 satisfies x = 1]}.last"));
 
-        assertThat(warnings(graph)).singleElement().asString().startsWith("decision 'F'");
+        assertThat(warnings(graph)).filteredOn(detail -> !detail.startsWith("decision 'one'")).singleElement().asString().startsWith("decision 'F'");
+    }
+
+    /** Where text is too far within other types to be looked for, nothing is said of it, and no type is said never to work. */
+    @Test
+    void text_far_within_other_types_is_not_said_to_be_of_a_wrong_type() {
+        for (int levels : new int[]{5, 97, 98, 99, 100, 101, 110}) {
+            var graph = untyped().literalDecision("D", "{s: amount, d: " + "{x: ".repeat(levels) + "amount" + "}".repeat(levels + 1))
+                    .literalDecision("E", "D.d" + ".x".repeat(levels) + " > 5").literalDecision("M", "D.d" + ".x".repeat(levels - 2))
+                    .literalDecision("G", "{s: amount, t: M}").literalDecision("F", "G.t.x.x > 5");
+
+            assertThat(graph.build().validationReport().issues()).as("%d levels", levels).extracting(Issue::kind)
+                    .hasSizeGreaterThanOrEqualTo(levels < 98 ? 2 : 0).allMatch(kind -> kind == Kind.NEEDS_MODEL);
+        }
     }
 
     /** A context of so many entries after the first, each made of the one before it. */

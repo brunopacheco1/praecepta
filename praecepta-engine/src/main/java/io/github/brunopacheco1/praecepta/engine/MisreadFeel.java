@@ -7,6 +7,7 @@ package io.github.brunopacheco1.praecepta.engine;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -19,6 +20,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -54,7 +56,7 @@ final class MisreadFeel {
     private static final String COMPARED = "it compares two values as text, where \"40\" is before \"5\"";
     /** How many parts of an input data an issue names. */
     private static final int MAX_PARTS = 20;
-    /** How many types within one another are looked into: a model has a few, and what is deeper must not overflow the stack. */
+    /** How many types within one another are looked into: a model has a few, and a walk of very many would overflow the stack. */
     private static final int MAX_DEPTH = 100;
 
     /**
@@ -81,7 +83,7 @@ final class MisreadFeel {
     private final Map<FeelType, FeelType> asText = new IdentityHashMap<>();
     private final Map<FeelType, FeelType> unknown = new IdentityHashMap<>();
     private final Map<FeelType, Map<FeelType, Boolean>> equal = new IdentityHashMap<>();
-    private int depth;
+    private final Map<FeelType, Integer> levels = new IdentityHashMap<>();
 
     private MisreadFeel(GraphAnalysis graph, boolean fromText) {
         this.graph = graph;
@@ -98,7 +100,11 @@ final class MisreadFeel {
         graph.model.decisions().forEach(decision -> read.addAll(decision.untypedInputs().keySet()));
         for (int i = 0; i < graph.slots.inputCount; i++) {
             var input = graph.model.inputData().get(i);
-            types[i] = input.type().equals(STRING) && read.contains(input.name()) ? FeelExpression.TEXT : asText(types[i]);
+            if (input.type().equals(STRING) && read.contains(input.name())) {
+                types[i] = FeelExpression.TEXT;
+            } else if (!isDeep(types[i])) {
+                types[i] = asText(types[i]);
+            }
         }
     }
 
@@ -141,13 +147,9 @@ final class MisreadFeel {
     }
 
     /** A list or a context with the type of each part changed; the same one if none is another, as any other type. */
-    private FeelType changed(FeelType type, UnaryOperator<FeelType> change, Map<FeelType, FeelType> done) {
+    private static FeelType changed(FeelType type, UnaryOperator<FeelType> change, Map<FeelType, FeelType> done) {
         var known = done.get(type);
         if (known == null) {
-            if (depth == MAX_DEPTH) {
-                return type;
-            }
-            depth++;
             known = switch (type) {
                 case FeelType.ListOf(var element) -> {
                     var other = change.apply(element);
@@ -161,13 +163,12 @@ final class MisreadFeel {
                 }
                 default -> type;
             };
-            depth--;
             done.put(type, known);
         }
         return known;
     }
 
-    /** Whether two types are equal, as {@code equals} has it; or not found to differ in what is looked into. */
+    /** Whether two types are equal, as {@code equals} has it. */
     private boolean equal(FeelType a, @Nullable FeelType b) {
         if (a == b || b == null) {
             return a == b;
@@ -175,10 +176,6 @@ final class MisreadFeel {
         var results = equal.computeIfAbsent(a, type -> new IdentityHashMap<>());
         var known = results.get(b);
         if (known == null) {
-            if (depth == MAX_DEPTH) {
-                return true;
-            }
-            depth++;
             known = switch (a) {
                 case FeelType.ListOf(var x) when b instanceof FeelType.ListOf(var y) -> equal(x, y);
                 case FeelType.RangeOf(var x) when b instanceof FeelType.RangeOf(var y) -> equal(x, y);
@@ -188,13 +185,48 @@ final class MisreadFeel {
                         && x.entrySet().stream().allMatch(component -> equal(component.getValue(), y.get(component.getKey())));
                 default -> a.equals(b); // of no parts, or of two kinds
             };
-            depth--;
             results.put(b, known);
         }
         return known;
     }
 
+    /** Whether a type has so many others within one another that it is not looked into. */
+    private boolean isDeep(FeelType type) {
+        return levels(type, 0) > MAX_DEPTH;
+    }
+
+    /** How many types are within one another in a type that is itself within so many; {@link #MAX_DEPTH} and one if they are more. */
+    private int levels(FeelType type, int within) {
+        var known = levels.get(type);
+        if (known != null) {
+            return known;
+        }
+        int most = 0;
+        for (var part : parts(type)) {
+            int inner = within == MAX_DEPTH ? MAX_DEPTH : levels(part, within + 1);
+            if (inner >= MAX_DEPTH) {
+                return MAX_DEPTH + 1; // not remembered, as it may be less within fewer
+            }
+            most = Math.max(most, inner + 1);
+        }
+        levels.put(type, most);
+        return most;
+    }
+
+    private static Collection<FeelType> parts(FeelType type) {
+        return switch (type) {
+            case FeelType.ListOf(var element) -> List.of(element);
+            case FeelType.RangeOf(var element) -> List.of(element);
+            case FeelType.Context(var components) -> components.values();
+            case FeelType.FunctionOf(var parameters, var result) -> Stream.concat(parameters.stream(), Stream.of(result)).toList();
+            default -> List.of();
+        };
+    }
+
     private void check(int d) {
+        if (graph.reads.get(d).values().stream().anyMatch(resolution -> isDeep(types[resolution.slot()]))) {
+            return;
+        }
         var given = new HashMap<String, FeelType>();
         var textual = new LinkedHashMap<String, Set<String>>(); // the names it reads whose values are or hold text, and whose text that is
         var known = new HashMap<String, FeelType>(); // the types of all the names, without those
@@ -234,7 +266,8 @@ final class MisreadFeel {
         int slot = graph.slots.ofDecision(d);
         if (!textual.isEmpty() && expression != null && logic.type() instanceof FeelType.Any) {
             var value = expression.type(given::get);
-            if (!(value instanceof FeelType.Null) && (unknown(value) != value || !equal(value, types[slot]))) { // text, or what it makes of it
+            if (!(value instanceof FeelType.Null) && !isDeep(value)
+                    && (unknown(value) != value || !equal(value, types[slot]))) { // text, or what it makes of it
                 types[slot] = value;
                 var from = new LinkedHashSet<String>();
                 textual.values().forEach(from::addAll);

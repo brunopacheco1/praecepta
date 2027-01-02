@@ -122,13 +122,18 @@ final class CellTypes {
 
     /** Whether a test that gives a value of a type may hold for a value of the column. */
     private boolean mayHold(FeelType type) {
-        return switch (type) {
-            case FeelType.ListOf list when !(value instanceof FeelType.Simple) -> true; // a list equals it, or holds it
-            case FeelType.ListOf(var element) -> element instanceof FeelType.Null || mayHold(element);
+        var held = type;
+        while (held instanceof FeelType.ListOf(var element)) {
+            if (!(value instanceof FeelType.Simple) || element instanceof FeelType.Null) {
+                return true; // a list equals it, or holds it
+            }
+            held = element;
+        }
+        return switch (held) {
             case FeelType.RangeOf(var endpoint) -> mayEqual(endpoint);
             case FeelType.FunctionOf(var parameters, var result) -> mayBeBoolean(result);
             case FeelType.AnyFunction function -> true; // what it gives is not known
-            default -> mayEqual(type);
+            default -> mayEqual(held);
         };
     }
 
@@ -185,12 +190,17 @@ final class CellTypes {
 
     /**
      * A type's name, but that of a context or a function with more than simple parts by its kind alone: types share their parts, and the name
-     * of {@code {x: a, y: a}} has {@code a}'s twice, so that of a few dozen such types within one another fits nowhere.
+     * of {@code {x: a, y: a}} has {@code a}'s twice, so that of a few dozen such types within one another fits nowhere. So is that of a list or
+     * a range within a few others.
      */
     static String nameOf(FeelType type) {
+        return nameOf(type, 3);
+    }
+
+    private static String nameOf(FeelType type, int levels) {
         return switch (type) {
-            case FeelType.ListOf(var element) -> "list<" + nameOf(element) + ">";
-            case FeelType.RangeOf(var element) -> "range<" + nameOf(element) + ">";
+            case FeelType.ListOf(var element) -> levels == 0 ? "list" : "list<" + nameOf(element, levels - 1) + ">";
+            case FeelType.RangeOf(var element) -> levels == 0 ? "range" : "range<" + nameOf(element, levels - 1) + ">";
             case FeelType.Context(var components) when !areSimple(components.values()) -> "context";
             case FeelType.FunctionOf(var parameters, var result) when !areSimple(parameters) || !areSimple(List.of(result)) -> "function";
             default -> type.feelName();
