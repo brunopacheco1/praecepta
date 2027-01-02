@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 
 import javax.xml.datatype.Duration;
@@ -122,7 +123,7 @@ final class ExternalValues {
 
     /** A value that is no list and no context, as it is in a list, in a map or for a parameter of the type Object. */
     private static Object argument(Object given) {
-        var value = FeelNumbers.normalise(given);
+        var value = Objects.requireNonNull(FeelNumbers.normalise(given));
         return value instanceof BigDecimal || value instanceof String || value instanceof Boolean ? value
                 : ExternalTemporals.toJava(value);
     }
@@ -159,7 +160,7 @@ final class ExternalValues {
 
     private static void set(Object array, int i, @Nullable Object value) {
         switch (array) {
-            case Object[] objects -> objects[i] = value;
+            case @Nullable Object[] objects -> objects[i] = value;
             case boolean[] booleans when value instanceof Boolean element -> booleans[i] = element;
             case byte[] bytes when value instanceof Byte element -> bytes[i] = element;
             case short[] shorts when value instanceof Short element -> shorts[i] = element;

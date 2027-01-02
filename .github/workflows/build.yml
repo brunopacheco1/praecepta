@@ -52,11 +52,13 @@ jobs:
       - name: Check where null flows (NullAway)
         if: ${{ env.PRIMARY == 'true' }}
         # the null-marked packages (JSpecify, #104) must say where null flows: NullAway, in Error Prone, fails
-        # the compilation on a value that may be null where the code says it may not (the nullaway profile)
-        run: >
-          python3 .github/scripts/retry_downloads.py
-          mvn -B -P nullaway -pl praecepta-engine,praecepta-loader,praecepta-compiler,praecepta-integration,praecepta-tck -am
-          compile -Dcheckstyle.skip -Dlicense.skip
+        # the compilation on a value that may be null where the code says it may not (the nullaway profile). The
+        # sources are touched, as Maven compiles nothing, and so checks nothing, where verify has just compiled it
+        run: |
+          find praecepta-*/src/main/java -name '*.java' -exec touch {} +
+          python3 .github/scripts/retry_downloads.py \
+            mvn -B -P nullaway -pl praecepta-engine,praecepta-loader,praecepta-compiler,praecepta-integration,praecepta-tck -am \
+            compile -Dcheckstyle.skip -Dlicense.skip
       - name: Show the API changes
         if: ${{ env.PRIMARY == 'true' }}
         # each published module's API against the baseline release (#159): report only until 1.0; an

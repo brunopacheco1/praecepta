@@ -481,15 +481,16 @@ bean with `@Primary` or `@Replaces`.
 
 - **Write the list whole**, as one text or as a YAML list, and not by index (`praecepta.external-functions[0]`,
   `PRAECEPTA_EXTERNAL_FUNCTIONS_0`). Micronaut takes a whole list from the one place it gives precedence, but puts entries by
-  index together from all places, so none could shorten the list. So an entry by index stops the startup, wherever it is and
-  also where a whole list takes precedence over it, and the message names the key. An index is missed only under a key that
+  index together from all places, so none could shorten the list. So an entry by index stops the startup, in any file or
+  place that Micronaut reads and also where a whole list takes precedence over it, and the message names the key. An index is missed only under a key that
   does not begin with a lower-case `praecepta.`, in a file that Micronaut does not show: one of two files with the same name, or
   a configuration import. To find the keys, Micronaut also resolves the placeholders of all settings under `praecepta.`, so with
   a list each of them must have a value.
 - **Where several places set the list, Micronaut decides by its own order**, a library's file included: one in a library takes
-  the place of yours if Micronaut gives it precedence, as it does to an `application-prod.yml` before your `application.yml`, or
-  if it has the same name and comes first on the class path. The application starts, and the log names the functions allowed, but
-  not the place, as Micronaut does not tell it for certain. Compare that line with the list you wrote.
+  the place of yours if Micronaut gives it precedence, as it does to an `application-prod.yml` before your `application.yml`. On
+  Micronaut 4 it also does if it has the same name and comes first on the class path; Micronaut 5 itself refuses two files of one
+  name there. The application starts, and the log names the functions allowed, but not the place, as Micronaut does not tell it
+  for certain. Compare that line with the list you wrote.
 - **`config/` of the working directory counts less than the class path's files of the same name.** A list in
   `config/application-prod.yml` takes the place of the one in `application.yml`, but not of one in the class path's
   `application-prod.yml`. An environment variable takes the place of them all.

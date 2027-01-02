@@ -116,11 +116,11 @@ final class ExternalTemporals {
             var time = time(calendar);
             int minutes = calendar.getTimezone();
             // the JDK takes the year 0, and no other year of FEEL, for invalid
-            if (date == null && time == null || time == null && minutes != UNSET || !calendar.isValid()) {
+            if (time == null && minutes != UNSET || !calendar.isValid()) {
                 return ExternalValues.NOT_CONVERTED;
             }
             if (time == null) {
-                return date;
+                return date == null ? ExternalValues.NOT_CONVERTED : date;
             }
             if (minutes == UNSET) {
                 return date == null ? time : LocalDateTime.of(date, time);
