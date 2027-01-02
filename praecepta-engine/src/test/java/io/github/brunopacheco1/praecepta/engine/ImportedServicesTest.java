@@ -88,7 +88,7 @@ class ImportedServicesTest {
     /** A boxed invocation of a function, its arguments each a parameter's name and an expression. */
     private static String boxed(String function, String... arguments) {
         var bindings = new StringBuilder();
-        for (int i = 0; i < arguments.length; i += 2) {
+        for (int i = 0; i + 1 < arguments.length; i += 2) {
             bindings.append("<binding><parameter name=\"%s\"/>%s</binding>".formatted(arguments[i], literal(arguments[i + 1])));
         }
         return "<invocation>" + literal(function) + bindings + "</invocation>";

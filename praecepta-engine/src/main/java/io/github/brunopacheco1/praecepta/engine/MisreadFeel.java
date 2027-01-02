@@ -8,6 +8,7 @@ package io.github.brunopacheco1.praecepta.engine;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -75,7 +76,7 @@ final class MisreadFeel {
     /** Each slot's type, as the graph has it but where the value is text, or holds text. */
     private final FeelType[] types;
     /** The input data whose text each slot's value is, or holds, as the issues name them; empty where it is not. */
-    private final List<Set<String>> origins = new ArrayList<>();
+    private final List<Set<String>> origins;
     private final List<Issue> issues = new ArrayList<>();
     // What each type was found to be, by its identity. The types of decisions share their parts, as {x: D1, y: D1} does, so a walk that
     // does not remember them takes twice the time for each such level.
@@ -87,9 +88,7 @@ final class MisreadFeel {
         this.graph = graph;
         this.fromText = fromText;
         types = Arrays.copyOf(graph.types, graph.types.length);
-        for (var type : types) {
-            origins.add(Set.of());
-        }
+        origins = new ArrayList<>(Collections.nCopies(types.length, Set.of()));
         if (!fromText) {
             return;
         }

@@ -151,7 +151,7 @@ final class DmnXml {
         var name = root.getPrefix() == null ? localName : root.getPrefix() + ":" + localName;
         var element = model.getOwnerDocument().createElementNS(root.getNamespaceURI(), name);
         spend(element, NEW_ELEMENT + 2L * name.length());
-        for (int i = 0; i < attributes.length; i += 2) {
+        for (int i = 0; i + 1 < attributes.length; i += 2) {
             setAttribute(element, attributes[i], attributes[i + 1]);
         }
         return element;

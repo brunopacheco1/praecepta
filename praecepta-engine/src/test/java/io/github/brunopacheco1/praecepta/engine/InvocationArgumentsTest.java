@@ -57,7 +57,7 @@ class InvocationArgumentsTest {
 
     private static FeelType context(Object... components) {
         var types = new LinkedHashMap<String, FeelType>();
-        for (int i = 0; i < components.length; i += 2) {
+        for (int i = 0; i + 1 < components.length; i += 2) {
             types.put((String) components[i], (FeelType) components[i + 1]);
         }
         return new FeelType.Context(types);
@@ -65,7 +65,7 @@ class InvocationArgumentsTest {
 
     private static Map<String, Object> map(Object... entries) {
         var map = new HashMap<String, Object>();
-        for (int i = 0; i < entries.length; i += 2) {
+        for (int i = 0; i + 1 < entries.length; i += 2) {
             map.put((String) entries[i], entries[i + 1]);
         }
         return map;

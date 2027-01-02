@@ -883,13 +883,13 @@ class Camunda7ConverterTest {
     void the_name_of_a_required_decision_that_is_not_its_outputs_is_reported() {
         var risk = table("risk", input("age", "integer"), output("level", "string"), rule(List.of("> 60"), "\"high\""));
         var conversion = convert(model(requiring(literal("A", "a", "", "if level = \"high\" then risk else level"), "risk"), risk));
-        assertThat(conversion.changes()).contains(NO_VARIABLE.formatted("A", "risk", "risk"));
+        assertThat(conversion.changes()).contains(NO_VARIABLE.formatted("A", "risk"));
         assertThat(convert(model(requiring(literal("A", "a", "", "fee"), "fee"), literal("fee", "amount", "", "10"))).changes())
-                .containsExactly(NO_VARIABLE.formatted("A", "fee", "fee"));
+                .containsExactly(NO_VARIABLE.formatted("A", "fee"));
         assertThat(convert(model(requiring(literal("A", "a", "", "fee"), "fee"), literal("fee", "fee", "", "10"))).changes()).isEmpty();
         // though it is as the decisions are that the converter adds
         assertThat(convert(model(requiring(literal("amount", "amount", "", "fee"), "fee"), literal("fee", "amount", "", "10"))).changes())
-                .containsExactly(NO_VARIABLE.formatted("amount", "fee", "fee"));
+                .containsExactly(NO_VARIABLE.formatted("amount", "fee"));
     }
 
     /** Camunda 7 gives the list of the entries that are not blank. */
@@ -1020,7 +1020,7 @@ class Camunda7ConverterTest {
     void the_name_of_a_decision_it_does_not_require_is_reported() {
         var conversion = convert(model(literal("A", "a", "", "B"), literal("B", "b", "", "1")));
         assertThat(conversion.dmn()).doesNotContain("inputData");
-        assertThat(conversion.changes()).containsExactly(NO_VARIABLE.formatted("A", "B", "B"));
+        assertThat(conversion.changes()).containsExactly(NO_VARIABLE.formatted("A", "B"));
     }
 
     /** In both engines a name within a filter is an entry of the element, or else a variable, which DMN has to declare. */

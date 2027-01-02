@@ -144,7 +144,7 @@ class MainTest {
         Files.writeString(file, DMN.replace("Model", "m".repeat(20_000)));
         var before = Files.readAllBytes(file);
         var java = Path.of(System.getProperty("java.home"), "bin", "java");
-        var command = new ProcessBuilder("sh", "-c", "ulimit -f 2; exec \"$0\" -XX:-UsePerfData -cp \"$1\" " + Main.class.getName()
+        var command = new ProcessBuilder("/bin/sh", "-c", "ulimit -f 2; exec \"$0\" -XX:-UsePerfData -cp \"$1\" " + Main.class.getName()
                 + " --overwrite \"$2\" \"$2\"", java.toString(), of(Main.class) + File.pathSeparator + of(InvalidDecisionTableException.class),
                 file.toString());
         var process = command.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();

@@ -49,13 +49,13 @@ final class SharedTypes {
         return switch (a) {
             case FeelType.ListOf(var element) -> same(element, ((FeelType.ListOf) b).element());
             case FeelType.RangeOf(var element) -> same(element, ((FeelType.RangeOf) b).element());
-            case FeelType.Context(var components) -> same(components, ((FeelType.Context) b).components());
-            case FeelType.FunctionOf function -> same(function, (FeelType.FunctionOf) b);
+            case FeelType.Context(var components) -> sameComponents(components, ((FeelType.Context) b).components());
+            case FeelType.FunctionOf function -> sameFunctions(function, (FeelType.FunctionOf) b);
             default -> true;
         };
     }
 
-    private boolean same(Map<String, FeelType> a, Map<String, FeelType> b) {
+    private boolean sameComponents(Map<String, FeelType> a, Map<String, FeelType> b) {
         if (a.size() != b.size()) {
             return false;
         }
@@ -68,7 +68,7 @@ final class SharedTypes {
         return true;
     }
 
-    private boolean same(FeelType.FunctionOf a, FeelType.FunctionOf b) {
+    private boolean sameFunctions(FeelType.FunctionOf a, FeelType.FunctionOf b) {
         if (a.parameters().size() != b.parameters().size()) {
             return false;
         }

@@ -72,7 +72,8 @@ the time zone to the recording's, such as with [libfaketime](https://github.com/
 | `2027-01-02-praecepta-0.18.0-SNAPSHOT` | commit f9ed836, before the release of 0.18.0 | these |
 | `2027-01-01-praecepta-0.17.0` | 0.17.0, from Maven Central | those of commit f9ed836 |
 
-`summary.txt` has the numbers of `run.sh`, and `hmcts-tests.txt` ends with those of `record-hmcts.sh`. Both runs replay one recording, of 2027-01-01.
+`summary.txt` has the numbers of `run.sh`, and `hmcts-tests.txt` ends with those of `record-hmcts.sh`. Both runs replay one
+recording, of 2027-01-01. The run before 0.18.0 was repeated at commit 1e6a84b, with the same numbers.
 
 0.17.0 had no converter and no list of Java functions, so its programs changed in memory what stopped a file, as their
 README says: "adapted". Their numbers came out the same on 2027-01-02. To get them again:
