@@ -639,8 +639,9 @@ The framework modules take values as text, and read them by these types, of whic
 ([a table that needs its model](#a-table-that-needs-its-model)). Without a type:
 - A value has the type of the table's columns that read it. Where only other FEEL reads it, it may be text: `amount > 5` in an entry of a
   `string` input and `customer.age > 17` then never match.
-- The module logs a warning (`NEEDS_MODEL`) that names such input data, but not in every case: not where the file's decisions
-  require one another, and not where two such values meet. `amount > limit` compares them as text, and `amount + limit` joins them.
+- The module logs a warning (`NEEDS_MODEL`) that names the decision and such input data, but not in every case: not where the
+  file's decisions require one another, and not where two such values meet. `amount > limit` compares them as text, and
+  `amount + limit` joins them.
 
 [`DecisionGraph`](GUIDE.md#decision-requirement-graphs) takes Java values, and needs no types.
 

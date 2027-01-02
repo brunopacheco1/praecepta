@@ -74,6 +74,8 @@ class DecisionsLoadTest {
             amount * 2,        integer, > 5,        amount=7,             ,         yes
             customer.age,      integer, > 17,       customer.age=20,      ,         yes
             vip or employee,   boolean, true,       vip=true,             ,         yes
+            kind,              '',      '"x","y"',  kind=x,               ,         yes
+            kind,              '',      '"x","y"',  kind=z,               ,         no
             customer.age > 17, boolean, true,       customer.age=20,      customer, no
             kind,              string,  amount > 5, kind=x amount=7,      amount,   no
             """)
@@ -86,7 +88,8 @@ class DecisionsLoadTest {
         assertThat(decisions.evaluate("A", given(values))).containsExactly(Map.of("r", expected));
         assertThat(decisions.models().stream().flatMap(model -> model.report().issues().stream())
                 .filter(issue -> issue.kind() == ValidationReport.Kind.NEEDS_MODEL).map(ValidationReport.Issue::detail))
-                .hasSize(warned == null ? 0 : 1).allMatch(detail -> detail.startsWith("input data '" + warned + "' declares no type"));
+                .hasSize(warned == null ? 0 : 1)
+                .allMatch(detail -> detail.startsWith("decision 'A' reads input data '" + warned + "', which declares no type"));
     }
 
     private static Decisions load(Camunda7Converter.Conversion conversion) {

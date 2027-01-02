@@ -354,6 +354,10 @@ What differs all the same, and no line says, since it depends on the values you 
 - **An entry that does not come to read `?`** is compared with the input in Camunda 7, as one that does not name it: an input
   that is false satisfies `flag and ? = true` where `flag` is false, and a missing one an entry that is null. In DMN the
   entry has to be true.
+- **The input's own name after `in`.** Where an entry reads its input by `camunda:inputVariable` after an `in`, Camunda 7 takes
+  that name for the value before the `in`: with the variable `tags`, `"vip" in tags` is satisfied by every list, and with `n`,
+  `m in (> n)` by no number. In the converted file it is the input. Write `list contains(tags, "vip")` if that is what the
+  entry should say.
 - **Text of values.** Camunda 7 writes a list as `[a, b]`, a structure as `{k=a}`, a time as `16:00`, a duration of 26 hours as
   `PT26H`, the number `1.50` as `1.5` and a whole number of type `double` as `5.0`; DMN writes `["a", "b"]`, `{k: "a"}`,
   `16:00:00`, `P1DT2H`, `1.50` and `5`.
