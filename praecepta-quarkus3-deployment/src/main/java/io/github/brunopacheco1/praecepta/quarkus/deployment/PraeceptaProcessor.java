@@ -7,6 +7,7 @@ package io.github.brunopacheco1.praecepta.quarkus.deployment;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -111,11 +112,12 @@ public class PraeceptaProcessor {
         var declared = compileDeclaredTables(config, listed.map(ExternalFunctionsSetting::list).orElse(null), projectDirectory(curateOutcome),
                 watched, problems);
         var warnings = unlistedFunctions(declared, config.failOn(), problems);
+        var distinct = DeclaredTables.distinct(declared);
         var finder = new TableFinder(classPath);
         var loader = new DecisionsLoader(PREFIX, config.locations().orElse(null), config.failOn());
         listed.ifPresent(setting -> allow(setting, loader, classPath, functions, problems));
         var decisions = loader
-                .declared(declared.stream().map(compiled -> source(compiled.table())).toList(), problems)
+                .declared(distinct.stream().map(compiled -> source(compiled.table())).toList(), problems)
                 .load(location -> {
                     var matches = finder.find(location);
                     watch(location, matches, watched);
@@ -133,8 +135,12 @@ public class PraeceptaProcessor {
                     }
                 });
         warnings.forEach(LOG::warn);
-        declared.forEach(compiled -> tables.putIfAbsent(compiled.table().location(), compiled.table()));
-        return new PraeceptaTablesBuildItem(List.copyOf(tables.values()), decisions);
+        declared.forEach(compiled -> DeclaredTables.notLoaded(compiled, decisions.names()).ifPresent(LOG::warn));
+        // as the loader has them: what the locations find, and the declared tables of other files
+        var all = new ArrayList<>(tables.values());
+        distinct.stream().map(DeclaredTables.Compiled::table).filter(table -> !tables.containsKey(table.location())).forEach(all::add);
+        all.sort(Comparator.comparing(Table::location));
+        return new PraeceptaTablesBuildItem(List.copyOf(all), decisions);
     }
 
     /**

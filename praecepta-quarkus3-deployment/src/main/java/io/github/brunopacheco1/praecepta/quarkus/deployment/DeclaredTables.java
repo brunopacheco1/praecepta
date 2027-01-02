@@ -8,11 +8,14 @@ package io.github.brunopacheco1.praecepta.quarkus.deployment;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 import io.github.brunopacheco1.praecepta.compiler.ColumnDefinition;
 import io.github.brunopacheco1.praecepta.compiler.CompilerOptions;
@@ -24,6 +27,7 @@ import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
+import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.quarkus.deployment.PraeceptaBuildTimeConfig.ColumnConfig;
 import io.github.brunopacheco1.praecepta.quarkus.deployment.PraeceptaBuildTimeConfig.TableConfig;
 import io.github.brunopacheco1.praecepta.quarkus.deployment.PraeceptaTablesBuildItem.Table;
@@ -56,11 +60,35 @@ final class DeclaredTables {
      *
      * @param setting  the setting that declares it, as messages name it
      * @param table    its DMN
+     * @param decisions the names of the decisions its DMN holds
      * @param unlisted the issues of the Java functions that its file defines and the application does not list, which the DMN
      *                 of a table, compiled alone or with its model, no longer has; none for a whole decision model, whose DMN has
      *                 them, and without a list
      */
-    record Compiled(String setting, Table table, List<Issue> unlisted) {
+    record Compiled(String setting, Table table, Set<String> decisions, List<Issue> unlisted) {
+    }
+
+    /**
+     * Those to load: of the tables declared from one file, whose DMN each has the decision declared, or the file's whole model
+     * where it needs that, each that has no decision that one before it has.
+     */
+    static List<Compiled> distinct(List<Compiled> tables) {
+        var distinct = new ArrayList<Compiled>();
+        for (var table : tables) {
+            if (distinct.stream().noneMatch(other -> other.table().location().equals(table.table().location())
+                    && !Collections.disjoint(other.decisions(), table.decisions()))) {
+                distinct.add(table);
+            }
+        }
+        return distinct;
+    }
+
+    /** What to log of a table some of whose decisions were not loaded, as another declared from the same file has the others. */
+    static Optional<String> notLoaded(Compiled table, Set<String> loaded) {
+        var missing = table.decisions().stream().filter(decision -> !loaded.contains(decision)).sorted().toList();
+        return missing.isEmpty() ? Optional.empty() : Optional.of(("%s: not loaded, as another table declared from %s has one of its decisions: %s. "
+                + "To load all the decisions of the file, name it in quarkus.praecepta.locations instead")
+                        .formatted(table.setting(), table.table().location(), String.join(", ", missing)));
     }
 
     private DeclaredTables() {
@@ -100,7 +128,10 @@ final class DeclaredTables {
                 unlisted.removeAll(unlisted(DecisionGraph.builder().model(compiled.model()).logValidationReport(false)
                         .externalFunctions(functions.uncalled()).build().validationReport()));
             }
-            return new Compiled(setting(key), new Table(source.toString(), compiled.dmn().getBytes(StandardCharsets.UTF_8)), unlisted);
+            var model = compiled.model();
+            var decisions = model == null ? Set.of(compiled.table().name())
+                    : model.decisions().stream().map(DecisionModel.Decision::name).collect(Collectors.toUnmodifiableSet());
+            return new Compiled(setting(key), new Table(source.toString(), compiled.dmn().getBytes(StandardCharsets.UTF_8)), decisions, unlisted);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(setting(key) + ": " + e.getMessage(), e);
         }

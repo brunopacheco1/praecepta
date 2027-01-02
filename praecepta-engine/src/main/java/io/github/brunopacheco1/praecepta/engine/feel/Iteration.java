@@ -96,6 +96,7 @@ final class Iteration {
         var scope = env.with(bound);
         for (int i = 0; i < variables.size(); i++) {
             var type = domains.get(i).type(scope);
+            env.lists("an iteration", type);
             bound.put(variables.get(i), type instanceof FeelType.ListOf(var element) ? element : FeelType.ANY);
         }
         return bound;

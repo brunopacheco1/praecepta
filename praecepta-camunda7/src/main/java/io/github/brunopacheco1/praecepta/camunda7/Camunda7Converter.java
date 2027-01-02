@@ -143,7 +143,8 @@ public final class Camunda7Converter {
     }
 
     private static void problem(String decision, Kind kind, String detail, Changes changes) {
-        if (PROBLEMS.contains(kind)) {
+        // a part that never works, such as a list compared with a string, did not work in Camunda 7 either: what is around it does
+        if (PROBLEMS.contains(kind) && !detail.contains(" never works in part, ")) {
             changes.notConverted(decision, detail);
         }
     }

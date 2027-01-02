@@ -173,6 +173,15 @@ final class CellTypes {
         return unknown(type) || type.equals(BOOLEAN);
     }
 
+    static boolean isKnown(FeelType type) {
+        return !unknown(type);
+    }
+
+    /** Whether FEEL orders the values of a type (Table 54). */
+    static boolean isOrdered(FeelType type) {
+        return type instanceof FeelType.Simple(var simple) && simple.supportsComparisons();
+    }
+
     /** Whether the values of a type are not known: of any type, or null whatever the inputs, which other issues report. */
     private static boolean unknown(FeelType type) {
         return type instanceof FeelType.Any || type instanceof FeelType.Null;

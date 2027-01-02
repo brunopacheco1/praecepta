@@ -201,6 +201,16 @@ public final class FeelUnaryTests {
     }
 
     /**
+     * Why parts of the tests never work on values of these types, as {@link FeelExpression#misreadParts} says it.
+     *
+     * @param value the type of the values tested, {@code ?}
+     * @param names the type of each name the tests read; null for a name of unknown type
+     */
+    public List<String> misreadParts(FeelType value, Function<String, @Nullable FeelType> names) {
+        return FeelExpression.misreadParts(tests.stream().map(Node.Test::expression).toList(), Map.of("?", value), names);
+    }
+
+    /**
      * Why the tests do not work on values of these types, as {@link FeelExpression#mismatches} says it.
      *
      * @param value the type of the values tested, {@code ?}

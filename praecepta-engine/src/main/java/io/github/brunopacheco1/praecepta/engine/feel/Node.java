@@ -265,7 +265,7 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            var type = operand.type(env);
+            var type = env.operand(operand.type(env));
             return switch (type) {
                 case FeelType.Any any -> type;
                 case FeelType.Null nothing -> type;
@@ -306,10 +306,13 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            var a = left.type(env);
-            var b = right.type(env);
+            var a = env.operand(left.type(env));
+            var b = env.operand(right.type(env));
             if (a instanceof FeelType.Null || b instanceof FeelType.Null) {
                 return env.alwaysNull("%s has a null operand".formatted(operator.symbol()));
+            }
+            if (operator == Operator.ADD) {
+                env.adds(a, b);
             }
             if (a instanceof FeelType.Simple(var x) && b instanceof FeelType.Simple(var y)) {
                 var type = FeelArithmetic.type(operator, x, y);
@@ -373,7 +376,11 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            env.compares(left.type(env), right.type(env));
+            if (operator.equals("=") || operator.equals("!=")) {
+                env.compares(left.type(env), right.type(env));
+            } else {
+                env.orders(left.type(env), right.type(env));
+            }
             return FeelType.of(ColumnType.BOOLEAN);
         }
 
@@ -400,8 +407,8 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            left.type(env);
-            right.type(env);
+            env.condition(left.type(env));
+            env.condition(right.type(env));
             return FeelType.of(ColumnType.BOOLEAN);
         }
 
@@ -462,8 +469,8 @@ sealed interface Node {
         @Override
         public FeelType type(TypeEnv env) {
             var tested = value.type(env);
-            env.compares(tested, low.type(env));
-            env.compares(tested, high.type(env));
+            env.orders(tested, low.type(env));
+            env.orders(tested, high.type(env));
             return FeelType.of(ColumnType.BOOLEAN);
         }
 
@@ -550,7 +557,8 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            env.tests(value.type(env), tests);
+            env.tests(env.operand(value.type(env)), tests);
+            tests.forEach(test -> env.lists("in", test.expression().type(env)));
             return FeelType.of(ColumnType.BOOLEAN);
         }
 
@@ -596,7 +604,7 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            condition.type(env);
+            env.condition(condition.type(env));
             return TypeEnv.join(then.type(env), otherwise.type(env));
         }
 
@@ -953,9 +961,10 @@ sealed interface Node {
         @Override
         public FeelType type(TypeEnv env) {
             var type = target.type(env);
-            return switch (type) {
+            var component = switch (type) {
                 case FeelType.Any any -> type;
                 case FeelType.Null nothing -> type;
+                case FeelType.Simple text when text == FeelExpression.TEXT -> type; // its components are given as text, too
                 case FeelType.ListOf(FeelType.Context(var components)) -> new FeelType.ListOf(components.getOrDefault(name, FeelType.ANY));
                 case FeelType.ListOf list -> new FeelType.ListOf(FeelType.ANY);
                 case FeelType.AnyContext any -> FeelType.ANY;
@@ -966,6 +975,7 @@ sealed interface Node {
                     yield property != null ? property : env.alwaysNull("a %s has no property '%s'".formatted(type.feelName(), name));
                 }
             };
+            return env.operand(type).equals(type) ? component : env.mayBeElement(component);
         }
 
         @Override
@@ -1044,6 +1054,7 @@ sealed interface Node {
         @Override
         public FeelType type(TypeEnv env) {
             var type = target.type(env);
+            env.lists("a filter", type);
             var element = type instanceof FeelType.ListOf(var of) ? of : type;
             var scope = new LinkedHashMap<String, FeelType>();
             if (element instanceof FeelType.Context(var components)) {
@@ -1051,10 +1062,17 @@ sealed interface Node {
             }
             scope.putIfAbsent("item", element);
             var test = condition.type(env.with(scope));
+            if (!test.equals(FeelType.of(ColumnType.NUMBER))) {
+                env.condition(test);
+            }
             if (type instanceof FeelType.Any || type instanceof FeelType.Null) {
                 return type;
             }
-            return test.equals(FeelType.of(ColumnType.NUMBER)) ? element : new FeelType.ListOf(element);
+            if (test.equals(FeelType.of(ColumnType.NUMBER))) {
+                return element;
+            }
+            var list = new FeelType.ListOf(element);
+            return test instanceof FeelType.Any || !env.operand(type).equals(type) ? env.mayBeElement(list) : list;
         }
 
         @Override
@@ -1144,6 +1162,19 @@ sealed interface Node {
             return f instanceof BuiltInFunction builtIn ? builtIn.call(values, signature, env) : call(f, values, env);
         }
 
+        /** Records that an argument is of a type its parameter never takes, where the parameter's type is known. */
+        private void checkArgument(FeelType type, int i, FeelType given, TypeEnv env) {
+            if (callee instanceof Constant(BuiltInFunction function)) {
+                int position = names.isEmpty() ? i : function.parameters().indexOf(names.get(i));
+                env.takes(function.name(), function.taken(position, given), given);
+                if (function.takesList(position)) {
+                    env.lists(function.name(), given);
+                }
+            } else if (names.isEmpty() && type instanceof FeelType.FunctionOf(var parameters, var result) && i < parameters.size()) {
+                env.takes("the parameter %d of a function".formatted(i + 1), parameters.get(i), given);
+            }
+        }
+
         /** Invokes a function from an evaluation, which it counts against and reports its errors to. */
         static @Nullable Object call(FeelFunction function, List<@Nullable Object> arguments, Env env) {
             return switch (function) {
@@ -1155,7 +1186,9 @@ sealed interface Node {
         @Override
         public FeelType type(TypeEnv env) {
             var callee = this.callee.type(env);
-            arguments.forEach(argument -> argument.type(env));
+            for (int i = 0; i < arguments.size(); i++) {
+                checkArgument(callee, i, arguments.get(i).type(env), env);
+            }
             return switch (callee) {
                 case FeelType.FunctionOf(var parameters, var result) -> result;
                 case FeelType.Null nothing -> env.alwaysNull("null is not a function, and cannot be invoked");
@@ -1440,7 +1473,7 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            condition.type(env.with(Iteration.types(variables, domains, env)));
+            env.condition(condition.type(env.with(Iteration.types(variables, domains, env))));
             return FeelType.of(ColumnType.BOOLEAN);
         }
 

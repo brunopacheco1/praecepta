@@ -39,6 +39,7 @@ import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.dmn.DmnReader;
 import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
 /**
  * The decisions an application loaded at startup, by name: what the Spring Boot starter, the Micronaut
@@ -572,7 +573,7 @@ public final class Decisions {
         for (var decision : model.decisions()) {
             try {
                 // the graph's tables log their reports when asked to: their engines evaluated alone do not log them again
-                decisions.add(Decision.of(graph, decision.name(), false));
+                decisions.add(withIssues(Decision.of(graph, decision.name(), false), EngineInputs.unlikeModel(graph, decision), logReports));
             } catch (IllegalArgumentException e) {
                 problems.add(source.location() + ": " + e.getMessage());
             }
@@ -616,19 +617,42 @@ public final class Decisions {
         }
         try {
             var alone = Decision.of(source.location(), table.get(), logReports);
-            if (refused == null) {
-                return Optional.of(alone);
-            }
-            var issues = new ArrayList<>(alone.report().issues());
-            issues.add(new Issue(Kind.NEEDS_MODEL, List.of(), ("decision '%s' is evaluated alone, where it does not read its inputs as its "
-                    + "model declares them, because the model does not evaluate it: %s").formatted(name, refused), Map.of()));
-            if (logReports) {
-                LOG.log(Level.WARNING, issues.getLast().toString());
-            }
-            return Optional.of(new Decision(name, alone.location(), alone.table(), alone.engine(), new ValidationReport(issues), null));
+            var more = refused == null ? readAsText(source, name, model, loading)
+                    : List.of(new Issue(Kind.NEEDS_MODEL, List.of(), ("decision '%s' is evaluated alone, where it does not read its inputs as its "
+                            + "model declares them, because the model does not evaluate it: %s").formatted(name, refused), Map.of()));
+            return Optional.of(withIssues(alone, more, logReports));
         } catch (RuntimeException e) {
             problems.add(source.location() + ": " + e.getMessage());
             return Optional.empty();
+        }
+    }
+
+    /** A decision with more issues in its report, each of which is logged if its engine's are. */
+    private static Decision withIssues(Decision decision, List<Issue> more, boolean log) {
+        if (more.isEmpty()) {
+            return decision;
+        }
+        if (log) {
+            more.forEach(issue -> LOG.log(Level.WARNING, issue.toString()));
+        }
+        return new Decision(decision.name(), decision.location(), decision.table(), decision.engine(),
+                new ValidationReport(Stream.concat(decision.report().issues().stream(), more.stream()).toList()), decision.model());
+    }
+
+    /**
+     * The input data without a type that a table evaluated alone reads wrongly as text, as its model's graph finds them: the
+     * table itself does not know that they declare none.
+     */
+    private static List<Issue> readAsText(TableSource source, String name, @Nullable DecisionModel model, Loading loading) {
+        var decision = model == null ? null : model.decision(name).orElse(null);
+        if (model == null || decision == null || decision.requiredInputs().stream().noneMatch(required -> model.inputData().stream()
+                .anyMatch(input -> input.name().equals(required) && input.type() instanceof FeelType.Any))) {
+            return List.of();
+        }
+        try {
+            return GraphModel.of(source.location(), model.forDecision(name), false, loading.functions()).report().issues(Kind.NEEDS_MODEL);
+        } catch (IllegalArgumentException e) {
+            return List.of(); // the table is evaluated alone, whatever its model
         }
     }
 

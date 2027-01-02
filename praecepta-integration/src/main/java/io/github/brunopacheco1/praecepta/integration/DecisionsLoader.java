@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -116,7 +117,8 @@ public final class DecisionsLoader {
 
     /**
      * Adds DMN found elsewhere, such as the tables the Quarkus extension compiles from spreadsheets, and the
-     * problems met while producing them, which are listed with the others.
+     * problems met while producing them, which are listed with the others. Of a file that the locations find too, only that is
+     * loaded; several sources declared with one location, as two decisions of a file, are each loaded.
      */
     public DecisionsLoader declared(List<TableSource> sources, List<String> problems) {
         declared.addAll(sources);
@@ -361,7 +363,7 @@ public final class DecisionsLoader {
     }
 
     /**
-     * The DMN files the patterns find, and the tables declared beside them, by location, each once; adding to
+     * The DMN files the patterns find, each once, and the tables declared beside them, in the order of their locations; adding to
      * {@code problems} a location set explicitly that names nothing, finds nothing or cannot be searched.
      */
     private Map<String, TableSource> sources(Finder finder, List<String> patterns, List<String> problems) {
@@ -373,7 +375,13 @@ public final class DecisionsLoader {
         for (var pattern : patterns) {
             find(finder, pattern, explicit, problems).forEach(source -> sources.putIfAbsent(source.location(), source));
         }
-        declared.forEach(source -> sources.putIfAbsent(source.location(), source));
+        var found = Set.copyOf(sources.keySet());
+        for (int i = 0; i < declared.size(); i++) {
+            var source = declared.get(i);
+            if (!found.contains(source.location())) {
+                sources.put(source.location() + "#" + i, source);
+            }
+        }
         problems.addAll(declaredProblems);
         return sources;
     }

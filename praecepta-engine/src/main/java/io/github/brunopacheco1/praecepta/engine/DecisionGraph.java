@@ -27,6 +27,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -181,7 +182,8 @@ public final class DecisionGraph {
     /** The validation report of the decision tables within each business knowledge model's logic, by its name. */
     private final Map<String, ValidationReport> knowledgeReports;
 
-    private DecisionGraph(DecisionModel original, @Nullable Severity failOn, boolean log, @Nullable ExternalFunctions functions) {
+    private DecisionGraph(DecisionModel original, @Nullable Severity failOn, boolean log, @Nullable ExternalFunctions functions,
+            boolean fromText) {
         // 1. the model as one with the models it imports, and its analysis: slots, resolved names, types and issues
         this.original = original;
         var flat = ImportedModels.flatten(original);
@@ -237,7 +239,8 @@ public final class DecisionGraph {
         }
 
         // 6. the validation report
-        report = new ValidationReport(analysis.issues());
+        report = new ValidationReport(Stream.concat(analysis.issues().stream(),
+                fromText ? TextInputs.find(analysis).stream() : Stream.empty()).toList());
         if (log && !report.isEmpty()) {
             LOG.log(Level.WARNING, "Decision model ''{0}'' has {1} validation issue(s):\n{2}", model.name(), report.issues().size(), report);
         }
@@ -948,6 +951,7 @@ public final class DecisionGraph {
         private @Nullable Severity failOn;
         private boolean log = true;
         private @Nullable ExternalFunctions functions;
+        private boolean fromText;
 
         private Builder() {
         }
@@ -1080,6 +1084,17 @@ public final class DecisionGraph {
         }
 
         /**
+         * Whether the graph's input data will be given as text, as the framework integrations give them; false by default. The
+         * graph reads text with the type an input data declares. Of one that declares none, the text is a string to FEEL, and
+         * the validation report then says which decisions would read that wrongly
+         * ({@link ValidationReport.Kind#NEEDS_MODEL}). Evaluation does not change.
+         */
+        public Builder inputDataFromText(boolean fromText) {
+            this.fromText = fromText;
+            return this;
+        }
+
+        /**
          * Whether {@link #build()} logs the graph's validation report, and each table its own, as {@link PraeceptaEngine}
          * does ({@link PraeceptaEngine.Builder#logValidationReport}); true by default.
          */
@@ -1106,7 +1121,7 @@ public final class DecisionGraph {
                     .map(decision -> inferred.contains(decision.name()) ? withRequirements(decision, names, decisionNames, scope, types) : decision)
                     .toList();
             return new DecisionGraph(new DecisionModel(name, inputData, resolved, knowledgeModels, decisionServices, types, namespace, imports),
-                    failOn, log, functions);
+                    failOn, log, functions, fromText);
         }
 
         /**

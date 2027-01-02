@@ -272,6 +272,9 @@ final class GraphNodes {
             if (!listResult) {
                 // one output at most, without the list around it (#208)
                 var result = engine.evaluateOne(values, errors, scratch);
+                if (result instanceof Incomparable(var error) && errors != null) {
+                    errors.accept(error);
+                }
                 return result == null ? null : bound(value(result), errors);
             }
             var results = engine.evaluate(values, errors, scratch);
@@ -304,7 +307,7 @@ final class GraphNodes {
         }
 
         private static @Nullable Object value(Object result) {
-            return result instanceof Missing ? null : result;
+            return result instanceof Missing || result instanceof Incomparable ? null : result;
         }
 
         @Override
@@ -384,9 +387,16 @@ final class GraphNodes {
     /** A null value, which an output strategy cannot return. */
     private enum Missing {
         /** A missing output: a {@code null} entry, an expression with a missing operand, or an aggregate of a missing output. */
-        NULL,
-        /** A MIN or MAX over values FEEL does not order (times in two zones), which is null (DMN 1.5, 10.3.2.16). */
-        INCOMPARABLE
+        NULL
+    }
+
+    /**
+     * A MIN or MAX over values FEEL does not order, such as a list, values of two types or times in two zones, which is null
+     * (DMN 1.5, 10.3.4.4 and 10.3.2.16).
+     *
+     * @param error what FEEL's own function says of them
+     */
+    private record Incomparable(String error) {
     }
 
     /**
@@ -396,6 +406,9 @@ final class GraphNodes {
      * values that do not compare), COUNT as a number.
      */
     private static final class TableOutputs implements ValueOutputs<Object> {
+        private static final FeelExpression MIN = FeelExpression.parse("min(a, b)", List.of("a", "b"));
+        private static final FeelExpression MAX = FeelExpression.parse("max(a, b)", List.of("a", "b"));
+
         private final List<OutputColumn> columns;
 
         TableOutputs(List<OutputColumn> columns) {
@@ -437,23 +450,29 @@ final class GraphNodes {
 
         @Override
         public Object min(Object a, Object b) {
-            return extreme(a, b, -1);
+            return extreme(a, b, MIN, 1);
         }
 
         @Override
         public Object max(Object a, Object b) {
-            return extreme(a, b, 1);
+            return extreme(a, b, MAX, -1);
         }
 
-        /** The smaller ({@code sign} -1) or larger (1) value; null, for good, once two values do not compare. */
-        private static Object extreme(Object a, Object b, int sign) {
-            if (a == Missing.INCOMPARABLE) {
+        /**
+         * The value that FEEL's function gives of two; null, for good, once two values do not compare.
+         *
+         * @param after the sign of comparing the other value with the one it gives
+         */
+        private static Object extreme(Object a, Object b, FeelExpression function, int after) {
+            if (a instanceof Incomparable) {
                 return a;
             }
-            if (!FeelTemporals.comparable(a, b)) {
-                return Missing.INCOMPARABLE;
+            boolean ordered = a instanceof Comparable && a.getClass() == b.getClass() && FeelTemporals.comparable(a, b);
+            var why = new ArrayList<String>();
+            if (!ordered && function.evaluate(Map.of("a", a, "b", b)::get, why::add) == null) {
+                return new Incomparable(String.join("; ", why));
             }
-            return Integer.signum(FeelTemporals.compare(a, b)) == -sign ? b : a;
+            return Integer.signum(FeelTemporals.compare(a, b)) == after ? b : a;
         }
 
         @Override

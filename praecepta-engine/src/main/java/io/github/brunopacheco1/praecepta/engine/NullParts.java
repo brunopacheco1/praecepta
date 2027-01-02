@@ -15,9 +15,10 @@ import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
 /**
- * Finds the FEEL of a table evaluated alone that is null in part whatever its inputs ({@link Kind#ALWAYS_NULL}), because
- * every input of such a table is one simple value, or a list of them: {@code customer.age > 17} reads a component, which
- * none has (docs/DMN-CONFORMANCE.md, case 25). An output entry that is null as a whole is {@link ComputedOutputs}'s to report.
+ * Finds the FEEL of a table evaluated alone of which a part never works on the types of its inputs ({@link Kind#ALWAYS_NULL}):
+ * it is null, as {@code amount > 5} for a string, or a condition that is no boolean. Every input of such a table is one simple
+ * value, or a list of them, so {@code customer.age > 17} reads a component, which none has (docs/DMN-CONFORMANCE.md, case 25).
+ * An output entry that is null as a whole is {@link ComputedOutputs}'s to report.
  */
 final class NullParts {
 
@@ -29,36 +30,43 @@ final class NullParts {
     }
 
     /**
-     * One issue for each input expression, input entry and output entry that is null in part, in that order.
+     * One issue for each input expression, input entry and output entry of which a part never works, in that order.
      *
      * @param types the type of each name the table's FEEL reads, which every value given for it has
      */
     static List<Issue> find(List<Praeceptum> rules, TableColumns columns, Map<String, FeelType> types) {
         var found = new NullParts(types);
         var expressions = columns.expressions();
-        expressions.columns().forEach((column, expression) ->
-                found.add(List.of(), "input expression '%s'".formatted(column), expression.nullParts(types::get)));
+        expressions.columns().forEach((column, expression) -> found.add(List.of(), "input expression '%s'".formatted(column),
+                expression.nullParts(types::get), expression.misreadParts(types::get)));
         for (int r = 0; r < rules.size(); r++) {
             int rule = rules.get(r).priority();
+            // a cell may have such parts by design, one test of several for each type its input may be of: only their nulls are said
             expressions.cells(r).forEach((column, tests) -> found.add(List.of(rule),
-                    "rule %s, column '%s': '%s'".formatted(rule, column, tests.text()), tests.nullParts(columns.type(column), types::get)));
+                    "rule %s, column '%s': '%s'".formatted(rule, column, tests.text()), tests.nullParts(columns.type(column), types::get), List.of()));
             expressions.outputs(r).forEach((output, expression) -> {
                 if (!(expression.type(found.types::get) instanceof FeelType.Null)) {
                     found.add(List.of(rule), "rule %s, output '%s': '%s'".formatted(rule, output, expression.text().strip()),
-                            expression.nullParts(types::get));
+                            expression.nullParts(types::get), expression.misreadParts(types::get));
                 }
             });
         }
         return found.issues;
     }
 
-    private void add(List<Integer> rules, String where, List<String> reasons) {
-        if (!reasons.isEmpty()) {
-            issues.add(new Issue(Kind.ALWAYS_NULL, rules, ("%s is null in part whatever its inputs: %s. Each input of a table evaluated "
+    /**
+     * @param nulls   why parts are null
+     * @param misread why parts never work, those among them
+     */
+    private void add(List<Integer> rules, String where, List<String> nulls, List<String> misread) {
+        if (!nulls.isEmpty() || !misread.isEmpty()) {
+            var why = nulls.isEmpty() ? "never works in part, whatever its inputs: " + misread.getFirst()
+                    : "is null in part whatever its inputs: " + nulls.getFirst();
+            issues.add(new Issue(Kind.ALWAYS_NULL, rules, ("%s %s. Each input of a table evaluated "
                     + "alone is one simple value, of its column's type or of that of what reads it first: read a component by its own "
                     + "input expression, such as customer.age, or evaluate the table with its model, where its decision requires an input "
                     + "data that declares its type")
-                    .formatted(where, reasons.getFirst()), Map.of()));
+                    .formatted(where, why), Map.of()));
         }
     }
 }

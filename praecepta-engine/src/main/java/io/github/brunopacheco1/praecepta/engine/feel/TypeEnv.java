@@ -5,13 +5,19 @@
  */
 package io.github.brunopacheco1.praecepta.engine.feel;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
+
+import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 
 /**
  * The scope an expression is typed in, as {@link Env} is the one it is evaluated in: the types of the names its
@@ -24,16 +30,27 @@ final class TypeEnv {
     private final @Nullable TypeEnv parent;
     private final Function<String, @Nullable FeelType> names;
     private final @Nullable Consumer<String> warnings;
-    /** Whether the warnings are also to say which comparisons are of values FEEL does not compare. */
-    private final boolean comparisons;
+    private final Checks checks;
+    /** The types, by their identity, of values that are an element of a list where {@link #mayBeElement} says so, else the list. */
+    private final Set<FeelType> elements;
+
+    /** What the warnings say beside which parts of the expression are always null, each also what those before it do. */
+    enum Checks {
+        NULLS,
+        /** Which comparisons are of values FEEL does not compare. */
+        COMPARISONS,
+        /** Which conditions and arguments are of types that no condition and no such parameter has, and how {@link FeelExpression#TEXT} misreads. */
+        USES
+    }
 
     private TypeEnv(Map<String, FeelType> frame, @Nullable TypeEnv parent, Function<String, @Nullable FeelType> names,
-            @Nullable Consumer<String> warnings, boolean comparisons) {
+            @Nullable Consumer<String> warnings, Checks checks, Set<FeelType> elements) {
         this.frame = frame;
         this.parent = parent;
         this.names = names;
         this.warnings = warnings;
-        this.comparisons = comparisons;
+        this.checks = checks;
+        this.elements = elements;
     }
 
     /**
@@ -41,16 +58,20 @@ final class TypeEnv {
      * @param warnings receives why a part of the expression is always null; null to ignore it
      */
     static TypeEnv root(Function<String, @Nullable FeelType> names, @Nullable Consumer<String> warnings) {
-        return new TypeEnv(Map.of(), null, names, warnings, false);
+        return new TypeEnv(Map.of(), null, names, warnings, Checks.NULLS, elements());
     }
 
-    /** A scope whose warnings also say which comparisons are of values FEEL does not compare ({@link #compares}). */
-    static TypeEnv comparing(Function<String, @Nullable FeelType> names, Consumer<String> warnings) {
-        return new TypeEnv(Map.of(), null, names, warnings, true);
+    /** A scope whose warnings also say what {@code checks} has. */
+    static TypeEnv checking(Checks checks, Function<String, @Nullable FeelType> names, Consumer<String> warnings) {
+        return new TypeEnv(Map.of(), null, names, warnings, checks, elements());
+    }
+
+    private static Set<FeelType> elements() {
+        return Collections.newSetFromMap(new IdentityHashMap<>());
     }
 
     TypeEnv with(Map<String, FeelType> bound) {
-        return new TypeEnv(bound, this, names, warnings, comparisons);
+        return new TypeEnv(bound, this, names, warnings, checks, elements);
     }
 
     /** A name's type: its innermost binding's, else the type it is given, else {@link FeelType#ANY}. */
@@ -64,6 +85,25 @@ final class TypeEnv {
         return type == null ? FeelType.ANY : type;
     }
 
+    /**
+     * Notes that a value of a list's type is one element of it where a name of no known type is a number: {@code xs[i]}. Not
+     * where comparisons alone are checked, by which {@code AloneReading} finds the tables that need their model: with more of
+     * them, files that work would take other inputs.
+     *
+     * @return the type
+     */
+    FeelType mayBeElement(FeelType list) {
+        if (checks != Checks.COMPARISONS) {
+            elements.add(list);
+        }
+        return list;
+    }
+
+    /** The type of an operand: that of its expression, or any type where that {@linkplain #mayBeElement may be one element}. */
+    FeelType operand(FeelType type) {
+        return elements.contains(type) ? FeelType.ANY : type;
+    }
+
     /** Records why a part of the expression is always null, and gives {@link FeelType#NULL}. */
     FeelType alwaysNull(String reason) {
         if (warnings != null) {
@@ -73,15 +113,59 @@ final class TypeEnv {
     }
 
     /** Records, where comparisons are asked for, that an expression compares values of two types that FEEL does not compare. */
-    void compares(FeelType a, FeelType b) {
-        if (comparisons && warnings != null && !CellTypes.comparable(a, b)) {
-            warnings.accept("it compares a %s with a %s".formatted(a.feelName(), b.feelName()));
+    void compares(FeelType left, FeelType right) {
+        var a = operand(left);
+        var b = operand(right);
+        warn(Checks.COMPARISONS, !CellTypes.comparable(a, b), () -> "it compares a %s with a %s".formatted(a.feelName(), b.feelName()));
+    }
+
+    /**
+     * As {@link #compares}, for a comparison by order, which FEEL has for simple types but booleans only, and in which two
+     * values given as text are in the order of their characters.
+     */
+    void orders(FeelType a, FeelType b) {
+        compares(a, b);
+        warn(Checks.USES, CellTypes.comparable(a, b) && CellTypes.isKnown(operand(a)) && !CellTypes.isOrdered(a),
+                () -> "it compares values by an order that a %s has not".formatted(a.feelName()));
+        warn(Checks.USES, a == FeelExpression.TEXT && b == FeelExpression.TEXT, () -> "it compares two values as text, where \"40\" is before \"5\"");
+    }
+
+    /** Records, where uses are asked for, that {@code +} joins two values given as text, which may be numbers. */
+    void adds(FeelType a, FeelType b) {
+        warn(Checks.USES, a == FeelExpression.TEXT && b == FeelExpression.TEXT, () -> "+ joins two values as text, where \"40\" + \"5\" is \"405\"");
+    }
+
+    /** Records, where uses are asked for, that what reads a list is given text, one string whatever list it writes. */
+    void lists(String what, FeelType given) {
+        warn(Checks.USES, given == FeelExpression.TEXT, () -> what + " takes a list, not a string");
+    }
+
+    /** Records, where uses are asked for, that a condition is of a type that no boolean has. */
+    void condition(FeelType given) {
+        takes("a condition", FeelType.of(ColumnType.BOOLEAN), given);
+    }
+
+    /**
+     * Records, where uses are asked for, that a value of a simple type goes where FEEL takes one of another simple type.
+     *
+     * @param what  what takes it ({@code a condition}, {@code floor})
+     * @param taken the type it takes; null where it is not known
+     */
+    void takes(String what, @Nullable FeelType taken, FeelType given) {
+        warn(Checks.USES, taken instanceof FeelType.Simple && given instanceof FeelType.Simple && !given.equals(taken)
+                && !(taken.equals(FeelType.of(ColumnType.DATE_TIME)) && given.equals(FeelType.of(ColumnType.DATE))),
+                () -> "%s takes a %s, not a %s".formatted(what, Objects.requireNonNull(taken).feelName(), given.feelName()));
+    }
+
+    private void warn(Checks check, boolean holds, Supplier<String> reason) {
+        if (holds && warnings != null && checks.compareTo(check) >= 0) {
+            warnings.accept(reason.get());
         }
     }
 
     /** As {@link #compares}, for the tests of {@code in}, which no value of the type satisfies. */
     void tests(FeelType value, List<Node.Test> tests) {
-        if (comparisons && warnings != null) {
+        if (checks != Checks.NULLS && warnings != null) {
             tests.stream().map(test -> new CellTypes(value, this::lookup).mismatch(List.of(test), false)).filter(Objects::nonNull)
                     .forEach(warnings);
         }

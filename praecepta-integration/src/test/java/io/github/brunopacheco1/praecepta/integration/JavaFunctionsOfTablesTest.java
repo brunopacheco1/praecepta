@@ -182,15 +182,21 @@ class JavaFunctionsOfTablesTest {
         assertThat(warnings).containsExactly("Decision model m: " + UNUSED);
     }
 
+    /** What is logged of a table of a whole graph that reads {@code customer.age}, whose engine evaluates it alone. */
+    private static String engineOf(String decision) {
+        return decision + ": WARNING decision '" + decision + "': its engine evaluates the table alone and takes 'customer' as a boolean, which "
+                + "the model does not declare so; evaluate the decision by its name, with Decisions.evaluate, from the model's input data";
+    }
+
     /** A decision that needs the function makes the file one graph, of all its tables. */
     @Test
     void a_decision_that_calls_a_listed_function_makes_the_file_one_graph() {
-        var decisions = load("WARNING", LISTED, file("m", INPUTS, ABS, SIZE, ADULT, SENIOR, LARGE));
+        var decisions = load("ERROR", LISTED, file("m", INPUTS, ABS, SIZE, ADULT, SENIOR, LARGE));
 
         evaluatesEveryTable(decisions);
         assertThat(decisions.evaluate("Size", Map.of("amount", "-3"))).containsExactly(Map.of("Size", "3"));
         assertThat(decisions.models()).singleElement().satisfies(model -> assertThat(model.graph().decisions()).hasSize(4));
-        assertThat(warnings).isEmpty();
+        assertThat(warnings).containsExactly(engineOf("Adult"), engineOf("Senior"));
     }
 
     @Test
@@ -201,7 +207,7 @@ class JavaFunctionsOfTablesTest {
 
         var decisions = load("NONE", NONE, file);
         evaluatesEveryTable(decisions);
-        assertThat(warnings).containsExactly("Decision model m: ERROR " + UNLISTED);
+        assertThat(warnings).containsExactly("Decision model m: ERROR " + UNLISTED, engineOf("Adult"), engineOf("Senior"));
         assertThatExceptionOfType(InvalidDecisionTableException.class).isThrownBy(() -> decisions.evaluate("Size", Map.of("amount", "-3")))
                 .withMessageContaining("which the application has not listed");
     }

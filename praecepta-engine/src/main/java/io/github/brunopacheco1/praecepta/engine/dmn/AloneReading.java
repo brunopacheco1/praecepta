@@ -56,15 +56,20 @@ record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
      *
      * @param reader     the type of its column or output, which a name that it is the first to read has alone
      * @param read       those of its names that it reads for more than their text, which a string output or column passes on
-     * @param mismatches why it does not work on values of the types its names are given
+     * @param mismatches why it does not work on values of the types its names are given, comparisons and arithmetic alone
+     * @param misread    that, and its conditions and what its functions take, by which no table is found to need its model, as
+     *                   a file that works would then take other inputs
      */
-    private record Feel(String text, List<String> names, FeelType reader, Set<String> read,
-            Function<Function<String, @Nullable FeelType>, List<String>> mismatches) {
+    private record Feel(String text, List<String> names, FeelType reader, Set<String> read, Mismatches mismatches, Mismatches misread) {
 
         /** Whether it only passes a value, or a component of one, on as text. */
         boolean passesTextOn() {
             return reader.equals(STRING) && CellParser.isName(text);
         }
+    }
+
+    /** Why FEEL does not work on values of the types given. */
+    private interface Mismatches extends Function<Function<String, @Nullable FeelType>, List<String>> {
     }
 
     /**
@@ -135,10 +140,12 @@ record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
                 continue;
             }
             differs |= declared instanceof FeelType.Any
-                    && !(works(feel, name, type, types, byEngine) && works(feel, name, byTable.get(name), types, byTable));
-            var readAs = Stream.of(type, STRING).filter(given -> works(feel, name, given, types, byEngine)).findFirst();
+                    && !(works(feel, Feel::mismatches, name, type, types, byEngine)
+                            && works(feel, Feel::mismatches, name, byTable.get(name), types, byTable));
+            var readAs = Stream.<Function<Feel, Mismatches>>of(Feel::misread, Feel::mismatches).flatMap(why -> Stream.of(type, STRING)
+                    .filter(given -> works(feel, why, name, given, types, byEngine))).findFirst();
             var notPassedOn = feel.stream().filter(reading -> !reading.passesTextOn()).toList();
-            if (readAs.isPresent() || !works(notPassedOn, name, STRING, types, byEngine)) {
+            if (readAs.isPresent() || !works(notPassedOn, Feel::mismatches, name, STRING, types, byEngine)) {
                 untyped.put(name, readAs.orElse(FeelType.ANY));
             }
         }
@@ -157,15 +164,15 @@ record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
     }
 
     /** Whether FEEL works on values of a type that an input data that declares none is given. */
-    private static boolean works(List<Feel> feel, String name, @Nullable FeelType given, Map<String, FeelType> declared,
-            Map<String, FeelType> alone) {
+    private static boolean works(List<Feel> feel, Function<Feel, Mismatches> mismatches, String name, @Nullable FeelType given,
+            Map<String, FeelType> declared, Map<String, FeelType> alone) {
         Function<String, @Nullable FeelType> types = read -> {
             var type = declared.get(read);
             return type != null && !(type instanceof FeelType.Any) ? type : read.equals(name) ? given : alone.get(read);
         };
         return feel.stream().allMatch(reading -> {
-            var without = reading.mismatches().apply(read -> read.equals(name) ? null : types.apply(read));
-            return Set.copyOf(without).containsAll(reading.mismatches().apply(types));
+            var why = mismatches.apply(reading);
+            return Set.copyOf(why.apply(read -> read.equals(name) ? null : types.apply(read))).containsAll(why.apply(types));
         });
     }
 
@@ -207,7 +214,8 @@ record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
                 } catch (CellSyntaxException beyondSimpleTests) {
                     var tests = FeelUnaryTests.parse(text, scope.get());
                     reads.feel().put("rule " + r + ", column " + c,
-                            new Feel(text, tests.names(), FeelType.of(column.type()), tests.namesRead(), types -> tests.mismatches(type, types)));
+                            new Feel(text, tests.names(), FeelType.of(column.type()), tests.namesRead(), types -> tests.mismatches(type, types),
+                                    types -> tests.misreadParts(type, types)));
                     if (!tests.readsValue()) {
                         continue;
                     }
@@ -234,7 +242,8 @@ record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
 
     private static Feel feel(String text, ColumnType reader, Supplier<FeelExpression.Scope> scope) {
         var expression = FeelExpression.parse(text, scope.get());
-        return new Feel(text, expression.names(), FeelType.of(reader), expression.namesRead(reader == ColumnType.STRING), expression::mismatches);
+        return new Feel(text, expression.names(), FeelType.of(reader), expression.namesRead(reader == ColumnType.STRING), expression::mismatches,
+                expression::misreadParts);
     }
 
     private static FeelType typeOf(DecisionTable table, String name, ColumnType type) {
