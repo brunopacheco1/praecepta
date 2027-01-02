@@ -5,7 +5,6 @@
  */
 package io.github.brunopacheco1.praecepta.integration;
 
-import java.lang.System.Logger.Level;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -25,7 +24,6 @@ import org.jspecify.annotations.Nullable;
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
-import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
@@ -72,8 +70,6 @@ public final class GraphModel {
 
     /** The types whose values have no properties FEEL reads by a path, as a date has its year (DMN 1.5, Table 65). */
     private static final Set<ColumnType> WITHOUT_PROPERTIES = Set.of(ColumnType.STRING, ColumnType.NUMBER, ColumnType.BOOLEAN);
-
-    private static final System.Logger LOG = System.getLogger(GraphModel.class.getName());
 
     private final String location;
     private final DecisionGraph graph;
@@ -124,13 +120,9 @@ public final class GraphModel {
     public static GraphModel of(String location, DecisionModel model, boolean logReport, @Nullable ExternalFunctions functions) {
         Objects.requireNonNull(location, "location");
         try {
-            var graph = DecisionGraph.builder().model(model).logValidationReport(logReport).externalFunctions(functions).build();
-            boolean ofTables = !needed(model);
-            var untyped = ofTables ? untyped(graph) : List.<Issue>of();
-            if (logReport) {
-                untyped.forEach(issue -> LOG.log(Level.WARNING, issue.toString()));
-            }
-            return new GraphModel(location, graph, ofTables, graph.validationReport()).withIssues(untyped);
+            var graph = DecisionGraph.builder().model(model).logValidationReport(logReport).externalFunctions(functions)
+                    .inputDataFromText(true).build();
+            return new GraphModel(location, graph, !needed(model), graph.validationReport());
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("Decision model '%s': %s".formatted(model.name(), e.getMessage()), e);
         }
@@ -157,19 +149,6 @@ public final class GraphModel {
         return ofTables;
     }
 
-    /** An issue of each input data without a type that a decision's FEEL cannot do with as text. */
-    private static List<Issue> untyped(DecisionGraph graph) {
-        var issues = new ArrayList<Issue>();
-        graph.model().decisions().forEach(decision -> decision.untypedInputs().forEach((name, type) -> {
-            if (type instanceof FeelType.Any || graph.inputData().get(name) instanceof FeelType.Any) {
-                issues.add(new Issue(Kind.NEEDS_MODEL, List.of(), ("decision '%s' reads input data '%s', which declares no type, so a value given "
-                        + "as text is a string, which its FEEL may not combine or compare with other values; declare its type")
-                        .formatted(decision.name(), name), Map.of()));
-            }
-        }));
-        return issues;
-    }
-
     /** The model's name: the DMN {@code definitions} element's. */
     public String name() {
         return graph.model().name();
@@ -187,8 +166,8 @@ public final class GraphModel {
 
     /**
      * The graph's validation report: decisions that require one another in a cycle, requirements the model does not
-     * have, and values that do not fit where they go, all ERRORs; and, for a table that needs its model, the input data whose
-     * values cannot be given as text, as they declare no type ({@code NEEDS_MODEL}, a WARNING). Where {@link Decisions#load} was
+     * have, and values that do not fit where they go, all ERRORs; and the input data that a decision reads wrongly from text, as
+     * they declare no type ({@code NEEDS_MODEL}, a WARNING). Where {@link Decisions#load} was
      * given a list of Java functions, the first such graph of a file also has those that the file defines and the list does
      * not have ({@code UNUSED_EXTERNAL_FUNCTION}, a WARNING). Each decision table's own analysis is its {@link Decision#report()}.
      */

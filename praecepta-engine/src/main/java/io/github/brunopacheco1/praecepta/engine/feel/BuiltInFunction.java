@@ -14,6 +14,8 @@ import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
 
+import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
+
 /**
  * A built-in function of FEEL (DMN 1.5, 10.3.4), as {@link BuiltInFunctions} registers it: its name, its parameters'
  * names, how many arguments it takes ({@link Arity}: a fixed number, some optional, or any number more), its type, and
@@ -168,6 +170,51 @@ final class BuiltInFunction implements FeelFunction {
     /** Its name, as FEEL writes it. */
     String name() {
         return name;
+    }
+
+    /**
+     * The simple type an argument must be of, or a list of it, for the function to give a value (DMN 1.5, 10.3.4).
+     *
+     * @param i     the parameter's position; negative for none of the first signature's
+     * @param given the type it is of, which is the answer where the function takes several and that is one of them
+     * @return null where it takes values of any type, or the types it takes are not known here
+     */
+    @Nullable FeelType taken(int i, FeelType given) {
+        ColumnType taken = switch (name) {
+            case "string length", "upper case", "lower case", "substring before", "substring after", "replace", "contains", "starts with",
+                    "ends with", "matches", "split" -> ColumnType.STRING;
+            case "substring" -> i == 0 ? ColumnType.STRING : ColumnType.NUMBER;
+            case "sum", "mean", "product", "median", "stddev", "decimal", "floor", "ceiling", "round up", "round down", "round half up",
+                    "round half down", "modulo", "sqrt", "log", "exp", "odd", "even" -> ColumnType.NUMBER;
+            case "abs" -> given instanceof FeelType.Simple(var simple) && FeelArithmetic.negationType(simple) != null ? simple : ColumnType.NUMBER;
+            case "not", "all", "any" -> ColumnType.BOOLEAN;
+            case "day of year", "day of week", "month of year", "week of year", "years and months duration" ->
+                given.equals(FeelType.of(ColumnType.DATE_TIME)) ? ColumnType.DATE_TIME : ColumnType.DATE;
+            default -> null;
+        };
+        return taken == null ? null : FeelType.of(taken);
+    }
+
+    /**
+     * Whether an argument is a list that the function reads, and not one of the elements that some take instead ({@code max(a, b)}).
+     *
+     * @param i     the parameter's position; negative for none of the first signature's
+     * @param count how many arguments it is given
+     */
+    boolean takesList(int i, int count) {
+        var parameters = parameters();
+        boolean elements = count > 1 && parameters.size() == 1 && arity.variadic() && arity.required() == 1; // concatenate() takes lists
+        return i >= 0 && !elements && !parameters.isEmpty() && parameters.get(Math.min(i, parameters.size() - 1)).equals("list");
+    }
+
+    /** Whether it has a value for an empty list, whatever elements it takes: {@code all([])} is true. */
+    boolean worksOnNone() {
+        return name.equals("all") || name.equals("any");
+    }
+
+    /** Whether it puts the values it is given in order. */
+    boolean orders() {
+        return name.equals("min") || name.equals("max");
     }
 
     /** How many arguments it takes. */

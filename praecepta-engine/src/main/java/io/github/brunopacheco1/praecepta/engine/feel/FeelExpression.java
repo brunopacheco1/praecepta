@@ -19,7 +19,9 @@ import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 
+import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
+import io.github.brunopacheco1.praecepta.engine.feel.TypeEnv.Checks;
 
 /**
  * A FEEL expression (DMN 1.5, chapter 10), parsed once and evaluated as often as needed: the full expression language
@@ -487,6 +489,28 @@ public final class FeelExpression {
     }
 
     /**
+     * The type of a value that is given as text and that nothing declares a type for, for {@link #misreadParts}: a string,
+     * as any other, but one that may stand for a value of another type, such as a number or a list. It is told by its
+     * identity. The components of such a value are given as text too, and are of this type.
+     */
+    public static final FeelType TEXT = new FeelType.Simple(ColumnType.STRING);
+
+    /** The type of a context that declares no components, each of which is {@link #TEXT}; told by its identity. */
+    public static final FeelType TEXT_CONTEXT = new FeelType.AnyContext();
+
+    /**
+     * Why parts of the expression never work on values of these types, though they may on others: its {@link #mismatches},
+     * its conditions that are no booleans, and the arguments its functions take no value of, such as a number for
+     * {@code string length}. For a name of type {@link #TEXT} also where FEEL reads the text as a string and most likely
+     * should not: two such values compared by order or added, and one read as a list.
+     *
+     * @param types the type of each name it reads; null for a name of unknown type
+     */
+    public List<String> misreadParts(Function<String, @Nullable FeelType> types) {
+        return misreadParts(List.of(root), Map.of(), types);
+    }
+
+    /**
      * The names it reads for more than their text, which the type of their values may matter to: {@code amount} in
      * {@code amount > 5}, but not in {@code string(amount)}.
      *
@@ -507,15 +531,25 @@ public final class FeelExpression {
     /** The {@link #mismatches(Function)} of parts of an expression that reads {@code bound} beside its names. */
     static List<String> mismatches(List<Node> parts, Map<String, FeelType> bound, Function<String, @Nullable FeelType> types) {
         var reasons = new LinkedHashSet<String>();
-        parts.forEach(part -> part.type(TypeEnv.comparing(types, reasons::add).with(bound)));
+        parts.forEach(part -> part.type(TypeEnv.checking(Checks.COMPARISONS, types, reasons::add).with(bound)));
         return List.copyOf(reasons);
+    }
+
+    /** The {@link #misreadParts(Function)} of parts of an expression that reads {@code bound} beside its names. */
+    static List<String> misreadParts(List<Node> parts, Map<String, FeelType> bound, Function<String, @Nullable FeelType> types) {
+        return partsByType(Checks.USES, parts, bound, types);
     }
 
     /** The {@link #nullParts(Function)} of parts of an expression that reads {@code bound} beside its names. */
     static List<String> nullParts(List<Node> parts, Map<String, FeelType> bound, Function<String, @Nullable FeelType> types) {
+        return partsByType(Checks.NULLS, parts, bound, types);
+    }
+
+    private static List<String> partsByType(Checks checks, List<Node> parts, Map<String, FeelType> bound,
+            Function<String, @Nullable FeelType> types) {
         var reasons = new LinkedHashSet<String>();
-        parts.forEach(part -> part.type(TypeEnv.root(types, reasons::add).with(bound)));
-        parts.forEach(part -> part.type(TypeEnv.root(name -> null, reasons::remove))); // null whatever the types
+        parts.forEach(part -> part.type(TypeEnv.checking(checks, types, reasons::add).with(bound)));
+        parts.forEach(part -> part.type(TypeEnv.checking(checks, name -> null, reasons::remove))); // so whatever the types
         return List.copyOf(reasons);
     }
 

@@ -491,4 +491,85 @@ class AloneOrGraphTest {
         assertThat(decisions.models()).isEmpty();
         assertThat(fallbacks).singleElement().asString().startsWith("m.dmn: its decision tables are loaded alone");
     }
+
+    private static final String PASSED_ON = "<decision id=\"e\" name=\"E\"><informationRequirement><requiredDecision href=\"#dD\"/>"
+            + "</informationRequirement><literalExpression><text>D</text></literalExpression></decision>";
+
+    /**
+     * Text given for an input data without a type is reported wherever FEEL misreads it: in a file evaluated as a whole, in a
+     * table that needs its model, and in one evaluated alone, whose answers stay as they were.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            age between 18 and 65 | boolean | true | if amount then "yes" else "no"         | a condition takes a boolean, not a string
+            age                   | number  | -    | if amount then "yes" else "no"         | a condition takes a boolean, not a string
+            age between 18 and 65 | boolean | true | if amount &gt; limit then "yes" else "no" | it compares two values as text
+            age                   | number  | -    | if amount &gt; limit then "yes" else "no" | it compares two values as text
+            """)
+    void text_that_feel_misreads_is_reported(String column, String type, String cell, String output, String why) {
+        var file = AGE + input("amount", "") + input("limit", "")
+                + decision("D", requires("age") + requires("amount") + requires("limit"), column, type, cell)
+                        .replace("\"yes\"", output);
+        for (var decisions : List.of(load(file), load(file + PASSED_ON))) {
+            var issues = Stream.concat(decisions.get("D").report().issues().stream(), decisions.models().stream()
+                    .flatMap(model -> model.report().issues().stream()))
+                    .filter(issue -> issue.kind() == Kind.NEEDS_MODEL).map(Issue::detail).toList();
+
+            assertThat(issues).anySatisfy(detail -> assertThat(detail).startsWith("decision 'D' reads input data 'amount'")
+                    .contains(why).matches(".* (declares|declare) no type, .*; declare (its type|their types)"));
+            assertThat(decisions.get("D").report().issues(Kind.NEVER_WORKS)).as("the same is said once").isEmpty();
+            assertThat(decisions.models()).allSatisfy(model -> assertThat(model.report().issues(Kind.NEVER_WORKS)).isEmpty());
+            assertThat(decisions.evaluate("D", Map.of("age", "20", "amount", "40", "limit", "5"))).containsExactly(NO);
+        }
+    }
+
+    /** An input data without a type keeps the one that it has in the table alone, where FEEL that does not take that is reported. */
+    @Test
+    void an_input_data_without_a_type_keeps_its_type_where_a_function_takes_another() {
+        var table = decision("D", requires("age") + requires("amount"), "age between 18 and 65", "boolean", "true")
+                .replace("name=\"o\" typeRef=\"string\"", "name=\"o\" typeRef=\"number\"").replace("\"no\"", "1")
+                .replace("\"yes\"", "if contains(amount, \"-\") then 0 else amount");
+        var decisions = load(AGE + input("amount", "") + table);
+
+        assertThat(decisions.evaluate("D", Map.of("age", "20", "amount", "7"))).containsExactly(Map.of("o", "7"));
+        assertThat(decisions.models()).singleElement().satisfies(model -> assertThat(model.report().issues()).singleElement().satisfies(issue -> {
+            assertThat(issue.kind()).isEqualTo(Kind.NEVER_WORKS);
+            assertThat(issue.detail()).contains("contains takes a string, not a number");
+        }));
+    }
+
+    /** The engine of a table of a whole graph stays, as an application may inject it, but the report says what it takes instead. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            customer.age &gt; 17     | 'customer' as a boolean
+            age between 18 and 65    | 'age' as a boolean
+            (terms and conditions)   | 'terms' as a boolean, 'conditions' as a boolean
+            """)
+    void an_engine_that_takes_other_inputs_than_its_model_is_reported(String column, String taken) {
+        var decisions = load(CUSTOMER + AGE + input("terms and conditions", "boolean").replaceFirst("id=\"[^\"]*\"", "id=\"t\"")
+                + decision("D", Stream.of("customer", "age", "t").map(AloneOrGraphTest::requires).collect(Collectors.joining()),
+                        column, "boolean", "true") + PASSED_ON);
+
+        assertThat(decisions.engine("D")).isNotNull();
+        assertThat(decisions.get("D").report().issues(Kind.NEEDS_MODEL)).extracting(Issue::detail).containsExactly("decision 'D': its engine "
+                + "evaluates the table alone and takes " + taken + ", which the model does not declare so; evaluate the decision by its name, with "
+                + "Decisions.evaluate, from the model's input data");
+    }
+
+    /** An engine that reads its model's input data as they are declared, or only gives their text on, has no such issue. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            age          | number  | &gt; limit   | "yes"
+            age * 2      | number  | &gt; 5       | "yes"
+            customer.age | number  | &gt; 5       | string(age)
+            age          | number  | &gt; 5       | "Fee " + string(limit)
+            birth.year   | number  | &gt; 2000    | "yes"
+            """)
+    void an_engine_that_takes_the_inputs_of_its_model_is_not_reported(String column, String type, String cell, String output) {
+        var decisions = load(CUSTOMER + AGE + input("limit", "number") + input("birth", "date")
+                + decision("D", Stream.of("customer", "age", "limit", "birth").map(AloneOrGraphTest::requires).collect(Collectors.joining()),
+                        column, type, cell).replace("\"yes\"", output) + PASSED_ON);
+
+        assertThat(decisions.get("D").report().issues()).isEmpty();
+    }
 }

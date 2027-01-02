@@ -170,11 +170,21 @@ public record ValidationReport(List<Issue> issues) {
          */
         ALWAYS_NULL(Severity.WARNING),
         /**
-         * A decision table that needs its model to read its inputs ({@code DecisionModel.Decision#needsModel}), which does not
-         * say enough. Reported by the framework integrations, which evaluate tables from text: an input data that the
-         * table's FEEL reads declares no type, so the text given for it is no number, date or boolean to that FEEL; or the
-         * model does not evaluate the table, which is then evaluated alone. The detail names the decision, and the input data
-         * or why.
+         * FEEL of which a part never works on values of the types of what it reads, whatever they are, though the whole may give a
+         * value: {@code amount > 5} for a string, which is null, a condition that is no boolean, which never holds, or
+         * {@code string length} of a number. Reported for the input expressions and output entries of a decision table, evaluated
+         * through a graph or alone, and for a decision's literal or boxed expression; not for a cell, of which one test of several
+         * may never hold by design. The FEEL is evaluated; the detail says which it is, and why.
+         */
+        NEVER_WORKS(Severity.WARNING),
+        /**
+         * A decision whose model does not say enough, or whose table is evaluated without it. Reported where input data are given
+         * as text, as by the framework integrations ({@link DecisionGraph.Builder#inputDataFromText}): input data that the decision's
+         * FEEL reads declare no type, so the text given for them is no number, date, boolean or list to that FEEL. Also by
+         * the integrations for a table that needs its model to read its inputs ({@code DecisionModel.Decision#needsModel}), where
+         * the model does not evaluate it, so that it is evaluated alone; and for one of a file evaluated through its graph, where
+         * its engine, which evaluates it alone, takes other inputs than the model declares. The detail names the decision, and
+         * the input data or why.
          */
         NEEDS_MODEL(Severity.WARNING),
         /**
@@ -229,7 +239,7 @@ public record ValidationReport(List<Issue> issues) {
      *                columns not mentioned may take any declared value; for the issues of a decision model
      *                ({@link Kind#DECISION_CYCLE}, {@link Kind#MISSING_REQUIREMENT}, {@link Kind#TYPE_MISMATCH},
      *                {@link Kind#UNSUPPORTED_FEATURE}, {@link Kind#INVALID_EXPRESSION}, {@link Kind#CONFLICTING_TYPE_REF},
-     *                {@link Kind#INVALID_NAME}, {@link Kind#ALWAYS_NULL}, {@link Kind#NEEDS_MODEL},
+     *                {@link Kind#INVALID_NAME}, {@link Kind#ALWAYS_NULL}, {@link Kind#NEVER_WORKS}, {@link Kind#NEEDS_MODEL},
      *                {@link Kind#EXTERNAL_FUNCTION}, {@link Kind#UNUSED_EXTERNAL_FUNCTION}), what is
      *                found, naming the decision; for a cell that matches no value ({@link Kind#UNMATCHABLE_CELL}), the
      *                rule, the column, the cell and why. Null otherwise.
@@ -265,7 +275,7 @@ public record ValidationReport(List<Issue> issues) {
                         + "(a complete table declares no default output: DMN 1.5, 10.3.2.10)";
                 case DECISION_CYCLE, MISSING_REQUIREMENT, TYPE_MISMATCH, UNSUPPORTED_FEATURE, INVALID_EXPRESSION, CONFLICTING_TYPE_REF,
                         INVALID_NAME, EXTERNAL_FUNCTION -> "ERROR " + detail;
-                case ALWAYS_NULL, NEEDS_MODEL, UNMATCHABLE_CELL, UNUSED_EXTERNAL_FUNCTION -> "WARNING " + detail;
+                case ALWAYS_NULL, NEVER_WORKS, NEEDS_MODEL, UNMATCHABLE_CELL, UNUSED_EXTERNAL_FUNCTION -> "WARNING " + detail;
             };
         }
     }

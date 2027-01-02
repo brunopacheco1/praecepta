@@ -5,6 +5,7 @@
  */
 package io.github.brunopacheco1.praecepta.engine.feel;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -100,11 +101,11 @@ final class CellTypes {
         }
         return ("does not name '?', so it gives a boolean the input is compared with, and FEEL compares a boolean with no %s (DMN 1.5, 7.3.2); "
                 + "for a condition on other inputs, use a boolean column whose input expression is the condition, with true here")
-                .formatted(value.feelName());
+                .formatted(nameOf(value));
     }
 
     private String gives(FeelType type) {
-        return "gives a %s, which FEEL compares with no %s (DMN 1.5, 7.3.2)".formatted(type.feelName(), value.feelName());
+        return "gives a %s, which FEEL compares with no %s (DMN 1.5, 7.3.2)".formatted(nameOf(type), nameOf(value));
     }
 
     /** A test that names {@code ?}, which holds where it is true (7.3.2(d)). */
@@ -114,7 +115,7 @@ final class CellTypes {
         }
         var type = typeOf(expression, tested);
         return type.equals(BOOLEAN) ? "compares values of types FEEL does not compare, so it is never true (DMN 1.5, Tables 53 and 54)"
-                : "names '?', so the input matches where it is true, but it gives a %s (DMN 1.5, 7.3.2)".formatted(type.feelName());
+                : "names '?', so the input matches where it is true, but it gives a %s (DMN 1.5, 7.3.2)".formatted(nameOf(type));
     }
 
     // ---- what may hold ---------------------------------------------------------------------------
@@ -171,6 +172,33 @@ final class CellTypes {
 
     private static boolean mayBeBoolean(FeelType type) {
         return unknown(type) || type.equals(BOOLEAN);
+    }
+
+    static boolean isKnown(FeelType type) {
+        return !unknown(type);
+    }
+
+    /** Whether FEEL orders the values of a type (Table 54). */
+    static boolean isOrdered(FeelType type) {
+        return type instanceof FeelType.Simple(var simple) && simple.supportsComparisons();
+    }
+
+    /**
+     * A type's name, but that of a context or a function with more than simple parts by its kind alone: types share their parts, and the name
+     * of {@code {x: a, y: a}} has {@code a}'s twice, so that of a few dozen such types within one another fits nowhere.
+     */
+    static String nameOf(FeelType type) {
+        return switch (type) {
+            case FeelType.ListOf(var element) -> "list<" + nameOf(element) + ">";
+            case FeelType.RangeOf(var element) -> "range<" + nameOf(element) + ">";
+            case FeelType.Context(var components) when !areSimple(components.values()) -> "context";
+            case FeelType.FunctionOf(var parameters, var result) when !areSimple(parameters) || !areSimple(List.of(result)) -> "function";
+            default -> type.feelName();
+        };
+    }
+
+    private static boolean areSimple(Collection<FeelType> types) {
+        return types.stream().allMatch(type -> type instanceof FeelType.Simple || unknown(type));
     }
 
     /** Whether the values of a type are not known: of any type, or null whatever the inputs, which other issues report. */

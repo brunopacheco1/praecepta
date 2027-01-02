@@ -153,7 +153,7 @@ final class UnmatchableCells {
     }
 
     /** A text on one line, cut if it is long. */
-    private static String shortened(String text) {
+    static String shortened(String text) {
         var line = text.strip().replaceAll("\\s+", " ");
         return line.length() <= MAX_TEXT ? line : line.substring(0, MAX_TEXT) + "...";
     }

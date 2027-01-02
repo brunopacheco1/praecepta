@@ -19,6 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
@@ -265,6 +266,9 @@ class AloneReadingTest {
             true                     | boolean | loose = "a"                 | if loose = "b" then 1 else 2          | string
             loose = "a"              | boolean | true                        | loose * 2                             | Any
             loose.kind = "a"         | boolean | true                        | 1                                     | Any
+            age * 2                  | number  | -                           | string length(loose)                  | number
+            age * 2                  | string  | -                           | if loose then 1 else 2                | number
+            age * 2                  | number  | -                           | if contains(loose, "-") then 0 else loose | number
             """)
     void an_input_data_without_a_type_has_the_type_its_feel_works_with(String column, String type, String cell, String output,
             String loose) {
@@ -373,6 +377,31 @@ class AloneReadingTest {
         assertThat(engine.evaluate(Map.of("age", "18"))).isEqualTo(List.of(Map.of("o", "1")));
     }
 
+    /** Comparisons and conditions that no value of their types satisfies, and arguments that no function takes. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            age > 5 | string | 1 | input expression 'age > 5' | it compares a string with a number
+            label | string | if amount = "5" then 1 else 2 | rule 1, output 'o': | it compares a number with a string
+            label | string | if amount then 1 else 2 | rule 1, output 'o': | a condition takes a boolean, not a number
+            label | string | string length(amount) | rule 1, output 'o': | string length takes a string, not a number
+            flag < other | boolean | 1 | input expression 'flag < o | it compares values by an order that a boolean has not
+            """)
+    void feel_that_never_works_on_its_types_is_reported(String column, String type, String output, String where, String why) {
+        var report = alone(decision("", column, type, "-", "number", output), Map.of()).validationReport();
+
+        assertThat(report.issues(Kind.NEVER_WORKS)).singleElement().satisfies(issue ->
+                assertThat(issue.detail()).startsWith(where).contains(" never works in part, whatever its inputs: " + why,
+                        "Each input of a table evaluated alone"));
+    }
+
+    /** A cell may test a value of any of several types, one test for each. */
+    @Test
+    void a_cell_of_which_one_test_never_holds_is_not_reported() {
+        var report = alone(decision("", "label", "string", "? = 5 or ? = \"5\"", "number", "1"), Map.of()).validationReport();
+
+        assertThat(report.issues()).isEmpty();
+    }
+
     /** An input that several outputs of a rule read has the type of the first of them, the same in every run of Java. */
     @Test
     void an_input_that_two_outputs_read_has_the_type_of_the_first() {
@@ -398,6 +427,31 @@ class AloneReadingTest {
         var graph = DecisionGraph.read(dmn(DATA + decision("label", "label * 2", "number", "-", "number", "1")));
 
         assertThat(graph.validationReport("D").issues(Kind.ALWAYS_NULL)).isEmpty();
+    }
+
+    /** What never works on the types the model declares is in the report of the graph. */
+    @Test
+    void feel_of_a_graph_that_never_works_on_its_types_is_reported() {
+        var graph = DecisionGraph.read(dmn(DATA + decision("label", "label", "string", "-", "string", "if label = 5 then 1 else 2")));
+        var literal = DecisionGraph.builder().inputData("label", ColumnType.STRING).literalDecision("D", "if label > 5 then 1 else 2").build();
+
+        assertThat(graph.validationReport().issues(Kind.NEVER_WORKS)).extracting(Issue::detail).containsExactly(
+                "decision 'D': 'if label = 5 then 1 else 2' never works in part, whatever its inputs: it compares a string with a number");
+        assertThat(literal.validationReport().issues(Kind.NEVER_WORKS)).extracting(Issue::detail).containsExactly("decision 'D': literal "
+                + "expression 'if label > 5 then 1 else 2' never works in part, whatever its inputs: it compares a string with a number");
+    }
+
+    /** In the tests of {@code in}, {@code ?} is the value they test, not the cell's. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            2 in (? * 2 > 3)               |
+            ? in (? * 2 > 3)               | * combines a string and a number
+            """)
+    void a_test_within_a_cell_reads_the_value_it_tests(String cell, String why) {
+        var report = alone(decision("", "label", "string", cell, "number", "1"), Map.of()).validationReport();
+
+        assertThat(report.issues(Kind.ALWAYS_NULL)).extracting(Issue::detail).hasSize(why == null ? 0 : 1)
+                .allSatisfy(detail -> assertThat(detail).contains("is null in part whatever its inputs: " + why));
     }
 
     /** An output that is null as a whole is one issue, as it was. */

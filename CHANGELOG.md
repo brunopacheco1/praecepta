@@ -136,6 +136,31 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   ClusterFuzzLite image uses a newer `base-builder-jvm`.
 
 ### Fixed
+- **Many results that were wrong without a word are now right, or a WARNING of a validation report.** Released versions have
+  these faults too. Working decisions keep their answers, inputs, engine beans and generated classes, but where a table computes
+  with `xs[i]` (below), and no file has a new ERROR.
+  - **Input data without a type, given as text** to a framework integration, are strings to FEEL: `if flag then ...` never holds,
+    `floor(amount)` is null, `count(items)` is 1, and `amount > limit` compares `40` and `5` as text. **Declare the type of each
+    input data.** The integrations now look for such FEEL in every decision and report what they find (`NEEDS_MODEL`), which is a
+    help and no proof: [case 17](docs/DMN-CONFORMANCE.md#17-an-input-data-without-a-type) has kinds that are not found.
+    `DecisionGraph.Builder.inputDataFromText(true)` asks a graph built in code for the same, and
+    `DecisionGraph.misreadText(model)` gives the issues without building one.
+  - **FEEL that never works on the types of what it reads** is an issue of a new kind, `NEVER_WORKS`: `amount > 5` where `amount`
+    is a string, a condition that is no boolean, `string length(age)`, `sum(names)`. `FeelExpression.misreadParts` and
+    `FeelUnaryTests.misreadParts` give the reasons.
+  - **The engine bean of a table in a file that is evaluated through its graph** may take other inputs than the model declares. The
+    bean stays, and the decision's report says so (`NEEDS_MODEL`): call `decisions.evaluate`.
+  - **MIN and MAX over values that FEEL does not order**, such as `false` and `[{a: 1}]`, are null, with the error of FEEL's `min`
+    and `max`. They threw a `ClassCastException` out of `evaluate`, and gave no error for times of two zones.
+  - **An element at a position without a type is an operand** ([case
+    21](docs/DMN-CONFORMANCE.md#21-a-filter-whose-condition-is-a-number-for-some-elements-only)): `xs[i] + 1` was null where
+    nothing declares that `i` is a number. The class generated for a table that computes so in an output without a `typeRef` may
+    have another type there, or for `i`.
+  - **Quarkus loads every decision declared from one DMN file** under `quarkus.praecepta.tables`. It loaded one of them only.
+    Where two cannot be loaded together, as one needs the whole model of the file, a warning names what is not.
+
+  **Upgrade note:** nothing fails at `failOn = ERROR`, the default. At `failOn = WARNING`, a file with such an issue now fails:
+  declare the types.
 - **A business knowledge model with two parameters of one name** is rejected with an `InvalidDecisionTableException` that
   names it. `DmnReader.readModel` threw an `IllegalArgumentException`.
 - **The build plugins reject a `packageName` that is not a package name.** One such as `../../evil` had them write the

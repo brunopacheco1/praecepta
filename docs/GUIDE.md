@@ -199,7 +199,8 @@ exact: it searches the same value classes the index uses, so it reports nothing 
 | `UNMATCHABLE_CELL` | WARNING | A cell matches no value of its column, such as `"MULTI"` where the input values are `"FAST","SMALL"`, so its rule is lost. Reported for every hit policy. In a DMN table, also a cell whose type does not fit, such as the condition `kind = "A"` in a string column. |
 | `GAP` | WARNING | No rule matches some declared inputs. The issue gives an example. |
 | `ALWAYS_NULL` | WARNING | An output entry or a decision is null whatever its inputs, such as `"a" + 1`. For a table [read without its model](#a-table-read-alone-or-with-its-model), also an input expression, a cell or an output entry of which a part is, such as `customer.age > 17`. |
-| `NEEDS_MODEL` | WARNING | In a [framework integration](INTEGRATIONS.md#a-table-that-needs-its-model): a table's FEEL reads an input data without a type as something other than the text given for it, such as a number; or a table is evaluated alone though it needs its model, which does not evaluate it. |
+| `NEVER_WORKS` | WARNING | A part of an input expression, an output entry or a decision's FEEL never works on values of the types it reads, such as `amount > 5` for a string, a condition that is no boolean, or `string length` of a number. What is around it may. |
+| `NEEDS_MODEL` | WARNING | In a [framework integration](INTEGRATIONS.md#a-table-that-needs-its-model): a decision's FEEL reads an input data without a type as something other than the text given for it, such as a number; the engine of a table in a file that is evaluated through its graph takes other inputs than the model declares; or a table is evaluated alone though it needs its model, which does not evaluate it. |
 | `CONFLICTING_TYPE_REF` | ERROR | A DMN table declares a `typeRef` of another type than its decision's (DMN 1.5, 7.3.1). |
 
 A [decision graph](#decision-requirement-graphs) adds `DECISION_CYCLE`, `MISSING_REQUIREMENT`,
@@ -456,6 +457,7 @@ and every decision that requires it, cannot be evaluated; the others can. A `CON
 | `CONFLICTING_TYPE_REF` | A decision's logic declares a `typeRef` of another type than its variable's (DMN 1.5, 7.3.1). |
 | `INVALID_NAME` | A name starts with a FEEL keyword, such as an input data `for x` (DMN 1.5, 10.3.1.4: "A name start (grammar rule 26) SHALL NOT be a literal terminal symbol"). |
 | `ALWAYS_NULL` (WARNING) | A decision is null whatever its inputs. |
+| `NEVER_WORKS` (WARNING) | A part of a decision's FEEL never works on the types the model declares, such as `amount > 5` for a string or a condition that is no boolean. |
 
 **In code.** `DecisionGraph.builder()` assembles a graph from input data, decision tables, literal
 expressions and business knowledge models. `graph.model()` is its `DecisionModel`, which
