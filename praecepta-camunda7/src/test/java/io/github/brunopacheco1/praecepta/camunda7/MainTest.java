@@ -73,7 +73,7 @@ class MainTest {
     }
 
     @Test
-    void writes_a_new_file() throws IOException {
+    void writes_a_new_file() {
         assertThat(run(file, output)).isZero();
         assertThat(output).content().isEqualTo(convert(DMN).dmn());
         assertThat(out()).isEmpty();
@@ -82,7 +82,7 @@ class MainTest {
     }
 
     @Test
-    void replaces_no_file_unless_told_to_the_source_least_of_all() throws IOException {
+    void replaces_no_file_unless_told_to_the_source_least_of_all() {
         assertThat(run(file, file)).isEqualTo(2);
         assertThat(err()).contains("exists; give another file, or --overwrite to replace it");
         assertThat(file).content().isEqualTo(DMN);

@@ -220,7 +220,10 @@ record Cells(List<String> names, FeelExpression.Scope scope, FeelExpression.Scop
     /** The names an expression or an entry reads; of a path, its first part. */
     Stream<String> namesRead(String text) {
         var tests = tests(text, scope);
-        return tests == null ? Stream.of() : tests.names().stream().map(name -> {
+        if (tests == null) {
+            return Stream.of();
+        }
+        return tests.names().stream().map(name -> {
             var required = DecisionModel.elementOf(name, names::contains);
             return required == null ? FeelText.firstPart(name) : required;
         });

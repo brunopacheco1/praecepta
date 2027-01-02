@@ -18,6 +18,8 @@ final class Changes {
 
     /** How a line starts that says what was not converted. */
     static final String NOT_CONVERTED = "NOT CONVERTED: ";
+    /** What a line names that is about no one element. */
+    static final String THE_FILE = "the file";
 
     private static final int LONGEST_QUOTE = 120;
     private static final int LONGEST_LINE = 2_000;

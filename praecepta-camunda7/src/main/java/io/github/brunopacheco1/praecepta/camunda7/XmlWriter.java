@@ -122,6 +122,17 @@ final class XmlWriter {
         return name.contains(":") ? 4 : 3;
     }
 
+    /**
+     * Whether a character is written as a reference. A parser reads white space as a space in an attribute, and a carriage return
+     * as a line feed, unless they are written so, as XML 1.1's control characters have to be.
+     */
+    private static boolean isReference(char c, boolean attribute) {
+        if (c == '\n' || c == '\t') {
+            return attribute;
+        }
+        return c < ' ' || c >= 0x7F && c < 0xA0 || c == 0x2028;
+    }
+
     private void escape(String text, boolean attribute) {
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
@@ -131,10 +142,7 @@ final class XmlWriter {
                 case '>' -> xml.append("&gt;");
                 case '"' -> xml.append(attribute ? "&quot;" : "\"");
                 default -> {
-                    // a parser reads white space as a space in an attribute, and a carriage return as a line feed, unless they
-                    // are written as references, as XML 1.1's control characters have to be
-                    boolean reference = c == '\n' || c == '\t' ? attribute : c < ' ' || c >= 0x7F && c < 0xA0 || c == 0x2028;
-                    if (reference) {
+                    if (isReference(c, attribute)) {
                         xml.append("&#").append((int) c).append(';');
                     } else {
                         xml.append(c);

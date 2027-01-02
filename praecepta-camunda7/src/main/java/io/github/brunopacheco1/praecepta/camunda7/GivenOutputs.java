@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 
 import org.jspecify.annotations.Nullable;
@@ -47,15 +48,15 @@ final class GivenOutputs {
 
     /**
      * @param decisions all of the model's
-     * @param reads     the names a decision reads
+     * @param reads     the names a decision reads, each with what it requires of that name
      */
-    GivenOutputs(List<Element> decisions, Map<Element, ? extends Map<String, ?>> reads, Requirements requirements) {
+    GivenOutputs(List<Element> decisions, Map<Element, Map<String, Optional<Element>>> reads, Requirements requirements) {
         this.requirements = requirements;
         decisions.forEach(decision -> outputs.put(decision, names(decision)));
         var given = new HashSet<String>();
         outputs.values().forEach(given::addAll);
         decisions.forEach(decision -> this.reads.put(decision,
-                reads.containsKey(decision) ? reads.get(decision).keySet().stream().filter(given::contains).toList() : List.of()));
+                reads.getOrDefault(decision, Map.of()).keySet().stream().filter(given::contains).toList()));
         for (var asked : decisions) {
             if (!names(this.reads, asked).isEmpty()) {
                 evaluate(asked, (read, output) -> {
@@ -104,7 +105,7 @@ final class GivenOutputs {
         for (var decision : requirements.inOrder(List.of(asked))) {
             var read = names(reads, decision);
             var gives = names(outputs, decision);
-            DmnXml.spend(asked, read.size() + gives.size());
+            DmnXml.spend(asked, (long) read.size() + gives.size());
             for (var name : read) {
                 var output = given.get(name);
                 if (output != null) {
