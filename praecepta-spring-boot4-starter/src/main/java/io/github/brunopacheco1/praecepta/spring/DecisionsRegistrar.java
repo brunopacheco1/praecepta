@@ -108,7 +108,7 @@ final class DecisionsRegistrar implements ImportBeanDefinitionRegistrar {
         decisionsBean.setAttribute(DECISION_ATTRIBUTE, "");
         registry.registerBeanDefinition(PraeceptaAutoConfiguration.DECISIONS_BEAN, decisionsBean);
 
-        // a decision table's engine; a literal expression of a decision model has none, and is evaluated through Decisions
+        // a decision table's engine; a literal expression, or a table only its model evaluates, has none: Decisions evaluates it
         for (var decision : decisions.all().stream().filter(decision -> decision.engine() != null).toList()) {
             var engineBean = new RootBeanDefinition(PraeceptaEngine.class);
             engineBean.setTargetType(ENGINE_TYPE);

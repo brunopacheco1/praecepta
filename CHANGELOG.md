@@ -36,8 +36,8 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 - **The build enforces "no reflection, network, file or process access"**
   ([#258](https://github.com/brunopacheco1/praecepta/issues/258)), which the
   [security assurance case](docs/SECURITY-ASSURANCE.md) promises. An architecture test (`CodeRulesTest`) lists what
-  the code may use of the JDK, and fails the build of the engine, the loader, the compiler, each framework module or the
-  Kotlin DSL when its code uses anything else. Reflection, finding a class by its name, the network, files and processes
+  the code may use of the JDK, and fails the build of the engine, the loader, the compiler, each framework module, the
+  Kotlin DSL or the converter of Camunda 7's files when its code uses anything else. Reflection, finding a class by its name, the network, files and processes
   are not on the lists. The exceptions, such as the reader of the files an application's settings name, are in the test
   with their reasons. What libraries do for this code is not checked. No published code changed.
 - **Models may call Java functions that the application lists**
@@ -101,6 +101,9 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
     rejected. So it may become a graph, with other generated classes, and an unlisted function that a decision needs fails
     the build or the startup, as any ERROR does. The message says so, and what to change; with `failOn` (`fail-on`) `NONE` the
     other decisions are compiled or loaded. No function runs in a build.
+  - A file of tables of which no decision needs the function stays one of tables, each
+    [alone or through a graph of its own](docs/INTEGRATIONS.md#alone-or-through-a-graph). A function in it that is not listed is a
+    warning, once for the file.
   - For other build tools, `CompilerOptions.externalFunctions` takes the list (`ExternalFunctionList`), `ExternalFunctionSources`
     writes `PraeceptaFunctions`, and `ExternalFunctionCheck` checks that the compiled class calls the methods listed, as Java
     would call another overload for one that does not exist. For other frameworks, `Decisions.load(sources, failOn, logReports,
@@ -112,6 +115,14 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   record pattern must name it; the constructor with three stays, for FEEL. The record `CompilerOptions` has a tenth
   component; its other constructors stay. A `switch` over `ValidationReport.Kind` without a `default` must handle the two
   new kinds.
+- **`praecepta-camunda7` converts DMN files written for Camunda 7**, a new module that needs only the engine. Camunda 7
+  evaluates files that DMN does not allow, or that mean something else in DMN: data that nothing declares, inputs that
+  only `camunda:inputVariable` names, conditions that do not name `?`, outputs of a required decision read by their
+  names, and others. `Camunda7Converter.convert`, or `java -p DIRECTORY -m io.github.brunopacheco1.praecepta.camunda7 FILE
+  OUTPUT`, writes what Camunda 7.24 does with them into the file, and lists every change, and what it cannot
+  convert ([guide](docs/GUIDE.md#files-from-camunda-7)). The method and the command are stable; the DMN they write and the wording
+  of the changes may change. The engine, its reader and its defaults are as they were: no module converts a file
+  unless you ask for it.
 
 ### Changed
 - **`TypedDecisions.load` says that it takes a null class loader** (`@Nullable`), for the system class loader, as
@@ -136,6 +147,82 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   arithmetic can reach (`duration("-PT9223372036854775807S") - duration("PT1S")`), have no opposite: `-d` and `abs(d)` threw
   an `ArithmeticException`, and `string(d)` did too or gave `-P-8M`, as did an error that names the duration. The first
   two now give null, with an error, and the text is right.
+- **A decision table's input expression with `and`, `or`, `in` or `between`, such as `customer.vip or customer.employee`,
+  is that expression, where it was taken for one name. Such tables gave a wrong result before**: where `customer`
+  declared no structure, the input was null, so its rules did not match, and the validation report had no issue; where it
+  declared one, the decision was refused (`has no component 'vip or customer'`). So it was for such text in a cell, or in the
+  label that an input without an expression is read by. The same text in parentheses or in a literal expression, and input
+  expressions with a comparison (`customer.age > 17`), were read rightly. In a model, it is now read as in a literal expression
+  where the file declares the first name, and rejected where FEEL cannot read it (`customer.age between 18`), unless something
+  the decision requires, or a declared component, has the whole text for its name, such as `days in weekend`. A table read
+  alone (`DmnReader.read`), and one from Excel, CSV or code, still reads it as the name of one input
+  ([case 50](docs/DMN-CONFORMANCE.md#50-a-name-or-an-expression-in-a-table)). **Upgrade notes:** review the results
+  of a decision whose table has such an input expression, label or cell: they change. Its column is named by the expression in
+  parentheses, `(customer.vip or customer.employee)`, in messages and in the management endpoints. A component whose name holds
+  a keyword and that no type declares was read by its name; it is now read as the expression, or rejected:
+  declare the type. That is so for an input data without a type (`period.days in weekend`, `customer.check in`), and also
+  for a decision that gives several outputs or a boxed context, and for a boxed context's entry, whose variable needs a
+  `typeRef`. An element whose whole name is the text (`days in weekend`) must be among the decision's information
+  requirements. A cell such as `= a or b`, which is not FEEL, is now rejected where the file declares `a`.
+- **A table that reads its inputs otherwise alone than its model declares them is evaluated with its model** by the framework
+  integrations and the build plugins
+  ([case 25](docs/DMN-CONFORMANCE.md#25-names-a-table-read-alone-does-not-have)). A file whose decisions are all tables that
+  require no other decision is read table by table, without the model's input data, and such a table gave wrong answers, most of
+  them without an issue:
+  - `customer.age > 17`, `vip or employee` and `customer.vip or customer.employee` were never true.
+  - `age > 17` in a boolean column, as its input expression or in a cell, took the number `age` as a boolean and threw an
+    `InvalidInputException`. An output `age * 2` of no declared type was null.
+  - A name that only the model knows was read as several, such as `Pre-tax` as `Pre` and `tax`.
+  - A column without a `typeRef` held text, so `> limit` compared numbers as text, and `? > 5` never matched. So did an output
+    without one: its MAX of 9 and 10 was 9, and its SUM kept a file of several tables from loading.
+
+  `DmnReader.readModel` now finds such tables (`DecisionModel.Decision.needsModel`, which `needsGraph()` takes into account), and
+  each is evaluated through a graph of that one decision (`DecisionModel.forDecision`;
+  [the rule](docs/INTEGRATIONS.md#alone-or-through-a-graph)). Every other table of the file, such as
+  one that only passes `amount` on in a string output, and every file whose decisions require one another, is loaded and
+  evaluated as before. Of 1,166 public DMN
+  files, 8 have such a table. **Upgrade notes**, for such a table only:
+  - **`decisions.evaluate`** takes the model's input data, each of its declared type: `customer.age`, `vip` and `employee`, or
+    `birth` also where a column reads `birth.year`. A value given only for what the table alone took, `birth.year` or the whole
+    text `vip or employee`, is rejected. An output that is null alone gives no map, where it gave one with a null. A
+    list or a context is given as the graph gives it. Blank text for a string is the empty string, not a missing value.
+  - **Its engine bean** takes the same input data, of their declared types, where they are simple values. Where the table's
+    FEEL reads a component (`customer.age > 17`), a list (`count(items) > 1`) or an input data such as `Pre-tax`, whose name
+    is none to an engine, the bean took the wrong inputs and is gone: `Decision.engine()` is null and `Decisions.engine(name)`
+    throws, as for a literal expression. Injecting the bean fails at startup, or in the Quarkus build: call
+    `decisions.evaluate(name, inputData)`.
+  - **Generated classes** keep their names, `Discount` and `DiscountInput`, and there is a `DiscountModel` beside them. The input
+    record holds the model's input data, a structured one as a record of its own, and `evaluate` returns the decision's value,
+    such as a `String`, in place of an `Optional` or a `List` of `DiscountOutput`. There is no typed engine. Callers must be
+    changed and compiled again. This holds also for such a table that the configuration names by its `decision` in a file whose
+    decisions require one another.
+  - **Input data without a type**: text given for one is read as the type it had in the table alone, so `amount * 2` in a number
+    column still takes a number. Where that type does not work, it is a string. Where the FEEL does not work on a string
+    either, as `customer.age > 17` or `amount > 5`, the integrations report a WARNING (`NEEDS_MODEL`): declare the type.
+  - **What the model refuses** is evaluated alone, as before, such as a table that reads what its decision does not require. It now
+    has a WARNING (`NEEDS_MODEL`) that says why, and a build plugin logs a line. To have it evaluated by its model, declare the
+    input data, with their types, and require them. At `failOn = WARNING`, such a file now fails.
+  - **In code**, a record pattern of `DecisionModel.Decision` needs two more parts, and so does its longest constructor.
+- **FEEL that is null in part whatever its inputs, in a table evaluated alone, is a WARNING** (`ALWAYS_NULL`) of its
+  validation report: `customer.age > 17` in a file without input data, where `customer` is one simple value. It was lost in
+  silence. Only an output entry that is null as a whole was reported. `FeelExpression.nullParts` and
+  `FeelUnaryTests.nullParts` give the reasons, and `mismatches` also those of comparisons; `namesRead` gives the names whose
+  values are read for more than their text. **Upgrade note:** evaluation is
+  unchanged, and nothing fails at `failOn = ERROR`, the default. At `failOn = WARNING`, such a file now fails.
+- **An input that only several output entries of one rule read, with outputs of different types, has the type of the first of
+  those outputs.** It had the type of any of them, which could change from one run of Java to the next, and with it the
+  values the engine took and the generated input class.
+- **The variable of a boxed `for`, `some` or `every`, and a boxed filter's `item`, have the type of the elements they run
+  over**, for the decision tables within: an input expression or an output that declares no `typeRef`, such as `order.amount`, has
+  the type its component declares, where an input was read as a string.
+- **The `typeRef` of an iterator's `<in>` is read** (DMN 1.5, Table 91), where it was ignored: it is the type of the list, before
+  the one its expression declares. **Upgrade note:** the list is now of that type, as the value of any expression with a
+  `typeRef` is. One that does not fit it is null, with an error, and a `typeRef` that names no type of the model is rejected.
+- **An entry of a context is no longer in the scope of its own value** (DMN 1.5, 10.3.2.6), in boxed contexts and in FEEL:
+  `{"vip or employee": vip or employee}` is the disjunction, and `{price: price * 2}` reads the input data `price`; both gave
+  null. Likewise the input expression `vip or employee` of a table in such an entry, whose rules did not match. A function
+  in an entry still invokes itself by the entry's name. **Upgrade note:** an entry that reads its own name, which nothing else in
+  scope has, is now reported as a `MISSING_REQUIREMENT`, as any unknown name is, where it was null.
 - **`?` in a comparison or an interval after `in`**, as in a cell `100 in (> ?)` or `5 in [?..10]`, is the value the cell
   tests. It was the value before `in`, so such a cell never matched. In a boolean expression, `100 in (? > 5)`, it is
   still the value before `in`. In a literal expression, where nothing tests a value, it is now reported as a missing

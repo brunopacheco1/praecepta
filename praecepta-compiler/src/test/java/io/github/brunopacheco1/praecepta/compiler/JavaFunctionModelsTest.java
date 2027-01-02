@@ -334,6 +334,108 @@ class JavaFunctionModelsTest {
         assertThat(TableCompiler.compile(definition, listing(LISTED)).report()).hasToString("WARNING rule 2 can never be selected");
     }
 
+    // ---- with a table that needs its model -----------------------------------------------------------
+
+    /** A table whose FEEL reads {@code Age} as the number it is, in a boolean column, which it does not know alone. */
+    private static final String ADULT = """
+              <decision id="adult" name="Adult"><variable name="Adult" typeRef="string"/>
+                <informationRequirement><requiredInput href="#age"/></informationRequirement>
+                <decisionTable hitPolicy="FIRST">
+                  <input><inputExpression typeRef="boolean"><text>Age between 18 and 65</text></inputExpression></input>
+                  <output name="adult" typeRef="string"/>
+                  <rule><inputEntry><text>true</text></inputEntry><outputEntry><text>"yes"</text></outputEntry></rule>
+                  <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"no"</text></outputEntry></rule>
+                </decisionTable>
+              </decision>
+            """;
+
+    private static TableDefinition named(Path file, String decision) {
+        return new TableDefinition(file, null, decision, null, null, List.of(), List.of());
+    }
+
+    /** The graph of the one table has no function: its report has those of the file, as that of the table beside it does. */
+    @Test
+    void the_graph_of_one_table_reports_the_functions_of_its_file() throws IOException {
+        var file = model("unused.dmn", ABS, ADULT, TIER);
+        var adult = TableCompiler.compile(named(file, "Adult"), listing());
+        assertThat(adult.classNames()).containsExactly("AdultModel", "AdultInput", "Adult", "AdultModelDecisions");
+        assertThat(adult.report()).hasToString(UNUSED_ABS);
+        assertThat(adult.reports().get("AdultModel")).isEqualTo(adult.report());
+        assertThat(adult.reports().get("Adult").issues()).isEmpty();
+        assertThat(adult.sources().get("AdultModel")).contains("PraeceptaFunctions.functions()");
+        assertThat(adult.dmn()).contains("\"Adult\"").doesNotContain("java", "Abs", "Tier");
+        var tier = TableCompiler.compile(named(file, "Tier"), listing());
+        assertThat(tier.table()).isNotNull();
+        assertThat(tier.report()).hasToString(UNUSED_ABS);
+
+        for (var decision : List.of("Adult", "Tier")) {
+            var definition = named(file, decision);
+            assertThat(TableCompiler.compile(definition, listing(LISTED).withFailOn(Severity.WARNING)).report().issues()).isEmpty();
+            assertThatIllegalArgumentException().isThrownBy(() -> TableCompiler.compile(definition, listing().withFailOn(Severity.WARNING)))
+                    .withMessage("Decision model 'Rated' has 1 validation issue(s) at WARNING or above:%n".formatted() + UNUSED_ABS + add()
+                            + asGraph(file) + "; with <failOn> NONE, what can be evaluated is compiled.");
+        }
+        assertThat(lines).isEmpty();
+    }
+
+    /** Without a list the file is no model that Praecepta evaluates, and the table is compiled alone, as before. */
+    @Test
+    void without_a_list_a_table_that_needs_its_model_is_compiled_alone_beside_a_function() throws IOException {
+        var file = model("unused.dmn", ABS, ADULT);
+        assertThat(TableCompiler.compile(TableDefinition.dmn(file), options()).classNames()).contains("AdultOutput");
+        assertThat(lines).singleElement().asString().contains("its decision table is compiled alone", BOXED);
+    }
+
+    /** What the graph of the table itself reports comes first, and is not said to be a matter of the list's functions. */
+    @Test
+    void a_failure_of_the_graph_of_one_table_does_not_name_the_list_s_functions() throws IOException {
+        var file = model("lost.dmn", ABS, ADULT.replace("<text>true</text>", "<text>-</text>"));
+        assertThatIllegalArgumentException().isThrownBy(() -> TableCompiler.compile(TableDefinition.dmn(file),
+                listing().withFailOn(Severity.WARNING))).withMessageContaining("rule 2 can never be selected").withMessageEndingWith(asGraph(file)
+                        + "; with <failOn> NONE, what can be evaluated is compiled.").withMessageNotContaining("add it to");
+    }
+
+    @Test
+    void a_table_that_needs_its_model_is_compiled_beside_a_decision_that_calls_a_function() throws Exception {
+        var file = model("rated.dmn", RATE, ADULT, TIER);
+        var whole = TableCompiler.compile(TableDefinition.dmn(file), listing(LISTED));
+        assertThat(whole.sources()).containsOnlyKeys("RatedModel", "RateInput", "Rate", "AdultInput", "Adult", "TierInput", "Tier",
+                "RatedModelDecisions");
+        assertThat(TableCompiler.compile(TableDefinition.dmn(file), listing().withFailOn(null)).sources()).containsKeys("Adult", "Tier")
+                .doesNotContainKey("Rate");
+
+        // named, it is a graph of its own, whose report has what the file's other decision needs
+        var definition = named(file, "Adult");
+        assertThat(TableCompiler.compile(definition, listing(LISTED)).report().issues()).isEmpty();
+        assertThat(TableCompiler.compile(definition, listing().withFailOn(null)).report()).hasToString(UNLISTED_RATE);
+        assertThatIllegalArgumentException().isThrownBy(() -> TableCompiler.compile(definition, listing())).withMessageContaining(UNLISTED_RATE
+                + add() + asGraph(file));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Language.class)
+    void the_classes_of_a_table_that_needs_its_model_give_what_it_gives(Language language) throws Exception {
+        var options = listing("app.Counted.twice(double)").withLanguage(language);
+        var classes = Files.createDirectories(directory.resolve("classes"));
+        var classPath = List.of(NullMarkedClasses.engine(), NullMarkedClasses.jspecify(), classes);
+        NullMarkedClasses.javac(classPath, classes, List.of(Files.writeString(directory.resolve("Counted.java"), COUNTED).toString(),
+                ExternalFunctionSources.write(directory.resolve("generated"), options).toString()));
+        var compiled = TableCompiler.compile(TableDefinition.dmn(model("adult.dmn", ABS, ADULT)), options);
+        var sources = compiled.write(directory.resolve("generated"), classes).stream().map(Path::toString).filter(name -> !name.endsWith(".dmn"))
+                .toList();
+        if (language == Language.JAVA) {
+            NullMarkedClasses.javac(classPath, classes, sources);
+        } else {
+            KotlinGeneratedSourcesTest.kotlinc(classPath, classes, sources);
+        }
+
+        try (var loader = new URLClassLoader(new URL[] {classes.toUri().toURL()}, JavaFunctionModelsTest.class.getClassLoader())) {
+            var adult = TypedCheck.provided(loader, PACKAGE + ".AdultModelDecisions").getFirst();
+            assertThat(adult.evaluate(loader, PACKAGE + ".AdultInput", BigDecimal.valueOf(20))).isEqualTo("yes");
+            assertThat(adult.evaluate(loader, PACKAGE + ".AdultInput", BigDecimal.TEN)).isEqualTo("no");
+        }
+    }
+
     @Test
     void what_stays_rejected_has_its_table_compiled_alone_with_a_list_too() throws IOException {
         var pmml = model("pmml.dmn", RATE.replace(JAVA, "{pmml: {document: \"a\", model: \"b\"}}"), TIER);

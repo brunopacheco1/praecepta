@@ -48,7 +48,8 @@ import io.github.brunopacheco1.praecepta.loader.excel.ExcelLoader;
  * requirements graph instead: the decision named by {@link TableDefinition#decision()}, or, when it names none,
  * every decision of the model, each with an input record of the input data it needs and a class whose
  * {@code evaluate} evaluates it through the model's {@code DecisionGraph}, held by a model class ({@code CreditModel}).
- * Any other source compiles as before.
+ * So does a table that needs its model to read its inputs ({@code customer.age > 17} of a structured {@code customer}),
+ * as a graph of that one decision. Any other source compiles as a table.
  *
  * <p>With a list of the Java functions that models may call ({@link CompilerOptions#externalFunctions()}), a DMN source
  * that defines one is read too, where without it its decision table is compiled alone. Its graph then reports the functions
@@ -102,12 +103,9 @@ public final class TableCompiler {
 
     private static CompiledTable compileSource(TableDefinition definition, Path source, CompilerOptions options) {
         var read = readModel(definition, source, options);
-        if (read != null && read.graph()) {
-            try {
-                return GraphCompiler.compile(definition, source, read.model(), options);
-            } catch (IllegalArgumentException e) {
-                throw GraphCompiler.explained(e, read.model(), source, definition.decision(), options);
-            }
+        var graph = read == null ? null : read.graph();
+        if (read != null && graph != null) {
+            return compileGraph(definition, source, read, graph, options);
         }
         var table = load(definition, source, options);
         var name = definition.name();
@@ -123,6 +121,22 @@ public final class TableCompiler {
                 options.language());
     }
 
+    /**
+     * Compiles a source's graph. That of one table that needs its model has none of the Java functions the source defines, so
+     * its report has them from the whole model, as that of a table compiled alone does.
+     */
+    private static CompiledTable compileGraph(TableDefinition definition, Path source, GraphCompiler.Read read, GraphCompiler.Graph graph,
+            CompilerOptions options) {
+        CompiledTable compiled;
+        try {
+            compiled = GraphCompiler.compile(definition, source, graph, options);
+        } catch (IllegalArgumentException e) {
+            throw GraphCompiler.explained(e, graph.model(), source, definition.decision(), options);
+        }
+        return graph.model() == read.model() ? compiled
+                : compiled.withReport(withUnlistedFunctions(compiled.report(), read.model(), source, definition.decision(), options));
+    }
+
     /** Fails for a class that would take the name of the one that calls the Java functions, which is written beside it. */
     private static void checkClassNames(CompiledTable compiled, CompilerOptions options) {
         if (options.externalFunctions() != null && compiled.classNames().contains(ExternalFunctionSources.CLASS_NAME)) {
@@ -133,8 +147,8 @@ public final class TableCompiler {
     }
 
     /**
-     * A table's report with the Java functions its model defines that the options' list does not have, which no table needs
-     * ({@link GraphCompiler#unlistedFunctions}): the table's own where there are none.
+     * The report of a table, or of the graph of one, with the Java functions that the source's model defines and that the
+     * options' list does not have, which no table needs ({@link GraphCompiler#unlistedFunctions}): its own where there are none.
      *
      * @throws IllegalArgumentException if one is at least as severe as the options' {@code failOn}
      */

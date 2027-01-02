@@ -21,6 +21,7 @@ open, [DMN-CONFORMANCE.md](DMN-CONFORMANCE.md) records what Praecepta does.
 - [Hit policies and results](#hit-policies-and-results)
 - [Validation](#validation)
 - [DMN files](#dmn-files)
+- [Files from Camunda 7](#files-from-camunda-7)
 - [Decision requirement graphs](#decision-requirement-graphs)
 - [Java functions a model calls](#java-functions-a-model-calls)
 - [FEEL expressions on their own](#feel-expressions-on-their-own)
@@ -197,7 +198,8 @@ exact: it searches the same value classes the index uses, so it reports nothing 
 | `UNREACHABLE_RULE` | WARNING | A rule of a FIRST or PRIORITY table can never be selected: other rules match all its inputs. |
 | `UNMATCHABLE_CELL` | WARNING | A cell matches no value of its column, such as `"MULTI"` where the input values are `"FAST","SMALL"`, so its rule is lost. Reported for every hit policy. In a DMN table, also a cell whose type does not fit, such as the condition `kind = "A"` in a string column. |
 | `GAP` | WARNING | No rule matches some declared inputs. The issue gives an example. |
-| `ALWAYS_NULL` | WARNING | An output entry or a decision is null whatever its inputs, such as `"a" + 1`. |
+| `ALWAYS_NULL` | WARNING | An output entry or a decision is null whatever its inputs, such as `"a" + 1`. For a table [read without its model](#a-table-read-alone-or-with-its-model), also an input expression, a cell or an output entry of which a part is, such as `customer.age > 17`. |
+| `NEEDS_MODEL` | WARNING | In a [framework integration](INTEGRATIONS.md#a-table-that-needs-its-model): a table's FEEL reads an input data without a type as something other than the text given for it, such as a number; or a table is evaluated alone though it needs its model, which does not evaluate it. |
 | `CONFLICTING_TYPE_REF` | ERROR | A DMN table declares a `typeRef` of another type than its decision's (DMN 1.5, 7.3.1). |
 
 A [decision graph](#decision-requirement-graphs) adds `DECISION_CYCLE`, `MISSING_REQUIREMENT`,
@@ -244,7 +246,7 @@ What a DMN table may hold:
 
 | Part | Supported |
 |---|---|
-| Input expressions | A name (`age`, `customer.age`, `Credit Score`) or any FEEL expression (`Age * 12`, `Birth.year`), of a FEEL simple type or an item definition of one. An empty one reads the variable `camunda:inputVariable` names, else the input's label. Several inputs may read one value. |
+| Input expressions | A name (`age`, `customer.age`, `Credit Score`) or any FEEL expression (`Age * 12`, `Birth.year`), of a FEEL simple type or an item definition of one. An empty one reads the variable `camunda:inputVariable` names, else the input's label. Several inputs may read one value. Words with a keyword among them, such as `customer.vip or customer.employee`, are an expression in a [model](#decision-requirement-graphs) that declares `customer`, unless what the decision requires, or a component its type declares, has the whole for its name, and the name of one input in a [table read alone](#a-table-read-alone-or-with-its-model) ([case 50](DMN-CONFORMANCE.md#50-a-name-or-an-expression-in-a-table)). |
 | Input entries | The [cells](#cells) above, as strict FEEL, and any FEEL unary test: `> Limit * 2`, `[Low..Low + 10]`, `? > 5 and ? < 10`. A name that is not a column becomes an input of the engine. |
 | Output entries | A literal, or any FEEL expression: `(price - discount) * 1.2`, `if score > 700 then "A" else "B"`. The engine parses and types each entry when it is built, and evaluates it only for the rules that match. In a [model](#decision-requirement-graphs), an output may also be a list, a context or of type `Any`. |
 | Default outputs | `defaultOutputEntry`: a literal, or a FEEL expression that reads no input. |
@@ -253,10 +255,137 @@ What a DMN table may hold:
 The bitset index evaluates cells made of literals, comparisons and intervals. The engine applies any
 other FEEL test to the rules the index matches.
 
+### A table read alone or with its model
+`DmnReader.read` and `readAll` give the table without its model, whose input data they do not know. Each input of such a
+table is one simple value (or a list, where its column declares one). A name that only FEEL reads, as `age` in `age > 17`,
+has the type of the column or output that reads it first, here a boolean. So a table read alone cannot give
+`customer.age > 17` the component it reads, and its validation report says so. Evaluate such a file with
+[`DecisionGraph`](#decision-requirement-graphs), which takes the input data the model declares.
+
+`DmnReader.readModel(dmn).needsGraph()` says whether some decision of a file needs it, and `needsModel()` of a decision
+whether its table does. The build plugins and the framework integrations evaluate such a table through a graph of its own,
+and the others alone ([case 25](DMN-CONFORMANCE.md#25-names-a-table-read-alone-does-not-have)).
+
 The reader rejects what it cannot read with an error that names the decision, rule and column. It
 rejects an external function (Java or PMML) that a table defines in its own text with an
 `UnsupportedFeatureException` ([known deviations](DMN-CONFORMANCE.md#known-deviations)). In a model, a table may call a
 [Java function](#java-functions-a-model-calls) that a business knowledge model defines.
+
+## Files from Camunda 7
+Camunda 7 evaluates files that DMN does not allow, or that mean something else in DMN. Praecepta's reader is
+strict: it rejects most such files, or evaluates them as DMN has it. `praecepta-camunda7` converts a file once,
+into DMN that Praecepta reads and that gives the results Camunda 7.24 gives, and lists every change. DMN 1.1 and 1.2
+become DMN 1.3. Commit the converted file, and use it as any other.
+
+Put `praecepta-camunda7-VERSION.jar` and `praecepta-engine-VERSION.jar`, both on Maven Central, in a directory (`lib` here):
+
+```
+java -p lib -m io.github.brunopacheco1.praecepta.camunda7 fee.dmn converted/fee.dmn
+```
+
+Without a second file, it writes to standard output. It prints the changes on standard error, a line each:
+
+```
+decision 'Fee', input 1 'Case state': has no expression: it now reads 'state', the variable Camunda 7 reads
+decision 'Fee', rule 3, input 2 'Kind': the condition 'amount > 5' is now satisfied when it is true, as in Camunda 7; ...
+decision 'Fee': reads 'amount', which the file does not declare: it is now input data, which it requires
+NOT CONVERTED: decision 'Dates': calls 'is empty', no function of DMN, which gives null or an error here: ...
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The file was written, and everything in it converted. |
+| 2 | Nothing was written, and a file that was there is as it was. |
+| 3 | The file was written, but a line says `NOT CONVERTED`. |
+
+Any other code is Java's own: it did not run the command, and nothing was written. The command makes the directories of the
+second file, and replaces an existing file only with `--overwrite`. The new file then has the permissions of the old one, where
+the file system has POSIX permissions, but the owner and group of whoever runs the command. In code:
+
+```java
+Camunda7Converter.Conversion conversion;
+try (var dmn = Files.newInputStream(Path.of("fee.dmn"))) {
+    conversion = Camunda7Converter.convert(dmn);
+}
+conversion.changes().forEach(System.out::println);
+conversion.isComplete();                       // false if a line says NOT CONVERTED
+var graph = DecisionGraph.read(new ByteArrayInputStream(conversion.dmn().getBytes(StandardCharsets.UTF_8)));
+```
+
+What it changes, and what Camunda 7 does:
+
+| In the file | Converted | Because Camunda 7 |
+|---|---|---|
+| A line break within a string | `\n` | accepts it |
+| A type `date` | `dateTime`, in the input data it is computed from too. A date written without a time there is reported | has a date and time there, and takes no date |
+| A value the file computes for a literal expression, an input or an output of type `string`, `boolean`, `integer`, `long`, `double` or `date`, in any case (`Integer`), where the file does not show that it has the type | Converted: `string(...)`, `number(string(...))`; the string `"true"` in a boolean output is `true` | converts it |
+| Any other type of a literal expression or an output (`number`, `json`, `feel:string`), or of a decision table's variable | Removed, where the file does not show that every value has it | ignores it |
+| An input without an expression | The variable `camunda:inputVariable` names, of the type its entries test. `null` where no entry tests it | reads that variable, and ignores the input's type |
+| An input whose value may be a list or a structure, or whose type nothing in the file tells | `true`, and each entry reads the value itself: `amount in (> limit)` | tests a value of any type |
+| Input values, default outputs, the allowed values of a type | Removed | ignores them |
+| An entry that is a condition on other data (`amount > 5`) | `list contains([true, ?], amount > 5)` | has it satisfied when it is true, or equals the input |
+| An entry that calls its input by `camunda:inputVariable` | `{name: ?, test: ...}.test` | binds that name to the input's value |
+| A required decision read by the name of an output, or of its variable | A decision of that name, added, which gives that output | gives the value under that name |
+| A rule whose output entry is blank, in a table that gives a `SUM`, `MIN`, `MAX` or `COUNT` | Removed | leaves it out |
+| Data the file does not declare | Input data. Where inputs read it as two types, one of them converts it | reads any variable it is given, and converts it for each input |
+
+It reports as `NOT CONVERTED` what it finds it cannot write in DMN with the same meaning:
+- a name that is an output of another decision in Camunda 7, and something else in DMN: the input data or the decision of
+  that name, or an output that depends on which decision is asked for;
+- a list of a required table's outputs some of whose entries are blank, which Camunda 7 leaves out of it;
+- a function that DMN does not have. The result may still agree: one that Camunda 7 does not have either, such as `month`, is
+  null in both;
+- an entry that reads `?` within `some` or `every` (`some i in list satisfies i = ?`), whose list may be empty or missing;
+- `kind in list or vip`, which Camunda 7 reads as `kind in (list or vip)`, as it does `and` and comparisons there. Write
+  `(kind in list) or vip` if that is what it should say: both engines read it so;
+- expressions in JUEL, Groovy or JavaScript, and what Praecepta does not read or evaluate.
+
+What differs all the same, and no line says, since it depends on the values you evaluate with or on FEEL itself:
+- **The caller's own values are not converted.** Camunda 7 turns the number 5 into `"5"` for an input of type `string`.
+  Praecepta rejects a value of another type, for an input whose type the converter took from its entries as well. And it
+  takes the text `"5"` for a number wherever the input is one ([case 16](DMN-CONFORMANCE.md#16-input-data-whose-values-are-not-of-its-type-or-allowed-values)),
+  where Camunda 7 does only for the types it converts to. Give a `java.util.Date` as a `LocalDateTime`; a date and time with a
+  zone keeps it, where Camunda 7 turns one of type `date` into the server's local time. Input data of type `date` that no
+  input, output or literal expression of that type reads, but `due.year`, say, still takes a date without a time alone.
+- **Blank text is a missing value.** An input given as `""`, or for which the file computes `""`, as `string join(l, ",")` does
+  for an empty list, matches `null` and not `not(null)`, unless the column has an entry `""`. An output that passes it on is
+  null. In Camunda 7 it is text ([case 12](DMN-CONFORMANCE.md#12-blank-text-as-a-missing-value)). Leave the value out, or
+  give another text for it.
+- **A caller's variable with the name of a decision's output** is read by Camunda 7 when that decision matches no rule.
+  The converted file gives null. So does a `COUNT` of no rule, which is 0 when Camunda 7 is asked for that table itself.
+- **An entry that does not come to read `?`** is compared with the input in Camunda 7, as one that does not name it: an input
+  that is false satisfies `flag and ? = true` where `flag` is false, and a missing one an entry that is null. In DMN the
+  entry has to be true.
+- **The input's own name after `in`.** Where an entry reads its input by `camunda:inputVariable` after an `in`, Camunda 7 takes
+  that name for the value before the `in`: with the variable `tags`, `"vip" in tags` is satisfied by every list, and with `n`,
+  `m in (> n)` by no number. In the converted file it is the input. Write `list contains(tags, "vip")` if that is what the
+  entry should say.
+- **Text of values.** Camunda 7 writes a list as `[a, b]`, a structure as `{k=a}`, a time as `16:00`, a duration of 26 hours as
+  `PT26H`, the number `1.50` as `1.5` and a whole number of type `double` as `5.0`; DMN writes `["a", "b"]`, `{k: "a"}`,
+  `16:00:00`, `P1DT2H`, `1.50` and `5`.
+- **Values Camunda 7 rejects.** Where it ends with an error, the converted file goes on: with null for the text `x` in an
+  integer output, and with a value where DMN's wider type has one. An `integer` or `long` may be `5.5`, an `integer` also a number
+  above 2,147,483,647, and the text `"1e3"` is 1000; a date given for a `date` is midnight of that day.
+- **Rules that overlap** in a table of hit policy `UNIQUE`, or `ANY` with other outputs, are an error of the
+  [validation report](#validation), for which the build plugins and the framework modules reject the file, unless you set them
+  not to. Camunda 7 evaluates it, and fails only for values that two rules match.
+- **FEEL's rules.** `date("2020-01-31") + duration("P1M")` is null, as there is no 31 February, where Camunda 7 gives the
+  month's last day. A single value is taken for a list of one, and the other way round (`count("x")` is 1), where Camunda 7
+  gives null. A list is in another only as one of its elements: `[1, 2] in ([1, 2])` is true in Camunda 7 alone. A date and
+  time that has no time zone is compared with `now()`, which has one; in Camunda 7 no such comparison holds, nor one of an
+  input of type `date` with a date and time written with a zone, nor any of `5 in [?..10]`. Camunda 7 does not read `\u00e9`
+  in a string as a character, and counts some characters, such as emoji, as two. Its results have the 16 digits of a
+  `double`, where DMN's have 34 (`1 / 3`). And it evaluates no business knowledge model.
+
+The converter is made for your own files, when you build. One conversion takes at most 50,000,000 steps, among which are all the
+characters it writes into the file, five for an `&amp;`, and rejects a file that needs more, so that a small file does not make
+a huge one. A file made to be slow can still take minutes, here or in the engine, which reads the result. A service that converts
+the files of strangers should set its own limits on size, time and memory.
+
+Read the lines before you commit the file. A name that a line declares as input data may be a misspelt one, which Camunda 7
+read as null. If it is not, declare its type too, which the converter does not know: the framework modules take values as text,
+and [read them by these types](INTEGRATIONS.md#files-from-camunda-7). What stays compatible between versions is the method and
+the command, not the DMN they write or the wording of the lines.
 
 ## Decision requirement graphs
 A DMN model whose decisions require other decisions is a decision requirement graph (DMN 1.5,
@@ -401,7 +530,7 @@ praecepta {
 - **Setting a list, even an empty one, changes how files are compiled.** Without it, a file that defines a Java function has
   its decision table compiled alone, or is rejected. With it, the file is compiled as any other. It may become a
   [decision graph](#decision-requirement-graphs), with other classes, and a decision that needs an unlisted function fails
-  the build, unless `failOn` is `NONE`.
+  the build, unless `failOn` is `NONE`. [Alone, or through a graph](INTEGRATIONS.md#alone-or-through-a-graph) has the rule.
 - **A nested class follows a `$`**, `com.acme.Fraud$Rules`, not a dot as in Java source. The check says so.
 - **An empty list** is `<externalFunctions/>` or `externalFunctions = emptyList()`. In a Maven module whose parent has a
   list, write `<externalFunctions combine.self="override"/>`: Maven merges the two otherwise, and the build fails. To add to a

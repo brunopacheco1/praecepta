@@ -7,6 +7,7 @@ package io.github.brunopacheco1.praecepta.quarkus.deployment;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,6 +20,8 @@ import io.github.brunopacheco1.praecepta.compiler.ExternalFunctionList;
 import io.github.brunopacheco1.praecepta.compiler.JavaOptions;
 import io.github.brunopacheco1.praecepta.compiler.TableCompiler;
 import io.github.brunopacheco1.praecepta.compiler.TableDefinition;
+import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.quarkus.deployment.PraeceptaBuildTimeConfig.ColumnConfig;
@@ -54,7 +57,8 @@ final class DeclaredTables {
      * @param setting  the setting that declares it, as messages name it
      * @param table    its DMN
      * @param unlisted the issues of the Java functions that its file defines and the application does not list, which the DMN
-     *                 of a table no longer has; none for a decision model, whose DMN has them, and without a list
+     *                 of a table, compiled alone or with its model, no longer has; none for a whole decision model, whose DMN has
+     *                 them, and without a list
      */
     record Compiled(String setting, Table table, List<Issue> unlisted) {
     }
@@ -90,12 +94,20 @@ final class DeclaredTables {
                 .withExternalFunctions(functions);
         try {
             var compiled = TableCompiler.compile(definition, options);
-            var unlisted = compiled.table() == null ? List.<Issue>of()
-                    : compiled.report().issues().stream().filter(issue -> UNLISTED.contains(issue.kind())).toList();
+            var unlisted = unlisted(compiled.report());
+            if (!unlisted.isEmpty() && compiled.model() != null && functions != null) {
+                // a whole decision model's DMN has them; that of one table that needs its model has not
+                unlisted.removeAll(unlisted(DecisionGraph.builder().model(compiled.model()).logValidationReport(false)
+                        .externalFunctions(functions.uncalled()).build().validationReport()));
+            }
             return new Compiled(setting(key), new Table(source.toString(), compiled.dmn().getBytes(StandardCharsets.UTF_8)), unlisted);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(setting(key) + ": " + e.getMessage(), e);
         }
+    }
+
+    private static List<Issue> unlisted(ValidationReport report) {
+        return new ArrayList<>(report.issues().stream().filter(issue -> UNLISTED.contains(issue.kind())).toList());
     }
 
     /** The setting of a declared table, as messages name it. */

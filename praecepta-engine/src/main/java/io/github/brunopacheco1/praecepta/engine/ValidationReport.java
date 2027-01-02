@@ -164,9 +164,19 @@ public record ValidationReport(List<Issue> issues) {
          * contexts). The decision is evaluated, to null, and so are the decisions that require it; the detail names the
          * decision and both types. In a decision table's report, an output entry whose value is so null: its operands
          * do not combine, or it gives values of another type than its output's; the rule is evaluated, the output null,
-         * and the issue names the rule ({@code ruleIds}) and the output.
+         * and the issue names the rule ({@code ruleIds}) and the output. In the report of a table evaluated without its
+         * model, also an input expression, a cell or an output entry of which a part is so null, as it reads a component
+         * ({@code customer.age > 17}) of an input, which is one simple value there.
          */
         ALWAYS_NULL(Severity.WARNING),
+        /**
+         * A decision table that needs its model to read its inputs ({@code DecisionModel.Decision#needsModel}), which does not
+         * say enough. Reported by the framework integrations, which evaluate tables from text: an input data that the
+         * table's FEEL reads declares no type, so the text given for it is no number, date or boolean to that FEEL; or the
+         * model does not evaluate the table, which is then evaluated alone. The detail names the decision, and the input data
+         * or why.
+         */
+        NEEDS_MODEL(Severity.WARNING),
         /**
          * A cell of a decision table that matches no value of its column, whatever the hit policy, so that its rule is lost:
          * one that holds for none of the column's declared input values, such as {@code "MULTI"} where they are
@@ -219,8 +229,8 @@ public record ValidationReport(List<Issue> issues) {
      *                columns not mentioned may take any declared value; for the issues of a decision model
      *                ({@link Kind#DECISION_CYCLE}, {@link Kind#MISSING_REQUIREMENT}, {@link Kind#TYPE_MISMATCH},
      *                {@link Kind#UNSUPPORTED_FEATURE}, {@link Kind#INVALID_EXPRESSION}, {@link Kind#CONFLICTING_TYPE_REF},
-     *                {@link Kind#INVALID_NAME}, {@link Kind#ALWAYS_NULL}, {@link Kind#EXTERNAL_FUNCTION},
-     *                {@link Kind#UNUSED_EXTERNAL_FUNCTION}), what is
+     *                {@link Kind#INVALID_NAME}, {@link Kind#ALWAYS_NULL}, {@link Kind#NEEDS_MODEL},
+     *                {@link Kind#EXTERNAL_FUNCTION}, {@link Kind#UNUSED_EXTERNAL_FUNCTION}), what is
      *                found, naming the decision; for a cell that matches no value ({@link Kind#UNMATCHABLE_CELL}), the
      *                rule, the column, the cell and why. Null otherwise.
      * @param example for gaps, one concrete uncovered input (columns not mentioned: any value).
@@ -255,7 +265,7 @@ public record ValidationReport(List<Issue> issues) {
                         + "(a complete table declares no default output: DMN 1.5, 10.3.2.10)";
                 case DECISION_CYCLE, MISSING_REQUIREMENT, TYPE_MISMATCH, UNSUPPORTED_FEATURE, INVALID_EXPRESSION, CONFLICTING_TYPE_REF,
                         INVALID_NAME, EXTERNAL_FUNCTION -> "ERROR " + detail;
-                case ALWAYS_NULL, UNMATCHABLE_CELL, UNUSED_EXTERNAL_FUNCTION -> "WARNING " + detail;
+                case ALWAYS_NULL, NEEDS_MODEL, UNMATCHABLE_CELL, UNUSED_EXTERNAL_FUNCTION -> "WARNING " + detail;
             };
         }
     }

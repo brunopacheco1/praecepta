@@ -42,6 +42,13 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- the converter of Camunda 7's files, which must leave the kit's models their results -->
+        <dependency>
+            <groupId>io.github.brunopacheco1</groupId>
+            <artifactId>praecepta-camunda7</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

@@ -195,6 +195,25 @@ class JavaFunctionsGraphTest {
         }
     }
 
+    /** The entries of a boxed context: one in Java, one in FEEL that invokes itself and it, and a table that reads what they give. */
+    @Test
+    void the_entries_of_a_boxed_context_define_functions_of_either_kind() {
+        var entry = "<contextEntry><variable name=\"%s\"/>%s</contextEntry>";
+        var java = entry.formatted("next", "<functionDefinition kind=\"Java\">" + boxed("next") + "</functionDefinition>");
+        var count = entry.formatted("count", "<functionDefinition><formalParameter name=\"n\"/>"
+                + literal("if n <= 0 then 0 else 2 + count(next(n - 2))") + "</functionDefinition>");
+        var big = entry.formatted("big", "<decisionTable><input><inputExpression typeRef=\"boolean\"><text>total between 5 and 7</text>"
+                + "</inputExpression></input><output/><rule><inputEntry><text>true</text></inputEntry><outputEntry><text>\"yes\"</text>"
+                + "</outputEntry></rule></decisionTable>");
+        var context = "<context>" + java + count + entry.formatted("total", literal("count(3)")) + big + "</context>";
+
+        var value = (Map<?, ?>) graph(decision("D", context), functions).evaluate("D", Map.of());
+        assertThat(value.get("total")).isEqualTo(new BigDecimal(6));
+        assertThat(value.get("big")).isEqualTo("yes");
+        assertThat(calls).hasValue(3);
+        assertThat(graph(decision("D", context), EMPTY).validationReport().issues()).extracting(Issue::kind).containsExactly(Kind.EXTERNAL_FUNCTION);
+    }
+
     @Test
     void without_a_list_each_of_those_models_is_rejected_when_read() {
         for (var shape : shapes()) {

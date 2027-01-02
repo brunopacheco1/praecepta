@@ -74,6 +74,7 @@ flowchart TB
         quarkus["<b>praecepta-quarkus3</b><br/>praecepta-quarkus4<br/>[Quarkus extensions, runtime]"]
         integration["<b>praecepta-integration</b><br/>[Java library]<br/>Finds DMN files, builds named engines"]
         kotlin["<b>praecepta-kotlin</b><br/>[Kotlin library]<br/>A DSL over the engine's builder"]
+        camunda7["<b>praecepta-camunda7</b><br/>[Java library and command]<br/>Converts Camunda 7's DMN files"]
         engine["<b>praecepta-engine</b><br/>[Java library, JPMS module, JDK only]<br/>Tables, FEEL, decision graphs,<br/>DMN reading and writing"]
     end
     maven --> compiler
@@ -88,9 +89,10 @@ flowchart TB
     quarkus --> integration
     integration --> engine
     kotlin --> engine
+    camunda7 --> engine
     classDef container fill:#1168bd,stroke:#0b4884,color:#fff
     classDef core fill:#08427b,stroke:#052e56,color:#fff
-    class maven,gradle,qdeploy,compiler,loader,spring,micronaut,quarkus,integration,kotlin container
+    class maven,gradle,qdeploy,compiler,loader,spring,micronaut,quarkus,integration,kotlin,camunda7 container
     class engine core
 ```
 
@@ -113,6 +115,7 @@ An arrow means "depends on".
 | `praecepta-quarkus4` | integration, Quarkus 4 ArC | The same as `praecepta-quarkus3`, for Quarkus 4, through its services (`ServiceRegistrar`). |
 | `praecepta-quarkus4-deployment` | quarkus4, compiler | The same as `praecepta-quarkus3-deployment`, for Quarkus 4. |
 | `praecepta-kotlin` | engine, Kotlin's standard library | A Kotlin DSL over the engine's builder, with helpers that write cells as FEEL. The only Kotlin module: compiled by `kotlin-maven-plugin`, checked by ktlint, documented by Dokka. |
+| `praecepta-camunda7` | engine | Converts a DMN file written for Camunda 7 into DMN that the engine's reader loads, and lists the changes: a method and a command, used once per file. What Camunda 7 does differently stays out of the engine, which has one reading of DMN. Parses with a copy of the engine's XML settings, as the engine does not publish its parser. A JPMS module. |
 
 `praecepta-tck` (engine) runs the DMN TCK: in every build against the copy of the kit its tests carry, and, published,
 in the kit's own Praecepta runner (`runners/dmn-tck-runner-praecepta` of dmn-tck/tck), so that anyone can reproduce
@@ -139,7 +142,7 @@ flowchart TB
     subgraph engine["praecepta-engine"]
         tengine["<b>Table engine</b><br/>PraeceptaEngine, TableColumns,<br/>DeferredCells, ComputedOutputs,<br/>HitPolicies, TableExpressions"]
         index["<b>Bitset index</b><br/>BitsetIndex, ColumnIndex, ListColumn,<br/>Masks, PrimitiveKeys, OpenIntervals"]
-        analysis["<b>Table analysis</b><br/>TableAnalysis, ListAnalysis,<br/>UnmatchableCells, Completeness,<br/>ValidationReport"]
+        analysis["<b>Table analysis</b><br/>TableAnalysis, ListAnalysis,<br/>UnmatchableCells, NullParts, Completeness,<br/>ValidationReport"]
         dgraph["<b>Decision graph</b><br/>DecisionGraph, GraphAnalysis and its phases,<br/>GraphNodes, GraphValues, ImportedModels"]
         feel["<b>FEEL</b> (feel)<br/>CellParser, FeelUnaryTests, FeelExpression,<br/>FeelLexer, FeelParser, Node,<br/>BuiltInFunctions"]
         dmn["<b>DMN XML</b> (dmn)<br/>DmnReader, DmnWriter<br/>and their readers and writers"]
@@ -183,10 +186,10 @@ way:
 |---|---|---|
 | an engine is built from a table | `PraeceptaEngine`'s constructor | `TableColumns` (types, cells, order), `HitPolicies` (bit order, aggregation), `ComputedOutputs` |
 | an input is evaluated | `PraeceptaEngine.evaluate` | `BitsetIndex.match`, `ColumnIndex.maskFor`, `DeferredCells` |
-| a table is analysed | `TableAnalysis` | `ListAnalysis`, `UnmatchableCells`, `Completeness` |
+| a table is analysed | `TableAnalysis` | `ListAnalysis`, `UnmatchableCells`, `NullParts`, `Completeness` |
 | a graph is checked | `GraphAnalysis`'s constructor, which lists the phases | `GraphRequirements`, `GraphCycles`, `GraphTypes`, `TableReadChecks`, `GraphBlocking` |
 | a decision of a graph is evaluated | `DecisionGraph.evaluate` | `GraphNodes`, `GraphValues` |
-| a DMN file is read | `DmnReader` | `ModelReader`, `TableReader`, `RuleReader`, `ExpressionReader`, `ItemDefinitions`, `DmnXml` |
+| a DMN file is read | `DmnReader` | `ModelReader`, `TableReader`, `RuleReader`, `ExpressionReader`, `DeclaredNames`, `AloneReading`, `ItemDefinitions`, `DmnXml` |
 | a model is written as DMN | `DmnWriter` | `TableWriter`, `ExpressionWriter`, `TypeWriter` |
 | FEEL text is parsed and evaluated | `FeelExpression` | `FeelLexer`, `FeelParser`, `Node`, `BuiltInFunctions` |
 
@@ -422,7 +425,7 @@ sequenceDiagram
     F->>DL: load(finder, log), with locations and fail-on
     DL->>TL: find the DMN files
     DL->>D: Decisions.load(sources, failOn)
-    D->>D: read each file: a graph, or tables alone
+    D->>D: read each file: a graph, or tables, each alone or with its model
     alt a problem at fail-on
         D-->>F: DecisionsException: every problem at once
     else
@@ -507,9 +510,9 @@ What keeps the architecture honest:
 - **Mutation testing** of the engine with PIT, on demand ([CONTRIBUTING.md](../CONTRIBUTING.md#mutation-testing)).
 - **A layering test** (`LayeringTest`, with ArchUnit) fails when `feel`, `beans` or `dmn` starts to depend on the
   root package.
-- **Code rules** (`CodeRulesTest`, with ArchUnit) fail the build of every module that runs in an application, and of
-  the compiler, when its code uses anything of the JDK that is not on the test's lists, which leave out reflection,
-  classes found by name, the network, files and processes ([#258](https://github.com/brunopacheco1/praecepta/issues/258)).
+- **Code rules** (`CodeRulesTest`, with ArchUnit) fail the build of every module that runs in an application, of the
+  compiler and of `praecepta-camunda7`, when its code uses anything of the JDK that is not on the test's lists, which leave
+  out reflection, classes found by name, the network, files and processes ([#258](https://github.com/brunopacheco1/praecepta/issues/258)).
   The few exceptions are in the test, with their reasons.
 - **Native images**: CI builds and runs a native application of each kind.
 - **Benchmarks** against Camunda and Drools, and of Praecepta's three modes

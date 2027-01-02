@@ -167,6 +167,7 @@
         <module>praecepta-quarkus4</module>
         <module>praecepta-quarkus4-deployment</module>
         <module>praecepta-kotlin</module>
+        <module>praecepta-camunda7</module>
         <module>praecepta-benchmarks</module>
         <module>praecepta-tck</module>
     </modules>
@@ -410,6 +411,8 @@
                             <test>CodeRulesTest</test>
                             <!-- fails, rather than passes unseen, when the engine's tests are not compiled -->
                             <failIfNoTests>true</failIfNoTests>
+                            <!-- a module of the Java platform, as the converter is, must not take the engine's test package -->
+                            <useModulePath>false</useModulePath>
                             <additionalClasspathDependencies>
                                 <additionalClasspathDependency>
                                     <groupId>com.tngtech.archunit</groupId>
@@ -625,7 +628,7 @@ SPDX-License-Identifier: Apache-2.0</inlineHeader>
             NullAway (#104): the code of the @NullMarked packages (JSpecify) must say where null flows. Error Prone
             runs NullAway alone, as an error, on the main sources' compilation; code that is not null-marked is not
             checked. CI's Java 25 job compiles the published modules with it:
-            mvn -P nullaway -pl praecepta-engine,praecepta-loader,praecepta-compiler,praecepta-integration,praecepta-tck -am compile
+            mvn -P nullaway -pl praecepta-engine,praecepta-loader,praecepta-compiler,praecepta-integration,praecepta-camunda7,praecepta-tck -am compile
         -->
         <profile>
             <id>nullaway</id>

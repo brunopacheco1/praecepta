@@ -142,8 +142,8 @@ public sealed interface DecisionLogic {
     }
 
     /**
-     * A boxed context (DMN 1.5, 10.2.1 and 10.3.2.6): entries, each in the scope of those before it and of itself (so a
-     * function an entry defines may invoke itself), and an optional final result. Its value is the result's, evaluated
+     * A boxed context (DMN 1.5, 10.2.1 and 10.3.2.6): entries, each in the scope of those before it (a function it
+     * defines may invoke itself by the entry's name), and an optional final result. Its value is the result's, evaluated
      * in the scope of every entry; without one, the context of the entries' values by name.
      *
      * @param entries the entries, in order, of distinct names

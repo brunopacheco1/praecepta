@@ -62,6 +62,11 @@ final class RuleReader {
         boolean isInput(String name) {
             return inputs.stream().anyMatch(input -> input.name().equals(name));
         }
+
+        /** Whether a name a cell compares with is an expression ({@link DeclaredNames#isExpression}); a column's is a name. */
+        boolean isExpression(String name) {
+            return scope.declared().isExpression(name) && !isInput(name);
+        }
     }
 
     /**
@@ -112,7 +117,12 @@ final class RuleReader {
             var column = columns.inputs().get(c);
             var cellWhere = where + ", column '" + column.name() + "'";
             var text = entryText(entries.get(c), "input entry is", cellWhere);
-            var cell = ruleCell(text, column.type(), columns.lists().contains(column.name()), columns.scope(), cellWhere);
+            boolean list = columns.lists().contains(column.name());
+            var cell = ruleCell(text, column.type(), list, columns.scope(), cellWhere);
+            if (cell != null && cell.namesInputs() && UnaryTests.names(cell).stream().anyMatch(columns::isExpression)) {
+                text = withExpressions(text, cell, columns, cellWhere);
+                cell = ruleCell(text, column.type(), list, columns.scope(), cellWhere);
+            }
             if (cell != null && cell.namesInputs()) { // a list column's simple cells name no input
                 UnaryTests.names(cell).stream()
                         .filter(name -> !columns.isInput(name))
@@ -121,6 +131,22 @@ final class RuleReader {
             cells.put(column.name(), text);
         }
         return new PraeceptaInput(cells);
+    }
+
+    /**
+     * A cell with each of the names it compares with that is an expression ({@link Columns#isExpression}) in
+     * parentheses, as an input expression has them, so that it is read as FEEL beyond the simple unary tests.
+     *
+     * @throws InvalidDecisionTableException if FEEL does not read such a name ({@code a or}), or the cell ({@code = a or b})
+     */
+    private static String withExpressions(String text, UnaryTests cell, Columns columns, String where) {
+        var read = CellWriter.render(cell, name -> columns.isInput(name) ? name : columns.scope().declared().read(name, where + ":"));
+        try {
+            FeelUnaryTests.parse(text, columns.scope().get());
+        } catch (ExpressionSyntaxException e) {
+            throw new InvalidDecisionTableException(where + ": " + e.getMessage());
+        }
+        return read;
     }
 
     /** The text of an entry, which is FEEL where it has some ({@link DmnXml#checkFeel}). */

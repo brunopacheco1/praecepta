@@ -105,20 +105,39 @@ final class ModelTypes {
      */
     Optional<Type> columnType(String column) {
         var element = DecisionModel.elementOf(column, types::containsKey);
-        if (element == null) {
-            return Optional.empty();
-        }
-        var type = types.get(element);
-        if (element.length() < column.length()) {
-            for (var component : column.substring(element.length() + 1).split("\\.")) {
-                type = type == null ? null : type.component(component);
-            }
+        var type = element == null ? null : types.get(element);
+        if (element != null && element.length() < column.length()) {
+            type = typeAt(type, column.substring(element.length() + 1), false);
         }
         return switch (type) {
             case FeelType.Simple(var simple) -> Optional.of(new Type(simple, null, false));
             case FeelType.ListOf(FeelType.Simple(var simple)) -> Optional.of(new Type(simple, null, true));
             case null, default -> Optional.empty();
         };
+    }
+
+    /** The declared type of an input data, a decision or a name a boxed expression binds; null if none of that name is known. */
+    @Nullable FeelType type(String name) {
+        return types.get(name);
+    }
+
+    /** Whether a path reads components that the type declares, all along it; not some that a value of any type may have. */
+    static boolean declaresPath(@Nullable FeelType type, String path) {
+        return typeAt(type, path, true) != null;
+    }
+
+    /**
+     * The type of what a path reads in a value of the type; null if nothing is known of it.
+     *
+     * @param declared whether to take only components that the types declare
+     */
+    static @Nullable FeelType typeAt(@Nullable FeelType type, String path, boolean declared) {
+        var at = type;
+        for (var component : path.split("\\.")) {
+            var holder = at instanceof FeelType.ListOf(var item) ? item : at;
+            at = at == null || declared && !(holder instanceof FeelType.Context) ? null : at.component(component);
+        }
+        return at;
     }
 
     /**

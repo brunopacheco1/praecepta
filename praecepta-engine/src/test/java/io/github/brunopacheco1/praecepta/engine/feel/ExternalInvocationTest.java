@@ -99,6 +99,29 @@ class ExternalInvocationTest {
         return new BigDecimal(text);
     }
 
+    /** A function that an entry defines may invoke itself by the entry's name (10.3.2.6); one in Java has no body that could. */
+    @Test
+    void functions_in_java_and_in_feel_are_called_by_the_entries_of_a_context_that_define_them() {
+        var one = One.of(a -> (int) a[0] + 1, "int");
+        assertThat(evaluate("{next: %s, count: function(n) if n <= 0 then 0 else 2 + count(next(n - 2)), r: count(3)}.r".formatted(one.definition()),
+                one.functions())).isEqualTo(number("6"));
+        assertThat(evaluate("{p0: %s, r: p0(1)}.r".formatted(one.definition()), one.functions())).as("the entry of its parameter's name")
+                .isEqualTo(number("2"));
+        assertThat(errors).isEmpty();
+    }
+
+    /** What tells whether a table needs its model: an argument is read for its value, and a parameter is no name from outside. */
+    @Test
+    void the_names_read_for_more_than_their_text_are_the_arguments_and_not_the_parameters() {
+        var one = One.of(a -> a[0], "double");
+        var call = parse("(%s)(amount)".formatted(one.definition()), one.functions(), "amount");
+        assertThat(call.namesRead(true)).containsExactly("amount");
+        var text = parse("[string(p0), %s]".formatted(one.definition()), one.functions(), "p0");
+        assertThat(text.names()).containsExactly("p0");
+        assertThat(text.namesRead(true)).isEmpty();
+        assertThat(call.nullParts(name -> FeelType.of(ColumnType.STRING))).isEmpty();
+    }
+
     // ---- calling a function on the list ---------------------------------------------------------------
 
     @ParameterizedTest

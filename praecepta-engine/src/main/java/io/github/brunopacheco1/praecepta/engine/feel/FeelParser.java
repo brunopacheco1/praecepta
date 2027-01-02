@@ -205,6 +205,8 @@ final class FeelParser {
     /** The names of {@link #types}, indexed when a type is first read. */
     private @Nullable Names typeNames;
     private final Deque<Names> locals = new ArrayDeque<>();
+    /** The keys of the context entries whose values are being read: in scope only for the functions those define (10.3.2.6). */
+    private final List<String> entries = new ArrayList<>();
     private final Set<String> free = new LinkedHashSet<>();
     private final Set<FeelExpression.Unsupported> unsupported = new LinkedHashSet<>();
     /** The names it invokes that nothing in scope names, each invocation null with an error. */
@@ -240,7 +242,7 @@ final class FeelParser {
      *                                   {@link #MAX_CALLS})
      */
     static Parsed parse(String text, Names names, @Nullable Map<String, FeelType> types) {
-        return parse(text, names, types, List.of(), false, null);
+        return parse(text, names, types, List.of(), List.of(), false, null);
     }
 
     /**
@@ -248,14 +250,16 @@ final class FeelParser {
      * their own: the entries of a context, a function's parameters, an iterator's variable, a filter's {@code item}.
      * Those are in scope as names the expression binds, so they are not among its free names.
      *
-     * @param locals the names the enclosing constructs bind, innermost last
-     * @param filter whether it is a filter's match, where a name in no scope may name an entry of the element tested
+     * @param locals    the names the enclosing constructs bind, innermost last
+     * @param entries   the context entries whose values it is part of, which only a function it defines may name
+     * @param filter    whether it is a filter's match, where a name in no scope may name an entry of the element tested
      * @param functions the application's list of Java functions; null for none, as of the text of a decision table
      * @throws ExpressionSyntaxException if it is not a FEEL expression, or nests too deeply
      */
-    static Parsed parse(String text, Names names, @Nullable Map<String, FeelType> types, List<String> locals, boolean filter,
-            @Nullable ExternalFunctions functions) {
+    static Parsed parse(String text, Names names, @Nullable Map<String, FeelType> types, List<String> locals, List<String> entries,
+            boolean filter, @Nullable ExternalFunctions functions) {
         var parser = new FeelParser(text, names, types, functions);
+        parser.entries.addAll(entries);
         if (!locals.isEmpty()) {
             parser.locals.push(new Names(locals));
         }
@@ -423,7 +427,8 @@ final class FeelParser {
     }
 
     ExpressionSyntaxException error(String problem) {
-        return new ExpressionSyntaxException("'%s' is not a valid FEEL expression: %s".formatted(text, problem));
+        return new ExpressionSyntaxException("'%s' is not a valid FEEL expression: %s".formatted(text, problem),
+                free.isEmpty() ? null : free.iterator().next());
     }
 
     // ---- operators ---------------------------------------------------------------------------------
@@ -894,9 +899,11 @@ final class FeelParser {
                 }
                 var key = contextKey();
                 expect(COLON);
-                locals.peek().add(key);
                 keys.add(key);
+                entries.add(key);
                 values.add(expression());
+                entries.removeLast();
+                locals.peek().add(key);
             } while (peek().is(COMMA));
             expect("}");
             var unique = new HashSet<String>();
@@ -1232,7 +1239,9 @@ final class FeelParser {
                 unsupported.add(FeelExpression.Unsupported.EXTERNAL_FUNCTION);
                 return new Node.Unsupported(FeelExpression.Unsupported.EXTERNAL_FUNCTION, List.of(mapping));
             }
-            locals.push(new Names(parameters));
+            var scope = new Names(entries); // a function may invoke itself by the key of the entry that defines it
+            parameters.forEach(scope::add);
+            locals.push(scope);
             try {
                 return functionOf(parameters, parameterTypes, expression(), unknown);
             } finally {

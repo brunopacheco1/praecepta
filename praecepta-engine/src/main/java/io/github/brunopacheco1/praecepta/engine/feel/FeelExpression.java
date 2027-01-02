@@ -7,9 +7,12 @@ package io.github.brunopacheco1.praecepta.engine.feel;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -229,7 +232,7 @@ public final class FeelExpression {
      */
     public static FeelExpression parse(String text, Scope scope) {
         Objects.requireNonNull(text, "text");
-        return new FeelExpression(text, FeelParser.parse(text, scope.names(), scope.types, List.of(), false, scope.functions));
+        return new FeelExpression(text, FeelParser.parse(text, scope.names(), scope.types, List.of(), List.of(), false, scope.functions));
     }
 
     /**
@@ -375,6 +378,15 @@ public final class FeelExpression {
         }
     }
 
+    /** Whether it only reads a name, or a path into a name's value ({@code a.b.c}). */
+    public boolean isPath() {
+        var node = root;
+        while (node instanceof Node.Path(var target, var name)) {
+            node = target;
+        }
+        return node instanceof Node.Name;
+    }
+
     /** The expression as written. */
     public String text() {
         return text;
@@ -451,6 +463,60 @@ public final class FeelExpression {
      */
     public FeelType type(Function<String, @Nullable FeelType> types, @Nullable Consumer<String> nullReasons) {
         return root.type(TypeEnv.root(Objects.requireNonNull(types, "types"), nullReasons));
+    }
+
+    /**
+     * Why parts of the expression are null for every value of these types, though other types would give them a value: a
+     * component of a name that is a string, or the product of a string and a number. Each reason once; empty if the types
+     * make no part null.
+     *
+     * @param types the type of each name it reads; null for a name of unknown type
+     */
+    public List<String> nullParts(Function<String, @Nullable FeelType> types) {
+        return nullParts(List.of(root), Map.of(), types);
+    }
+
+    /**
+     * Why the expression does not work on values of these types: its {@link #nullParts}, and the comparisons in it of values
+     * FEEL does not compare, such as a string and a number (DMN 1.5, Tables 53 and 54).
+     *
+     * @param types the type of each name it reads; null for a name of unknown type
+     */
+    public List<String> mismatches(Function<String, @Nullable FeelType> types) {
+        return mismatches(List.of(root), Map.of(), types);
+    }
+
+    /**
+     * The names it reads for more than their text, which the type of their values may matter to: {@code amount} in
+     * {@code amount > 5}, but not in {@code string(amount)}.
+     *
+     * @param asText whether its value is taken as text, so that it reads no more of one it only gives
+     */
+    public Set<String> namesRead(boolean asText) {
+        return namesRead(List.of(root), asText, names);
+    }
+
+    /** The {@link #namesRead(boolean)} of parts of an expression that reads {@code names}. */
+    static Set<String> namesRead(List<Node> parts, boolean asText, List<String> names) {
+        var read = new HashSet<String>();
+        parts.forEach(part -> Node.addNamesRead(part, asText, read));
+        read.retainAll(names); // not those it binds
+        return read;
+    }
+
+    /** The {@link #mismatches(Function)} of parts of an expression that reads {@code bound} beside its names. */
+    static List<String> mismatches(List<Node> parts, Map<String, FeelType> bound, Function<String, @Nullable FeelType> types) {
+        var reasons = new LinkedHashSet<String>();
+        parts.forEach(part -> part.type(TypeEnv.comparing(types, reasons::add).with(bound)));
+        return List.copyOf(reasons);
+    }
+
+    /** The {@link #nullParts(Function)} of parts of an expression that reads {@code bound} beside its names. */
+    static List<String> nullParts(List<Node> parts, Map<String, FeelType> bound, Function<String, @Nullable FeelType> types) {
+        var reasons = new LinkedHashSet<String>();
+        parts.forEach(part -> part.type(TypeEnv.root(types, reasons::add).with(bound)));
+        parts.forEach(part -> part.type(TypeEnv.root(name -> null, reasons::remove))); // null whatever the types
+        return List.copyOf(reasons);
     }
 
     /**

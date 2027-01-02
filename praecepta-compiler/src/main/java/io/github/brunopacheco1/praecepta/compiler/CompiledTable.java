@@ -29,9 +29,9 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
  * @param packageName package of the generated classes and DMN resource
  * @param className   simple name of the generated decision class; of a decision model, of its model class
  *                    ({@code CreditModel}), which loads the DMN resource
- * @param report      the engine's static analysis of the table, to report as the tool's warnings, and the Java functions
- *                    its file defines that are not on the list, where there is one ({@link CompilerOptions#externalFunctions()});
- *                    of a decision model, its graph's validation report (cycles, missing requirements, type mismatches)
+ * @param report      the engine's static analysis of the table, to report as the tool's warnings; of a decision model, its
+ *                    graph's validation report (cycles, missing requirements, type mismatches). With a list of Java functions
+ *                    ({@link CompilerOptions#externalFunctions()}), either has those its file defines that are not on the list
  * @param dmn         the table, or the decision model, as DMN, to ship as {@link #resourcePath()} next to the classes
  * @param sources     generated sources by simple class name, in {@link #language()}
  * @param model       the decision model compiled as a graph; null for a table
@@ -70,6 +70,13 @@ public record CompiledTable(@Nullable DecisionTable table, String packageName, S
     public CompiledTable(DecisionTable table, String packageName, String className, ValidationReport report, String dmn,
             Map<String, String> sources) {
         this(table, packageName, className, report, dmn, sources, null, Map.of(className, report));
+    }
+
+    /** This table or decision model with another {@link #report}, in place of that of {@link #className()} in the {@link #reports} too. */
+    CompiledTable withReport(ValidationReport other) {
+        var all = new LinkedHashMap<>(reports);
+        all.put(className, other);
+        return new CompiledTable(table, packageName, className, other, dmn, sources, model, all, imports, language);
     }
 
     /**

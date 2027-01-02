@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -41,10 +42,15 @@ final class CellWriter {
 
     /** Standard FEEL text for parsed unary tests, as {@link DmnWriter#render} gives it. */
     static String render(UnaryTests tests) {
+        return render(tests, UnaryOperator.identity());
+    }
+
+    /** As {@link #render(UnaryTests)}, each name of an input written as {@code names} gives it. */
+    static String render(UnaryTests tests, UnaryOperator<String> names) {
         return switch (tests) {
             case UnaryTests.Any() -> "-";
-            case UnaryTests.Positive(var positive) -> join(positive);
-            case UnaryTests.Negated(var negated) -> "not(" + join(negated) + ")";
+            case UnaryTests.Positive(var positive) -> join(positive, names);
+            case UnaryTests.Negated(var negated) -> "not(" + join(negated, names) + ")";
         };
     }
 
@@ -87,8 +93,8 @@ final class CellWriter {
         return cell.strip();
     }
 
-    private static String join(List<Test> tests) {
-        return tests.stream().map(CellWriter::test).collect(Collectors.joining(", "));
+    private static String join(List<Test> tests, UnaryOperator<String> names) {
+        return tests.stream().map(test -> test(test, names)).collect(Collectors.joining(", "));
     }
 
     private static String joinList(List<Test> tests) {
@@ -100,29 +106,29 @@ final class CellWriter {
         return switch (test) {
             case NullTest() -> "? = null";
             case UnaryTests.NullElement() -> "list contains(?, null)";
-            case Equals(var value, var explicit) -> "list contains(?, " + literal(value) + ")";
-            case Compare c -> "some x in ? satisfies x " + test(c);
-            case NotEqual n -> "some x in ? satisfies x " + test(n);
-            case Range r -> "some x in ? satisfies x in " + test(r);
+            case Equals(var value, var explicit) -> "list contains(?, " + literal(value, UnaryOperator.identity()) + ")";
+            case Compare c -> "some x in ? satisfies x " + test(c, UnaryOperator.identity());
+            case NotEqual n -> "some x in ? satisfies x " + test(n, UnaryOperator.identity());
+            case Range r -> "some x in ? satisfies x in " + test(r, UnaryOperator.identity());
         };
     }
 
-    private static String test(Test test) {
+    private static String test(Test test, UnaryOperator<String> names) {
         return switch (test) {
             case NullTest() -> "null";
             // only CellParser.parseFeelList reads it, for a list column, whose cells renderList writes
             case UnaryTests.NullElement() -> throw new IllegalArgumentException("list contains(?, null) only tests a list's elements");
-            case Equals(var value, var explicit) -> (explicit ? "= " : "") + literal(value); // = home is not home of a list
-            case NotEqual(var negated) -> "!= " + test(negated);
-            case Compare(var operator, var value) -> operator.symbol() + " " + literal(value);
-            case Range(var low, var lowClosed, var high, var highClosed) -> (lowClosed ? "[" : "(") + literal(low) + ".."
-                    + literal(high) + (highClosed ? "]" : ")");
+            case Equals(var value, var explicit) -> (explicit ? "= " : "") + literal(value, names); // = home is not home of a list
+            case NotEqual(var negated) -> "!= " + test(negated, names);
+            case Compare(var operator, var value) -> operator.symbol() + " " + literal(value, names);
+            case Range(var low, var lowClosed, var high, var highClosed) -> (lowClosed ? "[" : "(") + literal(low, names) + ".."
+                    + literal(high, names) + (highClosed ? "]" : ")");
         };
     }
 
     /** A value as FEEL writes it: a literal, or the bare name of another input. */
-    private static String literal(Comparable<?> value) {
-        return value instanceof UnaryTests.Name(var name) ? name : FeelLiterals.literal(value);
+    private static String literal(Comparable<?> value, UnaryOperator<String> names) {
+        return value instanceof UnaryTests.Name(var name) ? names.apply(name) : FeelLiterals.literal(value);
     }
 
     /** An output value (plain text) as a FEEL literal of its column type. */

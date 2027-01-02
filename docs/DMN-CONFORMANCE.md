@@ -114,6 +114,10 @@ found ([#203](https://github.com/brunopacheco1/praecepta/issues/203)), were not 
 up come from running public DMN files that other engines evaluate; each says which engines it was run on (Camunda 7 there
 is 7.24).
 
+Camunda 7 has another engine than Camunda 8, and reads some files otherwise. "Camunda" means Camunda 8 here; where a
+case says what Camunda 7.24 does, it names it. [`praecepta-camunda7`](GUIDE.md#files-from-camunda-7) writes what it does into the
+files written for it.
+
 | # | Case | Status |
 |---|---|---|
 | 1 | [`-` and a missing input](#1---and-a-missing-input) | open in DMN; the three engines agree |
@@ -165,6 +169,7 @@ is 7.24).
 | 47 | [Equal outputs under ANY](#47-equal-outputs-under-any) | open; values that no column type holds are compared as FEEL's `=` compares them |
 | 48 | [An argument that a Java function does not take](#48-an-argument-that-a-java-function-does-not-take) | decided by DMN 1.5 (10.3.2.13.3); followed; open for a primitive type and for an element of a list |
 | 49 | [A date, a time or a duration for a Java function](#49-a-date-a-time-or-a-duration-for-a-java-function) | decided by DMN 1.5 (Table 47) for the types; open for a value only one side has, Praecepta's choice, not compared |
+| 50 | [A name or an expression in a table](#50-a-name-or-an-expression-in-a-table) | decided by DMN 1.5 (10.3.2.11) where the model declares the names; open where it declares none, Praecepta reads a name |
 
 How Praecepta returns DMN's null result is a choice of representation, not of semantics:
 see [the end](#how-a-null-result-is-returned).
@@ -193,7 +198,8 @@ see [the end](#how-a-null-result-is-returned).
   values. `not("c")` is not reported: every input value satisfies it.
 - **Other engines.** Camunda and Drools ignore input values: `"c"` in a column of `"a","b"` matches `-`. Praecepta
   keeps its check: the input values are "a list of unary tests that must be satisfied by the corresponding input"
-  (8.2.4), and a value that does not satisfy them is an error of the input, not a value to decide on.
+  (8.2.4), and a value that does not satisfy them is an error of the input, not a value to decide on. Camunda 7.24
+  ignores them too: [its converter](GUIDE.md#files-from-camunda-7) removes them.
 - **Pinned by** `ConformanceCasesTest.case_02_a_value_outside_the_input_values_throws`, and `UnmatchableCellsTest` for
   the report.
 
@@ -625,7 +631,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **Other engines.** All three agree. None evaluates a decision that reads a name in no scope: Camunda and Drools
   reject the model (`Unknown Name + 1` does not parse), Praecepta reports a `MISSING_REQUIREMENT`. In a filter, all
   three read a name as an entry of the element tested, null where it has none (Praecepta with an error, the others
-  without), and `count` as the entry where it is not invoked.
+  without), and `count` as the entry where it is not invoked. Camunda 7.24 differs: it reads such a name, in a filter
+  too where the element has no entry of it, as a variable the caller gives, null if there is none.
+  [Its converter](GUIDE.md#files-from-camunda-7) declares it as input data.
+  A decision table's input expressions and cells that hold a keyword have rules of their own where nothing declares
+  their names ([case 50](#50-a-name-or-an-expression-in-a-table)).
 - **Pinned by** `ConformanceCasesTest.case_22_a_name_in_no_scope`.
 
 ## 23. Limits of one evaluation
@@ -697,6 +707,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   `typeRef` over a value of unknown type is not such a case: it is read as strings (a graph rejects the number `10` for
   it), so its cells are judged as those of a string column, and `? > 5` and `[1, 2]` are reported. The warning then
   says to declare the column's `typeRef`.
+- **Other engines.** Camunda 7.24 has such a test satisfied when its value is true, or equals the input.
+  [Its converter](GUIDE.md#files-from-camunda-7) writes it so.
 - **Pinned by** `ConformanceCasesTest.case_24_a_condition_that_does_not_name_the_input_is_compared_with_it`, and
   `CellTypesTest` and `UnmatchableCellsTest` for the report.
 - **Open: `?` in a range after `in`.** 7.3.2(d) and Table 55's last row give `?` a value for a boolean expression. A
@@ -731,10 +743,36 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   `columnType(...)` declares, else that of the column or output whose entry reads it first
   (`DecisionTable.namedInputs`). In a decision graph it is the value of the requirement it names, of that
   requirement's type, as DMN 1.5 has it.
+  - **What differs.** Alone, such an input is one simple value, so it has no components (`customer.age > 17`), it may be of
+    another type than its input data (`age between 18 and 65` reads `age` as a boolean), and words that only the model knows
+    to be names and keywords are one name (`vip or employee`). A column without a `typeRef` holds strings.
+  - **Files.** `DmnReader.readModel` compares the two readings of each table whose decision requires input data only. Where
+    the table cannot be read alone, or a name or a type differs and can change what the table gives, its decision needs its
+    model (`DecisionModel.Decision.needsModel`, `DecisionModel.needsGraph`). The framework integrations and build plugins evaluate
+    such a table through a graph of that one decision, and each other table of its file alone
+    ([the rule](INTEGRATIONS.md#alone-or-through-a-graph)). Where that graph has an ERROR,
+    as where the decision reads what it does not require, they evaluate the table alone, and say why.
+  - **Alike in both.** A component that a column names by its path (`customer.age`) is given by that path. So is a property of
+    a date, a time or a duration (`birth.year`, `customer.since.year`) in a table alone; in the model it is the property of
+    the date given as `birth`. This difference alone does not make a table need its model.
+  - **Read as text.** Nor does a simple value or a list that the table takes as text, where its FEEL reads no more than that:
+    it gives the value in a string output or one of no type (`amount`, `if vip then amount else null`), makes a string of it
+    (`string(amount)`) or tests it for null. The table then gives a number as it is written, `5.50`, where the model gives
+    `5.5`, and compares that text in `string(amount) = "5.5"`. SUM, MIN and MAX need the numbers of an output of no type,
+    which is text alone, so such a table needs its model.
+  - **Input data without a type.** A table that needs its model reads a value given as text as the type it has in the table
+    alone: `amount` in `amount * 2` of a number column is a number. Where the FEEL does not work on that type
+    (`customer.age > 17`, or `amount > 5` in a column of strings), the value stays a string. Where it does not work on a
+    string either, the framework integrations report a WARNING (`NEEDS_MODEL`) that names the decision and the input data; it
+    does in `task in ("a", "b")`, the input of a boolean column.
+  - **Reported.** In a table evaluated alone, an input expression, a cell or an output entry of which a part is null whatever
+    its inputs is a WARNING (`ALWAYS_NULL`): it reads a component of a simple value, or its arithmetic combines types FEEL
+    does not. Not found are, among others, comparisons of two types (`amount > 5` where `amount` is a string), a built-in
+    function given a value of a wrong type (`string length(age)`), and words read as one name.
 - **Other engines.** Camunda and Drools evaluate a decision table within its model only, so the case does not arise
   for them.
-- **Pinned by** `ConformanceCasesTest.case_25_a_table_read_alone_reads_a_name_it_does_not_have_as_an_input`, and
-  `VariableCellsTest`.
+- **Pinned by** `ConformanceCasesTest.case_25_a_table_read_alone_reads_a_name_it_does_not_have_as_an_input`,
+  `VariableCellsTest`, `AloneReadingTest`, and, for files, `AloneOrGraphTest` of the integration core.
 
 ## 26. A literal entry of another type than its column or output
 - **DMN 1.5.** For outputs, 8.3.3 decides: "The ith outputEntry SHALL be consistent with the typeRef of the ith
@@ -1037,7 +1075,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   expression that has text is always the one read, and an input that nothing names is rejected by its position
   (`input 2 has no input expression`). A variable whose name is not one FEEL reads, such as `my-var`, which FEEL reads as
   a subtraction, is rejected with a message that quotes it, unless the model has an input data or a decision of that name.
-  Two inputs may name one variable ([case 46](#46-two-inputs-that-read-the-same-value)).
+  Two inputs may name one variable ([case 46](#46-two-inputs-that-read-the-same-value)). A variable is always a name,
+  whatever keywords it holds; a label is read as an input expression is ([case 50](#50-a-name-or-an-expression-in-a-table)).
 - **Other engines.** Camunda 7 tests the variable `camunda:inputVariable` names, whatever its name, and ignores the label:
   with the variable `state` and the label `Case Label`, a value given as `state` matches, and one given as `Case Label`
   does not.
@@ -1174,6 +1213,47 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **Other engines.** Not compared.
 - **Pinned by** `ConformanceCasesTest.case_49_a_date_time_or_duration_converts_exactly_or_not_at_all`, and
   `ExternalTemporalsTest`.
+
+## 50. A name or an expression in a table
+- **DMN 1.5.** A name may hold keywords (10.3.1.2), and names are resolved by scope, the longest in scope first
+  (10.3.2.11 and 10.3.1.4). So `a or b` is a disjunction where `a` and `b` are in scope, and a name where `a or b` is. In
+  scope are what the decision requires (7.3.4) and what the boxed expression around binds. What such text is in a table
+  whose file declares none of its names is not said.
+- **TCK.** The only input expressions or cells of it that hold one of these keywords are names in scope, such as
+  `Another Date and Time` (`0036-dt-variable-input`).
+- **Praecepta.** Words with `and`, `or`, `in` or `between` among them, such as `customer.vip or customer.employee`, in a
+  table's input expression, or where a cell names an input:
+  - They are a name where something in scope has that whole name (`days in weekend`): an element the decision requires, or
+    what the boxed expression or business knowledge model around the table binds. An element of that name that the decision
+    does not require is not in scope, and nor is the decision itself: a decision named `a or b` that requires `a` and `b`
+    may read `a or b`. So may an entry `a or b` of a context, boxed or in FEEL, whose value may not reference its own key
+    (10.3.2.6). Only a function defined in the value may, to invoke itself.
+  - They are a name where the declared type of their first name has a component of it: `period.days in weekend`, which a
+    literal expression reads as `(period.days) in weekend`. The variable of a boxed iterator, and a filter's `item`, have
+    the type of the elements of what they run over, as its `typeRef` or the types of what it reads give it. The iterator's
+    `<in>` has a `typeRef` for it (Table 91), which comes first; in a filter, it is on the expression within. A list that a
+    function or a conditional gives, such as `reverse(periods)`, needs one. A component
+    that no type declares is not known to be there, so the text is then the expression: one of a value without a type, and
+    also one that only the logic of a decision or of a context entry gives, as an output of a table with several does.
+  - Else they are an expression, as in a literal expression, where the first name FEEL reads in them is declared: by an
+    input data or a decision of the file, required or not, by an element the decision requires of a model the file
+    imports, or by what is around the table. Where FEEL cannot read them (`customer.age between 18`, or `customer.check in`
+    of a `customer` without a type), they are rejected, as they are in a literal expression.
+  - In a table read alone (`DmnReader.read` and `readAll`), which knows no model, they are always the name of one input. A
+    table that reads them as an expression in its model needs its model
+    ([case 25](#25-names-a-table-read-alone-does-not-have)).
+  - They are a name where the file does not declare the first name, as in files of Camunda Modeler without input data.
+    The columns of a table from Excel, CSV or code are always names.
+  - A column that is such an expression is known by it in parentheses, `(customer.vip or customer.employee)`, which has the
+    same value: in `DecisionTable.inputs()`, in messages and in a file `DmnWriter` writes, as in
+    [case 46](#46-two-inputs-that-read-the-same-value). A cell is kept alike.
+  - A cell that compares with such words, `= customer.vip or customer.employee`, is not FEEL, and is rejected.
+- **Other engines.** Camunda 7 and Drools read `customer.vip or customer.employee` and `customer.age between 18 and 65` as
+  these expressions, in an input expression and in a cell. Drools also reads `days in weekend` and
+  `period.days in weekend` as names where an input data, or a component of its type, is so named, and the latter as an
+  expression where its type declares nothing. Camunda 7, which reads no declarations, always reads an expression.
+- **Pinned by** `ConformanceCasesTest.case_50_an_input_expression_that_holds_a_keyword`, and
+  `InputExpressionKeywordsTest`.
 
 ## Known deviations
 Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports or documents each where it shows.

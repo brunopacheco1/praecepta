@@ -137,7 +137,7 @@ final class CellTypes {
     }
 
     /** Whether FEEL may compare two values, one of each type (Tables 53 and 54); null equals null, and so a missing value. */
-    private static boolean comparable(FeelType a, FeelType b) {
+    static boolean comparable(FeelType a, FeelType b) {
         if (unknown(a) || unknown(b)) {
             return true;
         }

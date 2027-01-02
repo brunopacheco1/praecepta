@@ -77,7 +77,7 @@ public class PraeceptaFactory {
         var decisions = load(configuration, context);
         for (var decision : decisions.all()) {
             if (decision.engine() == null) {
-                continue; // a literal expression of a decision model: evaluated through Decisions
+                continue; // a literal expression, or a table only its model evaluates: evaluated through Decisions
             }
             context.registerBeanDefinition(RuntimeBeanDefinition.builder(ENGINE, decision::engine)
                     .named(decision.name())

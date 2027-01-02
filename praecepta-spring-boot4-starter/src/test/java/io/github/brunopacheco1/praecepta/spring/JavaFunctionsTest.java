@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -54,6 +55,7 @@ import org.springframework.core.io.support.ResourcePropertySource;
 import org.springframework.test.context.TestContextManager;
 import org.springframework.test.context.bean.override.convention.TestBean;
 
+import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
 import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.github.brunopacheco1.praecepta.integration.DecisionsException;
@@ -284,6 +286,30 @@ class JavaFunctionsTest {
                 List.of(SETTING + "[0]=" + PraeceptaFunctions.MAX),
                 List.of(SETTING + "[0]=" + PraeceptaFunctions.MIN, SETTING + "[1]=java.lang.Math.max(double, double)"),
                 List.of("praecepta.externalFunctions=" + PraeceptaFunctions.MAX));
+    }
+
+    /**
+     * {@code java-functions-of-tables/visit.dmn} has a function that none of its tables calls, and a table that needs its model:
+     * each table is evaluated on its own, and the function is logged once, if it is not listed.
+     */
+    @Test
+    void a_table_that_needs_its_model_is_evaluated_beside_a_function(CapturedOutput output) {
+        var message = "Decision model Visit: WARNING business knowledge model 'larger' defines the Java function java.lang.Math.max(double,double)";
+        for (var setting : List.of(LIST, SETTING + "=")) {
+            try (var context = application(Application.class, setting, "praecepta.locations=classpath:java-functions-of-tables/*.dmn").run()) {
+                var decisions = context.getBean(Decisions.class);
+                assertThat(decisions.evaluate("Admission", Map.of("guest.age", "20"))).containsExactly(Map.of("admission", "alone"));
+                assertThat(decisions.evaluate("Admission", Map.of("guest.age", "7"))).containsExactly(Map.of("admission", "accompanied"));
+                assertThat(decisions.evaluate("Room", Map.of("seats", "30"))).containsExactly(Map.of("room", "hall"));
+                assertThat(decisions.models()).singleElement().satisfies(model -> assertThat(model.graph().decisions()).containsExactly("Admission"));
+                assertThat(context.getBeanNamesForType(PraeceptaEngine.class)).as("the engine of the table evaluated alone, and of it only")
+                        .contains("praecepta.Room").doesNotContain("praecepta.Admission");
+            }
+            assertThat(output.toString().split(Pattern.quote(message), -1)).hasSize(setting.equals(LIST) ? 1 : 2);
+        }
+        assertThat(problems(application(Application.class, SETTING + "=", "praecepta.locations=classpath:java-functions-of-tables/*.dmn",
+                "praecepta.fail-on=WARNING"))).singleElement().asString().contains("defines the Java function", "To let models call a Java function, add "
+                        + "it to praecepta.external-functions, and to externalFunctions of the Maven or Gradle plugin, which writes its call.");
     }
 
     @Test

@@ -304,8 +304,8 @@ final class ComputedOutputs {
     }
 
     /** Whether a value of a list of strings is a single one of another type, which a string output takes as its text. */
-    private static boolean isText(Object value, FeelType type) {
-        return type.equals(FeelType.listOf(ColumnType.STRING)) && !(value instanceof String) && OutputText.isSimpleValue(value);
+    private static boolean isText(@Nullable Object value, FeelType type) {
+        return value != null && type.equals(FeelType.listOf(ColumnType.STRING)) && !(value instanceof String) && OutputText.isSimpleValue(value);
     }
 
     /** A computed output's value as text: a computed number without trailing zeros, the value an output names as it is written. */

@@ -20,6 +20,7 @@ same everywhere, and an invalid table fails the same way.
 | Quarkus 4 | [`praecepta-quarkus4`](#quarkus) | when Quarkus builds the application |
 | Another framework, or none | [`praecepta-integration`](#without-a-framework) | when you call it |
 | Kotlin, tables in code | [`praecepta-kotlin`](#kotlin-dsl) | when the engine is built |
+| Camunda 7, to move its DMN files | [`praecepta-camunda7`](#files-from-camunda-7) | when you convert them |
 | GraalVM | nothing | see [native images](#native-images) |
 
 Every module needs Java 21 or later. All are on Maven Central under the groupId
@@ -180,7 +181,9 @@ The [plugin's page](https://bruno.pacheco.lu/praecepta/gradle-plugin/) lists eve
 
 ### Decision graphs in generated code
 When a DMN file's decisions require one another, or are not decision tables, the plugins compile the file
-as a [decision requirement graph](GUIDE.md#decision-requirement-graphs):
+as a [decision requirement graph](GUIDE.md#decision-requirement-graphs). They compile
+[a table that needs its model](#a-table-that-needs-its-model) as a graph of that one decision, whose classes are named as
+the table's would be:
 
 ```java
 BigDecimal monthly = MonthlyLimit.evaluate(new MonthlyLimitInput(new BigDecimal(30), new BigDecimal(1200)));  // 200
@@ -369,6 +372,59 @@ decisions.evaluate("Payment", Map.of("Loan.principal", "600000", "Loan.rate", "0
 **Excel and CSV.** The frameworks read DMN only. Compile spreadsheets with a build plugin, and add the
 package of the DMN resources it writes to `praecepta.locations`
 (`classpath*:com/acme/pricing/*.dmn`). The Quarkus extension can also compile them itself.
+
+### Alone, or through a graph
+Which decisions are evaluated through which graph is one rule, for the frameworks and the build plugins. The first row that
+fits a file decides:
+
+| The file | Its decisions |
+|---|---|
+| Praecepta does not evaluate its model: it defines a function in PMML, or one in Java while there is [no list of Java functions](#java-functions-in-a-framework-application), or is not a well-formed model | Its decision tables are evaluated alone. If one cannot be read alone, the file is rejected. |
+| A decision requires another decision or a business knowledge model, or is not a decision table | All are evaluated through one graph, that of the file. |
+| All are decision tables that require input data only, and one cannot be read alone, as its output is a list | All are evaluated through the graph of the file, if that evaluates every one. |
+| Any other | Each table on its own: one that [needs its model](#a-table-that-needs-its-model) through a graph of that one decision, or alone if that graph has an ERROR; any other alone. |
+
+- **A build plugin** that names a `decision` applies the rule to that decision: it has the graph of the file only if the
+  decision itself needs it or cannot be read alone.
+- **Java functions.** With a list, a file that defines one is a model as any other. If a decision needs the function, the
+  file has one graph, by the second row. If none does, as where a business knowledge model that no decision requires
+  defines it, the tables stay as they are without the function.
+- **A function that is not on the list** is reported once for a file. It is in the report of the file's graph, or of the
+  first graph of one decision. Where every table is evaluated alone, the integration logs it. A build plugin reports it with each
+  table that it compiles from the file.
+
+### A table that needs its model
+A file whose decisions are all tables that require no other decision is read table by table. Each table is an engine, or the
+classes `Discount`, `DiscountInput` and `DiscountOutput`, and takes its columns. A table read that way does not know the
+model's input data. So a table that would take other inputs alone than the model declares is evaluated, and compiled,
+through a graph of that one decision. The other tables of the file stay as they are.
+
+| The table reads | Alone it would take | With the model |
+|---|---|---|
+| `customer.age > 17` | one value `customer` | `customer.age` |
+| `vip or employee`, `terms and conditions or flag` | one value of that whole name | `vip` and `employee`, `terms and conditions` and `flag` |
+| `age between 18 and 65`, or a condition such as `age > 5` in a cell or an output | `age` as a boolean, or the type of the column or output that reads it | `age` as the number it is declared |
+| a column without a `typeRef`, tested by `? > 5` or `> limit` | text | the type of its input data |
+| numbers in an output without a `typeRef`, with a `SUM`, `MIN` or `MAX` | text | numbers |
+
+- **`decisions.evaluate` takes the model's input data**, and so does the class that a build plugin generates.
+- **Its engine bean takes them too, where they are simple values.** Where the table's FEEL reads a component of a structured
+  input data (`customer.age > 17`), a list (`count(items) > 1`), or a name that only the model can read (`Pre-tax`), there is
+  no engine bean: call `decisions.evaluate`. Injecting one fails at startup, as for a literal expression.
+- **Declare the type of the input data.** Text given for one without a type is read as the type it has in the table alone:
+  `amount` in `amount * 2` of a number column is a number. Where that does not work, it stays a string. That is right where
+  the FEEL reads text, as `task in ("a", "b")`. Where it does not, as for `customer.age > 17` or `amount > 5`, the integration
+  logs a warning that names the decision and the input data, and the generated class takes any object there.
+- **The decision must require the input data it reads**, with an information requirement. If the model does not evaluate the
+  table, or has an ERROR there, the table is evaluated alone, as it is in files of Camunda Modeler without input data. The
+  integration logs a warning that says why, and so does a build plugin at its informational level. Where a file declares no
+  input data, only FEEL that is always null in part, as `customer.age > 17` then is, gives a warning
+  ([case 25](DMN-CONFORMANCE.md#25-names-a-table-read-alone-does-not-have) says what is not found).
+- **A table that only passes a value on does not need its model**, as where a string output, or one without a type, gives
+  `amount` or `"Fee " + string(amount)`. It is evaluated alone and takes the value as text, and so does its generated class.
+- A column that names a component (`customer.age`) or a property of a date (`birth.year`) does not make a table need its
+  model: give the value under that path. In a table that needs its model for another reason, give the date, `birth`. A value
+  given for `birth.year` alone is then rejected, and so is one given for the whole text `vip or employee`.
 
 ### Java functions in a framework application
 A model may define a [function in Java](GUIDE.md#java-functions-a-model-calls). The setting `praecepta.external-functions`
@@ -740,6 +796,53 @@ the Java sources. For models that call [Java functions](GUIDE.md#java-functions-
 (`withExternalFunctions(ExternalFunctionList.of(entries))`), write `PraeceptaFunctions` with `ExternalFunctionSources`, as the
 generated model classes use it, and check the compiled class with `ExternalFunctionCheck`. The Javadoc of
 [praecepta-compiler](https://bruno.pacheco.lu/praecepta/api/compiler/) and [praecepta-integration](https://bruno.pacheco.lu/praecepta/api/integration/) has the details.
+
+## Files from Camunda 7
+`praecepta-camunda7` converts a DMN file written for Camunda 7 into DMN that Praecepta reads, and lists the changes
+([what it changes](GUIDE.md#files-from-camunda-7)). Convert a file once and commit the result: the build plugins and the
+framework modules then read it as any other. They have no setting that converts files, and do not recognise one that
+Camunda 7 wrote, since most such files do not say so.
+
+```
+java -p lib -m io.github.brunopacheco1.praecepta.camunda7 src/camunda/fee.dmn src/main/resources/rules/fee.dmn
+```
+
+`lib` is a directory with the jars of `praecepta-camunda7` and `praecepta-engine`.
+
+To convert at run time instead, add the module to the application and pass the converted bytes to
+[`praecepta-integration`](#without-a-framework):
+
+```xml
+<dependency>
+  <groupId>io.github.brunopacheco1</groupId>
+  <artifactId>praecepta-camunda7</artifactId>
+  <version>VERSION</version>
+</dependency>
+```
+
+```java
+var conversion = Camunda7Converter.convert(dmn);
+if (!conversion.isComplete()) {
+    throw new IllegalStateException(String.join("\n", conversion.changes()));
+}
+var source = TableSource.of("fee.dmn", conversion.dmn().getBytes(StandardCharsets.UTF_8));
+var decisions = Decisions.load(List.of(source), Severity.ERROR);
+```
+
+Declare the types of the file's input data, above all of those that the converter adds: it knows their names, not their types.
+The framework modules take values as text, and read them by these types, of which the classes of the build plugins are too. With
+`amount` declared a `number`, and `customer` a structure, the tables that read `amount > 5`, `customer.age > 17` or
+`customer.vip or customer.employee` give Camunda 7's results, in a file of one table as well
+([a table that needs its model](#a-table-that-needs-its-model)). Without a type:
+- A value has the type of the table's columns that read it. Where only other FEEL reads it, it may be text: `amount > 5` in an entry of a
+  `string` input and `customer.age > 17` then never match.
+- The module logs a warning (`NEEDS_MODEL`) that names the decision and such input data, but not in every case: not where the
+  file's decisions require one another, and not where two such values meet. `amount > limit` compares them as text, and
+  `amount + limit` joins them.
+
+[`DecisionGraph`](GUIDE.md#decision-requirement-graphs) takes Java values, and needs no types.
+
+The module needs only the engine, and is a JPMS module, `io.github.brunopacheco1.praecepta.camunda7`.
 
 ## Kotlin DSL
 `praecepta-kotlin` builds engines in Kotlin code, with a DSL over the engine's builder (`PraeceptaEngine.builder()`).

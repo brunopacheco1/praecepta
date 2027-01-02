@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
@@ -79,6 +80,33 @@ sealed interface Node {
             var children = node.children();
             for (int i = children.size() - 1; i >= 0; i--) {
                 pending.push(children.get(i));
+            }
+        }
+    }
+
+    /**
+     * Adds the names a tree reads for more than their text: a value it only gives where {@code asText}, makes a string of
+     * ({@code string(amount)}) or tests for null says no more than the text written for it.
+     */
+    static void addNamesRead(Node node, boolean asText, Set<String> names) {
+        switch (node) {
+            case Name(var name) -> {
+                if (!asText) {
+                    names.add(name);
+                }
+            }
+            case If(var condition, var then, var otherwise) -> {
+                addNamesRead(condition, false, names);
+                addNamesRead(then, asText, names);
+                addNamesRead(otherwise, asText, names);
+            }
+            case External external -> {
+                // it reads its definition's parameters only, which are no names from outside; an invocation reads its arguments
+            }
+            default -> {
+                boolean text = node instanceof Invocation(Constant(BuiltInFunction function), var arguments, var named)
+                        && function.name().equals("string") || node instanceof Comparison && node.children().contains(new Constant(null));
+                node.children().forEach(child -> addNamesRead(child, text, names));
             }
         }
     }
@@ -345,8 +373,7 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            left.type(env);
-            right.type(env);
+            env.compares(left.type(env), right.type(env));
             return FeelType.of(ColumnType.BOOLEAN);
         }
 
@@ -434,7 +461,9 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            children().forEach(child -> child.type(env));
+            var tested = value.type(env);
+            env.compares(tested, low.type(env));
+            env.compares(tested, high.type(env));
             return FeelType.of(ColumnType.BOOLEAN);
         }
 
@@ -521,7 +550,7 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            value.type(env);
+            env.tests(value.type(env), tests);
             return FeelType.of(ColumnType.BOOLEAN);
         }
 
@@ -641,7 +670,7 @@ sealed interface Node {
 
     /**
      * A boxed context with a final result (DMN 1.5, 10.2.1): its entries are evaluated in order, each in the scope of
-     * those before it and of itself, as a context literal's are, and its value is the result's, evaluated in the scope
+     * those before it, as a context literal's are, and its value is the result's, evaluated in the scope
      * of them all.
      */
     record ContextResult(List<String> keys, List<Node> values, Node result) implements Node {

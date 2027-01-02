@@ -32,7 +32,6 @@ import org.w3c.dom.Element;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
-import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
 /**
@@ -55,7 +54,7 @@ final class ItemDefinitions {
     private final Element root;
     /** The names of the model's input data and decisions, found once for all its tables; null until asked for. */
     private @Nullable Set<String> elementNames;
-    private FeelExpression.@Nullable Scope expressionScope;
+    private @Nullable Set<String> readableNames;
     private @Nullable ModelTypes modelTypes;
     /** Every type the item definitions define ({@link #all}), read once. */
     private @Nullable Map<String, FeelType> all;
@@ -71,6 +70,11 @@ final class ItemDefinitions {
     /** Adds the item definitions of the models the model imports, by import name, which a {@code typeRef} may then name. */
     void importTypes(Map<String, ItemDefinitions> byImportName) {
         imported.putAll(byImportName);
+    }
+
+    /** The definitions as a table read alone has them: without those of the models the model imports. */
+    ItemDefinitions withoutImports() {
+        return imported.isEmpty() ? this : new ItemDefinitions(root);
     }
 
     /** The names of the model's input data and decisions, which its expressions may read, found once. */
@@ -90,12 +94,29 @@ final class ItemDefinitions {
         return elementNames;
     }
 
-    /** Those names in scope, for an input expression, indexed once. */
-    FeelExpression.Scope expressionScope() {
-        if (expressionScope == null) {
-            expressionScope = FeelExpression.scope(elementNames(), Map.of());
+    /** The {@link #elementNames}, and those of the models the model imports, each qualified by its import's name ({@code Lib.x}). */
+    Set<String> readableNames() {
+        if (imported.isEmpty()) {
+            return elementNames();
         }
-        return expressionScope;
+        if (readableNames == null) {
+            var names = new LinkedHashSet<>(elementNames());
+            imported.forEach((name, types) -> types.elementNames().forEach(element -> names.add(prefix(name) + element)));
+            readableNames = names;
+        }
+        return readableNames;
+    }
+
+    /** What an import's name qualifies the names of the imported model with: {@code Lib.}, or nothing where it has none. */
+    private static String prefix(String importName) {
+        return importName.isEmpty() ? "" : importName + ".";
+    }
+
+    /** The declared type of an imported model's element, by its qualified name ({@link #readableNames}); null if there is none. */
+    @Nullable FeelType importedType(String name) {
+        return imported.entrySet().stream().filter(entry -> name.startsWith(prefix(entry.getKey())))
+                .map(entry -> entry.getValue().modelTypes().type(name.substring(prefix(entry.getKey()).length())))
+                .filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     /** The declared types of the model's input data and decisions ({@link ModelTypes#of}), read once. */
@@ -273,7 +294,7 @@ final class ItemDefinitions {
         var definition = byName.get(name);
         if (definition == null) {
             for (var entry : imported.entrySet()) {
-                var prefix = entry.getKey().isEmpty() ? "" : entry.getKey() + ".";
+                var prefix = prefix(entry.getKey());
                 var rest = typeRef.strip();
                 if (rest.startsWith(prefix) && entry.getValue().byName.containsKey(rest.substring(prefix.length()))) {
                     return entry.getValue().feelType(rest.substring(prefix.length()), where);

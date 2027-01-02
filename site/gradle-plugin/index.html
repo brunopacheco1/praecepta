@@ -212,7 +212,8 @@ PraeceptaEngine&lt;DiscountInput, DiscountOutput&gt; engine = Discount.engine();
           decision with an input record of the input data it needs. The graph's cycles, missing requirements
           and type mismatches fail the build at <code>failOn</code>
           (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#decision-graphs-in-generated-code">details</a>).
-          The plugin finds imported models beside the file.</li>
+          The plugin finds imported models beside the file. A table that reads its model's input data in FEEL
+          (<code>customer.age &gt; 17</code>) compiles as a graph of that one decision.</li>
         <li>A file that defines an external function, which Praecepta does not evaluate, compiles its decision
           table alone, and the task says so in one lifecycle line per file.</li>
       </ul>

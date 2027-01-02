@@ -138,6 +138,43 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
         return null;
     }
 
+    /**
+     * The part of the model that evaluates one decision that requires input data only: that decision, and those input data,
+     * each that declares no type of the one that {@link Decision#untypedInputs()} gives. So a table that
+     * {@linkplain Decision#needsModel() needs its model} is evaluated whatever else the model holds. It imports what the
+     * model does, of which it has the input data and the types alone.
+     *
+     * <p>It has none of the functions that the model, or one it imports, defines, as such a decision needs none. So its graph
+     * does not report the Java functions that the application does not list: the graph of the whole model does.
+     *
+     * @throws java.util.NoSuchElementException if the model has no decision of that name
+     */
+    public DecisionModel forDecision(String decisionName) {
+        var decision = decision(decisionName).orElseThrow();
+        var required = inputData.stream().filter(input -> decision.requiredInputs().contains(input.name()))
+                .map(input -> input.type() instanceof FeelType.Any
+                        ? new InputData(input.name(), decision.untypedInputs().getOrDefault(input.name(), FeelType.ANY)) : input)
+                .toList();
+        return new DecisionModel(name, required, List.of(decision), List.of(), List.of(), types, namespace,
+                withInputDataAlone(imports, new IdentityHashMap<>()));
+    }
+
+    /** Imports of the same models, each with its input data and its types alone, and once however many imports reach it. */
+    private static List<Import> withInputDataAlone(List<Import> imports, Map<DecisionModel, DecisionModel> done) {
+        var without = new ArrayList<Import>();
+        for (var imported : imports) {
+            var model = imported.model();
+            var part = done.get(model);
+            if (part == null) {
+                part = new DecisionModel(model.name, model.inputData, List.of(), List.of(), List.of(), model.types, model.namespace,
+                        withInputDataAlone(model.imports, done));
+                done.put(model, part);
+            }
+            without.add(new Import(imported.name(), part));
+        }
+        return without;
+    }
+
     /** The decision of that name, if the model has one. */
     public Optional<Decision> decision(String name) {
         return decisions.stream().filter(decision -> decision.name().equals(name)).findFirst();
@@ -226,9 +263,18 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
      * @param typeRefConflict   the {@code typeRef} its logic's own element declares where it names another type than its
      *                          variable's, which DMN 1.5, 7.3.1, does not allow, as {@code DmnReader} read it, and which
      *                          {@code DecisionGraph} reports; null for none, as for every decision built in code
+     * @param needsModel        whether its decision table, which requires input data only, cannot be read without the model
+     *                          ({@code DmnReader.read}), or then takes inputs of other names or types than the model gives it
+     *                          that may change its answer, as {@code DmnReader} found it (docs/DMN-CONFORMANCE.md, case
+     *                          25): {@code customer.age > 17} reads a component of a required input data, which a table read
+     *                          alone takes for one simple value. False for other logic, and for every decision built in code
+     * @param untypedInputs     the input data it requires that declare no type and that its table's FEEL reads, each with the
+     *                          type it has in the table read alone, or else a string, if the FEEL works on values of that
+     *                          type, or {@link FeelType#ANY} if it works on neither ({@code customer.age > 17}, {@code amount > 5}
+     *                          in a column of strings); only text given for them, which says nothing of its type, needs one
      */
     public record Decision(String name, List<String> requiredDecisions, List<String> requiredInputs, List<String> requiredKnowledge,
-            DecisionLogic logic, @Nullable TypeRefConflict typeRefConflict) {
+            DecisionLogic logic, @Nullable TypeRefConflict typeRefConflict, boolean needsModel, Map<String, FeelType> untypedInputs) {
 
         /**
          * A decision that requires no business knowledge.
@@ -246,7 +292,7 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
          */
         public Decision(String name, List<String> requiredDecisions, List<String> requiredInputs, List<String> requiredKnowledge,
                 DecisionLogic logic) {
-            this(name, requiredDecisions, requiredInputs, requiredKnowledge, logic, null);
+            this(name, requiredDecisions, requiredInputs, requiredKnowledge, logic, null, false, Map.of());
         }
 
         /**
@@ -260,6 +306,7 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
             requiredDecisions = List.copyOf(requiredDecisions);
             requiredInputs = List.copyOf(requiredInputs);
             requiredKnowledge = List.copyOf(requiredKnowledge);
+            untypedInputs = Map.copyOf(untypedInputs);
             if (logic instanceof DecisionLogic.Table(var table, var type) && !table.name().equals(name)) {
                 throw new IllegalArgumentException("Decision '%s' has a decision table named '%s'; a decision's table takes its name"
                         .formatted(name, table.name()));
@@ -268,10 +315,27 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
 
         /**
          * Whether it needs the decision requirements graph to be evaluated: it requires another decision or business
-         * knowledge, or its logic is not a decision table, which only a graph evaluates.
+         * knowledge, its logic is not a decision table, which only a graph evaluates, or its table {@linkplain #needsModel
+         * needs the model} to read its inputs as the model declares them.
          */
         public boolean needsGraph() {
-            return !requiredDecisions.isEmpty() || !requiredKnowledge.isEmpty() || !(logic instanceof DecisionLogic.Table);
+            return !requiredDecisions.isEmpty() || !requiredKnowledge.isEmpty() || !(logic instanceof DecisionLogic.Table) || needsModel;
+        }
+
+        /**
+         * Whether another decision is the same, {@link #needsModel} and {@link #untypedInputs} left aside: they say how the
+         * decision was written, as with columns that declare no type, and a model that is written and read back is the same.
+         */
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return other instanceof Decision that && name.equals(that.name) && logic.equals(that.logic)
+                    && requiredDecisions.equals(that.requiredDecisions) && requiredInputs.equals(that.requiredInputs)
+                    && requiredKnowledge.equals(that.requiredKnowledge) && Objects.equals(typeRefConflict, that.typeRefConflict);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(name, requiredDecisions, requiredInputs, requiredKnowledge, logic, typeRefConflict);
         }
 
         /** Its requirements: the decisions it requires, then the input data, then the business knowledge models. */

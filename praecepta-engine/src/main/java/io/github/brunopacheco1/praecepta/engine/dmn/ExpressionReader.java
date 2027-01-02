@@ -15,10 +15,9 @@ import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.textOf;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.variableTypeRef;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Element;
@@ -50,23 +49,39 @@ final class ExpressionReader {
     }
 
     /**
-     * Where a part of a boxed expression is read: the model's item definitions and the types of its elements, the names
-     * its enclosing constructs bind, with their declared types (a context's entries, a function's parameters, an
-     * iterator's variable), which a decision table within reads and types its columns by, the name such a table takes, and
-     * whether the application gives a list of Java functions, without which a function definition in Java is rejected.
+     * Where a part of a boxed expression is read: the names it may read, those of the decision or business knowledge model
+     * and those its enclosing constructs bind, with their types (a context's entries, a function's parameters, an
+     * iterator's variable), which a decision table within reads and types its columns by, and the name such a table takes.
+     * The names also say whether the application gives a list of Java functions, without which a function definition in Java
+     * is rejected ({@link DeclaredNames#functions()}).
+     *
+     * @param entries the context entries around whose values it is part of, which are in scope only for a function defined
+     *                there, which may invoke itself (DMN 1.5, 10.3.2.6)
      */
-    record Site(ItemDefinitions types, ModelTypes model, Map<String, FeelType> locals, String name, boolean javaFunctions) {
+    record Site(DeclaredNames names, String name, List<DecisionLogic.Parameter> entries) {
+
+        Site(DeclaredNames names, String name) {
+            this(names, name, List.of());
+        }
 
         /** The site within a construct that binds {@code local}, of {@code type}. */
         Site with(String local, FeelType type) {
-            var inner = new LinkedHashMap<>(locals);
-            inner.put(local, type);
-            return new Site(types, model, inner, name, javaFunctions);
+            return new Site(names.with(local, type), name, entries);
         }
 
-        /** The site where a table takes {@code tableName}. */
-        Site named(String tableName) {
-            return new Site(types, model, locals, tableName, javaFunctions);
+        /** The site of the value of the context entry {@code entry}, of {@code type}, whose name a table within takes. */
+        Site valueOf(String entry, FeelType type) {
+            return new Site(names, entry, Stream.concat(entries.stream(), Stream.of(new DecisionLogic.Parameter(entry, type))).toList());
+        }
+
+        /** The model's item definitions. */
+        ItemDefinitions types() {
+            return names.types();
+        }
+
+        /** Whether the application gives a list of Java functions. */
+        boolean javaFunctions() {
+            return names.functions() != null;
         }
     }
 
@@ -101,8 +116,10 @@ final class ExpressionReader {
                 case "for" -> iteration(element, DecisionLogic.Iteration.Kind.FOR, "return", site, type, where);
                 case "some" -> iteration(element, DecisionLogic.Iteration.Kind.SOME, "satisfies", site, type, where);
                 case "every" -> iteration(element, DecisionLogic.Iteration.Kind.EVERY, "satisfies", site, type, where);
-                case "filter" -> new DecisionLogic.Filter(part(element, "in", site, where),
-                        part(element, "match", site.with("item", FeelType.ANY), where), type);
+                case "filter" -> {
+                    var list = part(element, "in", site, where);
+                    yield new DecisionLogic.Filter(list, part(element, "match", site.with("item", site.names().elementOf(list)), where), type);
+                }
                 default -> throw new InvalidDecisionTableException("%s: <%s> is not an expression".formatted(where, element.getLocalName()));
             };
         } catch (IllegalArgumentException e) {
@@ -124,21 +141,23 @@ final class ExpressionReader {
         if (kind.equals(DECISION_TABLE)) {
             // the table is named after what holds it: a context entry, a business knowledge model, else its decision
             var holder = (Element) element.getParentNode();
-            var table = TableReader.decisionTable(holder, element, site.name(), where, site.types(),
-                    site.model().with(site.locals()), site.locals().keySet());
+            var table = TableReader.decisionTable(holder, element, site.name(), where, site.names());
             return new DecisionLogic.Table(table, type);
         }
         return boxed(element, site, type, where);
     }
 
-    /** The expression a child element of a boxed expression holds ({@code <if>}, {@code <in>}...), which it must have. */
+    /**
+     * The expression a child element of a boxed expression holds ({@code <if>}, {@code <in>}...), which it must have. It is of
+     * the type the child declares, as an iterator's {@code <in>} may (DMN 1.5, Table 91), else of its own.
+     */
     private static DecisionLogic part(Element parent, String child, Site site, String where) {
         var element = child(parent, child);
         var expression = element == null ? null : expressionIn(element);
-        if (expression == null) {
+        if (element == null || expression == null) {
             throw new InvalidDecisionTableException("%s: its <%s> holds no expression".formatted(where, child));
         }
-        return expression(expression, site, typeOf("", expression, site.types(), where), where);
+        return expression(expression, site, typeOf(element.getAttribute(TYPE_REF), expression, site.types(), where), where);
     }
 
     /** A boxed context: its entries, each of its variable's type, and its final result, the entry without a variable. */
@@ -159,7 +178,7 @@ final class ExpressionReader {
                 if (value == null) {
                     throw new InvalidDecisionTableException(where + ": the context's result holds no expression");
                 }
-                result = expression(value, scope.named(site.name()), typeOf("", value, site.types(), where), where + ", its result");
+                result = expression(value, scope, typeOf("", value, site.types(), where), where + ", its result");
                 continue;
             }
             var name = variable.getAttribute("name").strip();
@@ -168,10 +187,9 @@ final class ExpressionReader {
             }
             var at = "%s, context entry '%s'".formatted(where, name);
             var entryType = typeOf(variable.getAttribute(TYPE_REF), value, site.types(), at);
-            // in the scope of itself, and of the entries before it, as a table within it reads them
-            scope = scope.with(name, entryType).named(name);
-            entries.add(new DecisionLogic.ContextEntry(name, value == null
-                    ? new DecisionLogic.LiteralExpression("null", entryType) : expression(value, scope, entryType, at)));
+            entries.add(new DecisionLogic.ContextEntry(name, value == null ? new DecisionLogic.LiteralExpression("null", entryType)
+                    : expression(value, scope.valueOf(name, entryType), entryType, at)));
+            scope = scope.with(name, entryType); // of the entries after it, not of its own value (DMN 1.5, 10.3.2.6)
         }
         return new DecisionLogic.Context(entries, result, type);
     }
@@ -236,8 +254,8 @@ final class ExpressionReader {
         }
         var at = where + ", the function's body";
         var inner = site;
-        for (var parameter : parameters) {
-            inner = inner.with(parameter.name(), parameter.type());
+        for (var name : Stream.concat(site.entries().stream(), parameters.stream()).toList()) {
+            inner = inner.with(name.name(), name.type());
         }
         return new DecisionLogic.FunctionDefinition(parameters, expression(body, inner, typeOf("", body, site.types(), at), at), type,
                 java ? DecisionLogic.FunctionDefinition.Kind.JAVA : DecisionLogic.FunctionDefinition.Kind.FEEL);
@@ -283,11 +301,12 @@ final class ExpressionReader {
         if (variable.isEmpty()) {
             throw new InvalidDecisionTableException(where + ": the iterator has no iteratorVariable");
         }
-        var inner = site.with(variable, FeelType.ANY);
+        var domain = part(iterator, "in", site, where);
+        var inner = site.with(variable, site.names().elementOf(domain));
         if (kind == DecisionLogic.Iteration.Kind.FOR) {
             inner = inner.with("partial", FeelType.ANY);
         }
-        return new DecisionLogic.Iteration(kind, variable, part(iterator, "in", site, where), part(iterator, body, inner, where), type);
+        return new DecisionLogic.Iteration(kind, variable, domain, part(iterator, body, inner, where), type);
     }
 
     /**

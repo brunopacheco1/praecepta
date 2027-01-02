@@ -83,6 +83,7 @@ Or let your build or framework do it:
 | Quarkus 4 | [`praecepta-quarkus4`](docs/INTEGRATIONS.md#quarkus) | The same, for Quarkus 4. |
 | Another framework, or none | [`praecepta-integration`](docs/INTEGRATIONS.md#without-a-framework) | Loads DMN files into named engines. |
 | Kotlin | [`praecepta-kotlin`](docs/INTEGRATIONS.md#kotlin-dsl) | A DSL that builds engines in Kotlin code: `praeceptaEngine { rule { "age" between 18..65 } }`. |
+| DMN files written for Camunda 7 | [`praecepta-camunda7`](docs/GUIDE.md#files-from-camunda-7) | Converts a file once into DMN that Praecepta reads and that gives Camunda 7's results, and lists every change. |
 
 [What each framework module adds](docs/INTEGRATIONS.md#what-each-module-adds-to-its-framework) compares the three side by side.
 The framework modules' engines take maps of text; for typed inputs and outputs in a framework application, use the

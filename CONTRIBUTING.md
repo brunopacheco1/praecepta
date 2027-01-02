@@ -132,6 +132,9 @@ target), run:
 JAZZER_FUZZ=1 mvn -pl praecepta-engine test -Dtest=CellParserFuzzTest
 ```
 
+`Camunda7ConverterFuzzTest` of `praecepta-camunda7` does the same for the converter, which any file must convert once
+or reject; the weekly workflow runs it, ClusterFuzzLite does not.
+
 A crash saves its input under `src/test/resources/.../<Test>Inputs/<method>/crash-*`: fix the bug
 and commit that file, so it stays a regression test. The `Fuzzing` workflow does the same weekly.
 
