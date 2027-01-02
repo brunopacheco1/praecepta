@@ -122,6 +122,16 @@ class AloneReadingTest {
             age                       | age                             | none    | ? > 5            | number | 1
             age                       | age                             | none    | > 5              | number | 1
             age;limit                 | age                             | none    | > limit          | number | 1
+            label;customer            | label                           | string  | "a"              | string | customer.age
+            label;customer            | label                           | string  | "a"              | none   | customer
+            label;customer            | label                           | string  | "a"              | string | string(customer.since)
+            label;born                | label                           | string  | "a"              | string | string(born.year)
+            label;items               | label                           | string  | "a"              | string | items[1]
+            label;age                 | label                           | string  | "a"              | string | if age > 5 then "x" else "y"
+            label;age                 | label                           | string  | "a"              | string | if age = 5 then "x" else string(age)
+            label;age                 | label                           | string  | "a"              | none   | [age]
+            label;born                | label                           | string  | "a"              | number | string length(string(born))
+            age                       | string(age) = "5"               | boolean | true             | number | 1
             """)
     void a_table_that_reads_its_inputs_otherwise_alone_needs_its_model(String required, String column, String type, String cell,
             String outputType, String output) {
@@ -151,6 +161,17 @@ class AloneReadingTest {
             loose           | loose != null            | boolean | true          | number | 1
             days in weekend | days in weekend          | number  | 2             | number | 1
             label;items     | label                    | string  | items         | number | 1
+            label;age       | label                    | string  | "a"           | none   | age
+            label;age       | label                    | string  | "a"           | string | age
+            label;age;limit | label                    | string  | "a"           | none   | if label = "b" then age else limit
+            label;flag      | label                    | string  | "a"           | none   | flag
+            label;born      | label                    | string  | "a"           | none   | born
+            label;items     | label                    | string  | "a"           | none   | items
+            label;items     | label                    | string  | "a"           | string | "of " + string(items)
+            label;age       | label                    | string  | "a"           | string | if age = null then "none" else "Fee " + string(age)
+            label;age       | label                    | string  | ? = string(age) | number | 1
+            age             | string(age)              | string  | "5"           | number | 1
+            age             | age                      | none    | -             | none   | if age != null then age else 0
             """)
     void a_table_that_reads_its_inputs_alike_alone_does_not_need_its_model(String required, String column, String type, String cell,
             String outputType, String output) {
@@ -158,6 +179,23 @@ class AloneReadingTest {
 
         assertThat(decision.needsModel()).isFalse();
         assertThat(decision.needsGraph()).isFalse();
+    }
+
+    /** An aggregation takes the numbers that an output without a type gives in the model, but the texts of a string output. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            ''     | MAX   | age | true
+            ''     | SUM   | age | true
+            ''     | SUM   | 5   | true
+            ''     | COUNT | age | false
+            string | MAX   | age | false
+            number | SUM   | age | false
+            """)
+    void an_output_that_an_aggregation_combines_needs_the_model_for_its_numbers(String type, String aggregation, String output, boolean needed) {
+        var decision = decision("label;age", "label", "string", "-", type, output)
+                .replace("hitPolicy=\"FIRST\"", "hitPolicy=\"COLLECT\" aggregation=\"" + aggregation + "\"");
+
+        assertThat(read(DATA + decision).needsModel()).isEqualTo(needed);
     }
 
     /** What a decision does not require, or a column of another type than its input data, reads the same alone. */
@@ -203,7 +241,10 @@ class AloneReadingTest {
         assertThat(model.decisions().getFirst().needsModel()).isTrue();
     }
 
-    /** The type that the input data {@code loose} has in the table alone, where its FEEL works with it; any type where it does not. */
+    /**
+     * The type of the input data {@code loose}, as which text given for it is read: the one it has in the table alone, where
+     * its FEEL works with that, else a string, where it works with one; else any type.
+     */
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
             loose * 2                | number  | 12                          | 1                                     | number
@@ -214,8 +255,12 @@ class AloneReadingTest {
             label                    | string  | ? = "a" and loose > 5       | 1                                     | Any
             label                    | string  | ? = "a" and loose = "b"     | 1                                     | string
             label                    | string  | ? = "a" and customer.age > 5 and loose = "b" | 1                    | string
+            loose in ("a", "b")      | boolean | true                        | 1                                     | string
+            true                     | boolean | loose = "a"                 | if loose = "b" then 1 else 2          | string
+            loose = "a"              | boolean | true                        | loose * 2                             | Any
+            loose.kind = "a"         | boolean | true                        | 1                                     | Any
             """)
-    void an_input_data_without_a_type_has_the_type_of_the_table_read_alone(String column, String type, String cell, String output,
+    void an_input_data_without_a_type_has_the_type_its_feel_works_with(String column, String type, String cell, String output,
             String loose) {
         var decision = read(DATA + decision("loose;label;age;customer", column, type, cell, "number", output));
 

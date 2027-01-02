@@ -8,6 +8,7 @@ package io.github.brunopacheco1.praecepta.engine.feel;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -206,6 +207,11 @@ public final class FeelUnaryTests {
      */
     public List<String> mismatches(FeelType value, Function<String, @Nullable FeelType> names) {
         return FeelExpression.mismatches(tests.stream().map(Node.Test::expression).toList(), Map.of("?", value), names);
+    }
+
+    /** The names the tests read for more than their text, as {@link FeelExpression#namesRead} gives them. */
+    public Set<String> namesRead() {
+        return FeelExpression.namesRead(tests.stream().map(Node.Test::expression).toList(), false, names);
     }
 
     /**

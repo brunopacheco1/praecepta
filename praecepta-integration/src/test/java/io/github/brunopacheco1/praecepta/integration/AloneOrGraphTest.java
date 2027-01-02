@@ -185,7 +185,8 @@ class AloneOrGraphTest {
 
         assertThat(decisions.models()).singleElement().satisfies(model -> assertThat(model.report().issues()).singleElement().satisfies(issue -> {
             assertThat(issue.kind()).isEqualTo(Kind.NEEDS_MODEL);
-            assertThat(issue.toString()).startsWith("WARNING input data 'customer' declares no type").endsWith("declare its type");
+            assertThat(issue.toString()).startsWith("WARNING decision 'D' reads input data 'customer', which declares no type")
+                    .endsWith("declare its type");
         }));
     }
 
@@ -195,6 +196,51 @@ class AloneOrGraphTest {
 
         assertThat(decisions.evaluate("D", Map.of("age", "30", "customer.name", "Ana"))).containsExactly(Map.of("o", "Ana"));
         assertThat(decisions.models()).singleElement().satisfies(model -> assertThat(model.report().issues()).isEmpty());
+    }
+
+    /** Text that FEEL compares with text needs no type, though the table alone takes it for a boolean (a file of Camunda 7, converted). */
+    @Test
+    void an_input_data_without_a_type_that_is_text_is_not_reported() {
+        var decisions = load(input("task", "") + decision("D", requires("task"), "true /* task */", "boolean", "task in (\"a\", \"b\")"));
+
+        assertThat(decisions.evaluate("D", Map.of("task", "b"))).containsExactly(YES);
+        assertThat(decisions.evaluate("D", Map.of("task", "c"))).containsExactly(NO);
+        assertThat(decisions.models()).singleElement().satisfies(model -> assertThat(model.report().issues()).isEmpty());
+    }
+
+    /** A value that is only given on, as text or as a list of an output without a type, is given as it is written. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            amount          | number | 5.50       | 5.50
+            amount          | number | 1e3        | 1e3
+            amount          | date   | 2020-01-02 | 2020-01-02
+            string(amount)  | number | 5.50       | 5.50
+            amount          | tItems | ["x", "y"] | ["x", "y"]
+            """)
+    void a_table_that_only_passes_a_value_on_is_evaluated_alone(String output, String type, String given, String result) {
+        var table = decision("D", requires("kind") + requires("amount"), "kind", "string", "\"a\"").replace(" typeRef=\"string\"/>", "/>")
+                .replace("\"yes\"", output).replace("\"no\"", "null");
+        var decisions = load("<itemDefinition name=\"tItems\" isCollection=\"true\"><typeRef>string</typeRef></itemDefinition>"
+                + input("kind", "string") + input("amount", type) + table);
+
+        assertThat(decisions.models()).isEmpty();
+        assertThat(decisions.evaluate("D", Map.of("kind", "a", "amount", given))).containsExactly(Map.of("o", result));
+        assertThat(decisions.evaluate("D", Map.of("kind", "a"))).containsExactly(Collections.singletonMap("o", null));
+        assertThat(decisions.evaluate("D", Map.of("kind", "b", "amount", given))).containsExactly(Collections.singletonMap("o", null));
+    }
+
+    /** Alone, an output without a type holds text, of which there is no sum, and 9 is after 10. */
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            SUM, 19
+            MAX, 10
+            """)
+    void an_aggregation_of_an_output_without_a_type_takes_its_numbers(String aggregation, String result) {
+        var table = decision("D", requires("age"), "age", "number", "&gt; 17").replace(" typeRef=\"string\"/>", "/>")
+                .replace("hitPolicy=\"FIRST\"", "hitPolicy=\"COLLECT\" aggregation=\"" + aggregation + "\"")
+                .replace("\"yes\"", "9").replace("\"no\"", "10");
+
+        assertThat(load(AGE + table).evaluate("D", Map.of("age", "20"))).containsExactly(Map.of("o", result));
     }
 
     /** What loaded before still loads: a table whose graph has an error is evaluated alone, and its report says why. */
@@ -246,6 +292,20 @@ class AloneOrGraphTest {
         assertThat(needing.evaluate("D", Map.of(date, "2010-01-01", property, "2010", "age", "20"))).containsExactly(YES);
         assertThatThrownBy(() -> needing.evaluate("D", Map.of(property, "2010", "age", "20"))).isInstanceOf(InvalidInputException.class)
                 .hasMessageContaining(property).hasMessageContaining("is a part of '" + date + "', which is a date; give '" + date + "' itself");
+    }
+
+    /** The words that were one input of the table alone are none of its model, which takes what they name, and says so. */
+    @ParameterizedTest
+    @ValueSource(strings = {"vip or employee", "customer.vip or customer.employee"})
+    void the_words_of_an_expression_are_no_input_of_a_model(String column) {
+        var decisions = load(CUSTOMER + input("vip", "boolean") + input("employee", "boolean")
+                + decision("D", requires("customer") + requires("vip") + requires("employee"), column, "boolean", "true"));
+        var first = column.substring(0, column.indexOf(' '));
+        var second = column.substring(column.lastIndexOf(' ') + 1);
+
+        assertThat(decisions.evaluate("D", Map.of(first, "true", second, "false", column, "false"))).containsExactly(YES);
+        assertThatThrownBy(() -> decisions.evaluate("D", Map.of(column, "true"))).isInstanceOf(InvalidInputException.class)
+                .hasMessageContaining(column).hasMessageContaining("is an expression; give the input data it reads");
     }
 
     /** A component that a column names is read from its path, as in the table alone, though the whole value is given beside it. */

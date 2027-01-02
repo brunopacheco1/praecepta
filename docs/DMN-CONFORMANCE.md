@@ -716,17 +716,22 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
     another type than its input data (`age between 18 and 65` reads `age` as a boolean), and words that only the model knows
     to be names and keywords are one name (`vip or employee`). A column without a `typeRef` holds strings.
   - **Files.** `DmnReader.readModel` compares the two readings of each table whose decision requires input data only. Where
-    the table cannot be read alone, or the names or the types differ, its decision needs its model
-    (`DecisionModel.Decision.needsModel`, `DecisionModel.needsGraph`). The framework integrations and build plugins evaluate
+    the table cannot be read alone, or a name or a type differs and can change what the table gives, its decision needs its
+    model (`DecisionModel.Decision.needsModel`, `DecisionModel.needsGraph`). The framework integrations and build plugins evaluate
     such a table through a graph of that one decision, and each other table of its file alone. Where that graph has an ERROR,
     as where the decision reads what it does not require, they evaluate the table alone, and say why.
   - **Alike in both.** A component that a column names by its path (`customer.age`) is given by that path. So is a property of
     a date, a time or a duration (`birth.year`, `customer.since.year`) in a table alone; in the model it is the property of
     the date given as `birth`. This difference alone does not make a table need its model.
+  - **Read as text.** Nor does a simple value or a list that the table takes as text, where its FEEL reads no more than that:
+    it gives the value in a string output or one of no type (`amount`, `if vip then amount else null`), makes a string of it
+    (`string(amount)`) or tests it for null. The table then gives a number as it is written, `5.50`, where the model gives
+    `5.5`. SUM, MIN and MAX need the numbers of an output of no type, which is text alone, so such a table needs its model.
   - **Input data without a type.** A table that needs its model reads a value given as text as the type it has in the table
     alone: `amount` in `amount * 2` of a number column is a number. Where the FEEL does not work on that type
-    (`customer.age > 17`, or `amount > 5` in a column of strings), the value stays a string. The framework integrations then
-    report a WARNING (`NEEDS_MODEL`) that names the input data.
+    (`customer.age > 17`, or `amount > 5` in a column of strings), the value stays a string. Where it does not work on a
+    string either, the framework integrations report a WARNING (`NEEDS_MODEL`) that names the decision and the input data; it
+    does in `task in ("a", "b")`, the input of a boolean column.
   - **Reported.** In a table evaluated alone, an input expression, a cell or an output entry of which a part is null whatever
     its inputs is a WARNING (`ALWAYS_NULL`): it reads a component of a simple value, or its arithmetic combines types FEEL
     does not. Not found are, among others, comparisons of two types (`amount > 5` where `amount` is a string), a built-in

@@ -12,7 +12,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -33,6 +32,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
 import io.github.brunopacheco1.praecepta.engine.feel.CellSyntaxException;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLiterals;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
@@ -53,9 +53,9 @@ import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
  * ({@code Applicant.age}), each component then read as the column that reads it is typed; one of a context whose entries
  * the model does not declare ({@code typeRef="context"}), by those paths alone. Where a table needs its model, an input data
  * of no known type that only its FEEL reads has the type it has in that table alone ({@code amount} in {@code amount * 2} a
- * number), or, where that does not work, is a string and is in the {@linkplain #report() report}. A missing value is missing,
- * and so is blank text, except for a {@code string} input data, for which it is the empty string, as FEEL has it
- * (docs/DMN-CONFORMANCE.md, case 16). A list of structured values cannot be written as text.
+ * number), or is a string where that does not work, which the {@linkplain #report() report} says if a string does not either.
+ * A missing value is missing, and so is blank text, except for a {@code string} input data, for which it is the empty string,
+ * as FEEL has it (docs/DMN-CONFORMANCE.md, case 16). A list of structured values cannot be written as text.
  *
  * <p><b>A decision's value</b> is given as the maps a decision table's map-based engine gives: one map per value of a
  * list, the components of a context as text by name, any other value under the name of the table's one output, or of
@@ -137,17 +137,17 @@ public final class GraphModel {
         return ofTables;
     }
 
-    /** An issue of each input data without a type of which FEEL cannot do with the text given for it. */
+    /** An issue of each input data without a type that a decision's FEEL cannot do with as text. */
     private static List<Issue> untyped(DecisionGraph graph) {
-        var names = new LinkedHashSet<String>();
+        var issues = new ArrayList<Issue>();
         graph.model().decisions().forEach(decision -> decision.untypedInputs().forEach((name, type) -> {
             if (type instanceof FeelType.Any || graph.inputData().get(name) instanceof FeelType.Any) {
-                names.add(name);
+                issues.add(new Issue(Kind.NEEDS_MODEL, List.of(), ("decision '%s' reads input data '%s', which declares no type, so a value given "
+                        + "as text is a string, which its FEEL may not combine or compare with other values; declare its type")
+                        .formatted(decision.name(), name), Map.of()));
             }
         }));
-        return names.stream().map(name -> new Issue(Kind.NEEDS_MODEL, List.of(), ("input data '%s' declares no type, so a value given as "
-                + "text is a string, which the FEEL that reads it may not combine or compare with other values; declare its type")
-                .formatted(name), Map.of())).toList();
+        return issues;
     }
 
     /** The model's name: the DMN {@code definitions} element's. */
@@ -184,12 +184,14 @@ public final class GraphModel {
      * @throws java.util.NoSuchElementException if the model has no decision of that name
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException if the decision cannot
      *         be evaluated: the graph's report has an issue that concerns it or a decision it requires
-     * @throws InvalidInputException if a value is not one of its input data's type, or outside a column's value list
+     * @throws InvalidInputException if a value is not one of its input data's type, or outside a column's value list, or is
+     *         given for an input that only the table alone has ({@code birth.year} for {@code birth})
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException if a table's hit policy
      *         is violated
      */
     public List<Map<String, @Nullable String>> evaluate(String decision, Map<String, @Nullable String> inputData) {
         var needed = graph.requiredInputData(decision);
+        rejectWords(needed, inputData);
         var types = graph.inputData();
         var values = new HashMap<String, @Nullable Object>();
         for (var name : needed) {
@@ -343,6 +345,21 @@ public final class GraphModel {
     /** A path into a value, such as the year of a date, that text is given for; null if there is none. */
     private static @Nullable String partOf(String name, Map<String, @Nullable String> text) {
         return text.keySet().stream().filter(key -> key.startsWith(name + ".") && present(text.get(key)) != null).findFirst().orElse(null);
+    }
+
+    /** Rejects text given for the words of an input expression ({@code vip or employee}), an input of the table alone, and not for what it reads. */
+    private void rejectWords(List<String> needed, Map<String, @Nullable String> text) {
+        for (var column : columns) {
+            var words = column.startsWith("(") ? column.substring(1, column.length() - 1) : "";
+            if (present(text.get(words)) != null) {
+                var names = FeelExpression.parse(words, needed).names();
+                if (!names.stream().allMatch(name -> text.keySet().stream()
+                        .anyMatch(key -> !key.equals(words) && (key.equals(name) || key.startsWith(name + "."))))) {
+                    throw new InvalidInputException(words, text.get(words),
+                            "is an expression; give the input data it reads: " + String.join(", ", names));
+                }
+            }
+        }
     }
 
     /** Rejects text given under a context's own name, rather than under the paths of its components. */

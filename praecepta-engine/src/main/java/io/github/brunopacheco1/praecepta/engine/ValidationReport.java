@@ -171,7 +171,8 @@ public record ValidationReport(List<Issue> issues) {
          * A decision table that needs its model to read its inputs ({@code DecisionModel.Decision#needsModel}), which does not
          * say enough. Reported by the framework integrations, which evaluate tables from text: an input data that the
          * table's FEEL reads declares no type, so the text given for it is no number, date or boolean to that FEEL; or the
-         * model does not evaluate the table, which is then evaluated alone. The detail names the input data, or says why.
+         * model does not evaluate the table, which is then evaluated alone. The detail names the decision, and the input data
+         * or why.
          */
         NEEDS_MODEL(Severity.WARNING),
         /**

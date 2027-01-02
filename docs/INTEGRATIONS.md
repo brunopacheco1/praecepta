@@ -371,23 +371,26 @@ through a graph of that one decision. The other tables of the file stay as they 
 | `vip or employee`, `terms and conditions or flag` | one value of that whole name | `vip` and `employee`, `terms and conditions` and `flag` |
 | `age between 18 and 65`, or a condition such as `age > 5` in a cell or an output | `age` as a boolean, or the type of the column or output that reads it | `age` as the number it is declared |
 | a column without a `typeRef`, tested by `? > 5` or `> limit` | text | the type of its input data |
+| numbers in an output without a `typeRef`, with a `SUM`, `MIN` or `MAX` | text | numbers |
 
 - **`decisions.evaluate` takes the model's input data**, and so does the class that a build plugin generates.
 - **Its engine bean takes them too, where they are simple values.** Where the table's FEEL reads a component of a structured
   input data (`customer.age > 17`), a list (`count(items) > 1`), or a name that only the model can read (`Pre-tax`), there is
   no engine bean: call `decisions.evaluate`. Injecting one fails at startup, as for a literal expression.
 - **Declare the type of the input data.** Text given for one without a type is read as the type it has in the table alone:
-  `amount` in `amount * 2` of a number column is a number. Where that does not work, as for `customer.age > 17` or
-  `amount > 5`, it stays a string, and the integration logs a warning that names the input data. The generated class takes
-  any object there.
+  `amount` in `amount * 2` of a number column is a number. Where that does not work, it stays a string. That is right where
+  the FEEL reads text, as `task in ("a", "b")`. Where it does not, as for `customer.age > 17` or `amount > 5`, the integration
+  logs a warning that names the decision and the input data, and the generated class takes any object there.
 - **The decision must require the input data it reads**, with an information requirement. If the model does not evaluate the
   table, or has an ERROR there, the table is evaluated alone, as it is in files of Camunda Modeler without input data. The
   integration logs a warning that says why, and so does a build plugin at its informational level. Where a file declares no
   input data, only FEEL that is always null in part, as `customer.age > 17` then is, gives a warning
   ([case 25](DMN-CONFORMANCE.md#25-names-a-table-read-alone-does-not-have) says what is not found).
+- **A table that only passes a value on does not need its model**, as where a string output, or one without a type, gives
+  `amount` or `"Fee " + string(amount)`. It is evaluated alone and takes the value as text, and so does its generated class.
 - A column that names a component (`customer.age`) or a property of a date (`birth.year`) does not make a table need its
   model: give the value under that path. In a table that needs its model for another reason, give the date, `birth`. A value
-  given for `birth.year` alone is then rejected.
+  given for `birth.year` alone is then rejected, and so is one given for the whole text `vip or employee`.
 
 ### Typed decisions in a framework application
 The framework modules' engines take and return maps of text. For typed inputs and outputs, compile the tables

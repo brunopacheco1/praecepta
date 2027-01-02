@@ -197,7 +197,7 @@ exact: it searches the same value classes the index uses, so it reports nothing 
 | `UNMATCHABLE_CELL` | WARNING | A cell matches no value of its column, such as `"MULTI"` where the input values are `"FAST","SMALL"`, so its rule is lost. Reported for every hit policy. In a DMN table, also a cell whose type does not fit, such as the condition `kind = "A"` in a string column. |
 | `GAP` | WARNING | No rule matches some declared inputs. The issue gives an example. |
 | `ALWAYS_NULL` | WARNING | An output entry or a decision is null whatever its inputs, such as `"a" + 1`. For a table [read without its model](#a-table-read-alone-or-with-its-model), also an input expression, a cell or an output entry of which a part is, such as `customer.age > 17`. |
-| `NEEDS_MODEL` | WARNING | In a [framework integration](INTEGRATIONS.md#a-table-that-needs-its-model): a table's FEEL reads an input data without a type, whose value is given as text; or a table is evaluated alone though it needs its model, which does not evaluate it. |
+| `NEEDS_MODEL` | WARNING | In a [framework integration](INTEGRATIONS.md#a-table-that-needs-its-model): a table's FEEL reads an input data without a type as something other than the text given for it, such as a number; or a table is evaluated alone though it needs its model, which does not evaluate it. |
 | `CONFLICTING_TYPE_REF` | ERROR | A DMN table declares a `typeRef` of another type than its decision's (DMN 1.5, 7.3.1). |
 
 A [decision graph](#decision-requirement-graphs) adds `DECISION_CYCLE`, `MISSING_REQUIREMENT`,

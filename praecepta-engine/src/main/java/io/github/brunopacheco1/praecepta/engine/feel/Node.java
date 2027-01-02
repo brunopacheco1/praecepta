@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
@@ -73,6 +74,30 @@ sealed interface Node {
             }
         }
         return List.copyOf(literals);
+    }
+
+    /**
+     * Adds the names a tree reads for more than their text: a value it only gives where {@code asText}, makes a string of
+     * ({@code string(amount)}) or tests for null says no more than the text written for it.
+     */
+    static void addNamesRead(Node node, boolean asText, Set<String> names) {
+        switch (node) {
+            case Name(var name) -> {
+                if (!asText) {
+                    names.add(name);
+                }
+            }
+            case If(var condition, var then, var otherwise) -> {
+                addNamesRead(condition, false, names);
+                addNamesRead(then, asText, names);
+                addNamesRead(otherwise, asText, names);
+            }
+            default -> {
+                boolean text = node instanceof Invocation(Constant(BuiltInFunction function), var arguments, var named)
+                        && function.name().equals("string") || node instanceof Comparison && node.children().contains(new Constant(null));
+                node.children().forEach(child -> addNamesRead(child, text, names));
+            }
+        }
     }
 
     /**

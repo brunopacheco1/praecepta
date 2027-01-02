@@ -101,9 +101,9 @@ record SameOutputs(Set<String> numeric, Map<String, ColumnType> byValue) {
             for (var part : computed.computed) {
                 if (byValue.containsKey(part.output())) {
                     var expression = part.expression();
-                    boolean known = expression != null && expression.names().isEmpty();
-                    outputs.entries.put(part.output(), new Entry(part.written(), known,
-                            known ? ComputedOutputs.bound(expression.evaluate(name -> null), part, null) : null));
+                    outputs.entries.put(part.output(), expression != null && expression.names().isEmpty()
+                            ? new Entry(part.written(), true, ComputedOutputs.bound(expression.evaluate(name -> null), part, null))
+                            : new Entry(part.written(), false, null));
                 }
             }
         }

@@ -7,10 +7,12 @@ package io.github.brunopacheco1.praecepta.engine.feel;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -442,6 +444,24 @@ public final class FeelExpression {
      */
     public List<String> mismatches(Function<String, @Nullable FeelType> types) {
         return mismatches(List.of(root), Map.of(), types);
+    }
+
+    /**
+     * The names it reads for more than their text, which the type of their values may matter to: {@code amount} in
+     * {@code amount > 5}, but not in {@code string(amount)}.
+     *
+     * @param asText whether its value is taken as text, so that it reads no more of one it only gives
+     */
+    public Set<String> namesRead(boolean asText) {
+        return namesRead(List.of(root), asText, names);
+    }
+
+    /** The {@link #namesRead(boolean)} of parts of an expression that reads {@code names}. */
+    static Set<String> namesRead(List<Node> parts, boolean asText, List<String> names) {
+        var read = new HashSet<String>();
+        parts.forEach(part -> Node.addNamesRead(part, asText, read));
+        read.retainAll(names); // not those it binds
+        return read;
     }
 
     /** The {@link #mismatches(Function)} of parts of an expression that reads {@code bound} beside its names. */

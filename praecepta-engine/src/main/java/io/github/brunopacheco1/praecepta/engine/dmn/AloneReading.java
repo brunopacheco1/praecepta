@@ -5,6 +5,7 @@
  */
 package io.github.brunopacheco1.praecepta.engine.dmn;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -15,10 +16,12 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Element;
 
+import io.github.brunopacheco1.praecepta.engine.beans.AggregationOperator;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionTable;
@@ -37,7 +40,8 @@ import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
  * its decision requires: it takes a column without a {@code typeRef} for strings, the words its FEEL reads for names, and each
  * of those for one simple value, of the type of the column or output whose entry reads it first.
  *
- * @param differs       whether the table reads other names, or values of other types, alone, or cannot be read alone
+ * @param differs       whether the table reads other names alone, or values of other types where its FEEL reads more of them
+ *                      than the text they are written as, or cannot be read alone
  * @param untypedInputs {@link DecisionModel.Decision#untypedInputs()}
  */
 record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
@@ -45,17 +49,21 @@ record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
     /** That of a decision that is no table, or requires more than input data: only its model evaluates it in any case. */
     static final AloneReading NONE = new AloneReading(false, Map.of());
 
+    private static final FeelType STRING = FeelType.of(ColumnType.STRING);
+
     /**
      * Some FEEL of a table: an input expression, a cell beyond the simple unary tests, or an output entry.
      *
      * @param reader     the type of its column or output, which a name that it is the first to read has alone
+     * @param read       those of its names that it reads for more than their text, which a string output or column passes on
      * @param mismatches why it does not work on values of the types its names are given
      */
-    private record Feel(String text, List<String> names, FeelType reader, Function<Function<String, @Nullable FeelType>, List<String>> mismatches) {
+    private record Feel(String text, List<String> names, FeelType reader, Set<String> read,
+            Function<Function<String, @Nullable FeelType>, List<String>> mismatches) {
 
         /** Whether it only passes a value, or a component of one, on as text. */
         boolean passesTextOn() {
-            return reader.equals(FeelType.of(ColumnType.STRING)) && CellParser.isName(text);
+            return reader.equals(STRING) && CellParser.isName(text);
         }
     }
 
@@ -65,7 +73,8 @@ record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
      * @param typed  the names whose types do not depend on what reads them first: its columns', and those its simple cells
      *               compare with
      * @param feel   its FEEL by its place in the table, in the order an engine reads it
-     * @param valued the type of each column whose cells test its value, by its place: {@code -} and {@code null} do not
+     * @param valued the type of each column whose cells test its value, by its place: {@code -} and {@code null} do not; after
+     *               them, that of an output whose values an aggregation adds or compares
      */
     private record Reads(Map<String, FeelType> typed, Map<String, Feel> feel, Map<Integer, FeelType> valued) {
     }
@@ -104,36 +113,60 @@ record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
 
         var inputs = new HashMap<String, FeelType>();
         required.forEach(name -> inputs.put(name, Objects.requireNonNullElse(names.type(name), FeelType.ANY)));
-        var columns = new HashMap<String, FeelType>();
-        inModel.inputs().forEach(column -> columns.put(column.name(), typeOf(inModel, column.name(), column.type())));
+        var types = new HashMap<>(inputs);
+        inModel.inputs().forEach(column -> types.put(column.name(), typeOf(inModel, column.name(), column.type())));
+
+        var readBy = new LinkedHashMap<String, List<Feel>>();
+        var read = new HashSet<String>();
+        model.feel().forEach((place, feel) -> {
+            feel.names().forEach(name -> readBy.computeIfAbsent(name, first -> new ArrayList<>()).add(feel));
+            read.addAll(readers.feel().getOrDefault(place, feel).read());
+        });
         var untyped = new LinkedHashMap<String, FeelType>();
-        for (var feel : model.feel().values()) {
-            for (var name : feel.names()) {
-                var declared = columns.getOrDefault(name, inputs.get(name));
-                if (inputs.get(name) instanceof FeelType.Any) {
-                    boolean works = works(feel, name, inputs, columns, byEngine);
-                    differs |= declared instanceof FeelType.Any && !(works && works(feel, name, inputs, columns, byTable));
-                    if (works) {
-                        untyped.putIfAbsent(name, Objects.requireNonNull(byEngine.get(name), "a name read has a type"));
-                    } else if (!feel.passesTextOn()) {
-                        untyped.put(name, FeelType.ANY);
-                    }
-                } else if (declared != null) { // else what the decision does not require, which its model refuses
-                    differs |= !declared.equals(byEngine.get(name)) || !declared.equals(byTable.get(name));
-                }
+        for (var entry : readBy.entrySet()) {
+            var name = entry.getKey();
+            var feel = entry.getValue();
+            var declared = types.get(name);
+            var type = Objects.requireNonNull(byEngine.get(name), "a name read has a type");
+            if (!(inputs.get(name) instanceof FeelType.Any)) {
+                boolean more = read.contains(name);
+                // without a type it is what the decision does not require, which its model refuses
+                differs |= declared != null && !(alike(declared, type, more) && alike(declared, byTable.get(name), more));
+                continue;
+            }
+            differs |= declared instanceof FeelType.Any
+                    && !(works(feel, name, type, types, byEngine) && works(feel, name, byTable.get(name), types, byTable));
+            var readAs = Stream.of(type, STRING).filter(given -> works(feel, name, given, types, byEngine)).findFirst();
+            var notPassedOn = feel.stream().filter(reading -> !reading.passesTextOn()).toList();
+            if (readAs.isPresent() || !works(notPassedOn, name, STRING, types, byEngine)) {
+                untyped.put(name, readAs.orElse(FeelType.ANY));
             }
         }
         return new AloneReading(differs, untyped);
     }
 
-    /** Whether some FEEL works on values of the type that an input data that declares none has alone. */
-    private static boolean works(Feel feel, String name, Map<String, FeelType> inputs, Map<String, FeelType> columns, Map<String, FeelType> alone) {
+    /**
+     * Whether a table gives the same for a value of the type declared as for what it takes alone: one of the same type, or
+     * the text written for it, where it reads no more than that. The components of a context are given by other names.
+     *
+     * @param more whether its FEEL reads more than the text
+     */
+    private static boolean alike(FeelType declared, @Nullable FeelType alone, boolean more) {
+        boolean givenAsText = declared instanceof FeelType.Simple || declared instanceof FeelType.ListOf;
+        return declared.equals(alone) || STRING.equals(alone) && givenAsText && !more;
+    }
+
+    /** Whether FEEL works on values of a type that an input data that declares none is given. */
+    private static boolean works(List<Feel> feel, String name, @Nullable FeelType given, Map<String, FeelType> declared,
+            Map<String, FeelType> alone) {
         Function<String, @Nullable FeelType> types = read -> {
-            var declared = columns.getOrDefault(read, inputs.get(read));
-            return declared == null || declared instanceof FeelType.Any ? alone.get(read) : declared;
+            var type = declared.get(read);
+            return type != null && !(type instanceof FeelType.Any) ? type : read.equals(name) ? given : alone.get(read);
         };
-        var without = feel.mismatches().apply(read -> read.equals(name) ? null : types.apply(read));
-        return Set.copyOf(without).containsAll(feel.mismatches().apply(types));
+        return feel.stream().allMatch(reading -> {
+            var without = reading.mismatches().apply(read -> read.equals(name) ? null : types.apply(read));
+            return Set.copyOf(without).containsAll(reading.mismatches().apply(types));
+        });
     }
 
     /** The names each part of the table's FEEL reads, by its place; a literal, which reads none, may be a value alone. */
@@ -174,13 +207,16 @@ record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
                 } catch (CellSyntaxException beyondSimpleTests) {
                     var tests = FeelUnaryTests.parse(text, scope.get());
                     reads.feel().put("rule " + r + ", column " + c,
-                            new Feel(text, tests.names(), FeelType.of(column.type()), types -> tests.mismatches(type, types)));
+                            new Feel(text, tests.names(), FeelType.of(column.type()), tests.namesRead(), types -> tests.mismatches(type, types)));
                 }
                 reads.valued().put(c, type);
             }
         }
         var outputs = new LinkedHashMap<String, ColumnType>();
         table.outputs().forEach(output -> outputs.put(output.name(), output.type()));
+        if (table.aggregation() != null && table.aggregation() != AggregationOperator.COUNT) {
+            reads.valued().put(table.inputs().size(), FeelType.of(table.outputs().getFirst().type()));
+        }
         for (int r = 0; r < table.rules().size(); r++) {
             var rule = "rule " + r + ", output ";
             table.rules().get(r).output().expressions(outputs.keySet()).forEach((output, text) ->
@@ -195,7 +231,7 @@ record AloneReading(boolean differs, Map<String, FeelType> untypedInputs) {
 
     private static Feel feel(String text, ColumnType reader, Supplier<FeelExpression.Scope> scope) {
         var expression = FeelExpression.parse(text, scope.get());
-        return new Feel(text, expression.names(), FeelType.of(reader), expression::mismatches);
+        return new Feel(text, expression.names(), FeelType.of(reader), expression.namesRead(reader == ColumnType.STRING), expression::mismatches);
     }
 
     private static FeelType typeOf(DecisionTable table, String name, ColumnType type) {

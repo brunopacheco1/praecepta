@@ -243,14 +243,14 @@ public record DecisionModel(String name, List<InputData> inputData, List<Decisio
      *                          variable's, which DMN 1.5, 7.3.1, does not allow, as {@code DmnReader} read it, and which
      *                          {@code DecisionGraph} reports; null for none, as for every decision built in code
      * @param needsModel        whether its decision table, which requires input data only, cannot be read without the model
-     *                          ({@code DmnReader.read}), or then takes inputs of other names or types than the model gives it,
-     *                          and so may give another answer, as {@code DmnReader} found it (docs/DMN-CONFORMANCE.md, case
+     *                          ({@code DmnReader.read}), or then takes inputs of other names or types than the model gives it
+     *                          that may change its answer, as {@code DmnReader} found it (docs/DMN-CONFORMANCE.md, case
      *                          25): {@code customer.age > 17} reads a component of a required input data, which a table read
      *                          alone takes for one simple value. False for other logic, and for every decision built in code
      * @param untypedInputs     the input data it requires that declare no type and that its table's FEEL reads, each with the
-     *                          type it has in the table read alone, or {@link FeelType#ANY} where that type does not work
-     *                          ({@code customer.age > 17}, {@code amount > 5} in a column of strings); only text given for
-     *                          them, which says nothing of its type, needs one
+     *                          type it has in the table read alone, or else a string, if the FEEL works on values of that
+     *                          type, or {@link FeelType#ANY} if it works on neither ({@code customer.age > 17}, {@code amount > 5}
+     *                          in a column of strings); only text given for them, which says nothing of its type, needs one
      */
     public record Decision(String name, List<String> requiredDecisions, List<String> requiredInputs, List<String> requiredKnowledge,
             DecisionLogic logic, @Nullable TypeRefConflict typeRefConflict, boolean needsModel, Map<String, FeelType> untypedInputs) {

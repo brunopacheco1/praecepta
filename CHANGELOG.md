@@ -58,14 +58,17 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
   - `age > 17` in a boolean column, as its input expression or in a cell, took the number `age` as a boolean and threw an
     `InvalidInputException`. An output `age * 2` of no declared type was null.
   - A name that only the model knows was read as several, such as `Pre-tax` as `Pre` and `tax`.
-  - A column without a `typeRef` held text, so `> limit` compared numbers as text, and `? > 5` never matched.
+  - A column without a `typeRef` held text, so `> limit` compared numbers as text, and `? > 5` never matched. So did an output
+    without one: its MAX of 9 and 10 was 9, and its SUM kept a file of several tables from loading.
 
   `DmnReader.readModel` now finds such tables (`DecisionModel.Decision.needsModel`, which `needsGraph()` takes into account), and
-  each is evaluated through a graph of that one decision (`DecisionModel.forDecision`). Every other table of the file, and every
-  file whose decisions require one another, is loaded and evaluated as before. Of 1,166 public DMN
+  each is evaluated through a graph of that one decision (`DecisionModel.forDecision`). Every other table of the file, such as
+  one that only passes `amount` on in a string output, and every file whose decisions require one another, is loaded and
+  evaluated as before. Of 1,166 public DMN
   files, 8 have such a table. **Upgrade notes**, for such a table only:
   - **`decisions.evaluate`** takes the model's input data, each of its declared type: `customer.age`, `vip` and `employee`, or
-    `birth` also where a column reads `birth.year`. An output that is null alone gives no map, where it gave one with a null. A
+    `birth` also where a column reads `birth.year`. A value given only for what the table alone took, `birth.year` or the whole
+    text `vip or employee`, is rejected. An output that is null alone gives no map, where it gave one with a null. A
     list or a context is given as the graph gives it. Blank text for a string is the empty string, not a missing value.
   - **Its engine bean** takes the same input data, of their declared types, where they are simple values. Where the table's
     FEEL reads a component (`customer.age > 17`), a list (`count(items) > 1`) or an input data such as `Pre-tax`, whose name
@@ -78,8 +81,8 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
     changed and compiled again. This holds also for such a table that the configuration names by its `decision` in a file whose
     decisions require one another.
   - **Input data without a type**: text given for one is read as the type it had in the table alone, so `amount * 2` in a number
-    column still takes a number. Where that type does not work, as for `customer.age > 17` or `amount > 5`, it is a string, and
-    the integrations report a WARNING (`NEEDS_MODEL`): declare the type.
+    column still takes a number. Where that type does not work, it is a string. Where the FEEL does not work on a string
+    either, as `customer.age > 17` or `amount > 5`, the integrations report a WARNING (`NEEDS_MODEL`): declare the type.
   - **What the model refuses** is evaluated alone, as before, such as a table that reads what its decision does not require. It now
     has a WARNING (`NEEDS_MODEL`) that says why, and a build plugin logs a line. To have it evaluated by its model, declare the
     input data, with their types, and require them. At `failOn = WARNING`, such a file now fails.
@@ -87,7 +90,8 @@ Versions follow [Semantic Versioning](https://semver.org/); until 1.0, minor ver
 - **FEEL that is null in part whatever its inputs, in a table evaluated alone, is a WARNING** (`ALWAYS_NULL`) of its
   validation report: `customer.age > 17` in a file without input data, where `customer` is one simple value. It was lost in
   silence. Only an output entry that is null as a whole was reported. `FeelExpression.nullParts` and
-  `FeelUnaryTests.nullParts` give the reasons, and `mismatches` also those of comparisons. **Upgrade note:** evaluation is
+  `FeelUnaryTests.nullParts` give the reasons, and `mismatches` also those of comparisons; `namesRead` gives the names whose
+  values are read for more than their text. **Upgrade note:** evaluation is
   unchanged, and nothing fails at `failOn = ERROR`, the default. At `failOn = WARNING`, such a file now fails.
 - **An input that only several output entries of one rule read, with outputs of different types, has the type of the first of
   those outputs.** It had the type of any of them, which could change from one run of Java to the next, and with it the
