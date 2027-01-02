@@ -273,7 +273,7 @@ rejects an external function (Java or PMML) that a table defines in its own text
 
 ## Files from Camunda 7
 Camunda 7 evaluates files that DMN does not allow, or that mean something else in DMN. Praecepta's reader is
-strict: it rejects most such files, or evaluates them as DMN has it. `praecepta-camunda7` converts a file once,
+strict: it rejects many such files, and evaluates the others as DMN has it. `praecepta-camunda7` converts a file once,
 into DMN that Praecepta reads and that gives the results Camunda 7.24 gives, and lists every change. DMN 1.1 and 1.2
 become DMN 1.3. Commit the converted file, and use it as any other.
 

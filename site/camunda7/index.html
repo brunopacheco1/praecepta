@@ -53,7 +53,7 @@ The documentation page of praecepta-camunda7. The example is one that was run, o
         <h1>Files written for Camunda 7, converted once.</h1>
         <p class="lede">
           Camunda 7 evaluates DMN files that DMN does not allow, or that mean something else in DMN. <em>Praecepta</em> reads DMN
-          strictly: it rejects most of these files, and may answer otherwise on the rest. <code>praecepta-camunda7</code> writes
+          strictly: it rejects many of these files, and may answer otherwise on the rest. <code>praecepta-camunda7</code> writes
           what Camunda 7.24 does with a file <em>into the file</em>, and <em>lists every change</em>.
         </p>
       </div>
@@ -77,12 +77,17 @@ decision 'Fee': reads 'state', which the file does not declare: it is now input 
 decision 'Fee': reads 'kind', which the file does not declare: it is now input data, which it requires
 decision 'Fee': reads 'amount', which the file does not declare: it is now input data, which it requires</code></pre>
       </figure>
-      <p>For an open case of 600, Camunda 7 and the converted file both give the fee of rule 2. Loaded as it was, the file gives
-        no result, and Praecepta logs a warning that names the cell.</p>
+      <p>For an open case whose <code>amount</code> is the number 600, Camunda 7 and the converted file both give the fee of rule 2, 120.
+        Loaded as it was, the file gives no result, and Praecepta logs a warning that names the cell.</p>
+      <p>The framework modules take values as text. Given <code>"600"</code>, they read it as text as long as <code>amount</code> declares no type: the
+        converted file then gives no result either, and a warning names <code>amount</code> (<code>NEEDS_MODEL</code>). With
+        <code>typeRef="number"</code> on <code>amount</code>, it gives 120.</p>
       <ul class="plain">
         <li><strong>Read the lines.</strong> One that starts with <code>NOT CONVERTED</code> is for you to solve, such as a function that
           DMN does not have. The command then ends with exit code 3, and with 2 if it wrote nothing.</li>
-        <li><strong>Declare the types</strong> of the input data that the converter adds. It knows their names, not their types.</li>
+        <li><strong>Declare the types</strong> of the input data that the converter adds, as <code>typeRef="number"</code> on
+          <code>amount</code> above. It knows their names, not their types. Without them, a rule may not match a value given as text, and a warning
+          does not always say so (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#files-from-camunda-7">details</a>).</li>
         <li><strong>Commit the converted file</strong> and use it as any other. Converting it again is not needed.</li>
         <li><strong>Nothing converts a file unless you ask.</strong> The build plugins and the framework modules have no setting for it.
           They read the converted file.</li>
@@ -119,7 +124,7 @@ decision 'Fee': reads 'amount', which the file does not declare: it is now input
         <li><strong>Times have their seconds as text:</strong> <code>16:00:00</code>, not <code>16:00</code>.</li>
       </ul>
       <p>So test the converted file with your own cases. We did so with 87 files of the courts of England and Wales: all but one are
-        evaluated, and 8,000 of 8,002 cases have Camunda 7's answer
+        evaluated, and 8,000 of 8,002 cases, given as Java values, have Camunda 7's answer
         (<a href="../real-files/#courts">what we compared, and what differs</a>).</p>
     </section>
 

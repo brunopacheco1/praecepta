@@ -117,10 +117,10 @@ class Pricing {
           <caption>The <code>praecepta.*</code> settings</caption>
           <thead><tr><th scope="col">Key</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead>
           <tbody>
-            <tr><td><code>praecepta.locations</code></td><td><code>classpath*:rules/**/*.dmn</code></td><td>The DMN files to load: a comma-separated list or a list of patterns. <code>classpath:</code> and <code>classpath*:</code> search every class path root; <code>file:</code> searches the file system. <code>*</code> matches within a directory, <code>**</code> across directories. A class path pattern must start with a directory. A location you set that finds no file stops the startup.</td></tr>
-            <tr><td><code>praecepta.fail-on</code></td><td><code>ERROR</code></td><td>The validation severity that stops the startup: <code>ERROR</code>, <code>WARNING</code> or <code>NONE</code>, in any case. A table that cannot be read stops it whatever this says.</td></tr>
-            <tr><td><code>praecepta.external-functions</code></td><td>not set</td><td>The <a href="#functions">Java functions</a> that models may call, from 0.18.0. Without it, or when it is empty, none.</td></tr>
-            <tr><td><code>praecepta.enabled</code></td><td><code>true</code></td><td><code>false</code> turns the integration off: no beans, no endpoint.</td></tr>
+            <tr><td><code>praecepta.<wbr>locations</code></td><td><code>classpath*:rules/**/*.dmn</code></td><td>The DMN files to load: a comma-separated list or a list of patterns. <code>classpath:</code> and <code>classpath*:</code> search every class path root; <code>file:</code> searches the file system. <code>*</code> matches within a directory, <code>**</code> across directories. A class path pattern must start with a directory. A location you set that finds no file stops the startup.</td></tr>
+            <tr><td><code>praecepta.<wbr>fail-on</code></td><td><code>ERROR</code></td><td>The validation severity that stops the startup: <code>ERROR</code>, <code>WARNING</code> or <code>NONE</code>, in any case. A table that cannot be read stops it whatever this says.</td></tr>
+            <tr><td><code>praecepta.<wbr>external-functions</code></td><td>not set</td><td>The <a href="#functions">Java functions</a> that models may call, from 0.18.0. Without it, or when it is empty, none.</td></tr>
+            <tr><td><code>praecepta.<wbr>enabled</code></td><td><code>true</code></td><td><code>false</code> turns the integration off: no beans, no endpoint.</td></tr>
           </tbody>
         </table>
       </div>
@@ -169,7 +169,7 @@ Map&lt;String, Object&gt; described = decisions.describe();   // columns, hit po
         <li>Load a model and the models it imports together: the module finds them by namespace among the files it
           loads.</li>
         <li>A file that defines a function in Java or PMML loads its decision tables alone, with one INFO line that says
-          so. Java functions can be <a href="#functions">allowed by a list</a>.</li>
+          so. If it has no table, it stops the startup. Java functions can be <a href="#functions">allowed by a list</a>.</li>
       </ul>
 
       <h3 id="functions">Java functions a model calls</h3>
