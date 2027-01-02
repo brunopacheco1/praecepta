@@ -17,15 +17,17 @@ import java.util.TreeMap;
 final class Values {
 
     private static final String DATE = "\\d{4}-\\d\\d-\\d\\d";
-    private static final String NOW = DATE + "T\\d\\d:\\d\\d:\\d\\d((\\.\\d+)?@[\\w/]+|\\.\\d+(Z|[+-]\\d\\d:\\d\\d)?(\\[[^]]+])?)";
+    private static final String NOW = DATE + "T\\d\\d:\\d\\d:\\d\\d((\\.\\d+)?(Z|[+-]\\d\\d:\\d\\d)?(@[\\w/]+|\\[[^]]+])"
+            + "|\\.\\d+(Z|[+-]\\d\\d:\\d\\d)?)";
 
     private Values() {
     }
 
     /**
-     * Numbers and booleans as they are, by value, everything else as text. A context has no entry for a null: Camunda leaves an output without a
-     * value out, Praecepta gives it as null. A date and time with a fraction of a second is the time of evaluation,
-     * which no two evaluations share, and so is one that Praecepta gives in a zone, whose fraction may be zero.
+     * Numbers and booleans as they are, by value, everything else as text. A context has no entry for a null: Camunda
+     * leaves an output without a value out, Praecepta gives it as null. A date and time with a fraction of a second is the
+     * time of evaluation, which no two evaluations share, and so is one in a zone, whose fraction may be zero and so not
+     * written.
      */
     static Object comparable(Object value) {
         return switch (value) {

@@ -58,6 +58,8 @@ Some results depend on the day. On another day, set the clock and the time zone 
 - **Philadelphia:** both engines read the originals. Praecepta does so once without a list of the
   [Java functions](../../docs/GUIDE.md#java-functions-a-model-calls) that models may call, and once with an empty list, which allows none.
   The inputs and expected results are those of the toolkit's own API tests.
+- **Times:** the time of the evaluation itself, `now()`, is not compared, as no two evaluations share it. An answer that differs only
+  in how a time is written, `16:00` or `16:00:00`, is counted apart.
 
 ## The runs
 | `results/` | Praecepta | Programs |

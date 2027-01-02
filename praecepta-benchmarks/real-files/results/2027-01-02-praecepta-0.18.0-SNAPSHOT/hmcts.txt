@@ -27,6 +27,7 @@ TOTAL	files read as tables, as published	9
 TOTAL	files read as a graph, as published	0
 TOTAL	files an application loads, as published	8
 TOTAL	of them with a warning of a cell that matches nothing	0
+TOTAL	such cells	0
 TOTAL	files converted	12
 TOTAL	files converted completely	12
 TOTAL	files evaluated, converted	12
@@ -88,6 +89,7 @@ TOTAL	files read as tables, as published	16
 TOTAL	files read as a graph, as published	0
 TOTAL	files an application loads, as published	12
 TOTAL	of them with a warning of a cell that matches nothing	0
+TOTAL	such cells	0
 TOTAL	files converted	24
 TOTAL	files converted completely	22
 TOTAL	files evaluated, converted	24
@@ -119,6 +121,7 @@ TOTAL	files read as tables, as published	5
 TOTAL	files read as a graph, as published	0
 TOTAL	files an application loads, as published	5
 TOTAL	of them with a warning of a cell that matches nothing	0
+TOTAL	such cells	0
 TOTAL	files converted	7
 TOTAL	files converted completely	7
 TOTAL	files evaluated, converted	7
@@ -156,6 +159,7 @@ TOTAL	files read as tables, as published	4
 TOTAL	files read as a graph, as published	0
 TOTAL	files an application loads, as published	3
 TOTAL	of them with a warning of a cell that matches nothing	0
+TOTAL	such cells	0
 TOTAL	files converted	6
 TOTAL	files converted completely	5
 TOTAL	files evaluated, converted	5
@@ -198,6 +202,7 @@ TOTAL	files read as tables, as published	9
 TOTAL	files read as a graph, as published	0
 TOTAL	files an application loads, as published	8
 TOTAL	of them with a warning of a cell that matches nothing	0
+TOTAL	such cells	0
 TOTAL	files converted	13
 TOTAL	files converted completely	13
 TOTAL	files evaluated, converted	13
@@ -256,6 +261,7 @@ TOTAL	files read as tables, as published	7
 TOTAL	files read as a graph, as published	0
 TOTAL	files an application loads, as published	7
 TOTAL	of them with a warning of a cell that matches nothing	1
+TOTAL	such cells	15
 TOTAL	files converted	12
 TOTAL	files converted completely	12
 TOTAL	files evaluated, converted	12
@@ -292,6 +298,7 @@ TOTAL	files read as tables, as published	5
 TOTAL	files read as a graph, as published	0
 TOTAL	files an application loads, as published	4
 TOTAL	of them with a warning of a cell that matches nothing	0
+TOTAL	such cells	0
 TOTAL	files converted	7
 TOTAL	files converted completely	7
 TOTAL	files evaluated, converted	7
@@ -320,6 +327,7 @@ TOTAL	files read as tables, as published	5
 TOTAL	files read as a graph, as published	0
 TOTAL	files an application loads, as published	5
 TOTAL	of them with a warning of a cell that matches nothing	0
+TOTAL	such cells	0
 TOTAL	files converted	6
 TOTAL	files converted completely	6
 TOTAL	files evaluated, converted	6

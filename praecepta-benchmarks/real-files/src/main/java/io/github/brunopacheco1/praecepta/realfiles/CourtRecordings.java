@@ -108,7 +108,8 @@ public final class CourtRecordings {
         }
         outcomes.forEach((id, counts) -> {
             var table = tables.get(id);
-            System.out.printf("DECISION\t%s\t%s\t%s%n", id, counts, table == null || table.file().complete() ? "" : CourtTables.oneLine(table.file().notConverted().getFirst()));
+            System.out.printf("DECISION\t%s\t%s\t%s%n", id, counts,
+                    table == null || table.file().complete() ? "" : CourtTables.oneLine(table.file().notConverted().getFirst()));
         });
         differences.forEach((id, difference) -> System.out.printf("DIFFERENT\t%s\t%s%n", id, difference));
     }

@@ -47,9 +47,10 @@ public final class CourtTables {
 
     private CourtTables() {
         for (var name : List.of("files", "files read as tables, as published", "files read as a graph, as published",
-                "files an application loads, as published", "of them with a warning of a cell that matches nothing", "files converted",
-                "files converted completely", "files evaluated, converted", "rules", "rules that fired", "cases", "same",
-                "same but for a time's text", "different", "value outside the input values", "other rejected input", "rejected by Camunda")) {
+                "files an application loads, as published", "of them with a warning of a cell that matches nothing",
+                "such cells", "files converted", "files converted completely", "files evaluated, converted", "rules", "rules that fired",
+                "cases", "same", "same but for a time's text", "different", "value outside the input values", "other rejected input",
+                "rejected by Camunda")) {
             totals.put(name, 0);
         }
     }
@@ -116,7 +117,8 @@ public final class CourtTables {
     private void load(Path file) throws IOException {
         Decisions decisions;
         try {
-            decisions = Decisions.load(List.of(TableSource.of(file.getFileName().toString(), Files.readAllBytes(file))), ValidationReport.Severity.ERROR, false);
+            var source = TableSource.of(file.getFileName().toString(), Files.readAllBytes(file));
+            decisions = Decisions.load(List.of(source), ValidationReport.Severity.ERROR, false);
         } catch (DecisionsException e) {
             System.out.printf("NOT LOADED\t%s\t%s%n", file.getFileName(), oneLine(e.getMessage()));
             return;
@@ -126,6 +128,7 @@ public final class CourtTables {
                 .filter(issue -> issue.kind() == ValidationReport.Kind.UNMATCHABLE_CELL).toList();
         unmatchable.forEach(issue -> System.out.printf("WARNING\t%s\t%s%n", file.getFileName(), oneLine(issue.detail())));
         count("of them with a warning of a cell that matches nothing", unmatchable.isEmpty() ? 0 : 1);
+        count("such cells", unmatchable.size());
     }
 
     private void evaluate(Path file, Element decision, Element table, Inputs inputs, Converted converted) throws IOException {

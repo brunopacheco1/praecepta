@@ -4,6 +4,7 @@ HMCTS
   files read as a graph, as published: 0
   files an application loads, as published: 52
   of them with a warning of a cell that matches nothing: 1
+  such cells: 15
   files converted: 87
   files converted completely: 84
   files evaluated, converted: 86
