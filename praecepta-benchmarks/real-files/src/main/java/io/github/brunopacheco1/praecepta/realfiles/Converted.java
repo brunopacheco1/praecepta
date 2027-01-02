@@ -26,10 +26,11 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableE
 /**
  * A file written for Camunda 7 as {@code praecepta-camunda7} converts it, with nothing else done to it.
  *
+ * @param dmn     the converted file
  * @param graph   the converted file's graph; null if Praecepta does not read it
  * @param changes what the converter says it changed, and could not
  */
-record Converted(DecisionGraph graph, List<String> changes) {
+record Converted(String dmn, DecisionGraph graph, List<String> changes) {
 
     /** What the lines of each kind of change hold. */
     private static final Map<String, String> KINDS = new LinkedHashMap<>();
@@ -60,7 +61,7 @@ record Converted(DecisionGraph graph, List<String> changes) {
         } catch (InvalidDecisionTableException e) {
             // a line of the changes says so
         }
-        return new Converted(graph, conversion.changes());
+        return new Converted(conversion.dmn(), graph, conversion.changes());
     }
 
     /** The name a decision has in the graph. */

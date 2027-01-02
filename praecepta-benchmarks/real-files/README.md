@@ -46,15 +46,20 @@ To give Praecepta a recording again, running none of HMCTS's code:
 RECORDING=praecepta-benchmarks/real-files/target/recording praecepta-benchmarks/real-files/record-hmcts.sh
 ```
 
-Some results depend on the day. On another day, set the clock and the time zone to the recording's, such as with
-[libfaketime](https://github.com/wolfcw/libfaketime): `TZ=Europe/Luxembourg faketime '2027-01-01 15:00:00'` before the script.
+Some results depend on the day, and so do the inputs: HMCTS's tests count days from today. So a recording made on another
+day has other counts. Replayed on another day, a recording shows differences that come from the date alone: that of 2027-01-01
+had 328 different answers of 4,517 on the next day, and 2 with the clock set to its own day. To replay one, set the clock and
+the time zone to the recording's, such as with [libfaketime](https://github.com/wolfcw/libfaketime):
+`TZ=Europe/Luxembourg faketime '2027-01-01 15:00:00'` before the script.
 
 ## How they are compared
 - **As published:** whether Praecepta reads the file with no change, as its tables and as a decision graph, and whether the
   framework modules would load it.
 - **HMCTS:** Camunda reads the original, and Praecepta the file as [`praecepta-camunda7`](../../docs/GUIDE.md#files-from-camunda-7)
-  converts it, with nothing else changed. The files come with no inputs that can be read as data, so `Inputs` makes them from each table's
-  expressions and cells, with a fixed seed: eight of ten cases aim at a rule. The results count the rules that fire. The inputs are not real cases.
+  converts it, with nothing else changed. Both get the inputs as Java values, Praecepta through `DecisionGraph`: no answers
+  to an application's text are compared. Whether the framework modules load the converted file is counted too. The files come
+  with no inputs that can be read as data, so `Inputs` makes them from each table's expressions and cells, with a fixed seed:
+  eight of ten cases aim at a rule. The results count the rules that fire. The inputs are not real cases.
 - **Philadelphia:** both engines read the originals. Praecepta does so once without a list of the
   [Java functions](../../docs/GUIDE.md#java-functions-a-model-calls) that models may call, and once with an empty list, which allows none.
   The inputs and expected results are those of the toolkit's own API tests.

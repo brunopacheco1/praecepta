@@ -8,6 +8,7 @@ package io.github.brunopacheco1.praecepta.realfiles;
 import static io.github.brunopacheco1.praecepta.realfiles.Dmn.children;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -48,9 +49,9 @@ public final class CourtTables {
     private CourtTables() {
         for (var name : List.of("files", "files read as tables, as published", "files read as a graph, as published",
                 "files an application loads, as published", "of them with a warning of a cell that matches nothing",
-                "such cells", "files converted", "files converted completely", "files evaluated, converted", "rules", "rules that fired",
-                "cases", "same", "same but for a time's text", "different", "value outside the input values", "other rejected input",
-                "rejected by Camunda")) {
+                "such cells", "files converted", "files converted completely", "files an application loads, converted",
+                "files evaluated, converted", "rules", "rules that fired", "cases", "same", "same but for a time's text", "different",
+                "value outside the input values", "other rejected input", "rejected by Camunda")) {
             totals.put(name, 0);
         }
     }
@@ -87,6 +88,8 @@ public final class CourtTables {
         converted.notConverted().forEach(line -> System.out.printf("LINE\t%s\t%s%n", file.getFileName(), line));
         count("files converted", 1);
         count("files converted completely", converted.complete() ? 1 : 0);
+        var loaded = decisions(file.getFileName() + " converted", converted.dmn().getBytes(StandardCharsets.UTF_8));
+        count("files an application loads, converted", loaded == null ? 0 : 1);
         if (!converted.evaluates(decision)) {
             System.out.printf("FILE\t%s\tnot evaluated\tneeds %s%n", file.getFileName(), converted.kinds());
             return;
@@ -113,14 +116,20 @@ public final class CourtTables {
         }
     }
 
-    /** The file as published, as the framework modules load it: its warnings of cells that match nothing, if it loads. */
-    private void load(Path file) throws IOException {
-        Decisions decisions;
+    /** What the framework modules load of a file; null if they reject it. */
+    private static Decisions decisions(String name, byte[] dmn) {
         try {
-            var source = TableSource.of(file.getFileName().toString(), Files.readAllBytes(file));
-            decisions = Decisions.load(List.of(source), ValidationReport.Severity.ERROR, false);
+            return Decisions.load(List.of(TableSource.of(name, dmn)), ValidationReport.Severity.ERROR, false);
         } catch (DecisionsException e) {
-            System.out.printf("NOT LOADED\t%s\t%s%n", file.getFileName(), oneLine(e.getMessage()));
+            System.out.printf("NOT LOADED\t%s\t%s%n", name, oneLine(e.getMessage()));
+            return null;
+        }
+    }
+
+    /** The file as published, as an application loads it: its warnings of cells that match nothing, if it loads. */
+    private void load(Path file) throws IOException {
+        var decisions = decisions(file.getFileName().toString(), Files.readAllBytes(file));
+        if (decisions == null) {
             return;
         }
         count("files an application loads, as published", 1);

@@ -7,6 +7,7 @@ HMCTS
   such cells: 15
   files converted: 87
   files converted completely: 84
+  files an application loads, converted: 86
   files evaluated, converted: 86
   rules: 3993
   rules that fired: 3328
