@@ -148,6 +148,8 @@ final class FeelValues {
                     && (range.start() == null || isInstance(range.start(), element, depth + 1, work))
                     && (range.end() == null || range.end() == range.start() || isInstance(range.end(), element, depth + 1, work));
             case FeelType.FunctionOf function -> value instanceof FeelFunction f && f.type().conformsTo(function);
+            case FeelType.AnyContext any -> value instanceof Map<?, ?>;
+            case FeelType.AnyFunction any -> value instanceof FeelFunction;
         };
     }
 
@@ -160,8 +162,8 @@ final class FeelValues {
      * times and date-times as {@link FeelTemporals#compareToTheMillisecond} orders them, durations by their
      * length, lists element by element, contexts entry by entry whatever their order, ranges by their endpoints and
      * how they are written, and functions as their {@code equals} has them (a function definition's values when they
-     * have the same parameters and body and were defined in the same scope, Table 53). Lists and contexts are equal
-     * when every element or entry is; false if one is not; null if none is not but one is null.
+     * have the same parameters and body and were defined in the same scope, which two in Java need not be, Table 53). Lists
+     * and contexts are equal when every element or entry is; false if one is not; null if none is not but one is null.
      */
     static @Nullable Object equality(@Nullable Object a, @Nullable Object b) {
         return equality(a, b, 0, new Work());
@@ -456,21 +458,37 @@ final class FeelValues {
 
     /**
      * A value as messages name it: a simple value's text, a string quoted (its first 64 characters and an ellipsis if
-     * it is longer), null as {@code null}, a short list of simple values in full, any other list by its size.
+     * it is longer), null as {@code null}, a short list of simple values in full, any other list by its size. A character
+     * of a string that a reader would not see is replaced ({@link FeelStrings#visible}).
      */
     static String text(@Nullable Object value) {
+        return FeelStrings.visible(written(value));
+    }
+
+    /** A value as {@link #text} names it, its strings' characters as they are: a part of a range's text, which is a value too. */
+    static String written(@Nullable Object value) {
         return switch (value) {
             case null -> "null";
             case String text when text.length() > MAX_QUOTED -> "\"" + text.substring(0, MAX_QUOTED) + "…\"";
             case String text -> "\"" + text + "\"";
             case List<?> list -> list.size() > 8 || list.stream().anyMatch(item -> item != null && simpleType(item) == null)
-                    ? "a list of " + list.size() : String.valueOf(list.stream().map(FeelValues::text).toList());
+                    ? "a list of " + list.size() : String.valueOf(list.stream().map(FeelValues::written).toList());
             case Map<?, ?> context -> "a context";
             case FeelFunction function -> "a function";
             case FeelRange range -> range.toString();
             case Boolean bool -> FeelLiterals.text(bool.toString());
             case Object other -> simpleType(other) != null ? FeelLiterals.text(other) : other.toString();
         };
+    }
+
+    /** A name that a model gives, {@linkplain FeelStrings#visible visible}: its first {@code length} characters, and an ellipsis if it is longer. */
+    static String printable(String name, int length) {
+        var seen = FeelStrings.visible(name);
+        if (seen.length() <= length) {
+            return seen;
+        }
+        int end = Character.isHighSurrogate(seen.charAt(length - 1)) ? length - 1 : length; // not within a character of two
+        return seen.substring(0, end) + "…";
     }
 
     /** The name of a value's type, as messages give it: {@code number}, {@code list}, {@code null}. */

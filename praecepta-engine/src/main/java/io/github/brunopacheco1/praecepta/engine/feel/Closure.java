@@ -29,7 +29,9 @@ import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
  *
  * <p>Two are equal (Table 53: "same parameters, body and scope") when their definitions are equal, parameter for
  * parameter, declared type for declared type and node for node of their bodies, and they were defined in the same
- * scope: the same frames of names, as two definitions evaluated side by side in one context or one expression are.
+ * scope: the same frames of names, as two definitions evaluated side by side in one context or one expression are. Two
+ * functions defined in Java read no names of their scope, and need not share it: the table asks for the "same parameters
+ * and external mapping information".
  */
 final class Closure implements FeelFunction {
 
@@ -128,12 +130,18 @@ final class Closure implements FeelFunction {
 
     @Override
     public boolean equals(Object other) {
-        return other instanceof Closure closure && closure.scope == scope && Node.sameTree(closure.definition, definition);
+        return other instanceof Closure closure && (closure.scope == scope || isExternal()) && Node.sameTree(closure.definition, definition);
     }
 
     @Override
     public int hashCode() {
-        return 31 * System.identityHashCode(scope) + definition.parameters().hashCode();
+        return 31 * (isExternal() ? 0 : System.identityHashCode(scope)) + definition.parameters().hashCode();
+    }
+
+    /** Whether the body is a function in Java, which a model may bind to a declared type. */
+    private boolean isExternal() {
+        return definition.body() instanceof Node.External
+                || definition.body() instanceof Node.Bound(var value, var declared) && value instanceof Node.External;
     }
 
     @Override

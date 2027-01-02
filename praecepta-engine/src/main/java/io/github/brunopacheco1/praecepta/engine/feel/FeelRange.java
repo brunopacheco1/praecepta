@@ -120,7 +120,7 @@ public record FeelRange(@Nullable Object start, boolean startIncluded, @Nullable
 
     /** An endpoint as {@link #toString} writes it: a simple value's text, or the kind of any other value. */
     private static String endpoint(@Nullable Object value) {
-        return value != null && FeelValues.simpleType(value) == null ? FeelValues.typeName(value) : FeelValues.text(value);
+        return value != null && FeelValues.simpleType(value) == null ? FeelValues.typeName(value) : FeelValues.written(value);
     }
 
     /** The range as FEEL writes it: {@code [1..10)}, {@code < 10}. */

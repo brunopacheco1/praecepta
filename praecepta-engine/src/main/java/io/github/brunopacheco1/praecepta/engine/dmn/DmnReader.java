@@ -7,7 +7,10 @@ package io.github.brunopacheco1.praecepta.engine.dmn;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -18,6 +21,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
 import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
 
 /**
@@ -26,7 +30,8 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
  * entities disabled, even when another JAXP implementation (such as Xerces) is on the class path.
  *
  * <p>Supported: decision tables whose input expressions name an input variable or are FEEL expressions
- * ({@code Age * 12}, which the engine computes from the inputs it reads), with
+ * ({@code Age * 12}, which the engine computes from the inputs it reads; an empty one reads the variable Camunda Modeler's
+ * attribute {@code camunda:inputVariable} names, else the input's label), with
  * {@code string}, {@code number} (or {@code integer}, {@code long}, {@code double}), {@code date},
  * {@code boolean}, {@code time}, {@code dateTime} (or {@code date and time}), {@code dayTimeDuration} and
  * {@code yearMonthDuration} (or their FEEL names) columns, times and date-times with or without a time zone
@@ -49,7 +54,7 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelUnaryTests;
  * values), or any other FEEL expression (DMN 1.5, chapter 10), kept as written in
  * {@link PraeceptaOutput#expressions()}, which the engine parses, types and evaluates; every hit policy; SUM, MIN, MAX
  * and COUNT aggregation. An entry or input expression that defines an external function is rejected with an
- * {@link UnsupportedFeatureException}, as Praecepta runs no code from outside the model, by design; anything else
+ * {@link UnsupportedFeatureException}, by design, whatever Java functions the application lists; anything else
  * Praecepta does not read with an {@link InvalidDecisionTableException} naming the decision, rule and column. Rules are
  * numbered from 1 in table order.
  *
@@ -64,6 +69,8 @@ public final class DmnReader {
     //   TableReader       one decision table: its hit policy, its input and output columns, its default outputs
     //   RuleReader        a table's rules: input entries, output entries, the inputs the cells compare with
     //   Literals          value lists and literal output entries
+    //   DeclaredNames     the names a table may read, which tell a name that holds a keyword from an expression
+    //   AloneReading      whether a table read alone takes the inputs its model gives it
     //   ModelTypes        the types of a model's input data and decisions, for the columns and outputs that declare none
     //   ModelReader       a whole model: its imports, input data, decisions, knowledge models and decision services
     //   ExpressionReader  a decision's literal expression or boxed expression, part by part
@@ -87,7 +94,7 @@ public final class DmnReader {
     public static DecisionTable read(InputStream dmn, @Nullable String decisionName) {
         var root = DmnXml.parseModel(dmn);
         var decision = TableReader.decisionToRead(root, decisionName);
-        return TableReader.decisionTable(decision, new ItemDefinitions(root), null);
+        return TableReader.decisionTable(decision, DeclaredNames.alone(new ItemDefinitions(root)));
     }
 
     /**
@@ -100,8 +107,8 @@ public final class DmnReader {
      */
     public static List<DecisionTable> readAll(InputStream dmn) {
         var root = DmnXml.parseModel(dmn);
-        var types = new ItemDefinitions(root);
-        return TableReader.decisionsWithTables(root).stream().map(decision -> TableReader.decisionTable(decision, types, null)).toList();
+        var names = DeclaredNames.alone(new ItemDefinitions(root));
+        return TableReader.decisionsWithTables(root).stream().map(decision -> TableReader.decisionTable(decision, names)).toList();
     }
 
     /**
@@ -109,7 +116,7 @@ public final class DmnReader {
      * their information and knowledge requirements and their logic, and its business knowledge models, with their
      * knowledge requirements and their logic, a function definition. Logic is a decision table (read as
      * {@link #read(InputStream, String)} reads it), a literal expression in FEEL ({@link DecisionLogic.LiteralExpression}),
-     * or a boxed expression (DMN 1.5, 10.2: a context, an invocation, a function definition in FEEL, a relation, a list, a
+     * or a boxed expression (DMN 1.5, 10.2: a context, an invocation, a function definition, a relation, a list, a
      * conditional, an iterator {@code for}, {@code some} or {@code every}, a filter), whose parts are in turn any of these,
      * a decision table among them (named after the context entry, or the business knowledge model, that holds it, else
      * its decision). Each part is of the type it, or the variable of the context entry or binding that holds it,
@@ -126,7 +133,9 @@ public final class DmnReader {
      * or decision it reads (or of the component of it a path reads), and an output of the type the decision's variable
      * declares for it (the variable's for a single output, its component's of the output's name for several), else of
      * the type of its output entries and default, when they are all literals of one type ({@code 10} is a number, as
-     * FEEL reads it); else they are strings, as {@link #read(InputStream, String)} reads them. A
+     * FEEL reads it); else they are strings, as {@link #read(InputStream, String)} reads them. An output may also hold what
+     * no column type does, a list, a context or values of any type ({@link DecisionTable.OutputColumn#typed()}), as its
+     * clause, its decision or its entries say, which a table read alone rejects or writes as text. A
      * requirement names a decision, an input data, a business knowledge model or a decision service of the model by its
      * {@code href}
      * ({@code #id}); one that refers to
@@ -139,8 +148,9 @@ public final class DmnReader {
      * function item among them is a function type, and one with neither a base type nor components is any type.
      *
      * <p>What Praecepta does not evaluate or read is rejected with an {@link UnsupportedFeatureException} that names the
-     * element: an external function (in FEEL, or a boxed function definition in Java or PMML), by design, as Praecepta
-     * runs no code from outside the model; the values a literal expression imports ({@code importedValues}); and an
+     * element: an external function (in FEEL, or a boxed function definition in Java or PMML), by design, unless it is
+     * in Java and the application lists the Java functions its models may call ({@link #readModel(InputStream,
+     * ImportResolver, ExternalFunctions)}); the values a literal expression imports ({@code importedValues}); and an
      * import, as this method reads a model alone ({@link #readModel(InputStream, ImportResolver)} reads it with the
      * models it imports).
      *
@@ -183,7 +193,28 @@ public final class DmnReader {
      *                                       that imports it in turn, or imports anything but a DMN model
      */
     public static DecisionModel readModel(InputStream dmn, @Nullable ImportResolver imports) {
-        return ModelReader.read(DmnXml.parseModel(dmn), imports);
+        return readModel(dmn, imports, null);
+    }
+
+    /**
+     * Reads a whole decision model, as {@link #readModel(InputStream, ImportResolver)} does, for an application that lists
+     * the Java functions its models may call (DMN 1.5, 10.3.2.13.3). With a list, even an empty one, a model that defines
+     * a function in Java is read, in FEEL ({@code function(a, b) external {java: {class: "...", method signature:
+     * "..."}}}) and as a boxed function definition of {@code kind="Java"}; without one it is rejected. Whether the
+     * function is on the list takes no part in the reading: {@code DecisionGraph}, given the same list, reports one that
+     * is not. No Java function is called, and no class or method is looked up.
+     *
+     * <p>Still rejected with a list: a function in PMML; one in Java that gives its class and its method signature
+     * otherwise than as two string literals; and one that a decision table's own text defines (its cells, input
+     * expressions, output entries and default outputs), which may invoke a function that a business knowledge model
+     * defines, as any other.
+     *
+     * @param imports   finds the models imported; null to reject a model that imports another
+     * @param functions the Java functions the models may call; null for no list, which rejects a model that defines one
+     * @throws InvalidDecisionTableException if a model cannot be read, or uses what Praecepta does not evaluate or read
+     */
+    public static DecisionModel readModel(InputStream dmn, @Nullable ImportResolver imports, @Nullable ExternalFunctions functions) {
+        return ModelReader.read(DmnXml.parseModel(dmn), imports, functions);
     }
 
     /**
@@ -195,5 +226,19 @@ public final class DmnReader {
      */
     public static String namespace(InputStream dmn) {
         return DmnXml.namespaceOf(DmnXml.parseModel(dmn));
+    }
+
+    /**
+     * The namespaces a DMN model imports, each once, in the order of its {@code import} elements, whatever their
+     * {@code importType}: for finding which files of a set use which, also where {@link #readModel(InputStream,
+     * ImportResolver)} cannot read the model or one of those it imports.
+     *
+     * @return the namespaces; empty if the model imports none
+     * @throws InvalidDecisionTableException if it is not DMN XML
+     */
+    public static Set<String> importedNamespaces(InputStream dmn) {
+        var namespaces = new LinkedHashSet<String>();
+        DmnXml.children(DmnXml.parseModel(dmn), "import").forEach(element -> namespaces.add(DmnXml.namespaceOf(element)));
+        return Collections.unmodifiableSet(namespaces);
     }
 }

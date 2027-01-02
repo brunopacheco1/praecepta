@@ -60,7 +60,7 @@ final class ExpressionWriter {
             }
             case DecisionLogic.Invocation(var function, var bindings, var type) ->
                     bindings.stream().map(DecisionLogic.Binding::value).filter(Objects::nonNull).toList();
-            case DecisionLogic.FunctionDefinition(var parameters, var body, var type) -> List.of(body);
+            case DecisionLogic.FunctionDefinition(var parameters, var body, var type, var kind) -> List.of(body);
             case DecisionLogic.Relation(var columns, var rows, var type) -> rows.stream().flatMap(List::stream).toList();
             case DecisionLogic.BoxedList(var elements, var type) -> elements;
             case DecisionLogic.Conditional(var condition, var then, var otherwise, var type) -> List.of(condition, then, otherwise);
@@ -172,11 +172,12 @@ final class ExpressionWriter {
         xml.append(indent).append("</").append(tag).append(">\n");
     }
 
-    /** A function definition, as {@code tag}: its formal parameters and its body. */
+    /** A function definition, as {@code tag}: its kind, if it is not in FEEL, its formal parameters and its body. */
     static void functionDefinition(StringBuilder xml, String tag, DecisionLogic.FunctionDefinition function, String type,
             String indent, BoxedTypes types) {
         var inner = indent + "  ";
-        xml.append(indent).append('<').append(tag).append(type).append(">\n");
+        xml.append(indent).append('<').append(tag).append(type)
+           .append(function.kind() == DecisionLogic.FunctionDefinition.Kind.JAVA ? attribute("kind", ExpressionReader.JAVA) : "").append(">\n");
         for (var parameter : function.parameters()) {
             xml.append(inner).append("<formalParameter").append(attribute("name", parameter.name())).append(types.attributeOf(parameter.type()))
                .append("/>\n");

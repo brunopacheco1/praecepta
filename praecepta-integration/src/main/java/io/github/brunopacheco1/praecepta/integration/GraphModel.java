@@ -9,23 +9,29 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport;
+import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 import io.github.brunopacheco1.praecepta.engine.feel.CellParser;
 import io.github.brunopacheco1.praecepta.engine.feel.CellSyntaxException;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLiterals;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
@@ -34,23 +40,27 @@ import io.github.brunopacheco1.praecepta.engine.feel.UnaryTests;
  * A DMN file whose decisions require one another, loaded by a framework integration: its decision requirements graph
  * ({@link DecisionGraph}, DMN 1.5, chapter 6), evaluated from maps of text, as the map-based engines of decision tables
  * are. {@link Decisions#load} loads a file as one when one of its decisions requires another decision, or is a literal
- * expression; every decision of the file is then evaluated through it ({@link Decision#evaluate}). Immutable and
- * thread-safe.
+ * expression; every decision of the file is then evaluated through it ({@link Decision#evaluate}). Of any other file, a
+ * table that needs its model to read its inputs ({@link DecisionModel.Decision#needsModel()}) is one of its own. Immutable
+ * and thread-safe.
  *
  * <p><b>Input data</b> are given by name, as text, read with the type the model declares for them (or, for one it
  * declares none for, the type of the decision table columns that read it): {@code "42"}, {@code "2025-01-31"}, a list
  * as a list column takes it ({@code ["PT", "BR"]}), and a structured input data by its components, each under its path
  * ({@code Loan.principal}, {@code Loan.term.years}), as a decision table's column of that name reads it. An input data
  * of no known type is given as text under its name, a string, or by the paths a decision reads into it
- * ({@code Applicant.age}), each component then read as the column that reads it is typed. A missing value is missing,
- * and so is blank text, except for a {@code string} input data, for which it is the empty string, as FEEL has it
- * (docs/DMN-CONFORMANCE.md, case 16). A list of structured values cannot be written as text.
+ * ({@code Applicant.age}), each component then read as the column that reads it is typed; one of a context whose entries
+ * the model does not declare ({@code typeRef="context"}), by those paths alone. Where a table needs its model, an input data
+ * of no known type that only its FEEL reads has the type it has in that table alone ({@code amount} in {@code amount * 2} a
+ * number), or is a string where that does not work, which the {@linkplain #report() report} says if a string does not either.
+ * A missing value is missing, and so is blank text, except for a {@code string} input data, for which it is the empty string,
+ * as FEEL has it (docs/DMN-CONFORMANCE.md, case 16). A list of structured values cannot be written as text.
  *
  * <p><b>A decision's value</b> is given as the maps a decision table's map-based engine gives: one map per value of a
  * list, the components of a context as text by name, any other value under the name of the table's one output, or of
- * the decision for a literal expression; none when the value is null. So a table whose decision declares no type, or
- * the type its outputs give, gives exactly the maps its own engine gives for the same values, and a decision with a
- * single result gives one map; a table whose value is bound to another type its decision declares (DMN 1.5,
+ * the decision for a literal expression; none when the value is null. So a decision with a single result gives one map,
+ * as its table's own engine does, which gives one also for an output that is null, and a list or a context as the table
+ * has it written; a table whose value is bound to another type its decision declares (DMN 1.5,
  * 10.3.2.9.4) gives the bound value's maps, a single result as a list of one, one map either way.
  */
 public final class GraphModel {
@@ -58,18 +68,30 @@ public final class GraphModel {
     /** The deepest components of a structured input data read from text: {@code DmnReader.MAX_TYPE_DEPTH}, with room. */
     private static final int MAX_DEPTH = 64;
 
+    /** The types whose values have no properties FEEL reads by a path, as a date has its year (DMN 1.5, Table 65). */
+    private static final Set<ColumnType> WITHOUT_PROPERTIES = Set.of(ColumnType.STRING, ColumnType.NUMBER, ColumnType.BOOLEAN);
+
     private final String location;
     private final DecisionGraph graph;
+    private final boolean ofTables;
+    /** The names of its tables' columns, if it is {@link #ofTables}. */
+    private final Set<String> columns = new HashSet<>();
+    private final ValidationReport report;
     /** The key of the one map a decision's single value is given under, by decision. */
     private final Map<String, String> valueNames;
 
-    private GraphModel(String location, DecisionGraph graph) {
+    private GraphModel(String location, DecisionGraph graph, boolean ofTables, ValidationReport report) {
         this.location = location;
         this.graph = graph;
+        this.ofTables = ofTables;
+        this.report = report;
         var names = new HashMap<String, String>();
         for (var decision : graph.model().decisions()) {
             names.put(decision.name(), decision.logic() instanceof DecisionLogic.Table(var table, var type)
                     ? table.outputs().getFirst().name() : decision.name());
+            if (ofTables && decision.logic() instanceof DecisionLogic.Table(var table, var type)) {
+                table.inputs().forEach(column -> columns.add(column.name()));
+            }
         }
         this.valueNames = Map.copyOf(names);
     }
@@ -83,21 +105,48 @@ public final class GraphModel {
      * @throws IllegalArgumentException if one of its decision tables cannot be built into an engine
      */
     public static GraphModel of(String location, DecisionModel model, boolean logReport) {
+        return of(location, model, logReport, null);
+    }
+
+    /**
+     * As {@link #of(String, DecisionModel, boolean)}, for a model read with a list of the Java functions that it may call
+     * ({@code DmnReader.readModel(dmn, imports, functions)}). Only those on the list can run, and none does while the graph is
+     * built. The {@link #report() report} names each other one that a decision needs, an ERROR, as the decision then cannot be
+     * evaluated, and each that none needs, a WARNING.
+     *
+     * @param functions the functions, an empty list for none; null for no list, as for a model read without one
+     * @throws IllegalArgumentException if one of its decision tables cannot be built into an engine
+     */
+    public static GraphModel of(String location, DecisionModel model, boolean logReport, @Nullable ExternalFunctions functions) {
         Objects.requireNonNull(location, "location");
         try {
-            return new GraphModel(location, DecisionGraph.builder().model(model).logValidationReport(logReport).build());
+            var graph = DecisionGraph.builder().model(model).logValidationReport(logReport).externalFunctions(functions)
+                    .inputDataFromText(true).build();
+            return new GraphModel(location, graph, !needed(model), graph.validationReport());
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("Decision model '%s': %s".formatted(model.name(), e.getMessage()), e);
         }
     }
 
+    /** This graph with more issues in its {@link #report}: what the graph itself does not know. */
+    GraphModel withIssues(List<Issue> more) {
+        return more.isEmpty() ? this : new GraphModel(location, graph, ofTables,
+                new ValidationReport(Stream.concat(report.issues().stream(), more.stream()).toList()));
+    }
+
     /**
-     * Whether a model needs its graph ({@link DecisionModel#needsGraph()}): one of its decisions requires another
-     * decision, or is not a decision table. The decision tables of any other model are evaluated alone, from their
-     * columns, as each file's tables always were.
+     * Whether a model is evaluated as a whole through its graph: one of its decisions requires another decision, or is not
+     * a decision table. The decision tables of any other model are evaluated each on its own: alone, from its columns, or
+     * through a graph of that decision where it needs its model ({@link DecisionModel.Decision#needsModel()}). The whole rule is
+     * in docs/INTEGRATIONS.md, <i>Alone, or through a graph</i>.
      */
     public static boolean needed(DecisionModel model) {
-        return model.needsGraph();
+        return model.decisions().stream().anyMatch(decision -> decision.needsGraph() && !decision.needsModel());
+    }
+
+    /** Whether it is one of decision tables that require input data only, and whose engines would read them otherwise alone. */
+    boolean ofTables() {
+        return ofTables;
     }
 
     /** The model's name: the DMN {@code definitions} element's. */
@@ -117,11 +166,13 @@ public final class GraphModel {
 
     /**
      * The graph's validation report: decisions that require one another in a cycle, requirements the model does not
-     * have, and values that do not fit where they go, all ERRORs. Each decision table's own analysis is its
-     * {@link Decision#report()}.
+     * have, and values that do not fit where they go, all ERRORs; and the input data that a decision reads wrongly from text, as
+     * they declare no type ({@code NEEDS_MODEL}, a WARNING). Where {@link Decisions#load} was
+     * given a list of Java functions, the first such graph of a file also has those that the file defines and the list does
+     * not have ({@code UNUSED_EXTERNAL_FUNCTION}, a WARNING). Each decision table's own analysis is its {@link Decision#report()}.
      */
     public ValidationReport report() {
-        return graph.validationReport();
+        return report;
     }
 
     /**
@@ -133,12 +184,14 @@ public final class GraphModel {
      * @throws java.util.NoSuchElementException if the model has no decision of that name
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException if the decision cannot
      *         be evaluated: the graph's report has an issue that concerns it or a decision it requires
-     * @throws InvalidInputException if a value is not one of its input data's type, or outside a column's value list
+     * @throws InvalidInputException if a value is not one of its input data's type, or outside a column's value list, or is
+     *         given for an input that only the table alone has ({@code birth.year} for {@code birth})
      * @throws io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException if a table's hit policy
      *         is violated
      */
     public List<Map<String, @Nullable String>> evaluate(String decision, Map<String, @Nullable String> inputData) {
         var needed = graph.requiredInputData(decision);
+        rejectWords(needed, inputData);
         var types = graph.inputData();
         var values = new HashMap<String, @Nullable Object>();
         for (var name : needed) {
@@ -201,17 +254,32 @@ public final class GraphModel {
      * known type is the text under its name, or else a context of the text under the paths into it.
      *
      * @param depth how many contexts enclose it, bounded so that no input recurses without limit
+     * @throws InvalidInputException if it is not one of the type, or, for a table that alone takes the property of a date as an
+     *                               input ({@code birth.year}), is given by such a part only
      */
-    private static @Nullable Object value(String name, FeelType type, Map<String, @Nullable String> text, int depth) {
+    private @Nullable Object value(String name, FeelType type, Map<String, @Nullable String> text, int depth) {
         if (depth > MAX_DEPTH) {
             throw new InvalidInputException(name, null, "nests more than %d components".formatted(MAX_DEPTH));
+        }
+        var part = ofTables ? partOf(name, text) : null;
+        if (part != null && present(text.get(name)) == null && type instanceof FeelType.Simple(var simple) && !WITHOUT_PROPERTIES.contains(simple)) {
+            throw new InvalidInputException(part, text.get(part),
+                    "is a part of '%s', which is a %s; give '%s' itself".formatted(name, type.feelName(), name));
         }
         return switch (type) {
             case FeelType.Context(var components) -> contextValue(name, components, text, depth);
             case FeelType.ListOf(FeelType.Simple(var element)) -> listValue(name, element, text.get(name));
             case FeelType.ListOf(FeelType.Any any) -> listValue(name, ColumnType.STRING, text.get(name));
             case FeelType.Simple(var simple) -> simple == ColumnType.STRING ? text.get(name) : present(text.get(name));
-            case FeelType.Any any -> text.get(name) != null ? present(text.get(name)) : paths(name, text);
+            case FeelType.Any any -> {
+                // a table alone takes the components its columns name by their paths, whatever else is given
+                boolean byPath = part != null && columns.stream().anyMatch(column -> column.startsWith(name + "."));
+                yield text.get(name) != null && !byPath ? present(text.get(name)) : paths(name, text);
+            }
+            case FeelType.AnyContext any -> {
+                requirePaths(name, text, "entry");
+                yield paths(name, text);
+            }
             default -> {
                 // a list of lists or contexts, a range, a function: no text holds one
                 if (text.get(name) != null && !text.get(name).isBlank()) {
@@ -267,18 +335,44 @@ public final class GraphModel {
     }
 
     /** A context's value: missing (null) if none of its components' paths is given, else the context of them. */
-    private static @Nullable Object contextValue(String name, Map<String, FeelType> components, Map<String, @Nullable String> text,
+    private @Nullable Object contextValue(String name, Map<String, FeelType> components, Map<String, @Nullable String> text,
             int depth) {
-        if (text.get(name) != null && !text.get(name).isBlank()) {
-            throw new InvalidInputException(name, text.get(name), "is a context; give its components by path, such as '%s.%s'"
-                    .formatted(name, components.keySet().stream().findFirst().orElse("component")));
-        }
+        requirePaths(name, text, components.keySet().stream().findFirst().orElse("component"));
         var prefix = name + ".";
         return text.keySet().stream().anyMatch(key -> key.startsWith(prefix)) ? context(prefix, components, text, depth) : null;
     }
 
+    /** A path into a value, such as the year of a date, that text is given for; null if there is none. */
+    private static @Nullable String partOf(String name, Map<String, @Nullable String> text) {
+        return text.keySet().stream().filter(key -> key.startsWith(name + ".") && present(text.get(key)) != null).findFirst().orElse(null);
+    }
+
+    /** Rejects text given for the words of an input expression ({@code vip or employee}), an input of the table alone, and not for what it reads. */
+    private void rejectWords(List<String> needed, Map<String, @Nullable String> text) {
+        for (var column : columns) {
+            var words = column.startsWith("(") ? column.substring(1, column.length() - 1) : "";
+            if (present(text.get(words)) != null) {
+                var expression = FeelExpression.parse(words, needed);
+                var names = expression.names();
+                if (!expression.isPath() && !names.stream().allMatch(name -> text.keySet().stream()
+                        .anyMatch(key -> !key.equals(words) && (key.equals(name) || key.startsWith(name + "."))))) {
+                    throw new InvalidInputException(words, text.get(words),
+                            "is an expression; give the input data it reads: " + String.join(", ", names));
+                }
+            }
+        }
+    }
+
+    /** Rejects text given under a context's own name, rather than under the paths of its components. */
+    private static void requirePaths(String name, Map<String, @Nullable String> text, String component) {
+        if (text.get(name) != null && !text.get(name).isBlank()) {
+            throw new InvalidInputException(name, text.get(name), "is a context; give its components by path, such as '%s.%s'"
+                    .formatted(name, component));
+        }
+    }
+
     /** A context from the text under its components' paths, each starting with {@code prefix}. */
-    private static Map<String, @Nullable Object> context(String prefix, Map<String, FeelType> components, Map<String, @Nullable String> text,
+    private Map<String, @Nullable Object> context(String prefix, Map<String, FeelType> components, Map<String, @Nullable String> text,
             int depth) {
         var values = new HashMap<String, @Nullable Object>();
         components.forEach((component, type) -> values.put(component, value(prefix + component, type, text, depth + 1)));

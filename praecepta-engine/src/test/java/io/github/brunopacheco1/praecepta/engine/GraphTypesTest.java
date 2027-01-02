@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -199,5 +200,31 @@ class GraphTypesTest {
 
         assertThat(graph.validationReport().issues()).isEmpty();
         assertThat(graph.evaluate("D", Map.of())).isEqualTo(new BigDecimal(43));
+    }
+
+    /** FEEL names an item definition by its whole name, of more than four words too. */
+    @Test
+    void an_item_definition_of_five_words_is_a_type_feel_names() {
+        var graph = graph("""
+                <itemDefinition id="a" name="the age of a person"><typeRef>number</typeRef></itemDefinition>
+                <decision id="d" name="D">
+                  <literalExpression><text>[5, "a"][item instance of the age of a person]</text></literalExpression>
+                </decision>""");
+
+        assertThat(graph.validationReport().issues()).isEmpty();
+        assertThat(graph.evaluate("D", Map.of())).isEqualTo(List.of(new BigDecimal(5)));
+    }
+
+    /** A hyphen in an item definition's name is no minus. */
+    @Test
+    void an_item_definition_with_a_hyphen_in_its_name_is_a_type_feel_names() {
+        var graph = graph("""
+                <itemDefinition id="a" name="t-Age"><typeRef>number</typeRef></itemDefinition>
+                <decision id="d" name="D">
+                  <literalExpression><text>[5, "a"][item instance of t-Age]</text></literalExpression>
+                </decision>""");
+
+        assertThat(graph.validationReport().issues()).isEmpty();
+        assertThat(graph.evaluate("D", Map.of())).isEqualTo(List.of(new BigDecimal(5)));
     }
 }

@@ -152,6 +152,32 @@ class FeelArithmeticTest {
         Assertions.assertThat(number(expression)).isEqualByComparingTo(value);
     }
 
+    /** The one duration of each kind that has no opposite, which arithmetic alone reaches: -9223372036854775808 seconds or months. */
+    private static final Map<String, String> LEAST = Map.of(
+            "-P106751991167300DT15H30M8S", "(duration(\"-PT9223372036854775807S\") - duration(\"PT1S\"))",
+            "-P768614336404564650Y8M", "(duration(\"P1Y\") * -768614336404564650 - duration(\"P8M\"))");
+
+    @Test
+    void the_least_duration_of_each_kind_has_no_opposite_and_gives_null_with_an_error_where_one_is_needed() {
+        LEAST.forEach((text, least) -> {
+            for (var expression : List.of("-" + least, "abs(" + least + ")", least + " * -1", "date(\"2025-01-31\") - " + least,
+                    least + " + " + least)) {
+                var errors = new ArrayList<String>();
+                Assertions.assertThat(FeelExpression.parse(expression).evaluate(name -> null, errors::add)).as(expression).isNull();
+                Assertions.assertThat(errors).as(expression).singleElement().asString().contains(text);
+            }
+        });
+    }
+
+    @Test
+    void the_least_duration_of_each_kind_is_a_value_like_any_other_where_no_opposite_is_needed() {
+        LEAST.forEach((text, least) -> {
+            Assertions.assertThat(FeelExpression.parse("string(" + least + ")").evaluate(name -> null)).isEqualTo(text);
+            Assertions.assertThat(FeelExpression.parse("%1$s = %1$s and %1$s < %1$s / 2 and -(%1$s / 2) > %1$s".formatted(least))
+                    .evaluate(name -> null)).isEqualTo(true);
+        });
+    }
+
     private static BigDecimal number(String expression) {
         return (BigDecimal) FeelExpression.parse(expression).evaluate(name -> null);
     }

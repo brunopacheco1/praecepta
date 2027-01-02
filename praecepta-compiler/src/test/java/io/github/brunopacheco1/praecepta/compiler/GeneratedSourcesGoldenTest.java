@@ -53,6 +53,8 @@ class GeneratedSourcesGoldenTest {
         // make a context, read by path downstream
         var credit = TableDefinition.dmn(table("graph/chain.dmn"));
         var pricing = TableDefinition.dmn(table("graph/multi-output.dmn"));
+        // a model that imports others, whose model class reads their resources too
+        var imports = TableDefinition.dmn(table("graph/imports/main.dmn"));
         // Kotlin (#105): a multi-hit table whose columns are named by Kotlin keywords, with a list input and times and
         // date-times with zones, in a package named by a keyword too; and a model with structured input data, lists of
         // contexts and a years and months duration
@@ -74,6 +76,7 @@ class GeneratedSourcesGoldenTest {
                 Arguments.of("discount", discount, "", null, Language.JAVA, null),
                 Arguments.of("credit", credit, "com.acme.credit", "Golden test header", Language.JAVA, null),
                 Arguments.of("pricing", pricing, "", null, Language.JAVA, null),
+                Arguments.of("imports", imports, "com.acme.imports", null, Language.JAVA, null),
                 // the same with JSpecify's nullness annotations (#104)
                 Arguments.of("fees-null-marked", fees, "com.acme.rules", null, Language.JAVA, java),
                 Arguments.of("discount-null-marked", discount, "", null, Language.JAVA, java),
@@ -84,6 +87,7 @@ class GeneratedSourcesGoldenTest {
                 Arguments.of("kotlin-keywords", keywords, "com.acme.in", null, Language.KOTLIN, null),
                 Arguments.of("kotlin-credit", credit, "com.acme.credit", "Golden test header", Language.KOTLIN, null),
                 Arguments.of("kotlin-pricing", pricing, "", null, Language.KOTLIN, null),
+                Arguments.of("kotlin-imports", imports, "com.acme.imports", null, Language.KOTLIN, null),
                 Arguments.of("kotlin-orders", orders, "com.acme.orders", null, Language.KOTLIN, null));
     }
 

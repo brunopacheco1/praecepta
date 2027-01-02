@@ -37,6 +37,7 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationExc
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelFunction;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelLiterals;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelRange;
@@ -55,11 +56,13 @@ import org.jspecify.annotations.NullUnmarked;
  * is that service or model invoked with the test case's values as its arguments.
  *
  * <p>A node is {@link Evaluation.Unsupported} only where the reader rejects its model for what Praecepta does not
- * evaluate by design ({@link UnsupportedFeatureException}: an external function), with the reader's message. Any other
- * model it does not read, graph it does not build or decision it does not evaluate is an {@link Evaluation.Failure}.
+ * evaluate by design ({@link UnsupportedFeatureException}: an external function, in PMML, or in Java where there is no
+ * list of Java functions), with the reader's message. Any other model it does not read, graph it does not build or
+ * decision it does not evaluate is an {@link Evaluation.Failure}.
  *
- * <p>A hit policy violation and an input outside its value list are an {@link Evaluation.Error}; so is a null value
- * FEEL reported an error for, where the kit expects one ({@link #evaluation}).
+ * <p>A hit policy violation and an input outside its value list are an {@link Evaluation.Error}; so are a null value
+ * FEEL reported an error for, where the kit expects one ({@link #evaluation}), and a decision that is not evaluated as
+ * the Java function it defines is not on the list ({@link #notEvaluated}).
  */
 // internal, and not null-checked: it carries the null values that DMN and the kit's files have (package-info)
 @NullUnmarked
@@ -69,10 +72,36 @@ final class GraphEvaluator {
     private record Read(DecisionModel model, DecisionGraph graph, Evaluation rejected) {
     }
 
+    /**
+     * The functions of {@code java.lang} that the kit's model of Java functions, {@code 0076-feel-external-java}, calls. Of
+     * the 15 it defines, three do not exist, and the kit expects an error of each.
+     */
+    static final ExternalFunctions KIT_FUNCTIONS = ExternalFunctions.builder()
+            .add("java.lang.Math.cos(double)", a -> Math.cos((double) a[0]))
+            .add("java.lang.Math.max(double,double)", a -> Math.max((double) a[0], (double) a[1]))
+            .add("java.lang.Math.max(float,float)", a -> Math.max((float) a[0], (float) a[1]))
+            .add("java.lang.Math.max(int,int)", a -> Math.max((int) a[0], (int) a[1]))
+            .add("java.lang.Math.max(long,long)", a -> Math.max((long) a[0], (long) a[1]))
+            .add("java.lang.Byte.valueOf(byte)", a -> Byte.valueOf((byte) a[0]))
+            .add("java.lang.Short.valueOf(short)", a -> Short.valueOf((short) a[0]))
+            .add("java.lang.Integer.valueOf(java.lang.String)", a -> Integer.valueOf((String) a[0]))
+            .add("java.lang.Float.valueOf(java.lang.String)", a -> Float.valueOf((String) a[0]))
+            .add("java.lang.Double.valueOf(java.lang.String)", a -> Double.valueOf((String) a[0]))
+            .add("java.lang.String.valueOf(char)", a -> String.valueOf((char) a[0]))
+            .add("java.lang.String.format(java.lang.String,java.lang.Object[])", a -> String.format((String) a[0], (Object[]) a[1]))
+            .build();
+
+    /** The Java functions the models may call; null for no list, which rejects a model that defines one. */
+    private final ExternalFunctions functions;
     /** Models read, by file. */
     private final Map<Path, Read> models = new HashMap<>();
     /** Graphs built, by file and the decisions whose values the test case gives. */
     private final Map<String, DecisionGraph> graphs = new HashMap<>();
+
+    /** @param functions the Java functions the models may call ({@link #KIT_FUNCTIONS}), or null for no list */
+    GraphEvaluator(ExternalFunctions functions) {
+        this.functions = functions;
+    }
 
     /** Evaluates one result node. */
     Evaluation evaluate(Check check) {
@@ -106,8 +135,7 @@ final class GraphEvaluator {
         }
         var decision = check.decision();
         if (!graph.canEvaluate(decision)) {
-            return new Evaluation.Failure("the decision requirements graph reports the decision and does not evaluate it: "
-                    + graph.validationReport());
+            return notEvaluated(check, graph);
         }
         DecisionGraph.Outcome outcome;
         try {
@@ -119,6 +147,20 @@ final class GraphEvaluator {
         var logic = graph.model().decision(decision).map(DecisionModel.Decision::logic).orElse(null);
         boolean ordered = !(logic instanceof DecisionLogic.Table(var table, var type) && table.hitPolicy() == HitPolicy.COLLECT);
         return evaluation(check, outcome, ordered);
+    }
+
+    /**
+     * A decision that the graph does not evaluate. It is a failure, but for one that the kit expects an error of and that
+     * defines a Java function that is not on the list, whatever else the model has: DMN gives null with an error for a
+     * function that does not exist (10.3.2.13.3), and Praecepta reports an error and evaluates no such decision.
+     */
+    private static Evaluation notEvaluated(Check check, DecisionGraph graph) {
+        var report = graph.validationReport();
+        var itself = "decision '%s' ".formatted(check.decision());
+        var function = report.issues(ValidationReport.Kind.EXTERNAL_FUNCTION).stream().map(ValidationReport.Issue::detail)
+                .filter(detail -> detail.startsWith(itself)).findFirst();
+        return function.filter(detail -> check.expectsError()).<Evaluation>map(Evaluation.Error::new).orElseGet(
+                () -> new Evaluation.Failure("the decision requirements graph reports the decision and does not evaluate it: " + report));
     }
 
     /**
@@ -213,7 +255,7 @@ final class GraphEvaluator {
     private Read read(Path file) {
         return models.computeIfAbsent(file, model -> {
             try (InputStream dmn = Files.newInputStream(model)) {
-                var decisionModel = DmnReader.readModel(dmn, imports(model.getParent()));
+                var decisionModel = DmnReader.readModel(dmn, imports(model.getParent()), functions);
                 return new Read(decisionModel, build(decisionModel), null);
             } catch (UnsupportedFeatureException e) {
                 // what Praecepta rejects by design; the reader's message names it
@@ -253,8 +295,8 @@ final class GraphEvaluator {
         return graphs.computeIfAbsent(check.model() + "#" + given, key -> build(given(read, given)));
     }
 
-    private static DecisionGraph build(DecisionModel model) {
-        return DecisionGraph.builder().model(model).logValidationReport(false).build();
+    private DecisionGraph build(DecisionModel model) {
+        return DecisionGraph.builder().externalFunctions(functions).model(model).logValidationReport(false).build();
     }
 
     /**

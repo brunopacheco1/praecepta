@@ -6,7 +6,6 @@
 package io.github.brunopacheco1.praecepta.engine.dmn;
 
 import static io.github.brunopacheco1.praecepta.engine.dmn.TypeWriter.TYPE_REF;
-import static io.github.brunopacheco1.praecepta.engine.dmn.TypeWriter.typeName;
 import static io.github.brunopacheco1.praecepta.engine.dmn.XmlText.attribute;
 
 import java.util.ArrayList;
@@ -66,7 +65,7 @@ final class BoxedTypes {
             }
             case DecisionLogic.Invocation(var function, var bindings, var type) ->
                     bindings.stream().filter(binding -> binding.value() != null).forEach(binding -> declare(binding.value(), false, where));
-            case DecisionLogic.FunctionDefinition(var parameters, var body, var type) -> {
+            case DecisionLogic.FunctionDefinition(var parameters, var body, var type, var kind) -> {
                 parameters.forEach(parameter -> declare(parameter.type(), where));
                 declare(body, false, where);
             }
@@ -83,7 +82,7 @@ final class BoxedTypes {
             case DecisionLogic.Table(var table, var type) -> {
                 var prefix = TableWriter.freePrefix(element + "table_" + tables.size(), named);
                 tables.add(new Occurrence(table, prefix));
-                TableWriter.listItemDefinitions(xml, table, prefix);
+                TableWriter.itemDefinitions(xml, table, prefix);
             }
             default -> {
                 // a literal expression has no parts
@@ -92,11 +91,11 @@ final class BoxedTypes {
     }
 
     /**
-     * Declares a type: a simple type, or any type, needs nothing; another one is named by the item definition the model
-     * has of it, else by one written here, once ({@code boxed_type_0}).
+     * Declares a type: one DMN names ({@link TypeWriter#typeName(FeelType)}), or any type, needs nothing; another one is
+     * named by the item definition the model has of it, else by one written here, once ({@code boxed_type_0}).
      */
     void declare(FeelType type, String where) {
-        if (type instanceof FeelType.Simple || type instanceof FeelType.Any || written.containsKey(type)) {
+        if (TypeWriter.typeName(type) != null || type instanceof FeelType.Any || written.containsKey(type)) {
             return;
         }
         var name = named.entrySet().stream().filter(entry -> entry.getValue().equals(type)).map(Map.Entry::getKey).findFirst()
@@ -127,11 +126,11 @@ final class BoxedTypes {
 
     /** The attribute {@code typeRef="..."} of a type, or nothing for any type. */
     String attributeOf(FeelType type) {
-        return switch (type) {
-            case FeelType.Simple(var simple) -> attribute(TYPE_REF, typeName(simple));
-            case FeelType.Any any -> "";
-            default -> attribute(TYPE_REF, Objects.requireNonNull(written.get(type), "a type is declared before it is written"));
-        };
+        if (type instanceof FeelType.Any) {
+            return "";
+        }
+        var name = TypeWriter.typeName(type);
+        return attribute(TYPE_REF, name != null ? name : Objects.requireNonNull(written.get(type), "a type is declared before it is written"));
     }
 
     /** A decision table within a boxed expression, at one of the places it occurs, with the prefix of its ids there. */

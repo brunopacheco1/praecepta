@@ -74,6 +74,7 @@ flowchart TB
         quarkus["<b>praecepta-quarkus3</b><br/>praecepta-quarkus4<br/>[Quarkus extensions, runtime]"]
         integration["<b>praecepta-integration</b><br/>[Java library]<br/>Finds DMN files, builds named engines"]
         kotlin["<b>praecepta-kotlin</b><br/>[Kotlin library]<br/>A DSL over the engine's builder"]
+        camunda7["<b>praecepta-camunda7</b><br/>[Java library and command]<br/>Converts Camunda 7's DMN files"]
         engine["<b>praecepta-engine</b><br/>[Java library, JPMS module, JDK only]<br/>Tables, FEEL, decision graphs,<br/>DMN reading and writing"]
     end
     maven --> compiler
@@ -88,9 +89,10 @@ flowchart TB
     quarkus --> integration
     integration --> engine
     kotlin --> engine
+    camunda7 --> engine
     classDef container fill:#1168bd,stroke:#0b4884,color:#fff
     classDef core fill:#08427b,stroke:#052e56,color:#fff
-    class maven,gradle,qdeploy,compiler,loader,spring,micronaut,quarkus,integration,kotlin container
+    class maven,gradle,qdeploy,compiler,loader,spring,micronaut,quarkus,integration,kotlin,camunda7 container
     class engine core
 ```
 
@@ -113,6 +115,7 @@ An arrow means "depends on".
 | `praecepta-quarkus4` | integration, Quarkus 4 ArC | The same as `praecepta-quarkus3`, for Quarkus 4, through its services (`ServiceRegistrar`). |
 | `praecepta-quarkus4-deployment` | quarkus4, compiler | The same as `praecepta-quarkus3-deployment`, for Quarkus 4. |
 | `praecepta-kotlin` | engine, Kotlin's standard library | A Kotlin DSL over the engine's builder, with helpers that write cells as FEEL. The only Kotlin module: compiled by `kotlin-maven-plugin`, checked by ktlint, documented by Dokka. |
+| `praecepta-camunda7` | engine | Converts a DMN file written for Camunda 7 into DMN that the engine's reader loads, and lists the changes: a method and a command, used once per file. What Camunda 7 does differently stays out of the engine, which has one reading of DMN. Parses with a copy of the engine's XML settings, as the engine does not publish its parser. A JPMS module. |
 
 `praecepta-tck` (engine) runs the DMN TCK: in every build against the copy of the kit its tests carry, and, published,
 in the kit's own Praecepta runner (`runners/dmn-tck-runner-praecepta` of dmn-tck/tck), so that anyone can reproduce
@@ -139,7 +142,7 @@ flowchart TB
     subgraph engine["praecepta-engine"]
         tengine["<b>Table engine</b><br/>PraeceptaEngine, TableColumns,<br/>DeferredCells, ComputedOutputs,<br/>HitPolicies, TableExpressions"]
         index["<b>Bitset index</b><br/>BitsetIndex, ColumnIndex, ListColumn,<br/>Masks, PrimitiveKeys, OpenIntervals"]
-        analysis["<b>Table analysis</b><br/>TableAnalysis, ListAnalysis,<br/>Completeness, ValidationReport"]
+        analysis["<b>Table analysis</b><br/>TableAnalysis, ListAnalysis,<br/>UnmatchableCells, NullParts, Completeness,<br/>ValidationReport"]
         dgraph["<b>Decision graph</b><br/>DecisionGraph, GraphAnalysis and its phases,<br/>GraphNodes, GraphValues, ImportedModels"]
         feel["<b>FEEL</b> (feel)<br/>CellParser, FeelUnaryTests, FeelExpression,<br/>FeelLexer, FeelParser, Node,<br/>BuiltInFunctions"]
         dmn["<b>DMN XML</b> (dmn)<br/>DmnReader, DmnWriter<br/>and their readers and writers"]
@@ -170,7 +173,7 @@ flowchart TB
 |---|---|
 | Table engine | Builds one decision table into an immutable engine and evaluates it. Applies the hit policy and the aggregation. |
 | Bitset index | Maps each column value to the set of rules that accept it, and intersects the sets. See [the bitset index](#the-bitset-index). |
-| Table analysis | Finds overlaps, conflicts, unreachable rules, gaps and unreachable defaults when the engine is built. |
+| Table analysis | Finds overlaps, conflicts, unreachable rules, cells that match no value, gaps and unreachable defaults when the engine is built. |
 | Decision graph | Resolves the requirements of a model, checks them, orders the decisions and evaluates them. |
 | FEEL | Parses cells into unary tests, and FEEL text into a tree of nodes that it types and evaluates. Holds the built-in functions. |
 | DMN XML | Reads DMN 1.1 to 1.5 into the model, and writes the model as DMN. Uses the JDK's XML parser with DTDs and external entities off. |
@@ -183,10 +186,10 @@ way:
 |---|---|---|
 | an engine is built from a table | `PraeceptaEngine`'s constructor | `TableColumns` (types, cells, order), `HitPolicies` (bit order, aggregation), `ComputedOutputs` |
 | an input is evaluated | `PraeceptaEngine.evaluate` | `BitsetIndex.match`, `ColumnIndex.maskFor`, `DeferredCells` |
-| a table is analysed | `TableAnalysis` | `ListAnalysis`, `Completeness` |
+| a table is analysed | `TableAnalysis` | `ListAnalysis`, `UnmatchableCells`, `NullParts`, `Completeness` |
 | a graph is checked | `GraphAnalysis`'s constructor, which lists the phases | `GraphRequirements`, `GraphCycles`, `GraphTypes`, `TableReadChecks`, `GraphBlocking` |
 | a decision of a graph is evaluated | `DecisionGraph.evaluate` | `GraphNodes`, `GraphValues` |
-| a DMN file is read | `DmnReader` | `ModelReader`, `TableReader`, `RuleReader`, `ExpressionReader`, `ItemDefinitions`, `DmnXml` |
+| a DMN file is read | `DmnReader` | `ModelReader`, `TableReader`, `RuleReader`, `ExpressionReader`, `DeclaredNames`, `AloneReading`, `ItemDefinitions`, `DmnXml` |
 | a model is written as DMN | `DmnWriter` | `TableWriter`, `ExpressionWriter`, `TypeWriter` |
 | FEEL text is parsed and evaluated | `FeelExpression` | `FeelLexer`, `FeelParser`, `Node`, `BuiltInFunctions` |
 
@@ -221,6 +224,11 @@ flowchart LR
 A build tool translates its own configuration into a `TableDefinition`, calls `TableCompiler.compile`,
 and writes the result with `CompiledTable.write`. So every tool generates the same files. The generated
 classes need only `praecepta-engine` at run time (and Kotlin's standard library, for Kotlin).
+
+Where the build lists [Java functions](GUIDE.md#java-functions-a-model-calls), `ExternalFunctionSources` writes one class more,
+`PraeceptaFunctions`, with a direct call of each. Once it is compiled, `ExternalFunctionCheck` reads the class file and finds
+the functions for which Java called another method than the one listed: in the Maven goal `check-functions`, and at the end
+of a Gradle project's Java compilations.
 
 The compilers build a language-independent model of the classes (`TableModel`, `GraphModel`: names, JVM types,
 columns, results), and the language's `Generator` (`CompilerOptions.language`) writes it out. The Java and Kotlin
@@ -258,7 +266,7 @@ them alike. They differ only in when they run:
 |---|---|---|
 | Spring Boot | at startup | An `ImportBeanDefinitionRegistrar` loads the tables while the context registers bean definitions. `DecisionsAotProcessor` writes the same definitions as code for Spring AOT. |
 | Micronaut | at startup | A `@Context` factory creates `Decisions` first and registers one singleton per decision. |
-| Quarkus | at build time | `PraeceptaProcessor` validates the tables and writes them into the application. `PraeceptaRecorder` rebuilds the engines from them during static initialisation. |
+| Quarkus | at build time | `PraeceptaProcessor` validates the tables and writes them into the application. `PraeceptaRecorder` rebuilds the engines from them during static initialisation. Where the application lists Java functions, the `Decisions` bean's generated bytecode calls them directly (`ExternalFunctionCalls`), and the engines are rebuilt when the application starts. |
 
 ## Level 4: code
 The types an application or a contributor meets first.
@@ -417,7 +425,7 @@ sequenceDiagram
     F->>DL: load(finder, log), with locations and fail-on
     DL->>TL: find the DMN files
     DL->>D: Decisions.load(sources, failOn)
-    D->>D: read each file: a graph, or tables alone
+    D->>D: read each file: a graph, or tables, each alone or with its model
     alt a problem at fail-on
         D-->>F: DecisionsException: every problem at once
     else
@@ -467,7 +475,7 @@ For what a feature means, follow the links to the specification and the TCK. The
 | Business knowledge models | 6.3 | `0009-invocation-arithmetic`, `0038-dt-on-bkm-explicit-params` | `GraphNodes` |
 | Decision services | 6.3 | `0085-decision-services` | `DecisionGraph.evaluateService` |
 | Imports | 6.3.3 | `0086-import`, `1160-multiple-imports` | `ModelReader`, `ImportedModels` |
-| External functions | 10.3.2.13.3 | `0076-feel-external-java` | Rejected by design |
+| External functions | 10.3.2.13.3 | `0076-feel-external-java` | In Java: `ExternalFunctions`, `ExternalFunctionName`, `ExternalValues`, `ExternalTemporals`, `Node.External`. PMML: rejected by design |
 
 Where DMN 1.5 and the TCK leave a case open, [DMN-CONFORMANCE.md](DMN-CONFORMANCE.md) records what
 Praecepta does.
@@ -482,7 +490,7 @@ Praecepta does.
 | Exchange format | DMN. Excel and CSV compile to DMN at build time. | DMN carries the hit policy, the types and the value lists. Apache POI stays out of applications. |
 | Dependencies | The engine depends on the JDK only at runtime; JSpecify's nullness annotations are an optional, compile-time dependency. | It is safe to add anywhere, and it builds as a native image without configuration. |
 | Baselines | Java 21, and the oldest framework and build-tool versions supported today. None changes before 1.0. CI builds on Java 25, the latest LTS, and tests on 21; each framework module is tested at the oldest and the latest version of its line. | 21 is the LTS most users run, and 1.0 should run where 0.x does. |
-| External functions | Never evaluated. | Evaluating a DMN file must not reach the class path or the file system ([security assurance](SECURITY-ASSURANCE.md)). |
+| External functions | Only Java functions that the application lists, each with a lambda that calls it, written in its code or by the build ([#250](https://github.com/brunopacheco1/praecepta/issues/250)). `Node.External.of` is the one place that compares a model's names with the list. No reflection, and no wildcard. Without a list, and in PMML, they are rejected. | Evaluating a DMN file must not reach the class path or the file system ([security assurance](SECURITY-ASSURANCE.md)). A dangerous path that is not there needs no guard. |
 | Tables inside FEEL | A decision table inside a boxed expression or a business knowledge model keeps its own index and report. | The index and the analysis are what set Praecepta apart. |
 | Gradle plugin build | Built by Maven against the Gradle 8.11.1 API. | One reactor builds and rebuilds every module the same way, which keeps releases reproducible. The functional tests run it on Gradle 8.5, the last 8.x and 9. |
 | Licence | Apache-2.0. | |
@@ -502,6 +510,10 @@ What keeps the architecture honest:
 - **Mutation testing** of the engine with PIT, on demand ([CONTRIBUTING.md](../CONTRIBUTING.md#mutation-testing)).
 - **A layering test** (`LayeringTest`, with ArchUnit) fails when `feel`, `beans` or `dmn` starts to depend on the
   root package.
+- **Code rules** (`CodeRulesTest`, with ArchUnit) fail the build of every module that runs in an application, of the
+  compiler and of `praecepta-camunda7`, when its code uses anything of the JDK that is not on the test's lists, which leave
+  out reflection, classes found by name, the network, files and processes ([#258](https://github.com/brunopacheco1/praecepta/issues/258)).
+  The few exceptions are in the test, with their reasons.
 - **Native images**: CI builds and runs a native application of each kind.
 - **Benchmarks** against Camunda and Drools, and of Praecepta's three modes
   ([praecepta-benchmarks](../praecepta-benchmarks/README.md)).

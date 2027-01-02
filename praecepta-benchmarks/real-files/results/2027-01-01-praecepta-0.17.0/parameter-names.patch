@@ -1,0 +1,24 @@
+--- a/praecepta-engine/src/main/java/io/github/brunopacheco1/praecepta/engine/DecisionGraph.java
++++ b/praecepta-engine/src/main/java/io/github/brunopacheco1/praecepta/engine/DecisionGraph.java
+@@ -286,7 +286,7 @@
+         var declared = new ArrayList<DecisionLogic.Parameter>();
+         for (int i = 0; i < names.size(); i++) {
+             int slot = parameterSlots[i];
+-            declared.add(new DecisionLogic.Parameter(names.get(i), slot < 0 || analysis.types[slot] == null ? FeelType.ANY : analysis.types[slot]));
++            declared.add(new DecisionLogic.Parameter(unqualified(names.get(i), service.name()), slot < 0 || analysis.types[slot] == null ? FeelType.ANY : analysis.types[slot]));
+         }
+         var decisions = IntStream.of(analysis.serviceDecisions[k]).boxed().sorted((a, b) -> Integer.compare(rank[a], rank[b]))
+                 .mapToInt(Integer::intValue).toArray();
+@@ -297,6 +297,12 @@
+                 analysis.knowledgeBlocked[analysis.slots.knowledgeCount + k]);
+     }
+ 
++    private static String unqualified(String parameter, String service) {
++        int dot = service.lastIndexOf('.');
++        var prefix = dot < 0 ? "" : service.substring(0, dot + 1);
++        return parameter.startsWith(prefix) ? parameter.substring(prefix.length()) : parameter;
++    }
++
+     /** The function that invokes a decision service: of its parameters, its value bound to the result type it declares. */
+     private Object function(Service service) {
+         return FeelExpression.function(service.declared(), new ServiceBody(service), service.declaredResult());

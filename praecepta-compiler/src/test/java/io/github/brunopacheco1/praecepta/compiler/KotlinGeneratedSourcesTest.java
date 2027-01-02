@@ -127,6 +127,34 @@ class KotlinGeneratedSourcesTest {
         }
     }
 
+    /** A context of no declared entries is a map of them, whose keys are not null and whose values may be (case 44). */
+    @Test
+    void a_context_of_no_declared_entries_compiles_and_evaluates() throws Exception {
+        var model = Files.writeString(directory.resolve("open.dmn"), """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="m" name="M" namespace="https://example.com/m">
+                  <inputData id="x" name="x"><variable name="x" typeRef="context"/></inputData>
+                  <decision id="d" name="D"><variable name="D" typeRef="context"/>
+                    <informationRequirement><requiredInput href="#x"/></informationRequirement>
+                    <literalExpression><text>context put(x, "b", null)</text></literalExpression></decision>
+                </definitions>""");
+        var program = Files.writeString(directory.resolve("Check.kt"), """
+                package com.acme.open
+
+                fun check(): String {
+                    val value: Map<String, Any?>? = D.evaluate(DInput(mapOf("a" to 1)))
+                    return "$value; ${D.evaluate(DInput(null))}; ${D.decision().type().typeName}"
+                }
+                """);
+        var classes = compile(TableDefinition.dmn(model), CompilerOptions.of("com.acme.open", "praecepta-gradle-plugin")
+                .withLanguage(Language.KOTLIN), program);
+
+        try (var loader = new URLClassLoader(new URL[] {classes.toUri().toURL(), directory.resolve("resources").toUri().toURL()},
+                KotlinGeneratedSourcesTest.class.getClassLoader())) {
+            Assertions.assertThat(loader.loadClass("com.acme.open.CheckKt").getMethod("check").invoke(null)).isEqualTo("{a=1, b=null}; null; "
+                    + "io.github.brunopacheco1.praecepta.engine.TypedDecision<com.acme.open.DInput, java.util.Map<java.lang.String, java.lang.Object>>");
+        }
+    }
+
     /** Kotlin names are the Java ones, a hard keyword with a trailing underscore; a package's keywords take backticks. */
     @Test
     void kotlin_names_clear_kotlin_keywords() {
@@ -173,15 +201,22 @@ class KotlinGeneratedSourcesTest {
             files.add(program.toString());
         }
         var classes = Files.createDirectories(directory.resolve("classes"));
+        kotlinc(List.of(NullMarkedClasses.engine(), classes), classes, files);
+        return classes;
+    }
+
+    /** Compiles Kotlin sources against a class path and Kotlin's standard library, with every warning an error; fails on any diagnostic. */
+    static void kotlinc(List<Path> classPath, Path classes, List<String> files) throws URISyntaxException {
+        var libraries = new ArrayList<>(classPath);
+        libraries.add(codeSource(kotlin.Unit.class));
         var arguments = new ArrayList<>(List.of("-no-stdlib", "-no-reflect", "-jvm-target", "21", "-Werror",
-                "-classpath", NullMarkedClasses.join(List.of(NullMarkedClasses.engine(), codeSource(kotlin.Unit.class), classes)),
+                "-classpath", NullMarkedClasses.join(libraries),
                 "-d", classes.toString()));
         arguments.addAll(files);
         var output = new ByteArrayOutputStream();
         var status = kotlinc(arguments, output);
         Assertions.assertThat(output.toString(StandardCharsets.UTF_8)).as("the Kotlin compiler's messages").isEmpty();
         Assertions.assertThat(status).as("the Kotlin compiler's exit code").isEqualTo(ExitCode.OK);
-        return classes;
     }
 
     private static Path codeSource(Class<?> type) throws URISyntaxException {

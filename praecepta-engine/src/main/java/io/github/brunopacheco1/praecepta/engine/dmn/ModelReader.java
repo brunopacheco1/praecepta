@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -39,6 +40,7 @@ import io.github.brunopacheco1.praecepta.engine.dmn.ExpressionReader.Site;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
@@ -53,6 +55,12 @@ final class ModelReader {
     private static final String KNOWLEDGE_MODEL = "businessKnowledgeModel";
     private static final String DECISION_SERVICE = "decisionService";
     private static final String LITERAL_EXPRESSION = "literalExpression";
+    /** What a rejection adds where there is a list of Java functions, as the model's author may have meant one of them. */
+    private static final String JAVA_FUNCTION_FORM = "; a function in Java gives its 'class' and its 'method signature', each as a string "
+            + "literal, and nothing else";
+
+    /** {@code http://www.omg.org/spec/DMN1-2Alpha/20160929/MODEL} and {@code http://www.omg.org/spec/DMN/20151101/dmn.xsd}. */
+    private static final Pattern OLD_MODEL_TYPES = Pattern.compile("https?://www\\.omg\\.org/spec/DMN(1-2Alpha)?/\\d{8}/(MODEL/?|dmn\\.xsd)");
 
     private ModelReader() {
     }
@@ -60,10 +68,11 @@ final class ModelReader {
     /**
      * The model of a {@code definitions} element, read with the models it imports.
      *
-     * @param imports finds the models imported; null to reject a model that imports another
+     * @param imports   finds the models imported; null to reject a model that imports another
+     * @param functions the Java functions the models may call; null to reject a model that defines a function in Java
      */
-    static DecisionModel read(Element root, @Nullable ImportResolver imports) {
-        return new Imports(imports).read(root).model();
+    static DecisionModel read(Element root, @Nullable ImportResolver imports, @Nullable ExternalFunctions functions) {
+        return new Imports(imports, functions).read(root).model();
     }
 
     /** A model read, and the names of its elements by id, which an importing model's hrefs name. */
@@ -73,12 +82,14 @@ final class ModelReader {
     /** The reading of a model and of the models it imports, each once, by namespace. */
     private static final class Imports {
         private final @Nullable ImportResolver resolver;
+        private final @Nullable ExternalFunctions functions;
         private final Map<String, ReadModel> read = new HashMap<>();
         /** The models being read, by namespace: each is reading the models it imports. */
         private final Map<String, Reading> reading = new HashMap<>();
 
-        Imports(@Nullable ImportResolver resolver) {
+        Imports(@Nullable ImportResolver resolver, @Nullable ExternalFunctions functions) {
             this.resolver = resolver;
+            this.functions = functions;
         }
 
         /** A model: the models it imports, read first, then the model itself, which reads their elements and types. */
@@ -108,7 +119,7 @@ final class ModelReader {
                 reading.remove(namespace);
             }
             types.importTypes(importedTypes);
-            return readOne(root, types, references, imported);
+            return readOne(root, types, references, imported, functions);
         }
 
         /**
@@ -131,10 +142,15 @@ final class ModelReader {
         private record Reading(Element root, ItemDefinitions types) {
         }
 
-        /** Rejects an import of anything but a DMN model. */
+        /**
+         * Rejects an import of anything but a DMN model, by its {@code importType}: a model's XML namespace in some version
+         * of DMN, as written today, without its last slash, or as DMN 1.1 and its drafts of 1.2 have it
+         * ({@link #OLD_MODEL_TYPES}). What is found for the import is read as a DMN model whatever its type says.
+         */
         private static void checkImportsDmn(Element element) {
             var importType = element.getAttribute("importType").strip();
-            if (!importType.contains("/DMN/") || !importType.endsWith("/MODEL/")) {
+            boolean model = importType.contains("/DMN/") && importType.endsWith("/MODEL/") || OLD_MODEL_TYPES.matcher(importType).matches();
+            if (!model) {
                 throw new UnsupportedFeatureException(
                         "DMN model imports '%s' of type '%s', which Praecepta does not read: it imports DMN models"
                                 .formatted(nameOr(element, NAMESPACE), importType));
@@ -180,7 +196,8 @@ final class ModelReader {
     }
 
     /** One model, its imports read already; package-private, not private, as it is no part of {@code Imports}' reading. */
-    static ReadModel readOne(Element root, ItemDefinitions types, References references, List<DecisionModel.Import> imported) {
+    static ReadModel readOne(Element root, ItemDefinitions types, References references, List<DecisionModel.Import> imported,
+            @Nullable ExternalFunctions functions) {
         for (var kind : List.of(INPUT_DATA, DECISION, KNOWLEDGE_MODEL, DECISION_SERVICE)) {
             children(root, kind).forEach(element -> references.elements.putIfAbsent(element.getAttribute("id"), element));
         }
@@ -192,13 +209,13 @@ final class ModelReader {
         }
         var decisions = new ArrayList<DecisionModel.Decision>();
         for (var decision : children(root, DECISION)) {
-            decisions.add(decision(decision, types, model, references));
+            decisions.add(decision(decision, types, model, references, functions));
         }
         var knowledgeModels = new ArrayList<DecisionModel.BusinessKnowledgeModel>();
         for (var knowledgeModel : children(root, KNOWLEDGE_MODEL)) {
-            knowledgeModels.add(knowledgeModel(knowledgeModel, types, model, references));
+            knowledgeModels.add(knowledgeModel(knowledgeModel, types, model, references, functions));
         }
-        var logic = checkedLogic(decisions, knowledgeModels);
+        var logic = checkedLogic(decisions, knowledgeModels, functions);
         try {
             var services = new ArrayList<DecisionModel.DecisionService>();
             for (var service : children(root, DECISION_SERVICE)) {
@@ -245,7 +262,8 @@ final class ModelReader {
     }
 
     /** A decision of a model: its information requirements and its logic. */
-    private static DecisionModel.Decision decision(Element decision, ItemDefinitions types, ModelTypes model, References elements) {
+    private static DecisionModel.Decision decision(Element decision, ItemDefinitions types, ModelTypes model, References elements,
+            @Nullable ExternalFunctions functions) {
         var name = elementName(decision, "a decision");
         var where = TableReader.decisionWhere(name);
         var requiredKnowledge = knowledgeRequirements(decision, elements, where);
@@ -265,10 +283,15 @@ final class ModelReader {
             }
         }
         var logic = logicElement(decision);
-        return new DecisionModel.Decision(name, requiredDecisions, requiredInputs, requiredKnowledge,
-                logic(decision, logic, types, model, where),
+        var required = Stream.of(requiredDecisions, requiredInputs, requiredKnowledge).flatMap(List::stream).toList();
+        var names = DeclaredNames.of(types, model, name, required, functions);
+        var read = logic(decision, logic, names, where);
+        var alone = read instanceof DecisionLogic.Table(var table, var type) && required.size() == requiredInputs.size()
+                ? AloneReading.of(decision, table, names, requiredInputs) : AloneReading.NONE;
+        return new DecisionModel.Decision(name, requiredDecisions, requiredInputs, requiredKnowledge, read,
                 // a decision table's is on the table, whose own report has it
-                logic == null || logic.getLocalName().equals(DECISION_TABLE) ? null : types.typeRefConflict(decision, logic, where));
+                logic == null || logic.getLocalName().equals(DECISION_TABLE) ? null : types.typeRefConflict(decision, logic, where),
+                alone.differs(), alone.untypedInputs());
     }
 
     /** The element of a decision's logic: its decision table, literal expression or boxed expression; null for none. */
@@ -285,11 +308,11 @@ final class ModelReader {
     }
 
     /**
-     * A business knowledge model: its knowledge requirements, and its logic, a function definition in FEEL
+     * A business knowledge model: its knowledge requirements, and its logic, a function definition
      * ({@code encapsulatedLogic}) of the function type its variable declares.
      */
     private static DecisionModel.BusinessKnowledgeModel knowledgeModel(Element knowledgeModel, ItemDefinitions types, ModelTypes model,
-            References elements) {
+            References elements, @Nullable ExternalFunctions functions) {
         var name = elementName(knowledgeModel, "a business knowledge model");
         var where = "Business knowledge model '" + name + "'";
         var required = knowledgeRequirements(knowledgeModel, elements, where);
@@ -301,7 +324,9 @@ final class ModelReader {
         if (logic == null) {
             throw new InvalidDecisionTableException(where + " has no encapsulated logic");
         }
-        var site = new Site(types, model, Map.of(), name);
+        var names = new ArrayList<>(required);
+        names.add(name);
+        var site = new Site(DeclaredNames.of(types, model, "", names, functions), name);
         var type = ExpressionReader.typeOf(variableTypeRef(knowledgeModel), logic, types, where);
         var function = (DecisionLogic.FunctionDefinition) ExpressionReader.functionDefinition(logic, site, type, where);
         return new DecisionModel.BusinessKnowledgeModel(name, required, function);
@@ -376,14 +401,15 @@ final class ModelReader {
     }
 
     /** A decision's logic: its decision table, its literal expression, or its boxed expression ({@link #logicElement}). */
-    private static DecisionLogic logic(Element decision, @Nullable Element element, ItemDefinitions types, ModelTypes model, String where) {
+    private static DecisionLogic logic(Element decision, @Nullable Element element, DeclaredNames names, String where) {
+        var types = names.types();
         if (element == null) {
             // a decision a person makes, whose value is given (DMN 1.5, 6.3.7; the DMN TCK's 0087 and 0088)
             return new DecisionLogic.NoLogic(types.declaredTableType(decision, where));
         }
         var kind = element.getLocalName();
         if (kind.equals(DECISION_TABLE)) {
-            return new DecisionLogic.Table(TableReader.decisionTable(decision, types, model), types.declaredTableType(decision, where));
+            return new DecisionLogic.Table(TableReader.decisionTable(decision, names), types.declaredTableType(decision, where));
         }
         if (kind.equals(LITERAL_EXPRESSION)) {
             return ExpressionReader.literalExpression(decision, element, types, where);
@@ -391,23 +417,23 @@ final class ModelReader {
         // the value is bound to the decision's variable (DMN 1.5, 10.3.2.9.4), whose typeRef 7.3.1 requires the
         // expression's to equal (typeRefConflict reports one that does not); the expression's own is read only where the
         // variable has none
-        var site = new Site(types, model, Map.of(), nameOr(decision, "id"));
+        var site = new Site(names, nameOr(decision, "id"));
         var type = ExpressionReader.typeOf(variableTypeRef(decision), element, types, where);
         return ExpressionReader.boxed(element, site, type, where);
     }
 
     /** The logic of the decisions, then of the business knowledge models, each checked ({@link #checkExpressions}). */
     private static List<DecisionLogic> checkedLogic(List<DecisionModel.Decision> decisions,
-            List<DecisionModel.BusinessKnowledgeModel> knowledgeModels) {
+            List<DecisionModel.BusinessKnowledgeModel> knowledgeModels, @Nullable ExternalFunctions functions) {
         var logic = new ArrayList<DecisionLogic>();
         for (var decision : decisions) {
-            checkExpressions(decision.logic(), decision.requirements(), TableReader.decisionWhere(decision.name()));
+            checkExpressions(decision.logic(), decision.requirements(), TableReader.decisionWhere(decision.name()), functions);
             logic.add(decision.logic());
         }
         for (var knowledgeModel : knowledgeModels) {
             var names = new ArrayList<>(knowledgeModel.requiredKnowledge());
             names.add(knowledgeModel.name());
-            checkExpressions(knowledgeModel.logic(), names, "Business knowledge model '" + knowledgeModel.name() + "'");
+            checkExpressions(knowledgeModel.logic(), names, "Business knowledge model '" + knowledgeModel.name() + "'", functions);
             logic.add(knowledgeModel.logic());
         }
         return logic;
@@ -418,32 +444,33 @@ final class ModelReader {
      * read, is FEEL, with the names it may read in scope ({@link FeelExpression#compose}): its requirements, or a business
      * knowledge model's knowledge requirements and its own name, and those its constructs bind. A name such as
      * {@code decision A 2.1} reads as one only where it is in scope (the DMN TCK's {@code 0034-drg-scopes}). Type names
-     * the model does not define are left to the graph, which reports them.
+     * the model does not define are left to the graph, which reports them, and so are the Java functions that are not on
+     * the list of {@code functions}.
      *
      * @throws InvalidDecisionTableException if it is not FEEL, or uses what Praecepta does not evaluate (an external
-     *                                       function)
+     *                                       function, but for one in Java where there is a list)
      */
-    private static void checkExpressions(DecisionLogic logic, Collection<String> names, String where) {
+    private static void checkExpressions(DecisionLogic logic, Collection<String> names, String where, @Nullable ExternalFunctions functions) {
         if (logic instanceof DecisionLogic.Table || logic instanceof DecisionLogic.NoLogic) {
             return;
         }
         FeelExpression expression;
         try {
-            expression = FeelExpression.compose(logic, FeelExpression.namesScope(names), site -> NO_TABLE);
+            expression = FeelExpression.compose(logic, FeelExpression.namesScope(names).externalFunctions(functions), site -> NO_TABLE);
         } catch (ExpressionSyntaxException e) {
             throw new InvalidDecisionTableException(where + (logic instanceof DecisionLogic.LiteralExpression ? ": literal expression " : ": ")
                     + e.getMessage());
         }
         var unsupported = expression.unsupported();
         if (!unsupported.isEmpty()) {
-            throw new UnsupportedFeatureException("%s: its %s uses %s".formatted(where,
+            throw new UnsupportedFeatureException("%s: its %s uses %s%s".formatted(where,
                     logic instanceof DecisionLogic.LiteralExpression ? "literal expression" : "logic",
-                    FeelExpression.Unsupported.describe(unsupported)));
+                    FeelExpression.Unsupported.describe(unsupported), functions == null ? "" : JAVA_FUNCTION_FORM));
         }
     }
 
     /** A decision table within a boxed expression, as {@link #checkExpressions} sees it: checked as it was read. */
-    private static final FeelExpression.Embedded NO_TABLE = new FeelExpression.Embedded() {
+    static final FeelExpression.Embedded NO_TABLE = new FeelExpression.Embedded() {
         @Override
         public List<String> names() {
             return List.of();
@@ -511,7 +538,7 @@ final class ModelReader {
                     entries.stream().flatMap(entry -> texts(entry.value())), result == null ? Stream.empty() : texts(result));
             case DecisionLogic.Invocation(var function, var bindings, var type) -> Stream.concat(Stream.of(function),
                     bindings.stream().filter(binding -> binding.value() != null).flatMap(binding -> texts(binding.value())));
-            case DecisionLogic.FunctionDefinition(var parameters, var body, var type) -> texts(body);
+            case DecisionLogic.FunctionDefinition(var parameters, var body, var type, var kind) -> texts(body);
             case DecisionLogic.Relation(var columns, var rows, var type) -> rows.stream().flatMap(List::stream).flatMap(ModelReader::texts);
             case DecisionLogic.BoxedList(var elements, var type) -> elements.stream().flatMap(ModelReader::texts);
             case DecisionLogic.Conditional(var condition, var then, var otherwise, var type) ->

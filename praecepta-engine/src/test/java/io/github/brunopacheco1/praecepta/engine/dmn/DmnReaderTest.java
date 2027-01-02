@@ -17,6 +17,7 @@ import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.brunopacheco1.praecepta.engine.OutputStrategy;
 import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
@@ -192,6 +193,67 @@ class DmnReaderTest {
                 .isInstanceOf(InvalidDecisionTableException.class)
                 .hasMessageContaining("Decision 't'")
                 .hasMessageContaining(message);
+    }
+
+    private static final String B_FEEL = "https://www.omg.org/spec/DMN/20240513/B-FEEL/";
+
+    /** A table whose elements each take attributes, in a model whose definitions take one. */
+    private static String tableInLanguages(String definitions, String changed, String language) {
+        var xml = """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="m" name="m" namespace="n"%s>
+                  <decision id="t" name="t"><decisionTable>
+                    <input><inputExpression typeRef="string"><text>a</text></inputExpression><inputValues><text>"x"</text></inputValues></input>
+                    <output name="o" typeRef="string"><outputValues><text>"y"</text></outputValues>
+                      <defaultOutputEntry><text>"y"</text></defaultOutputEntry></output>
+                    <rule><inputEntry><text>"x"</text></inputEntry><outputEntry><text>"y"</text></outputEntry></rule>
+                  </decisionTable></decision>
+                </definitions>""".formatted(definitions.isEmpty() ? "" : " expressionLanguage=\"" + definitions + "\"");
+        return changed.isEmpty() ? xml : xml.replaceFirst("<" + changed + "\\b", "<" + changed + " expressionLanguage=\"" + language + "\"");
+    }
+
+    /** Each part of a table is in the language it declares, else in the model's, which must be FEEL. */
+    @ParameterizedTest(name = "{0} {1}")
+    @CsvSource(delimiter = '|', value = {
+        "inputExpression    | juel       | Decision 't', input 'a': its input expression is in 'juel'; Praecepta reads FEEL",
+        "inputValues        | juel       | Decision 't', input 'a': its input values are in 'juel'; Praecepta reads FEEL",
+        "outputValues       | juel       | Decision 't', output 'o': its output values are in 'juel'; Praecepta reads FEEL",
+        "defaultOutputEntry | juel       | Decision 't', output 'o': its default output is in 'juel'; Praecepta reads FEEL",
+        "inputEntry         | javascript | Decision 't', rule 1, column 'a': its input entry is in 'javascript'; Praecepta reads FEEL",
+        "outputEntry        | groovy     | Decision 't', rule 1, output 'o': its output entry is in 'groovy'; Praecepta reads FEEL",
+        "outputEntry        | " + B_FEEL + " | Decision 't', rule 1, output 'o': its output entry is in '" + B_FEEL + "'; Praecepta reads FEEL",
+    })
+    void a_table_whose_entries_are_in_another_language_is_rejected(String element, String language, String message) {
+        var dmn = stream(tableInLanguages("", element, language));
+        Assertions.assertThatThrownBy(() -> DmnReader.read(dmn)).isInstanceOf(InvalidDecisionTableException.class).hasMessage(message);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://www.omg.org/spec/DMN/20240513/B-FEEL/", "jq", "http://www.ecma-international.org/ecma-262"})
+    void a_table_of_a_model_in_another_language_is_rejected(String language) {
+        var xml = tableInLanguages(language, "", "");
+        var table = stream(xml);
+        var model = stream(xml);
+        Assertions.assertThatThrownBy(() -> DmnReader.read(table)).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessage("Decision 't', input 'a': its input expression is in '%s'; Praecepta reads FEEL", language);
+        Assertions.assertThatThrownBy(() -> DmnReader.readModel(model)).isInstanceOf(InvalidDecisionTableException.class);
+    }
+
+    /** The names DMN files give FEEL, over the versions of DMN, on the model and on an entry. */
+    @ParameterizedTest
+    @ValueSource(strings = {"http://www.omg.org/spec/FEEL/20140401", "http://www.omg.org/spec/DMN/20180521/FEEL/",
+        "https://www.omg.org/spec/DMN/20191111/FEEL/", "https://www.omg.org/spec/DMN/20230324/FEEL/",
+        "https://www.omg.org/spec/DMN/20240513/FEEL/", "feel", "FEEL", " "})
+    void feel_is_read_by_each_of_its_names(String language) {
+        Assertions.assertThat(DmnReader.read(stream(tableInLanguages(language, "", ""))).rules()).hasSize(1);
+        Assertions.assertThat(DmnReader.read(stream(tableInLanguages("", "outputEntry", language))).rules()).hasSize(1);
+    }
+
+    /** An entry without text says nothing in any language: some modelers write one in the model's other language. */
+    @Test
+    void an_entry_without_text_may_name_any_language() {
+        var xml = tableInLanguages("", "inputEntry", "juel").replace("expressionLanguage=\"juel\"><text>\"x\"</text>",
+                "expressionLanguage=\"juel\"><text/>");
+        Assertions.assertThat(DmnReader.read(stream(xml)).rules().getFirst().input().values()).containsEntry("a", "");
     }
 
     /** A collection of strings, and one of numbers. */

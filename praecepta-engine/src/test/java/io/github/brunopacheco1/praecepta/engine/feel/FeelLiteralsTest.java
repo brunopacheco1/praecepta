@@ -44,6 +44,33 @@ class FeelLiteralsTest {
      * puts before it and FEEL does not read (#124), and reads back; as the DMN TCK writes such years
      * ({@code 1117-feel-date-and-time-function}, {@code 011} and {@code 012}).
      */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "0                    | 0         | PT0S",
+            "0                    | 500000000 | PT0.5S",
+            "-1                   | 500000000 | -PT0.5S",
+            "-1                   | 0         | -PT1S",
+            "-61                  | 999999999 | -PT1M0.000000001S",
+            "93784                | 50000000  | P1DT2H3M4.05S",
+            "-93785               | 950000000 | -P1DT2H3M4.05S",
+            "-86400               | 0         | -P1D",
+            "9223372036854775807  | 999999999 | P106751991167300DT15H30M7.999999999S",
+            "-9223372036854775808 | 1         | -P106751991167300DT15H30M7.999999999S",
+            "-9223372036854775808 | 0         | -P106751991167300DT15H30M8S",
+    })
+    void a_days_and_time_duration_is_written_by_its_days_and_time(long seconds, int nanos, String text) {
+        Assertions.assertThat(FeelLiterals.text(Duration.ofSeconds(seconds, nanos))).isEqualTo(text);
+        Assertions.assertThat(FeelLiterals.literal(Duration.ofSeconds(seconds, nanos))).isEqualTo("duration(\"" + text + "\")");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "0  | P0M", "11  | P11M", "12  | P1Y", "-14 | -P1Y2M", "-3  | -P3M", "9223372036854775807  | P768614336404564650Y7M",
+            "-9223372036854775808 | -P768614336404564650Y8M"})
+    void a_years_and_months_duration_is_written_by_its_years_and_months(long months, String text) {
+        Assertions.assertThat(FeelLiterals.text(new YearsAndMonths(months))).isEqualTo(text);
+    }
+
     @Test
     void years_beyond_four_digits_are_written_without_a_plus_and_read_back() {
         var values = List.<Object>of(LocalDate.of(99999, 12, 31), LocalDate.of(-99999, 12, 31), LocalDateTime.of(99999, 12, 31, 11, 22, 33),

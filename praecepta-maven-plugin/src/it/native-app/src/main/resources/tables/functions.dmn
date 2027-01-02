@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- read when the application runs (#250): Next Day calls a Java function on the plugin's list, Root one that is not -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="functions" name="Functions" namespace="https://example.com/functions">
+  <inputData id="day" name="Day"><variable name="Day" typeRef="date"/></inputData>
+  <inputData id="amount" name="Amount"><variable name="Amount" typeRef="number"/></inputData>
+  <decision id="next" name="Next Day"><variable name="Next Day" typeRef="date"/>
+    <informationRequirement><requiredInput href="#day"/></informationRequirement>
+    <literalExpression><text>{next: function(day, by) external {java: {class: "it.nativeapp.Fraud",
+      method signature: "later(javax.xml.datatype.XMLGregorianCalendar,javax.xml.datatype.Duration[])"}},
+      result: next(Day, [duration("P1D"), duration("P1M")])}.result</text></literalExpression>
+  </decision>
+  <decision id="root" name="Root"><variable name="Root" typeRef="number"/>
+    <informationRequirement><requiredInput href="#amount"/></informationRequirement>
+    <literalExpression><text>{root: function(a) external {java: {class: "java.lang.Math", method signature: "sqrt(double)"}},
+      result: root(Amount)}.result</text></literalExpression>
+  </decision>
+</definitions>

@@ -20,6 +20,10 @@
         Micronaut integration: loads DMN decision tables at startup, validates them, and provides each as a
         named engine bean, with the validation reports on a management endpoint.
     </description>
+    <properties>
+        <!-- the rules on what the code may use (the parent POM, CodeRulesTest) -->
+        <praecepta.code-rules.phase>test</praecepta.code-rules.phase>
+    </properties>
     <dependencyManagement>
         <dependencies>
             <dependency>

@@ -467,7 +467,8 @@ public record ReferenceMatcher(List<Praeceptum> rules, HitPolicy hitPolicy, Map<
     }
 
     /**
-     * Expected overlap and reachability findings. Every input region is visited by evaluating every
+     * Expected overlap and reachability findings, and the rules that match no valid input at all, which have a cell that
+     * matches no value of its column. Every input region is visited by evaluating every
      * combination of {@link #representativeValues representative values}; invalid inputs are skipped,
      * since evaluation rejects them before matching. As the rules that the index sees an input match are those
      * that every column's value is accepted by, the combinations are visited as the sets of rules they leave,
@@ -476,7 +477,9 @@ public record ReferenceMatcher(List<Praeceptum> rules, HitPolicy hitPolicy, Map<
     public Set<Finding> expectedFindings(List<String> columns) {
         var findings = new LinkedHashSet<Finding>();
         var selected = new HashSet<Praeceptum>();
+        var matched = new BitSet();
         for (var set : staticMatchSets(columns)) {
+            matched.or(set);
             // rules with cells naming inputs match inputs known only when evaluating: they never overlap,
             // and never hide another rule, but they are unreachable if their other cells are covered
             var seen = set.stream().mapToObj(rules::get).toList();
@@ -507,11 +510,14 @@ public record ReferenceMatcher(List<Praeceptum> rules, HitPolicy hitPolicy, Map<
             }
         }
         if (hitPolicy == HitPolicy.FIRST || hitPolicy == HitPolicy.PRIORITY) {
-            for (var rule : rules) {
-                if (!selected.contains(rule)) {
-                    findings.add(new Finding("UNREACHABLE_RULE", List.of(rule.priority())));
+            for (int r = matched.nextSetBit(0); r >= 0; r = matched.nextSetBit(r + 1)) {
+                if (!selected.contains(rules.get(r))) {
+                    findings.add(new Finding("UNREACHABLE_RULE", List.of(rules.get(r).priority())));
                 }
             }
+        }
+        for (int r = matched.nextClearBit(0); r < rules.size(); r = matched.nextClearBit(r + 1)) {
+            findings.add(new Finding("UNMATCHABLE_CELL", List.of(rules.get(r).priority())));
         }
         return findings;
     }

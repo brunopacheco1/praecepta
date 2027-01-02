@@ -281,6 +281,44 @@ class FeelExpressionTest {
         assertFeel(expression, expected);
     }
 
+    /** A type's name is matched against those in scope token for token, the longest first, as a name is (10.3.1.2). */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "5 instance of lib.tAge                                            | true",
+        "-5 instance of string                                             | false",
+        "\"a\" instance of lib.tAge                                        | false",
+        "5 instance of my lib.tAge                                         | true",
+        "5 instance of my   lib.tAge and true                              | true",
+        "5 instance of the age of a person                                 | true",
+        "\"a\" instance of the age of a                                    | true",
+        "5 instance of the age of a                                        | false",
+        "5 instance of the-age                                             | true",
+        "[5] instance of list<the age of a person>                         | true",
+        "{a: 5} instance of context<a: my lib.tAge>                        | true",
+        "(function(p: lib.tPerson) p.age)({age: 5}) = 5                    | true",
+        "(function(p: lib.tPerson, n: the age of a person) n)({age: 1}, 2) = 2 | true",
+        "(function(a: my lib.tAge) a) instance of function<lib.tAge>->lib.tAge | true",
+        "@\"PT1H\" instance of days and time duration                       | true",
+    })
+    void a_type_is_read_by_the_longest_name_in_scope(String expression, boolean expected) {
+        var number = FeelType.of(ColumnType.NUMBER);
+        var types = Map.<String, FeelType>of("lib.tAge", number, "my lib.tAge", number, "the age of a person", number,
+                "the age of a", FeelType.of(ColumnType.STRING), "the-age", number, "lib.tPerson", new FeelType.Context(Map.of("age", number)));
+
+        assertThat(FeelExpression.parse(expression, List.of(), types).evaluate(name -> null)).as(expression).isEqualTo(expected);
+    }
+
+    @Test
+    void a_type_name_no_scope_gives_is_no_type_however_it_is_written() {
+        var types = Map.<String, FeelType>of("lib.tAge", FeelType.of(ColumnType.NUMBER));
+        // no space where the name has none, and none of its parts alone is a type
+        for (var expression : List.of("5 instance of lib .tAge", "5 instance of lib.tAges", "5 instance of other.tAge")) {
+            assertThatThrownBy(() -> FeelExpression.parse(expression, List.of(), types)).as(expression)
+                    .isInstanceOf(ExpressionSyntaxException.class);
+        }
+        assertThat(FeelExpression.parse("5 instance of lib", List.of(), types).evaluate(name -> null)).isNull();
+    }
+
     @Test
     void instance_of_reads_the_types_the_model_defines_and_no_other() {
         var types = Map.<String, FeelType>of("tAmounts", FeelType.listOf(ColumnType.NUMBER));
@@ -747,5 +785,26 @@ class FeelExpressionTest {
     void at_most_and_at_least_hold_for_equal_values(String expression, String expected) {
         // Table 51: < or =, > or =
         assertFeel(expression, expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "duration(s)", "date(s)", "time(s)", "date and time(s)", "number(s, \",\", \".\")", "range(s)", "@\"P1\\nERROR forged\"",
+        "matches(\"a\", regex)", "matches(\"a\", \"a\", s)", "replace(\"a\", regex, s)", "replace(\"a\", \"a\", \"$x\\nERROR forged\")",
+        "replace(\"a\", optional, s)", "split(s, regex)", "split(s, optional)", "matches(\"a\", \"[\\\\1\\nERROR forged]\")",
+        "context([{key: s, value: 1}, {key: s, value: 1}])", "s + 1", "-s", "abs(s)", "c < 1", "{f: function(x: number) x, r: f(s)}.r", "[s] < [1]",
+    })
+    void an_error_has_no_line_of_its_own_from_a_value_it_quotes(String expression) {
+        Map<String, Object> values = Map.of("s", "P1\nERROR forged\u2028\u202E", "regex", "[a\nERROR forged", "optional", "(a\nERROR forged)?",
+                "c", Map.of("k\nERROR forged", BigDecimal.ONE));
+        var errors = new ArrayList<String>();
+
+        assertThat(FeelExpression.parse(expression, values.keySet()).evaluate(values::get, errors::add)).isNull();
+        assertThat(errors).isNotEmpty().allSatisfy(error -> assertThat(error).doesNotContainPattern("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]"));
+    }
+
+    @Test
+    void an_error_shows_where_a_character_it_leaves_out_was() {
+        assertThat(errors("date(\"P1\\nERROR \\U01F40E\")")).containsExactly("date(...) gives no value: invalid date 'P1\uFFFDERROR \uD83D\uDC0E'");
     }
 }

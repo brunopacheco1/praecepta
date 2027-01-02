@@ -17,8 +17,10 @@ This document states Praecepta's [conformance claim](#conformance-claim), then r
 
 ## Conformance claim
 **Praecepta is based on DMN 1.5.** It implements clauses 6 to 10 but for three features, which it rejects:
-externally defined functions (Java and PMML), for security ([#250](https://github.com/brunopacheco1/praecepta/issues/250)); imported values (`importedValues`); and
-imports of anything but a DMN model. So it makes no claim of conformance at any of DMN 1.5's Conformance Levels.
+functions in PMML; imported values (`importedValues`); and imports of anything but a DMN model. Functions in Java, the
+other kind of externally defined function, it calls only where the application lists them, for security
+([#250](https://github.com/brunopacheco1/praecepta/issues/250)). So it makes no claim of conformance at any of DMN 1.5's
+Conformance Levels.
 
 The statement is made for Praecepta 1.0 and applies from that release on. 1.0 is not released: it waits for a test with
 a real use case ([#162](https://github.com/brunopacheco1/praecepta/issues/162)). Until then, the statement describes the
@@ -44,7 +46,8 @@ its own run ([releasing](RELEASING.md#releasing-a-version)).
     default output values, and the tables' static analysis.
   - Clause 9 (S-FEEL), and clause 10 (Expression language): the whole of FEEL with every built-in function (10.3.4),
     and every boxed expression (10.2 and 10.5): contexts, function definitions in FEEL, lists, relations,
-    conditionals, filters and iterators.
+    conditionals, filters and iterators. Function definitions in Java (10.3.2.13.3, 10.5.3), for the functions the
+    application lists.
   - Clause 2.2: Praecepta draws no diagrams, so 2.2.1, which binds "An implementation that creates and displays
     decision model diagrams", does not apply to it; it gives each element DMN's meaning (2.2.2), as the evidence
     below checks; and 2.2.3 asks for "some mechanism by which values of that attribute or property can be created and
@@ -53,14 +56,16 @@ its own run ([releasing](RELEASING.md#releasing-a-version)).
 - **The evidence.** `praecepta-tck` runs the [DMN TCK](https://github.com/dmn-tck/tck) in every build: every model of
   compliance levels 2 and 3 at the commit
   [`83608b1`](https://github.com/dmn-tck/tck/tree/83608b156ec261462f55d9826ea11bc44f3d9c7d).
-  **3,518 of 3,545 result nodes pass (99.2 %).** Failed: 9. Not supported: 18.
+  **3,536 of 3,545 result nodes pass (99.7 %).** Failed: 9. Not supported: 0.
   [praecepta-tck/RESULTS.md](../praecepta-tck/RESULTS.md) lists every model, and the build fails when it no longer
   matches the run. The [DMN TCK results site](https://dmn-tck.github.io/tck/) counts test cases instead of result
   nodes: the results of Praecepta 0.16.0, 3,412 of 3,439 test cases successful, 9 in error and 18 ignored, are
   submitted to it in [dmn-tck/tck#764](https://github.com/dmn-tck/tck/pull/764), with the kit's own runner for Praecepta
   (`runners/dmn-tck-runner-praecepta`), which reproduces them
-  ([#149](https://github.com/brunopacheco1/praecepta/issues/149)). The 18 nodes not supported are the kit's model of
-  external functions, `0076-feel-external-java`. The kit has no model of imported values or of a non-DMN import.
+  ([#149](https://github.com/brunopacheco1/praecepta/issues/149)). The 18 ignored there are the kit's model of
+  functions in Java, `0076-feel-external-java`, which passes now: the run lists the 12 functions of `java.lang` that
+  the model calls ([how](../praecepta-tck/README.md#java-functions)). Without a list 3,518 pass and those 18 are not
+  supported. The kit has no model of functions in PMML, of imported values or of a non-DMN import.
 - **The 9 failures are not deviations.** They are loan payments, which the kit states to about 15 digits, several of
   them off in their last digits. FEEL's numbers have 34 significant digits (10.3.2.3.1), and Praecepta's payments
   have them: a 50-digit computation, Camunda and Drools all give Praecepta's value
@@ -70,17 +75,20 @@ its own run ([releasing](RELEASING.md#releasing-a-version)).
   unchanged.
 - **What it does not implement** ([known deviations](#known-deviations)). Praecepta rejects each when it reads the
   model, naming it (`UnsupportedFeatureException`):
-  - **Externally defined functions**, for security ([#250](https://github.com/brunopacheco1/praecepta/issues/250)): a boxed function of kind Java or PMML (10.2.1.7,
-    10.5.3) and a FEEL function definition that is `external` (10.3.2.13.3). Praecepta runs no code from outside the
-    model it evaluates. A PMML import, which brings the PMML functions a model invokes, belongs here too.
+  - **Functions in PMML** ([#254](https://github.com/brunopacheco1/praecepta/issues/254)): a boxed function of kind PMML
+    (10.2.1.7, 10.5.3) and a FEEL function definition that is `external` with `pmml` (10.3.2.13.3). A PMML import, which
+    brings the functions a model invokes, belongs here too.
+  - **Functions in Java without the application's list** ([#250](https://github.com/brunopacheco1/praecepta/issues/250)).
+    With a list, a model that defines one is read, and only the functions on the list run.
   - **Imported values**: a literal expression's `importedValues` (7.3.5)
     ([#245](https://github.com/brunopacheco1/praecepta/issues/245)).
   - **Imports of anything but a DMN model** (6.3.3, 7.3.3), such as an XML Schema that item definitions take their
     types from ([#246](https://github.com/brunopacheco1/praecepta/issues/246)).
 - **Toward a conformance claim.** A claim of Conformance Level 2 needs imported values (#245) and non-DMN imports
-  (#246), which clauses 6 and 7 hold. Conformance Level 3 is not possible while external functions are rejected, as
-  clause 10 holds them, Java and PMML. Each of the three is planned after 1.0 in the narrow form a threat review
-  allows ([threats and risks](SECURITY-ASSURANCE.md#threats-and-risks)), PMML aside, which is undecided ([#254](https://github.com/brunopacheco1/praecepta/issues/254)).
+  (#246), which clauses 6 and 7 hold; both are planned after 1.0 in the narrow form a threat review allows
+  ([threats and risks](SECURITY-ASSURANCE.md#threats-and-risks)). Conformance Level 3 is not possible while functions
+  in PMML are rejected, as clause 10 holds them, which is undecided
+  ([#254](https://github.com/brunopacheco1/praecepta/issues/254)).
 - **The open cases.** Where DMN 1.5 contradicts itself or says nothing, and the TCK has no test, neither source
   decides, so Praecepta's behaviour is no deviation. The [open cases](#open-cases) record it case by case, with what
   Camunda and Drools do and the test that pins it ([#214](https://github.com/brunopacheco1/praecepta/issues/214)).
@@ -101,8 +109,14 @@ login, and was not read. Each case still open records what Camunda (Camunda 8's
 engine: dmn-scala 1.12.7 with FEEL 1.22.1) and Drools (KIE 10.2.0) give on the same models, run as
 `praecepta-benchmarks` runs them, and the test that pins Praecepta's choice (in `praecepta-engine` unless it says
 otherwise). Where all three engines agree, that is the behaviour in practice. Cases 4, 5, 9, 10, 13, 16 and 23 have a
-TCK test or DMN RTF issue drafted for the maintainer to post; case 33's is posted. Cases 41 and up, which mutation testing
-found ([#203](https://github.com/brunopacheco1/praecepta/issues/203)), were not run on Camunda and Drools.
+TCK test or DMN RTF issue drafted for the maintainer to post; case 33's is posted. Cases 41 and 42, which mutation testing
+found ([#203](https://github.com/brunopacheco1/praecepta/issues/203)), were not run on Camunda and Drools. Cases 43 and
+up come from running public DMN files that other engines evaluate; each says which engines it was run on (Camunda 7 there
+is 7.24).
+
+Camunda 7 has another engine than Camunda 8, and reads some files otherwise. "Camunda" means Camunda 8 here; where a
+case says what Camunda 7.24 does, it names it. [`praecepta-camunda7`](GUIDE.md#files-from-camunda-7) writes what it does into the
+files written for it.
 
 | # | Case | Status |
 |---|---|---|
@@ -129,7 +143,7 @@ found ([#203](https://github.com/brunopacheco1/praecepta/issues/203)), were not 
 | 21 | [A filter whose condition is a number for some elements only](#21-a-filter-whose-condition-is-a-number-for-some-elements-only) | open; a value that is not a list decided by DMN 1.5; the three engines differ |
 | 22 | [A name in no scope](#22-a-name-in-no-scope) | open in DMN; the three engines agree |
 | 23 | [Limits of one evaluation](#23-limits-of-one-evaluation) | open; Praecepta's alone: Camunda and Drools set no such limits |
-| 24 | [A unary test that does not name `?` and gives a boolean](#24-a-unary-test-that-does-not-name--and-gives-a-boolean) | decided by DMN 1.5 (7.3.2); followed |
+| 24 | [A unary test that does not name `?` and gives a boolean](#24-a-unary-test-that-does-not-name--and-gives-a-boolean) | decided by DMN 1.5 (7.3.2); followed; open for `?` in a range after `in`, where Praecepta agrees with Drools, and Camunda 7 differs on an interval |
 | 25 | [Names a table read alone does not have](#25-names-a-table-read-alone-does-not-have) | open; Praecepta's alone: Camunda and Drools read no table outside its model |
 | 26 | [A literal entry of another type than its column or output](#26-a-literal-entry-of-another-type-than-its-column-or-output) | decided by DMN 1.5 for output entries (8.3.3); open for input entries |
 | 27 | [A default output that reads an input](#27-a-default-output-that-reads-an-input) | open; Praecepta differs from Camunda and Drools |
@@ -148,6 +162,14 @@ found ([#203](https://github.com/brunopacheco1/praecepta/issues/203)), were not 
 | 40 | [Logic that declares another type than its decision](#40-logic-that-declares-another-type-than-its-decision) | decided by DMN 1.5 (7.3.1); followed |
 | 41 | [A name that starts with a keyword or a built-in function's name](#41-a-name-that-starts-with-a-keyword-or-a-built-in-functions-name) | decided by DMN 1.5 (10.3.1.4) for a keyword, reported; open for a built-in function's name, Praecepta's choice, not compared with Camunda and Drools |
 | 42 | [A string as a context type's key, and a parameter of no known type](#42-a-string-as-a-context-types-key-and-a-parameter-of-no-known-type) | open; Praecepta's choice, not compared with Camunda and Drools |
+| 43 | [An input whose expression is empty](#43-an-input-whose-expression-is-empty) | open; Praecepta reads the variable Camunda 7 reads, an extension |
+| 44 | [Type names without their parameters](#44-type-names-without-their-parameters) | open; Praecepta checks the kind of the value, Drools does not |
+| 45 | [An output entry that is a list or a context](#45-an-output-entry-that-is-a-list-or-a-context) | decided by DMN 1.5 for the value; open for a literal among lists |
+| 46 | [Two inputs that read the same value](#46-two-inputs-that-read-the-same-value) | open; each tests it, as in Camunda 7 |
+| 47 | [Equal outputs under ANY](#47-equal-outputs-under-any) | open; values that no column type holds are compared as FEEL's `=` compares them |
+| 48 | [An argument that a Java function does not take](#48-an-argument-that-a-java-function-does-not-take) | decided by DMN 1.5 (10.3.2.13.3); followed; open for a primitive type and for an element of a list |
+| 49 | [A date, a time or a duration for a Java function](#49-a-date-a-time-or-a-duration-for-a-java-function) | decided by DMN 1.5 (Table 47) for the types; open for a value only one side has, Praecepta's choice, not compared |
+| 50 | [A name or an expression in a table](#50-a-name-or-an-expression-in-a-table) | decided by DMN 1.5 (10.3.2.11) where the model declares the names; open where it declares none, Praecepta reads a name |
 
 How Praecepta returns DMN's null result is a choice of representation, not of semantics:
 see [the end](#how-a-null-result-is-returned).
@@ -170,11 +192,16 @@ see [the end](#how-a-null-result-is-returned).
   value outside them.
 - **TCK.** No test.
 - **Praecepta.** Such a value throws `InvalidInputException` before any rule is matched. A missing value
-  is always allowed.
+  is always allowed. So a cell that holds for none of the input values (`"c"` in a column of `"a","b"`) never
+  matches, under any hit policy. The table is evaluated all the same, and its report has a WARNING
+  (`UNMATCHABLE_CELL`) that names the rule, the column and the cell. Correct the cell, or add its value to the input
+  values. `not("c")` is not reported: every input value satisfies it.
 - **Other engines.** Camunda and Drools ignore input values: `"c"` in a column of `"a","b"` matches `-`. Praecepta
   keeps its check: the input values are "a list of unary tests that must be satisfied by the corresponding input"
-  (8.2.4), and a value that does not satisfy them is an error of the input, not a value to decide on.
-- **Pinned by** `ConformanceCasesTest.case_02_a_value_outside_the_input_values_throws`.
+  (8.2.4), and a value that does not satisfy them is an error of the input, not a value to decide on. Camunda 7.24
+  ignores them too: [its converter](GUIDE.md#files-from-camunda-7) removes them.
+- **Pinned by** `ConformanceCasesTest.case_02_a_value_outside_the_input_values_throws`, and `UnmatchableCellsTest` for
+  the report.
 
 ## 3. An interval whose ends are inputs that are missing or out of order
 - **DMN 1.5.** 10.3.2.7: the endpoints "must be ordered such that range start <= range end", without saying
@@ -413,8 +440,15 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   - **Untyped outputs.** An output that declares no type takes the one type its entries give, as FEEL types them
     (10.3.2.10, step 3c): the entry `10` is the number 10, and `Base * 2` is a number. Where the entries give
     several types, a list or a context, the output gives each entry's own value. An output with an output value
-    list or a default output keeps a type, a string where nothing else gives one, as both are written as text.
-  - **A table read alone** (`DmnReader.read`) types every untyped output as a string, whatever its entries give
+    list or a default output whose entries are single values of several types keeps a type, a string where nothing
+    else gives one; one with an entry that is a list or a context gives each entry's own value, and the default's.
+  - **Outputs of type `Any`.** An output clause whose `typeRef` is `Any` says nothing of its values, and is read as one
+    that declares none, but that it is never a string for its default or its output values: each entry, and the default,
+    gives its own value. Its output values must then be of one type, and a hit policy that ranks it by them (PRIORITY,
+    OUTPUT ORDER) needs entries of one type; Praecepta rejects it otherwise.
+  - **A table read alone** (`DmnReader.read`) holds simple values. It rejects an output clause of type `Any`, of a list or
+    of a context ([case 45](#45-an-output-entry-that-is-a-list-or-a-context)), and types every untyped output as a
+    string, whatever its entries give
     (`10` and `Base * 2` alike), and every untyped input expression that names what it reads, even where the input
     data it reads declares a type. An input
     expression that computes its value (`Age * 12`) is typed as FEEL types it from the file's input data, read
@@ -469,10 +503,18 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   is a missing value for every simple type but `string`. For a `string`, the engine's `DecisionGraph` and the
   framework integrations' maps of text both pass `""` on as a string, as FEEL has it; a decision table that reads
   it takes it as missing (case 12).
+- **Arguments from outside the model.** `DecisionGraph.evaluateService` and `invokeKnowledgeModel` take a value in
+  every form input data take: an `Integer`, also within a list or a context, text for a simple type, and a context
+  without some of the entries its type declares, which are then null. They then bind it as FEEL binds an argument
+  (10.3.2.9.4), so a single value is also taken for a list, and a list of one for a single value. A value that does
+  not conform makes the invocation null, with an error, as the TCK has it (`0085-decision-services`, `002_c`), rather
+  than throw. Only an argument FEEL cannot hold throws `InvalidInputException`: a number that is not finite, or lists and
+  contexts nested more than 64 levels deep. An invocation within the model takes no such forms: there, a context
+  without a declared entry does not conform to its type (10.3.2.9.2).
 - **Other engines.** None checks an item definition's allowed values for input data: all three take `200` for an
   age of `[0..120]`. Given the text `"abc"` for a number, Camunda and Drools give null, without failing; Praecepta
   throws. Given `""`, all three give null.
-- **Pinned by** `ConformanceCasesTest.case_16_input_data_of_another_type_throws_and_allowed_values_are_not_checked`.
+- **Pinned by** `InvocationArgumentsTest`, `ConformanceCasesTest.case_16_input_data_of_another_type_throws_and_allowed_values_are_not_checked`.
 - **Upstream.** An issue for the DMN RTF is drafted for the maintainer to post.
 
 ## 17. An input data without a type
@@ -487,11 +529,36 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   evaluated: FEEL's arithmetic applies to the values given, and gives null for those it does not combine. The
   framework integrations take such an input data as text under its name, which is a string, or as text under the
   paths a decision reads into it (`Applicant.age`), a context of those components.
+
+  **Declare the type of each input data.** Its text is then read as that type, and nothing below arises.
+
+  Text that is a string is read wrongly where it stands for a number, a boolean, a date or a list: `if flag then ...`
+  takes `true` for no condition, `amount > 5` is null, `count(items)` is 1, and `amount > limit`, of two such input
+  data, compares characters, by which `40` is before `5`, as do `min` and `max`. The answers are FEEL's for a string,
+  so they stay, but the framework integrations look for FEEL that does not work on strings for a reason that it does not
+  have for values of any type, and report a WARNING (`NEEDS_MODEL`). It says where and why, and names all the input
+  data without a type that this FEEL reads, those that it reads rightly too.
+  `DecisionGraph.Builder.inputDataFromText` asks any graph for it.
+
+  This is a help and no proof: a file without the warning may still read such text wrongly. Looked at are the types of
+  the decision's own FEEL, and of that of the decisions that take the text from a literal or boxed expression of
+  another. Not found are, among others, such text
+  - in the logic of a business knowledge model, in a decision table within a boxed expression, and where a decision
+    table's output passes it on;
+  - in a list beside values of another type (`sum([amount, 5])`), and in the function that `sort` is given;
+  - compared by order with a column without a type, but in a cell such as `> limit`;
+  - beside a value whose type is known only when it is evaluated: `max(n, k) < a`, `abs(n - k) < a`;
+  - given to a function that takes other than values of one simple type or a list of them: `list contains(ns, a)`,
+    `date(y, m, 1)`;
+  - in `x in allowed`, which for one string is `x = allowed` (7.3.2): right, unless the text was to be a list;
+  - in FEEL that has the same fault with a value of a declared type, which is reported (`NEVER_WORKS`), until that is
+    repaired.
 - **Other engines.** Given a number, all three agree. Given the text `"10"` for an input data without a type that a
   number column reads, Camunda and Drools take it as a string, which compares with no number, and match `-` only;
   Praecepta reads it as the number 10. Praecepta keeps its choice: an input data without a type takes the type of
   the columns that read it, and the inputs it reads from text are text.
-- **Pinned by** `ConformanceCasesTest.case_17_an_untyped_input_data_takes_the_type_of_the_column_that_reads_it`.
+- **Pinned by** `ConformanceCasesTest.case_17_an_untyped_input_data_takes_the_type_of_the_column_that_reads_it`, and
+  `TextInputsTest`.
 
 ## 18. Times and date-times that differ below the millisecond
 - **DMN 1.5.** 10.3.2.3.4 makes a time a value of XML Schema's `time` datatype, and 10.3.2.3.6 a date and time one of
@@ -544,7 +611,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   comparison of values FEEL does not order, an invocation of what is not a function or with the wrong arguments, an
   invocation that names an argument twice, `instance of` a type FEEL does not have, the limits of case 23. An index
   beyond a list is null without an error, as the TCK has it. `and`, `or`, `if` and `instance of` a type FEEL has
-  report no error, as FEEL defines them for every value. Neither does the condition of a filter of an empty list,
+  report no error, as FEEL defines them for every value. A Java function that throws an exception, a `LinkageError` or a
+  `StackOverflowError`, an argument it does not take
+  ([case 48](#48-an-argument-that-a-java-function-does-not-take)) and a result FEEL has no type for are errors too; any
+  other `Error` a Java function throws reaches the caller of the evaluation.
+  Neither does the condition of a filter of an empty list,
   which tests no element. Praecepta reports a test's null (`5 in (null..10]`), which the TCK leaves open: it reports
   an error where the value is null, and that only matters where null is the value. A decision table's output
   entries report their errors as a literal expression does. Its input entries report none: a cell FEEL gives null
@@ -561,12 +632,15 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   index (whatever the condition gives for other elements), anything else a test, in which only `true` keeps an
   element. An empty list filtered by a number is null (case 20: no error); filtered by anything else, it is the
   empty list. To tell the two apart, Praecepta evaluates the condition with `item` null, and reports no error from
-  it. A value that is not a list is filtered as a list of one.
+  it. A value that is not a list is filtered as a list of one. Where the type of `i` in `xs[i]` is not known, the value may
+  be an element or a list: FEEL's operators take the one it is, so `xs[i] + 1` is a sum where `i` is 2. A decision that
+  gives `xs[i]` itself is still typed as the list.
 - **Other engines.** For `[1, 2, 3][if item = 1 then 1 else item > 1]`, Camunda agrees (`1`, an index), Drools gives
   `[2, 3]`. For `[1, 2, 3][if item = 1 then true else 1]`, Camunda and Drools give `1`, Praecepta `[1]`, the first
   element deciding a test. All three give null for `[][1]` and `[]` for `[][item > 1]`. For `3[item > 2]`, which DMN
   1.5 decides (`[3]`), Drools agrees and Camunda gives null.
-- **Pinned by** `ConformanceCasesTest.case_21_the_first_element_decides_index_or_test`.
+- **Pinned by** `ConformanceCasesTest.case_21_the_first_element_decides_index_or_test` and
+  `case_21_an_element_at_a_position_of_no_known_type_is_an_operand`.
 
 ## 22. A name in no scope
 - **DMN 1.5.** 10.3.1.2 lets names hold spaces, keywords and `. / - ' + *`, and resolves them by scope (10.3.2.11);
@@ -585,7 +659,11 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **Other engines.** All three agree. None evaluates a decision that reads a name in no scope: Camunda and Drools
   reject the model (`Unknown Name + 1` does not parse), Praecepta reports a `MISSING_REQUIREMENT`. In a filter, all
   three read a name as an entry of the element tested, null where it has none (Praecepta with an error, the others
-  without), and `count` as the entry where it is not invoked.
+  without), and `count` as the entry where it is not invoked. Camunda 7.24 differs: it reads such a name, in a filter
+  too where the element has no entry of it, as a variable the caller gives, null if there is none.
+  [Its converter](GUIDE.md#files-from-camunda-7) declares it as input data.
+  A decision table's input expressions and cells that hold a keyword have rules of their own where nothing declares
+  their names ([case 50](#50-a-name-or-an-expression-in-a-table)).
 - **Pinned by** `ConformanceCasesTest.case_22_a_name_in_no_scope`.
 
 ## 23. Limits of one evaluation
@@ -609,6 +687,13 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
     all; the steps that make other values bound them. An error's message quotes a string by its first 64
     characters, and is built only where errors are reported. One evaluation reports at most 100 errors, then one
     that counts the others.
+  - **Java functions** count too, where the application lists them: each call, and each element of a list, a context
+    or an array passed to one or returned by it, is a step; what a function returns counts its characters; and an
+    evaluation that the function starts on the same thread counts against the one that called it. Where that evaluation
+    goes beyond the nesting, the steps or the characters, the function's result is not used, as it may rest on a null that
+    only the limit gave: the invocation is null, with an error that names the function. So it is where that evaluation has
+    a null because the thread's stack overflowed, which the two share too: in a regular expression over a long text or with
+    deep groups, or in another listed function. The time and the memory a function takes itself are not limited.
   - Beyond the steps or the characters, the evaluation stops, and its value is null, with an error; beyond the nesting
     of function bodies, the invocation that goes beyond it is null, with an error.
   - Each evaluation has limits of its own: a literal expression's, each of a decision table's cells and output
@@ -619,7 +704,8 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   Camunda gives null; Praecepta stops at 800 levels, with an error). A string of 2,000,000 characters is within every
   engine's reach. Praecepta keeps its limits, so that a model of a few characters cannot hold a thread or its memory
   ([security assurance](SECURITY-ASSURANCE.md)).
-- **Pinned by** `ConformanceCasesTest.case_23_an_evaluation_beyond_its_limits_is_null`, and `FeelLimitsTest`.
+- **Pinned by** `ConformanceCasesTest.case_23_an_evaluation_beyond_its_limits_is_null`, `FeelLimitsTest`, and, for Java
+  functions, `ExternalInvocationTest`.
 - **Upstream.** An issue for the DMN RTF is drafted for the maintainer to post.
 
 ## 24. A unary test that does not name `?` and gives a boolean
@@ -637,6 +723,43 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   (`? > 5 and ? < 10`). One whose value is a function is applied to the input (`function(x) x > 3`). And `= e` and
   `!= e` compare the input with `e` (`= null` holds for a
   missing value, as `null` does).
+  So a condition on other inputs (`kind = "FL401"`) in a column of strings matches no string, as FEEL gives null for a
+  string and a boolean (Table 53). Files written for engines that take such a cell as a condition of its own lose the rule.
+  The table's report has a WARNING (`UNMATCHABLE_CELL`) that names the rule, the column and the cell. To keep the rule,
+  move the condition to a boolean column: make it the column's input expression, and write `true` in the cell. The
+  same WARNING reports any cell whose types show that no value of the column satisfies it: a value, a list or a
+  range of another type (`upper case(kind)`, `[1, 2]`), and a test that compares `?` with one (`? = 5`) or gives no
+  boolean. It does not say that the rule never matches: a cell that is null equals a missing input (`n > 5` where both are
+  missing). A cell that reads something whose type is not known, such as a decision, a filter's value or an input data
+  without a type that no column reads, is reported only for what it gives whatever that value is. A column without a
+  `typeRef` over a value of unknown type is not such a case: it is read as strings (a graph rejects the number `10` for
+  it), so its cells are judged as those of a string column, and `? > 5` and `[1, 2]` are reported. The warning then
+  says to declare the column's `typeRef`.
+- **Other engines.** Camunda 7.24 has such a test satisfied when its value is true, or equals the input.
+  [Its converter](GUIDE.md#files-from-camunda-7) writes it so.
+- **Pinned by** `ConformanceCasesTest.case_24_a_condition_that_does_not_name_the_input_is_compared_with_it`, and
+  `CellTypesTest` and `UnmatchableCellsTest` for the report.
+- **Open: `?` in a range after `in`.** 7.3.2(d) and Table 55's last row give `?` a value for a boolean expression. A
+  comparison or an interval after `in` (`100 in (> ?)`, `5 in [?..10]`) is a form of its own: Table 55 expands
+  `e1 in [e2..e3]` to `e1 >= e2 and e1 <= e3` ([case 3](#3-an-interval-whose-ends-are-inputs-that-are-missing-or-out-of-order)),
+  and the TCK's `0072-feel-in` lists `e1 in >e2` apart from the boolean expression. DMN 1.5 does not say what `?` is in
+  such an endpoint, and the TCK has no test of it. Praecepta reads it as it is around the `in`: in a cell, the value the
+  cell tests, so `100 in (> ?)` holds for 5 and not for 200. Where no cell tests a value, as in a literal expression, it
+  is a name in no scope ([case 22](#22-a-name-in-no-scope)). In a boolean expression after `in`, `?` is the value before
+  `in`, so `100 in (? > 5)` holds whatever the cell tests. So one list of tests may use `?` in two meanings.
+- **Other engines, for that open part.** Run on Drools (KIE 10.2.0) and, unlike the other cases, Camunda 7
+  (`camunda-engine-dmn` 7.24.0 with FEEL 1.19.3), for a column of 5 and of 200:
+
+  | Cell | Praecepta | Drools | Camunda 7 |
+  |---|---|---|---|
+  | `100 in (> ?)` | holds for 5 | holds for 5 | holds for 5 |
+  | `5 in [?..10]` | holds for 5 | holds for 5 | holds for neither |
+  | `100 in (? > 5)` | holds for both | holds for neither | holds for both |
+
+  So no two of them agree on all three. Camunda 8 was not run.
+- **Pinned by**, for that open part,
+  `ConformanceCasesTest.case_24_a_question_mark_in_a_range_after_in_is_the_value_the_cell_tests` and
+  `case_24_a_question_mark_in_a_range_that_no_cell_tests_is_a_missing_requirement`.
 
 ## 25. Names a table read alone does not have
 - **DMN 1.5.** A decision's logic reads the variables of its information requirements (7.3.4), typed by their
@@ -648,10 +771,46 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   `columnType(...)` declares, else that of the column or output whose entry reads it first
   (`DecisionTable.namedInputs`). In a decision graph it is the value of the requirement it names, of that
   requirement's type, as DMN 1.5 has it.
+  - **What differs.** Alone, such an input is one simple value, so it has no components (`customer.age > 17`), it may be of
+    another type than its input data (`age between 18 and 65` reads `age` as a boolean), and words that only the model knows
+    to be names and keywords are one name (`vip or employee`). A column without a `typeRef` holds strings.
+  - **Files.** `DmnReader.readModel` compares the two readings of each table whose decision requires input data only. Where
+    the table cannot be read alone, or a name or a type differs and can change what the table gives, its decision needs its
+    model (`DecisionModel.Decision.needsModel`, `DecisionModel.needsGraph`). The framework integrations and build plugins evaluate
+    such a table through a graph of that one decision, and each other table of its file alone
+    ([the rule](INTEGRATIONS.md#alone-or-through-a-graph)). Where that graph has an ERROR,
+    as where the decision reads what it does not require, they evaluate the table alone, and say why.
+  - **Alike in both.** A component that a column names by its path (`customer.age`) is given by that path. So is a property of
+    a date, a time or a duration (`birth.year`, `customer.since.year`) in a table alone; in the model it is the property of
+    the date given as `birth`. This difference alone does not make a table need its model.
+  - **Read as text.** Nor does a simple value or a list that the table takes as text, where its FEEL reads no more than that:
+    it gives the value in a string output or one of no type (`amount`, `if vip then amount else null`), makes a string of it
+    (`string(amount)`) or tests it for null. The table then gives a number as it is written, `5.50`, where the model gives
+    `5.5`, and compares that text in `string(amount) = "5.5"`. SUM, MIN and MAX need the numbers of an output of no type,
+    which is text alone, so such a table needs its model.
+  - **Input data without a type.** A table that needs its model reads a value given as text as the type it has in the table
+    alone: `amount` in `amount * 2` of a number column is a number. Where its comparisons, arithmetic or paths do not work on
+    that type (`customer.age > 17`, or `amount > 5` in a column of strings), the value stays a string. Its conditions and
+    what its functions take do not count: `amount` in `if contains(amount, "-") then 0 else amount` of a number output is a
+    number, and a WARNING (`NEVER_WORKS`) says that `contains` takes none. Where it does not work on a string either, the
+    framework integrations report a WARNING (`NEEDS_MODEL`), as they do for any decision ([case
+    17](#17-an-input-data-without-a-type)); it does in `task in ("a", "b")`, the input of a boolean column.
+  - **Engines beside a graph.** Where a file is evaluated through its graph, the engine of each of its tables, which the
+    frameworks give as a bean, still evaluates the table alone. Where it takes an input by another name or type than the
+    model declares, as `customer` as one boolean for `customer.age > 17`, the integrations report a WARNING (`NEEDS_MODEL`) in
+    the decision's report.
+  - **Reported.** In a table evaluated alone, an input expression, a cell or an output entry of which a part is null whatever
+    its inputs is a WARNING (`ALWAYS_NULL`): it reads a component of a simple value, or its arithmetic combines types FEEL
+    does not. An input expression or an output entry is a WARNING (`NEVER_WORKS`) where a part of it never works on values of
+    its types: a comparison of two types (`amount > 5` where `amount` is a string), a condition that is no boolean (`if
+    amount then ...`), or a built-in function given a value, or a list of values, of a wrong type (`string length(age)`). In
+    a graph, whose model declares the types, the graph's report has the latter of its decisions' FEEL. Of a cell, such a part
+    is not reported, as `? = 5 or ? = "5"` has one by design; a cell that matches nothing is ([case
+    24](#24-a-unary-test-that-does-not-name--and-gives-a-boolean)). Not found are, among others, words read as one name.
 - **Other engines.** Camunda and Drools evaluate a decision table within its model only, so the case does not arise
   for them.
-- **Pinned by** `ConformanceCasesTest.case_25_a_table_read_alone_reads_a_name_it_does_not_have_as_an_input`, and
-  `VariableCellsTest`.
+- **Pinned by** `ConformanceCasesTest.case_25_a_table_read_alone_reads_a_name_it_does_not_have_as_an_input`,
+  `VariableCellsTest`, `AloneReadingTest`, and, for files, `AloneOrGraphTest` of the integration core.
 
 ## 26. A literal entry of another type than its column or output
 - **DMN 1.5.** For outputs, 8.3.3 decides: "The ith outputEntry SHALL be consistent with the typeRef of the ith
@@ -662,11 +821,15 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **TCK.** No test has one.
 - **Praecepta.** When it reads a table, Praecepta rejects an output entry or a default output that is a single
   literal of another type than its output (`"one"` in a number output), or a date and time literal that gives no
-  value (`time("08:00:00+14:01")`): 8.3.3 makes the model invalid. It also rejects a cell that is a literal, a
+  value (`time("08:00:00+14:01")`): 8.3.3 makes the model invalid. An output of a list of numbers, say, takes no
+  such literal either ([case 45](#45-an-output-entry-that-is-a-list-or-a-context)). It also rejects a cell that is a literal, a
   comparison with one or an interval between two (the simple unary tests the bitset index evaluates) of another
   type than its column's, and a cell whose interval starts after it ends. Such a cell can never hold, and the table
   is wrong where it can be shown to be; for input entries, that is Praecepta's choice. An entry that computes a
-  value is FEEL (cases 13 and 28): null where its operands do not combine, with a WARNING.
+  value is FEEL (cases 13 and 28): null where its operands do not combine, with a WARNING. A cell that computes a
+  value of another type than its column's (`upper case(kind)` in a number column) loads, and its rule is reported by a
+  WARNING (`UNMATCHABLE_CELL`, [case 24](#24-a-unary-test-that-does-not-name--and-gives-a-boolean)).
+- **Pinned by** `ConformanceCasesTest.case_26_a_literal_of_another_type_than_its_output_or_column_is_rejected`.
 
 ## 27. A default output that reads an input
 - **DMN 1.5.** 10.3.2.10, step 2: "if a default output value d is specified, DTI=FEEL(d)", an expression; Table 46:
@@ -831,6 +994,13 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   service does not take could only read null. Praecepta reports it (`MISSING_REQUIREMENT`), and evaluates neither
   the service nor what invokes it. Arguments are bound to their parameters' types as a function's are
   (10.3.2.9.4), and the service's value to the output type of the function type its variable declares, if any.
+- **Over imports.** DMN 1.5 (6.3.3) says how an importing model names the elements of the model it imports, not how it
+  names their parameters. Praecepta names a service's parameters and its outputs as the service's own model names them,
+  whatever name the import has: `Lib.Twice(x: 3)`, `Lib.Multi(3, 1).twice`, and the same names in
+  `DecisionGraph.evaluateService`. Where the service takes or gives an element that its own model imports, the name is
+  the one that model reads it by (`modelA.DecisionA`), as the TCK's `0085-decision-services` (test 016) names its
+  result. Drools gives the same values, but names such an output without the prefix (`DecisionA`).
+- **Pinned by** `ConformanceCasesTest.case_37_an_imported_service_keeps_its_own_models_names`, `ImportedServicesTest`.
 
 ## 38. Invoking a function nothing names
 - **DMN 1.5.** A decision reads only what its requirements provide (7.3.4), and invoking what is not a function is
@@ -905,7 +1075,7 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
   and `date and time(...)`), and `not`, `date`, `time` and `duration` are both literal terminal symbols (grammar
   rules 17 and 60) and built-in functions' names (10.3.4).
 - **TCK.** No model has a name that starts with a keyword. The only name a model gives that is also a built-in
-  function's is a context entry `max` in `0076-feel-external-java`, whose functions are external and not evaluated.
+  function's is a context entry `max` in `0076-feel-external-java`, which holds a function in Java and is called by that name.
 - **Praecepta.** A decision graph reports a name of its model that starts with a keyword as an ERROR
   (`INVALID_NAME`), quoting 10.3.1.4, as it reports the other "SHALL"s of a model: of an input data, a decision, a
   business knowledge model, an item definition component or a context entry. The keywords are the words of FEEL's
@@ -933,29 +1103,243 @@ COUNT included (it does not give 0). The engine, the generated classes and the f
 - **Other engines.** Not compared.
 - **Pinned by** `ConformanceCasesTest.case_42_a_context_type_s_string_key_and_a_parameter_of_no_known_type`.
 
+## 43. An input whose expression is empty
+- **DMN 1.5.** Its XML Schema requires an input clause to have an `inputExpression`, whose `text` is optional. What an
+  input whose expression has no text reads is not said.
+- **TCK.** No model has one.
+- **Praecepta.** Such a model is not complete DMN, but Camunda Modeler writes it, and names what the input reads in an
+  attribute of its own, `camunda:inputVariable` (namespace `http://camunda.org/schema/1.0/dmn`). Praecepta reads the
+  variable that attribute names; where there is none, the input's `label`. Both are extensions, not DMN. An input
+  expression that has text is always the one read, and an input that nothing names is rejected by its position
+  (`input 2 has no input expression`). A variable whose name is not one FEEL reads, such as `my-var`, which FEEL reads as
+  a subtraction, is rejected with a message that quotes it, unless the model has an input data or a decision of that name.
+  Two inputs may name one variable ([case 46](#46-two-inputs-that-read-the-same-value)). A variable is always a name,
+  whatever keywords it holds; a label is read as an input expression is ([case 50](#50-a-name-or-an-expression-in-a-table)).
+- **Other engines.** Camunda 7 tests the variable `camunda:inputVariable` names, whatever its name, and ignores the label:
+  with the variable `state` and the label `Case Label`, a value given as `state` matches, and one given as `Case Label`
+  does not.
+- **Pinned by** `ConformanceCasesTest.case_43_an_empty_input_expression_reads_camundas_input_variable`, and
+  `DmnReaderBehaviourTest`.
+
+## 44. Type names without their parameters
+- **DMN 1.5.** FEEL's types are `list<T>`, `context<k: T, ...>` and `function<T, ...> -> R` (10.3.2.9). A `typeRef` of a
+  variable, a parameter or a component that says `list`, `context` or `function` alone names a kind of value and not what
+  it holds; what that means is not said. Within FEEL, such a name is no type: Table 61 has `123 instance of list` null.
+- **TCK.** No model has such a `typeRef`; `Any` is the only name of them it uses.
+- **Praecepta.** A `typeRef` may be `context`, `list` or `function`, as it may be `Any`, with or without a namespace
+  prefix (`feel:context`), in FEEL's own spelling alone; an item definition of the same name wins. `list` is a list of
+  any values. `context` is a context of any entries: a value of it keeps every entry it has, and what is no context is
+  handled as for any other type. An input given as something else throws `InvalidInputException`
+  ([case 16](#16-input-data-whose-values-are-not-of-its-type-or-allowed-values)); a decision's value is bound to it
+  (10.3.2.9.4), so another value is null, with an error, and a WARNING (`ALWAYS_NULL`) where its type shows it.
+  `function` is any function, alike. An entry of a boxed context, like any other part of a boxed expression, is bound to
+  such a type too: another value is null, with an error. Any other spelling (`Context`, `any`) is a name of no type, and the model is rejected.
+  In FEEL itself, `x instance of context` stays null, as Table 61 has it. A table's input or output clause may be of none
+  of them but where [case 45](#45-an-output-entry-that-is-a-list-or-a-context) says so.
+- **Other engines.** Drools reads all of them, and checks a value against none: a decision of type `context` may give 5.
+- **Pinned by** `ConformanceCasesTest.case_44_a_context_of_no_declared_entries_is_checked_to_be_one`, and `OpenTypesTest`.
+
+## 45. An output entry that is a list or a context
+- **DMN 1.5.** An output entry is an expression, and the table's value is its value (10.3.2.10, step 3c), whatever its
+  type; 8.3.3 requires it to be consistent with its output clause's `typeRef`. Under a hit policy with one result, that
+  value is the decision's, bound to its variable's type (10.3.2.9.4): as it is where it conforms, a single value to a
+  list as a list of one, and null otherwise. What a literal of another type among entries that are lists is, and what an
+  entry of a table of several outputs becomes when it is a single value and its component a list, is not said.
+- **TCK.** `0109-ruleOrder-hitpolicy` binds a default to a list ([case 14](#14-the-default-output-of-a-table-with-several-results)).
+  No single-hit table of it has an output entry that is a list, or a list for a default.
+- **Praecepta.** In a model, an output holds lists, contexts or functions where its clause declares such a type, or, for
+  one that declares none, where the decision's variable does and the hit policy gives one result, or the variable's
+  component of the output's name. Each entry's value, and the default's, is then bound to that type as 10.3.2.9.4 binds a
+  decision's: `["a", "b"]` is that list, `"a"` a list of one, and a value that does not conform is null, with an error,
+  and a WARNING (`ALWAYS_NULL`) where its type shows it. An entry may be the name of an input that holds a list. Output
+  values beside such an output are those of the list's elements, and a default must be among them element by element.
+  - A single literal that is not of the type of the list's elements is rejected when the table is read (`"one"` for a
+    list of numbers), as for an output of that type ([case 26](#26-a-literal-entry-of-another-type-than-its-column-or-output)).
+    An element of a list of strings may be written as another literal, and is its text as written, as for a string output
+    ([case 28](#28-a-value-of-another-type-than-its-output)): `10.50` is `["10.50"]`.
+  - A default whose value does not conform is null, and is an error each time the table gives it.
+  - Under COLLECT, RULE ORDER and OUTPUT ORDER, a decision of a list takes one element from each matching rule, so its
+    output is of the elements' type, as before; an output clause of a list makes each of them a list.
+  - Lists are not ranked or combined: a PRIORITY or OUTPUT ORDER table with output values, and SUM, MIN or MAX, reject
+    an output of such a type. An output that declares no type may give values of several. MIN and MAX of values that
+    FEEL does not order, such as `false` and `[{a: 1}]` or `1` and `"a"`, are null, with the error of FEEL's `min` and `max`, which
+    they are (8.2.11, 10.3.2.10) and whose domain is a "list of comparable items" (10.3.4.4).
+  - A table read alone holds single values only, and rejects an output clause of such a type, as the framework
+    integrations and build plugins would if they read it alone: they evaluate the file through its graph instead.
+- **Other engines.** Drools and Camunda 7 give the entry's list. Drools gives a default of a single value as a list of
+  one, and keeps a literal of another type than the list's elements (`["one"]` for a list of numbers).
+- **Pinned by** `ConformanceCasesTest.case_45_an_output_entry_that_is_a_list_is_that_list` and
+  `case_45_min_and_max_of_values_that_feel_does_not_order_are_null`, and `ListOutputsTest`.
+
+## 46. Two inputs that read the same value
+- **DMN 1.5.** Nothing says that the input expressions of a table must differ: a rule matches when every one of its
+  input entries holds for its own input (10.3.2.10), so two inputs of one expression each test its value.
+- **TCK.** No table has two inputs of the same expression.
+- **Praecepta.** Each input tests the value, whether an input expression or `camunda:inputVariable`
+  ([case 43](#43-an-input-whose-expression-is-empty)) names what it reads. A column is known by what it reads, so a later
+  input of the same expression is read as that expression in parentheses, which has the same value: `x`, then `(x)`. That is
+  its name in `DecisionTable.inputs()`, in messages and in a file `DmnWriter` writes. The caller gives the value once, as
+  `x`, and a generated input class has one component for it. As for any input that is an expression, the static analysis
+  does not look for overlaps and gaps in the rules that test the second one. Inputs that declare two types for the one
+  value are rejected when the table is read; one that declares none has the type the other declares.
+- **Other engines.** Camunda 7 tests both inputs, given two of one expression or two of one `camunda:inputVariable`. It
+  also takes two of different types, and converts the variable to each.
+- **Pinned by** `ConformanceCasesTest.case_46_two_columns_of_one_input_each_test_it`, and `DmnReaderBehaviourTest`.
+
+## 47. Equal outputs under ANY
+- **DMN 1.5.** Under ANY, rules may overlap where "all of the matching rules show equal output entries for each output"
+  (8.2.10). Whether entries are equal as they are written or as the values they give, and what two values that FEEL's `=`
+  does not compare are (Table 53 has `"10" = 10` null), is not said.
+- **TCK.** Its ANY tables give values of one simple type.
+- **Praecepta.** It compares values. An output of a simple type has one text for each value, a number whatever its scale.
+  An output that is a list, a context or of no one type
+  ([cases 13](#13-a-value-of-another-type-than-the-decision-table-input-it-feeds) and
+  [45](#45-an-output-entry-that-is-a-list-or-a-context)) is compared as FEEL's `=` compares values: `[1.0]` and `[1]` are equal,
+  as are `{a: 1, b: 2}` and `{b: 2, a: 1}`; the string `"10"` and the number 10 are not, nor any two values for which `=` is
+  null. Two entries written alike are equal whatever they give, a function included. The static analysis reports
+  `CONFLICTING_OUTPUTS` in the same way for entries that read no input, and compares others as they are written.
+- **Other engines.** Camunda 7 compares values too: it takes `[1.0]` with `[1]` and the two contexts, and rejects `"10"`
+  with 10. Drools rejects `[1.0]` with `[1]`.
+- **Pinned by** `ConformanceCasesTest.case_47_any_compares_values_as_feel_does`, and `ListOutputsTest`.
+
+## 48. An argument that a Java function does not take
+- **DMN 1.5.** 10.3.2.13.3 decides it: arguments and results are converted by Table 47 (10.3.2.12) where that is possible,
+  and "When a conversion is not possible, null is substituted". The function is called with null in the argument's place.
+  The section does not say what happens where Java has no null for the parameter's type, nor what a list is whose
+  elements do not all convert. Table 47 maps a number to `BigDecimal` alone, and names no `int`, no array and no `Object`.
+- **TCK.** `0076-feel-external-java` calls functions that take `double`, `float`, `long`, `int`, `short`, `byte`, `char`,
+  `String` and `Object[]`. Its `literal_007_a` passes the string `"abc"` to `String.valueOf(char)` and expects an error, which is null.
+- **Praecepta.** It follows 10.3.2.13.3: null is passed, and an error names the function, the parameter and the value. So a
+  check such as `isBlocked(null)` runs, and a listed function must not take null for a harmless value
+  ([guide](GUIDE.md#java-functions-a-model-calls)). What is Praecepta's own choice:
+  - **A parameter of a primitive type** has no null, so the function is not called, and the invocation is null, with an
+    error. That holds for null itself too.
+  - **A list, a context or an array** of which one element does not convert is null as a whole, as an argument and as a
+    result. 10.3.2.13.3 speaks of argument values and result values, not of their elements, and a null among the elements
+    would look like one the model wrote.
+  - **What converts to the types Table 47 does not name.** A number becomes a `byte`, `short`, `int`, `long` or
+    `BigInteger` only if it is whole and in range (`1.5` and `3000000000` are no `int`), and a `float` or `double` as the
+    nearest one. A string of one character becomes a `char`. A list becomes an array, and a single value an array of one.
+    An `Object` is of the class that Table 47 has for the value.
+  - **At a limit of the evaluation** ([case 23](#23-limits-of-one-evaluation)), the function is not called.
+
+  An argument that does not conform to the type that the function's definition declares for the parameter is another
+  matter: the invocation is null and no function is called (10.3.2.13.2), as for a function in FEEL.
+- **Other engines.** Not compared.
+- **Pinned by** `ConformanceCasesTest.case_48_null_takes_the_place_of_an_argument_that_does_not_convert`, and
+  `ExternalInvocationTest`.
+
+## 49. A date, a time or a duration for a Java function
+- **DMN 1.5.** Table 47 (10.3.2.12) maps a date, a time and a date and time to
+  `javax.xml.datatype.XMLGregorianCalendar`, and a duration of either kind to `javax.xml.datatype.Duration`. 10.3.2.3.6
+  lets a date and time in a time zone be converted to its form with an offset. What becomes of a value that only FEEL or
+  only the Java class has is not said, but for 10.3.2.13.3's rule that what does not convert is null
+  ([case 48](#48-an-argument-that-a-java-function-does-not-take)).
+- **TCK.** `0076-feel-external-java` passes only numbers and strings.
+- **Praecepta.** Each field is the same on both sides, so a value without an offset stays without one. A value without an
+  exact counterpart does not convert, and nothing is cut.
+  - **To Java.** A date and time in a named zone has the offset of that zone at that moment, and loses the zone's name. Not
+    converted: a time in a zone whose offset changes, as it has no offset without a date; an offset with seconds or beyond
+    14 hours, as some zones once had; and the year 0, which XML Schema 1.0 does not have.
+  - **To FEEL.** A calendar converts if exactly the fields of a date, of a time or of both are set. Not converted: a part
+    of a date, such as a year or a month and a day; a date with an offset, which FEEL's dates do not have (10.3.2.3.5); a
+    second of 60; decimals of a second beyond the ninth, but for zeros; the year 0, and years beyond those of FEEL. The
+    JDK reads `24:00:00` as the start of the next day, as FEEL does
+    ([case 19](#19-hour-24-in-a-time-and-a-date-and-time)).
+  - **Durations.** FEEL has two kinds, with years and months or with days to seconds (10.3.2.3.7, 10.3.2.3.8). A Java
+    duration with fields of both kinds set does not convert, also where those of one are 0: which kind it is would then
+    depend on its value. `DatatypeFactory.newDuration(long)` makes such durations. Nor does one beyond 9223372036854775807
+    seconds, or as many months, either way.
+  - **Other classes**, such as those of `java.time`, are not in Table 47 and do not convert.
+- **Other engines.** Not compared.
+- **Pinned by** `ConformanceCasesTest.case_49_a_date_time_or_duration_converts_exactly_or_not_at_all`, and
+  `ExternalTemporalsTest`.
+
+## 50. A name or an expression in a table
+- **DMN 1.5.** A name may hold keywords (10.3.1.2), and names are resolved by scope, the longest in scope first
+  (10.3.2.11 and 10.3.1.4). So `a or b` is a disjunction where `a` and `b` are in scope, and a name where `a or b` is. In
+  scope are what the decision requires (7.3.4) and what the boxed expression around binds. What such text is in a table
+  whose file declares none of its names is not said.
+- **TCK.** The only input expressions or cells of it that hold one of these keywords are names in scope, such as
+  `Another Date and Time` (`0036-dt-variable-input`).
+- **Praecepta.** Words with `and`, `or`, `in` or `between` among them, such as `customer.vip or customer.employee`, in a
+  table's input expression, or where a cell names an input:
+  - They are a name where something in scope has that whole name (`days in weekend`): an element the decision requires, or
+    what the boxed expression or business knowledge model around the table binds. An element of that name that the decision
+    does not require is not in scope, and nor is the decision itself: a decision named `a or b` that requires `a` and `b`
+    may read `a or b`. So may an entry `a or b` of a context, boxed or in FEEL, whose value may not reference its own key
+    (10.3.2.6). Only a function defined in the value may, to invoke itself.
+  - They are a name where the declared type of their first name has a component of it: `period.days in weekend`, which a
+    literal expression reads as `(period.days) in weekend`. The variable of a boxed iterator, and a filter's `item`, have
+    the type of the elements of what they run over, as its `typeRef` or the types of what it reads give it. The iterator's
+    `<in>` has a `typeRef` for it (Table 91), which comes first; in a filter, it is on the expression within. A list that a
+    function or a conditional gives, such as `reverse(periods)`, needs one. A component
+    that no type declares is not known to be there, so the text is then the expression: one of a value without a type, and
+    also one that only the logic of a decision or of a context entry gives, as an output of a table with several does.
+  - Else they are an expression, as in a literal expression, where the first name FEEL reads in them is declared: by an
+    input data or a decision of the file, required or not, by an element the decision requires of a model the file
+    imports, or by what is around the table. Where FEEL cannot read them (`customer.age between 18`, or `customer.check in`
+    of a `customer` without a type), they are rejected, as they are in a literal expression.
+  - In a table read alone (`DmnReader.read` and `readAll`), which knows no model, they are always the name of one input. A
+    table that reads them as an expression in its model needs its model
+    ([case 25](#25-names-a-table-read-alone-does-not-have)).
+  - They are a name where the file does not declare the first name, as in files of Camunda Modeler without input data.
+    The columns of a table from Excel, CSV or code are always names.
+  - A column that is such an expression is known by it in parentheses, `(customer.vip or customer.employee)`, which has the
+    same value: in `DecisionTable.inputs()`, in messages and in a file `DmnWriter` writes, as in
+    [case 46](#46-two-inputs-that-read-the-same-value). A cell is kept alike.
+  - A cell that compares with such words, `= customer.vip or customer.employee`, is not FEEL, and is rejected.
+- **Other engines.** Camunda 7 and Drools read `customer.vip or customer.employee` and `customer.age between 18 and 65` as
+  these expressions, in an input expression and in a cell. Drools also reads `days in weekend` and
+  `period.days in weekend` as names where an input data, or a component of its type, is so named, and the latter as an
+  expression where its type declares nothing. Camunda 7, which reads no declarations, always reads an expression.
+- **Pinned by** `ConformanceCasesTest.case_50_an_input_expression_that_holds_a_keyword`, and
+  `InputExpressionKeywordsTest`.
+
 ## Known deviations
 Where DMN 1.5 or the TCK decides and Praecepta does otherwise. Praecepta reports or documents each where it shows.
-Three are left, and the [conformance claim](#conformance-claim) lists them as what Praecepta does not implement: external
-functions, for security; imported values; and imports of anything but a DMN model.
+Three are left, and the [conformance claim](#conformance-claim) lists them as what Praecepta does not implement:
+external functions, but for the Java functions an application lists, for security; imported values; and imports of
+anything but a DMN model.
 A literal expression's own `typeRef` that differs from its decision's was a known deviation until
 [#213](https://github.com/brunopacheco1/praecepta/issues/213); it is reported now
 ([case 40](#40-logic-that-declares-another-type-than-its-decision)).
 
-- **External functions are not evaluated, by design.** DMN 1.5 lets a model define a function in Java or PMML. The
-  model does so in FEEL
+- **Only the Java functions that the application lists are called, and functions in PMML are rejected, by design.** DMN
+  1.5 lets a model define a function in Java or PMML. The model does so in FEEL
   (`function(d1, d2) external {java: {class: "java.lang.Math", method signature: "max(double,double)"}}`, 10.3.2.13.3)
-  or as a boxed function definition of kind `Java` or `PMML` (10.2.1.7, 10.5.3). The TCK's `0076-feel-external-java`
-  invokes static methods of `java.lang` classes that way (18 result nodes, all Java, none PMML). Praecepta runs no
-  code from outside the model it evaluates: evaluating a DMN file must not reach the class path, the file system or
-  anything else of the application around it, whatever the file says ([security assurance](SECURITY-ASSURANCE.md)). A
-  list of classes deemed safe would be a judgement each application would have to trust. So Praecepta rejects a model
-  that defines an external function when it reads it (an `UnsupportedFeatureException`), or, for a literal expression
-  of a graph built in code, reports it (`UNSUPPORTED_FEATURE`). The TCK's 18 nodes are not supported. A PMML import
-  is rejected with the other non-DMN imports, below. Supporting Java functions safely means functions the
-  application registers in code, which the model's names are only compared with, never reflection or class loading
-  ([#250](https://github.com/brunopacheco1/praecepta/issues/250), planned after 1.0); [threats and risks](SECURITY-ASSURANCE.md#threats-and-risks) has why, with the remote code executions other
-  engines had. PMML is undecided ([#254](https://github.com/brunopacheco1/praecepta/issues/254)). Until then Praecepta can claim no Conformance Level 3
-  ([conformance claim](#conformance-claim)).
+  or as a boxed function definition of kind `Java` or `PMML` (10.2.1.7, 10.5.3). The class it names is one on the class
+  path, whose configuration 10.3.2.13.3 leaves to the implementation. Evaluating a DMN file must not reach
+  the class path, the file system or anything else of the application around it, whatever the file says
+  ([security assurance](SECURITY-ASSURANCE.md)). So the application decides which Java functions models may call
+  ([#250](https://github.com/brunopacheco1/praecepta/issues/250)):
+  - **Only functions on the list run.** The application adds each in code (`ExternalFunctions`), named by class, method
+    and parameter types. An empty list allows none, and there is no wildcard. What a model writes is compared with the
+    list, and never used to find a class or a method ([how to](GUIDE.md#java-functions-a-model-calls)).
+  - **Without a list**, Praecepta rejects a model that defines a function in Java when it reads it (an
+    `UnsupportedFeatureException`), or, for a graph built in code, reports it (`UNSUPPORTED_FEATURE`).
+  - **With a list, where DMN gives null, Praecepta does not evaluate the decision.** A decision that needs a function that
+    is not on the list is an ERROR (`EXTERNAL_FUNCTION`), and evaluating it throws, as for every other error of a model.
+    The other decisions are evaluated. Where only a business knowledge model that no decision needs defines the function,
+    it is a WARNING (`UNUSED_EXTERNAL_FUNCTION`). In FEEL evaluated without a model, the invocation is null with an error,
+    as DMN has it.
+  - **Rejected with a list too:** a function in PMML; a class or a method signature that is not a string literal; and
+    a function in Java in a decision table's own text (a cell, an input expression, an output entry or a default output),
+    some of which is evaluated while the model is read. A table may invoke a function that a business knowledge model
+    defines.
+  - **Values convert as Table 47 has it** (10.3.2.12), dates, times and durations included
+    ([case 49](#49-a-date-a-time-or-a-duration-for-a-java-function)). It maps no range and no function, so these do not
+    convert.
+  - **A function marked as Java in Drools' namespace is read as FEEL.** DMN 1.1 has no `kind` attribute, so Drools wrote
+    its own in files of that version: `drools:kind="J"` for Java, `"P"` for PMML (namespace
+    `http://www.drools.org/kie/dmn/1.1`). Praecepta does not read it. The function is then one in FEEL that gives a context
+    of a class name and a method signature, with a list or without one: no Java runs, no issue says so, and `DmnWriter`
+    writes the model without a kind. Write `kind="Java"`, with the namespace of DMN 1.2 or later, for a list to apply.
+
+  PMML is undecided ([#254](https://github.com/brunopacheco1/praecepta/issues/254)), and a PMML import is rejected with the
+  other non-DMN imports, below. Until then Praecepta can claim no Conformance Level 3
+  ([conformance claim](#conformance-claim)). [Threats and risks](SECURITY-ASSURANCE.md#threats-and-risks) has why, with the
+  remote code executions other engines had.
 - **Imported values are not read** ([#245](https://github.com/brunopacheco1/praecepta/issues/245)). A literal
   expression may take its value from an imported document through `importedValues` (7.3.5). Praecepta rejects such a
   model when it reads it (`UnsupportedFeatureException`: `... imports values (importedValues), which Praecepta does
@@ -963,11 +1347,19 @@ A literal expression's own `typeRef` that differs from its decision's was a know
   returns ([threats and risks](SECURITY-ASSURANCE.md#threats-and-risks)).
 - **Only DMN models are imported** ([#246](https://github.com/brunopacheco1/praecepta/issues/246)). A model may import
   other kinds of documents (6.3.3), such as an XML Schema whose types item definitions name (7.3.3), or a PMML model.
-  Praecepta reads imports of DMN models, and rejects a model that imports anything else when it reads it
+  Praecepta reads imports of DMN models (an `importType` that is a model's XML namespace in any version of DMN, with or
+  without its last slash, DMN 1.1's `http://www.omg.org/spec/DMN/20151101/dmn.xsd` and the `DMN1-2Alpha` of old files
+  included), and rejects a model that imports anything else when it reads it
   (`UnsupportedFeatureException`: `DMN model imports '...' of type '...', which Praecepta does not read: it imports
   DMN models`). The TCK has no model of it. XML Schema imports are planned after 1.0, as a small subset read by
   Praecepta's own reader, never by the JDK's schema compiler, which fetches further documents
   ([threats and risks](SECURITY-ASSURANCE.md#threats-and-risks)); PMML imports go with PMML functions ([#254](https://github.com/brunopacheco1/praecepta/issues/254)).
+
+Not a deviation: **expression languages other than FEEL**. DMN 1.5 lets a model name the language of its expressions
+(`expressionLanguage`, on an expression or on `definitions` for all of them), and asks no implementation to read one
+other than FEEL. Praecepta rejects an expression in any other language, B-FEEL among them, which gives other values than
+FEEL for the same text: a literal expression, and a table's input expressions, entries, value lists and defaults
+(`... is in 'https://www.omg.org/spec/DMN/20240513/B-FEEL/'; Praecepta reads FEEL`).
 
 ## How a null result is returned
 DMN 1.5 gives a decision table one result, which may be null. Praecepta's engine returns a list of

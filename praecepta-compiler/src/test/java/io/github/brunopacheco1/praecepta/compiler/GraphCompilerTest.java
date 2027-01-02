@@ -7,11 +7,8 @@ package io.github.brunopacheco1.praecepta.compiler;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
 import java.math.BigDecimal;
 import java.net.URISyntaxException;
-import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,8 +21,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import javax.tools.ToolProvider;
-
 import org.assertj.core.api.Assertions;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
@@ -34,7 +29,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
-import io.github.brunopacheco1.praecepta.engine.PraeceptaEngine;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Severity;
 import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
@@ -473,6 +467,60 @@ class GraphCompilerTest {
         }
     }
 
+    /**
+     * A library of a decision service and a function that calls it by parameter name, beside the model that invokes both:
+     * the generated classes, which read the two models as Praecepta writes them, give the values the graph gives.
+     */
+    @Test
+    void a_model_that_invokes_an_imported_service_by_its_own_names_gives_the_same_value_in_its_classes() throws Exception {
+        var rules = Files.createDirectories(out.resolve("rules"));
+        Files.writeString(rules.resolve("lib.dmn"), """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="l" name="Lib" namespace="https://example.com/lib">
+                  <inputData id="x" name="x"><variable name="x" typeRef="number"/></inputData>
+                  <decision id="twice" name="twice"><variable name="twice" typeRef="number"/>
+                    <informationRequirement><requiredInput href="#x"/></informationRequirement>
+                    <literalExpression><text>x * 2</text></literalExpression></decision>
+                  <decision id="next" name="next"><variable name="next" typeRef="number"/>
+                    <informationRequirement><requiredInput href="#x"/></informationRequirement>
+                    <literalExpression><text>x + 1</text></literalExpression></decision>
+                  <decisionService id="both" name="Both"><variable name="Both"/>
+                    <outputDecision href="#twice"/><outputDecision href="#next"/><inputData href="#x"/></decisionService>
+                  <businessKnowledgeModel id="via" name="Via"><variable name="Via"/>
+                    <encapsulatedLogic><formalParameter name="p" typeRef="number"/>
+                      <literalExpression><text>Both(x: p).next</text></literalExpression></encapsulatedLogic>
+                    <knowledgeRequirement><requiredKnowledge href="#both"/></knowledgeRequirement></businessKnowledgeModel>
+                </definitions>""");
+        var main = rules.resolve("main.dmn");
+        Files.writeString(main, """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="m" name="M" namespace="https://example.com/m">
+                  <import name="Lib" namespace="https://example.com/lib" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
+                  <inputData id="n" name="n"><variable name="n" typeRef="number"/></inputData>
+                  <decision id="d" name="D"><variable name="D" typeRef="number"/>
+                    <informationRequirement><requiredInput href="#n"/></informationRequirement>
+                    <knowledgeRequirement><requiredKnowledge href="https://example.com/lib#both"/></knowledgeRequirement>
+                    <knowledgeRequirement><requiredKnowledge href="https://example.com/lib#via"/></knowledgeRequirement>
+                    <literalExpression><text>Lib.Both(x: n).twice * 100 + Lib.Via(p: n)</text></literalExpression></decision>
+                  <decision id="e" name="E"><variable name="E"/>
+                    <informationRequirement><requiredInput href="#n"/></informationRequirement>
+                    <knowledgeRequirement><requiredKnowledge href="https://example.com/lib#both"/></knowledgeRequirement>
+                    <literalExpression><text>Lib.Both(n)</text></literalExpression></decision>
+                </definitions>""");
+
+        var result = compile(TableDefinition.dmn(main), Severity.ERROR);
+
+        try (var loader = compileAndLoad(result)) {
+            var input = loader.loadClass(PACKAGE + ".DInput");
+            var three = input.getDeclaredConstructors()[0].newInstance(new BigDecimal(3));
+            Assertions.assertThat(loader.loadClass(PACKAGE + ".D").getMethod("evaluate", input).invoke(null, three)).isEqualTo(new BigDecimal(604));
+
+            var eInput = loader.loadClass(PACKAGE + ".EInput");
+            var all = loader.loadClass(PACKAGE + ".E").getMethod("evaluate", eInput)
+                    .invoke(null, eInput.getDeclaredConstructors()[0].newInstance(new BigDecimal(3)));
+            Assertions.assertThat(all).as("the components are named as the service's own model names its outputs")
+                    .hasToString("EOutput[twice=6, next=4]");
+        }
+    }
+
     @Test
     void an_import_whose_location_is_outside_the_models_directory_is_not_followed() throws IOException {
         var rules = Files.createDirectories(out.resolve("rules"));
@@ -648,22 +696,8 @@ class GraphCompilerTest {
 
     // ---- helpers ------------------------------------------------------------------------------------
 
-    /** A generated decision class's {@code evaluate}, called with its input record's components. */
-    private interface GeneratedDecision {
-        Object evaluate(Object... components) throws Exception;
-    }
-
-    private static GeneratedDecision decision(ClassLoader loader, String className) throws ReflectiveOperationException {
-        var input = loader.loadClass(PACKAGE + "." + className + "Input");
-        var evaluate = loader.loadClass(PACKAGE + "." + className).getMethod("evaluate", input);
-        Constructor<?> constructor = input.getDeclaredConstructors()[0];
-        return components -> {
-            try {
-                return evaluate.invoke(null, constructor.newInstance(components));
-            } catch (InvocationTargetException e) {
-                throw e.getCause() instanceof Exception cause ? cause : e;
-            }
-        };
+    private static GeneratedClasses.Evaluation decision(ClassLoader loader, String className) throws ReflectiveOperationException {
+        return GeneratedClasses.decision(loader, PACKAGE, className);
     }
 
     private static CompiledTable compile(TableDefinition definition, Severity failOn) {
@@ -690,22 +724,7 @@ class GraphCompilerTest {
         return Decisions.load(List.of(TableSource.of(table(name))), Severity.ERROR);
     }
 
-    /** Writes the generated sources and DMN, compiles them against the engine jar only, and loads them. */
     private URLClassLoader compileAndLoad(CompiledTable result) throws Exception {
-        var classes = out.resolve("classes-" + result.className());
-        var files = new ArrayList<String>();
-        for (var file : result.write(out.resolve("src-" + result.className()), classes)) {
-            if (file.toString().endsWith(".java")) {
-                files.add(file.toString());
-            }
-        }
-        var engineJar = Path.of(PraeceptaEngine.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-        var arguments = new ArrayList<>(List.of("-classpath", engineJar.toString(), "-d", classes.toString(), "-Xlint:all", "-Werror"));
-        arguments.addAll(files);
-        var errors = new java.io.ByteArrayOutputStream();
-        int status = ToolProvider.getSystemJavaCompiler().run(null, null, errors, arguments.toArray(String[]::new));
-        Assertions.assertThat(status).as("javac:\n%s\n%s", errors, result.sources()).isZero();
-        // the platform class loader as parent: only the JDK and the engine are visible
-        return new URLClassLoader(new URL[] {classes.toUri().toURL(), engineJar.toUri().toURL()}, ClassLoader.getPlatformClassLoader());
+        return GeneratedClasses.compileAndLoad(result, out);
     }
 }

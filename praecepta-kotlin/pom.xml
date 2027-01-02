@@ -20,6 +20,10 @@
         A Kotlin DSL for building Praecepta engines in code: hit policy, typed input bindings, rules whose cells are
         written with typed helpers that produce FEEL unary tests, and outputs, over the engine's builder.
     </description>
+    <properties>
+        <!-- the rules on what the code may use (the parent POM, CodeRulesTest) -->
+        <praecepta.code-rules.phase>test</praecepta.code-rules.phase>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>io.github.brunopacheco1</groupId>

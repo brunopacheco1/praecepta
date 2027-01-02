@@ -15,7 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -23,7 +23,6 @@ import org.jspecify.annotations.Nullable;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Issue;
 import io.github.brunopacheco1.praecepta.engine.ValidationReport.Kind;
 import io.github.brunopacheco1.praecepta.engine.beans.HitPolicy;
-import io.github.brunopacheco1.praecepta.engine.beans.PraeceptaOutput;
 import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
 
 /**
@@ -35,9 +34,10 @@ import io.github.brunopacheco1.praecepta.engine.beans.Praeceptum;
  * <li>Overlaps are reported as rule pairs: two rules overlap exactly when some input (a missing value
  * included) matches both, and a UNIQUE (or ANY) violation occurs exactly when such a pair (with
  * different outputs) exists. The first {@link #MAX_OVERLAPS} pairs, in rule order, are reported.</li>
- * <li>A rule is unreachable under FIRST or PRIORITY when it matches no valid input, or when every input
- * it matches is also matched by a rule with a lower bit (earlier, or higher priority): a search over
- * the rule's own classes, pruned as soon as a candidate covers what is left.</li>
+ * <li>A rule is unreachable under FIRST or PRIORITY when every input it matches is also matched by a rule
+ * with a lower bit (earlier, or higher priority): a search over the rule's own classes, pruned as soon as a
+ * candidate covers what is left. One that matches no valid input at all has a cell that matches none, which
+ * {@link UnmatchableCells} reports instead, under every hit policy.</li>
  * <li>Rules with cells that compare with another input match inputs known only when evaluating, so
  * they take part only as rules that may be unreachable themselves (judged on their other cells).</li>
  * <li>Gaps are regions of declared input values that no rule matches. They are only searched when
@@ -67,8 +67,8 @@ final class TableAnalysis {
      * count as overlapping, never cover another rule, and while there are any, gaps are not searched.
      */
     private final long[] variableRules;
-    /** ANY: a rule's outputs as they are compared; two rules conflict when theirs differ. */
-    private final Function<PraeceptaOutput, ?> comparableOutput;
+    /** ANY: whether two rules, by their indexes, give the same outputs; else they conflict. */
+    private final BiPredicate<Integer, Integer> sameOutputs;
     /** The columns in the order the searches fix them, as positions in the index: those of single values, then those of lists. */
     private final int[] order;
     /** Per column of the index, its analysis if it holds lists; else null. */
@@ -76,11 +76,11 @@ final class TableAnalysis {
     /** Whether a gap search met a list column with more outcomes than it searches: no gap is then reported. */
     private boolean undecidedGaps;
 
-    private TableAnalysis(BitsetIndex index, List<Praeceptum> rules, long[] variableRules, Function<PraeceptaOutput, ?> comparableOutput) {
+    private TableAnalysis(BitsetIndex index, List<Praeceptum> rules, long[] variableRules, BiPredicate<Integer, Integer> sameOutputs) {
         this.index = index;
         this.rules = rules;
         this.variableRules = variableRules;
-        this.comparableOutput = comparableOutput;
+        this.sameOutputs = sameOutputs;
         lists = new ListAnalysis[index.columnCount()];
         var singles = new ArrayList<Integer>();
         var listColumns = new ArrayList<Integer>();
@@ -118,12 +118,12 @@ final class TableAnalysis {
     }
 
     /**
-     * @param comparableOutput a rule's outputs as ANY compares them (number outputs by value), so that
-     *                         rules conflict exactly when evaluation would find them different
+     * @param sameOutputs whether two rules, by their indexes, give the same outputs, as ANY compares them
+     *                    ({@link SameOutputs#analysed})
      */
     static List<Issue> analyse(BitsetIndex index, List<Praeceptum> rules, HitPolicy policy, long[] variableRules,
-            Function<PraeceptaOutput, ?> comparableOutput) {
-        var analysis = new TableAnalysis(index, rules, variableRules, comparableOutput);
+            BiPredicate<Integer, Integer> sameOutputs) {
+        var analysis = new TableAnalysis(index, rules, variableRules, sameOutputs);
         var issues = new ArrayList<Issue>(switch (policy) {
             case UNIQUE -> analysis.overlaps(Kind.OVERLAPPING_RULES, false);
             case ANY -> analysis.overlaps(Kind.CONFLICTING_OUTPUTS, true);
@@ -155,7 +155,7 @@ final class TableAnalysis {
                 if (issues.size() == MAX_OVERLAPS) {
                     break;
                 }
-                if (!onlyConflictingOutputs || outputsDiffer(first, second)) {
+                if (!onlyConflictingOutputs || !sameOutputs.test(first, second)) {
                     issues.add(new Issue(kind, List.of(rules.get(first).priority(), rules.get(second).priority())));
                 }
             }
@@ -180,11 +180,6 @@ final class TableAnalysis {
         return seconds;
     }
 
-    /** Whether two rules give outputs that differ, as {@code comparableOutput} compares them. */
-    private boolean outputsDiffer(int first, int second) {
-        return !Objects.equals(comparableOutput.apply(rules.get(first).output()), comparableOutput.apply(rules.get(second).output()));
-    }
-
     // ---- unreachable rules ----------------------------------------------------------------------
 
     private List<Issue> unreachable() {
@@ -201,13 +196,13 @@ final class TableAnalysis {
     }
 
     /**
-     * Whether the rule owning {@code bit} matches no valid input at all, or only inputs that rules with a lower bit
-     * match too; not if a column holding lists makes that too costly to decide.
+     * Whether the rule owning {@code bit} matches only inputs that rules with a lower bit match too; not if it matches
+     * no valid input at all ({@link UnmatchableCells}), nor if a column holding lists makes that too costly to decide.
      */
     private boolean isUnreachable(int bit) {
         var candidates = overlapping(bit);
         if (!BitsetIndex.get(candidates, bit)) {
-            return true; // matches no valid input at all
+            return false; // matches no valid input at all: its cell that matches none is reported
         }
         // only rules with a lower bit win over this one, and only rules matching what the index sees
         BitsetIndex.and(candidates, BitsetIndex.below(index.words(), bit));

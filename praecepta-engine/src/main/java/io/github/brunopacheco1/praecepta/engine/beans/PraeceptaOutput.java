@@ -5,6 +5,8 @@
  */
 package io.github.brunopacheco1.praecepta.engine.beans;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
@@ -40,6 +42,24 @@ public record PraeceptaOutput(Map<String, @Nullable String> values, Map<String, 
     /** Outputs that are all values, naming no input. */
     public PraeceptaOutput(Map<String, @Nullable String> values) {
         this(values, Map.of());
+    }
+
+    /**
+     * The {@link #expressions} in the order of a table's columns, as what reads an input first gives the input its type;
+     * the map itself has none, and not even the same in two runs of Java.
+     *
+     * @param columns the output columns, in table order; the expressions of other outputs come last
+     */
+    public Map<String, String> expressions(Collection<String> columns) {
+        var ordered = new LinkedHashMap<String, String>();
+        for (var column : columns) {
+            var expression = expressions.get(column);
+            if (expression != null) {
+                ordered.put(column, expression);
+            }
+        }
+        expressions.forEach(ordered::putIfAbsent);
+        return ordered;
     }
 
     /** Whether some output names an input or is an expression, so it is only known once an input is evaluated. */

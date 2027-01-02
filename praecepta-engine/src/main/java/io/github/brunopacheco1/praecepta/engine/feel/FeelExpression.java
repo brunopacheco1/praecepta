@@ -7,16 +7,21 @@ package io.github.brunopacheco1.praecepta.engine.feel;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 
+import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
+import io.github.brunopacheco1.praecepta.engine.feel.TypeEnv.Checks;
 
 /**
  * A FEEL expression (DMN 1.5, chapter 10), parsed once and evaluated as often as needed: the full expression language
@@ -44,8 +49,13 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
  * ({@code a.b.c}, over lists as projections, and the properties of dates, times, durations and ranges), filters
  * ({@code xs[item > 3]}, {@code xs[1]}, {@code xs[-1]}), function definitions ({@code function(a, b) a + b}, which close
  * over their scope) and their invocation with positional or named arguments, FEEL's built-in functions (10.3.4), and
- * comments. Praecepta does not evaluate external functions (Java or PMML), by design, as it runs no code from outside
- * the model: an expression that defines one parses, and {@link #unsupported()} names it.
+ * comments.
+ *
+ * <p><b>External functions.</b> A function defined in Java ({@code function(a, b) external {java: {class:
+ * "java.lang.Math", method signature: "max(double,double)"}}}) calls only what the application lists
+ * ({@link ExternalFunctions}), for the expressions it parses with that list ({@link Scope#externalFunctions}). Without a
+ * list, Praecepta does not evaluate it, by design, as it runs no code from outside the model, and it never evaluates a
+ * function defined in PMML: an expression that defines one parses, and {@link #unsupported()} names it.
  *
  * <p><b>Values given.</b> A name's value is a FEEL value, null for a name with none; a {@link Number} that is not a
  * {@code BigDecimal} ({@code Integer}, {@code Long}, {@code Double}...) is taken as the {@code BigDecimal} of its
@@ -71,18 +81,23 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionLogic;
  * invocations, the elements its filters test, its paths project and its {@code in} looks through, and the values its
  * equalities and {@code instance of} look at), nests at most 800 levels (its own depth and that of the function bodies
  * it invokes, each within the other), and makes strings of at most 10,000,000 characters in all with {@code +}; beyond
- * any of these, its value is null, with an error. It reports at most 100 errors, and then one that counts the others.
+ * any of these, its value is null, with an error. What a Java function returns counts too, each element of a list a step,
+ * and so does an evaluation that it starts on the same thread. It reports at most 100 errors, and then one that counts the others.
  * An expression is immutable and thread-safe.
  */
 public final class FeelExpression {
 
     /**
      * What DMN 1.5 defines but Praecepta does not evaluate ({@link #unsupported()}): an external function, by design, as
-     * Praecepta runs no code from outside the model.
+     * Praecepta runs no code from outside the model, but for the Java functions that an application lists.
      *
      * @param feature what it is: {@code an external function (Java or PMML)}
      */
     public record Unsupported(String feature) {
+
+        /** A function in Java or PMML that Praecepta does not evaluate. */
+        static final Unsupported EXTERNAL_FUNCTION = new Unsupported("an external function (Java or PMML)");
+
         public Unsupported {
             java.util.Objects.requireNonNull(feature, "feature");
         }
@@ -104,6 +119,7 @@ public final class FeelExpression {
     private final List<String> names;
     private final List<Unsupported> unsupported;
     private final List<String> uninvocable;
+    private final List<Node.External.Unlisted> uncallable;
     private final int depth;
 
     /**
@@ -160,6 +176,7 @@ public final class FeelExpression {
         this.names = parsed.names();
         this.unsupported = parsed.unsupported();
         this.uninvocable = parsed.uninvocable();
+        this.uncallable = parsed.uncallable();
     }
 
     /**
@@ -187,7 +204,7 @@ public final class FeelExpression {
     }
 
     /** No names, indexed when first parsed against, so that loading this class does not load the parser. */
-    private static final Scope NO_NAMES = new Scope(List.of(), Map.of(), false);
+    private static final Scope NO_NAMES = new Scope(List.of(), Map.of(), false, null, new AtomicReference<>());
 
     /**
      * Parses an expression with names in scope: those its values will be given for (DMN 1.5, 10.3.2.11).
@@ -217,7 +234,7 @@ public final class FeelExpression {
      */
     public static FeelExpression parse(String text, Scope scope) {
         Objects.requireNonNull(text, "text");
-        return new FeelExpression(text, FeelParser.parse(text, scope.names(), scope.types));
+        return new FeelExpression(text, FeelParser.parse(text, scope.names(), scope.types, List.of(), List.of(), false, scope.functions));
     }
 
     /**
@@ -286,6 +303,15 @@ public final class FeelExpression {
     }
 
     /**
+     * Whether two values are equal, as FEEL's {@code a = b} is true (DMN 1.5, Table 53): numbers by value, lists element by
+     * element, contexts whatever the order of their entries, and null only with null; false where {@code a = b} is null, as
+     * it is for values of two types ({@code "10" = 10}).
+     */
+    public static boolean areEqual(@Nullable Object a, @Nullable Object b) {
+        return a == b || Boolean.TRUE.equals(FeelValues.equality(a, b));
+    }
+
+    /**
      * Names and the types a model defines, in scope for parsing expressions ({@link #parse(String, Scope)}): indexed once,
      * so that each expression parsed against many names costs no more than one parsed against few.
      *
@@ -293,7 +319,7 @@ public final class FeelExpression {
      * @param types the types the model defines, by name
      */
     public static Scope scope(Collection<String> names, Map<String, FeelType> types) {
-        return new Scope(List.copyOf(names), Map.copyOf(types), false);
+        return new Scope(List.copyOf(names), Map.copyOf(types), false, null, new AtomicReference<>());
     }
 
     /**
@@ -303,7 +329,7 @@ public final class FeelExpression {
      * scope, as a table read alone has, whose columns may be named {@code date} or {@code count}.
      */
     public static Scope closedScope(Collection<String> names, Map<String, FeelType> types) {
-        return new Scope(List.copyOf(names), Map.copyOf(types), true);
+        return new Scope(List.copyOf(names), Map.copyOf(types), true, null, new AtomicReference<>());
     }
 
     /**
@@ -311,7 +337,7 @@ public final class FeelExpression {
      * no scope, a type name that is not FEEL's makes its construct null with an error.
      */
     public static Scope namesScope(Collection<String> names) {
-        return new Scope(List.copyOf(names), null, false);
+        return new Scope(List.copyOf(names), null, false, null, new AtomicReference<>());
     }
 
     /** Names, and the types a model defines, in scope for parsing expressions; immutable and thread-safe. */
@@ -319,13 +345,28 @@ public final class FeelExpression {
         final List<String> given;
         final @Nullable Map<String, FeelType> types;
         final boolean closed;
+        final @Nullable ExternalFunctions functions;
         /** The names, indexed when the first expression is parsed, so a scope no expression is parsed in costs nothing. */
-        private final AtomicReference<FeelParser.@Nullable Names> names = new AtomicReference<>();
+        private final AtomicReference<FeelParser.@Nullable Names> names;
 
-        private Scope(List<String> given, @Nullable Map<String, FeelType> types, boolean closed) {
+        private Scope(List<String> given, @Nullable Map<String, FeelType> types, boolean closed, @Nullable ExternalFunctions functions,
+                AtomicReference<FeelParser.@Nullable Names> names) {
             this.given = given;
             this.types = types;
             this.closed = closed;
+            this.functions = functions;
+            this.names = names;
+        }
+
+        /**
+         * This scope with the list of Java functions that the expressions parsed in it may call. Without a list, or with
+         * null, an expression that defines a function in Java uses what Praecepta does not evaluate
+         * ({@link FeelExpression#unsupported()}). With one, even an empty one, the definition is a function: it calls the
+         * Java function if that is on the list, and is null, with an error, if it is not
+         * ({@link FeelExpression#uncallableFunctions()}). Unary tests, which a decision table's cells are, have no list.
+         */
+        public Scope externalFunctions(@Nullable ExternalFunctions functions) {
+            return new Scope(given, types, closed, functions, names);
         }
 
         /** The names, indexed once; two threads may both index them, which gives equal indexes. */
@@ -337,6 +378,15 @@ public final class FeelExpression {
             }
             return indexed;
         }
+    }
+
+    /** Whether it only reads a name, or a path into a name's value ({@code a.b.c}). */
+    public boolean isPath() {
+        var node = root;
+        while (node instanceof Node.Path(var target, var name)) {
+            node = target;
+        }
+        return node instanceof Node.Name;
     }
 
     /** The expression as written. */
@@ -375,11 +425,24 @@ public final class FeelExpression {
 
     /**
      * What the expression uses that DMN 1.5 defines but Praecepta does not evaluate: an external function
-     * ({@code an external function (Java or PMML)}). Empty if it uses none; where it uses one, its value there is null,
+     * ({@code an external function (Java or PMML)}), but for one defined in Java where the scope has a list of Java
+     * functions. Empty if it uses none; where it uses one, its value there is null,
      * with an error.
      */
     public List<Unsupported> unsupported() {
         return unsupported;
+    }
+
+    /**
+     * The Java functions the expression defines that it cannot call, as they are not on the list of its scope
+     * ({@link Scope#externalFunctions}), in the order written, each as a message names it: {@code the Java function
+     * java.lang.Math.max(int,int) with 2 parameter(s), which the application has not listed}. Invoking one is null, with
+     * an error. The count is the definition's own, which may differ from that of the function listed. One defined twice, of
+     * the same class, method signature and number of parameters, is there once. Empty where the scope has no list, and
+     * {@link #unsupported()} names such a definition.
+     */
+    public List<String> uncallableFunctions() {
+        return uncallable.stream().map(Node.External.Unlisted::toString).toList();
     }
 
     /**
@@ -402,6 +465,92 @@ public final class FeelExpression {
      */
     public FeelType type(Function<String, @Nullable FeelType> types, @Nullable Consumer<String> nullReasons) {
         return root.type(TypeEnv.root(Objects.requireNonNull(types, "types"), nullReasons));
+    }
+
+    /**
+     * Why parts of the expression are null for every value of these types, though other types would give them a value: a
+     * component of a name that is a string, or the product of a string and a number. Each reason once; empty if the types
+     * make no part null.
+     *
+     * @param types the type of each name it reads; null for a name of unknown type
+     */
+    public List<String> nullParts(Function<String, @Nullable FeelType> types) {
+        return nullParts(List.of(root), Map.of(), types);
+    }
+
+    /**
+     * Why the expression does not work on values of these types: its {@link #nullParts}, and the comparisons in it of values
+     * FEEL does not compare, such as a string and a number (DMN 1.5, Tables 53 and 54).
+     *
+     * @param types the type of each name it reads; null for a name of unknown type
+     */
+    public List<String> mismatches(Function<String, @Nullable FeelType> types) {
+        return mismatches(List.of(root), Map.of(), types);
+    }
+
+    /**
+     * The type of a value that is given as text and that nothing declares a type for, for {@link #misreadParts}: a string,
+     * as any other, but one that may stand for a value of another type, such as a number or a list. It is told by its
+     * identity. The components of such a value are given as text too, and are of this type.
+     */
+    public static final FeelType UNTYPED_TEXT = new FeelType.Simple(ColumnType.STRING);
+
+    /** The type of a context that declares no components, each of which is {@link #UNTYPED_TEXT}; told by its identity. */
+    public static final FeelType TEXT_CONTEXT = new FeelType.AnyContext();
+
+    /**
+     * Why parts of the expression never work on values of these types, though they may on others: its {@link #mismatches},
+     * its conditions that are no booleans, and the arguments its functions take no value of, such as a number for
+     * {@code string length}. For a name of type {@link #UNTYPED_TEXT} also where FEEL reads the text as a string and most likely
+     * should not: two such values compared by order or added, and one read as a list.
+     *
+     * @param types the type of each name it reads; null for a name of unknown type
+     */
+    public List<String> misreadParts(Function<String, @Nullable FeelType> types) {
+        return misreadParts(List.of(root), Map.of(), types);
+    }
+
+    /**
+     * The names it reads for more than their text, which the type of their values may matter to: {@code amount} in
+     * {@code amount > 5}, but not in {@code string(amount)}.
+     *
+     * @param asText whether its value is taken as text, so that it reads no more of one it only gives
+     */
+    public Set<String> namesRead(boolean asText) {
+        return namesRead(List.of(root), asText, names);
+    }
+
+    /** The {@link #namesRead(boolean)} of parts of an expression that reads {@code names}. */
+    static Set<String> namesRead(List<Node> parts, boolean asText, List<String> names) {
+        var read = new HashSet<String>();
+        parts.forEach(part -> Node.addNamesRead(part, asText, read));
+        read.retainAll(names); // not those it binds
+        return read;
+    }
+
+    /** The {@link #mismatches(Function)} of parts of an expression that reads {@code bound} beside its names. */
+    static List<String> mismatches(List<Node> parts, Map<String, FeelType> bound, Function<String, @Nullable FeelType> types) {
+        var reasons = new LinkedHashSet<String>();
+        parts.forEach(part -> part.type(TypeEnv.checking(Checks.COMPARISONS, types, reasons::add).with(bound)));
+        return List.copyOf(reasons);
+    }
+
+    /** The {@link #misreadParts(Function)} of parts of an expression that reads {@code bound} beside its names. */
+    static List<String> misreadParts(List<Node> parts, Map<String, FeelType> bound, Function<String, @Nullable FeelType> types) {
+        return partsByType(Checks.USES, parts, bound, types);
+    }
+
+    /** The {@link #nullParts(Function)} of parts of an expression that reads {@code bound} beside its names. */
+    static List<String> nullParts(List<Node> parts, Map<String, FeelType> bound, Function<String, @Nullable FeelType> types) {
+        return partsByType(Checks.NULLS, parts, bound, types);
+    }
+
+    private static List<String> partsByType(Checks checks, List<Node> parts, Map<String, FeelType> bound,
+            Function<String, @Nullable FeelType> types) {
+        var reasons = new LinkedHashSet<String>();
+        parts.forEach(part -> part.type(TypeEnv.checking(checks, types, reasons::add).with(bound)));
+        parts.forEach(part -> part.type(TypeEnv.checking(checks, name -> null, reasons::remove))); // so whatever the types
+        return List.copyOf(reasons);
     }
 
     /**

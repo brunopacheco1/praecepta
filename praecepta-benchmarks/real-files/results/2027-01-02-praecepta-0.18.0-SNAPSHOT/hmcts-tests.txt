@@ -1,0 +1,97 @@
+DECISION	wa-task-configuration-civil-civil	{same but for a time's text=92}	
+DECISION	wa-task-court-location-civil-civil	{same=280}	
+DECISION	wa-task-completion-civil-civil	{same=21}	
+DECISION	wa-task-types-civil-civil	{same=1}	
+DECISION	wa-task-permissions-civil-civil	{same=76}	
+DECISION	wa-task-initiation-civil-civil	{same=507}	
+DECISION	wa-task-cancellation-civil-civil	{same=22}	
+DECISION	wa-task-cancellation-civil-generalapplication	{same=13}	
+DECISION	wa-task-permissions-civil-generalapplication	{same=40}	
+DECISION	wa-task-configuration-civil-generalapplication	{same but for a time's text=72}	
+DECISION	wa-task-completion-civil-generalapplication	{same=9}	
+DECISION	wa-task-initiation-civil-generalapplication	{same=337}	
+DECISION	wa-task-cancellation-employment-et_englandwales	{same=13}	
+DECISION	wa-task-cancellation-employment-et_scotland	{same=13}	
+DECISION	wa-task-configuration-employment-et_englandwales	{same but for a time's text=134, different=1}	NOT CONVERTED: decision 'ET Task configuration DMN', rule 57, output 2: calls 'month', no function of DMN, which gives null or an error here: the result differs if Camunda 7 has it, or your application, and may still agree if neither does
+DECISION	wa-task-permissions-employment-et_scotland_multiple	{same=5}	
+DECISION	wa-task-permissions-employment-et_englandwales_multiple	{same=5}	
+DECISION	wa-task-types-employment-et_scotland_multiple	{same=1}	
+DECISION	wa-task-configuration-employment-et_englandwales_multiple	{same but for a time's text=30}	
+DECISION	wa-task-initiation-employment-et_englandwales_multiple	{same=6}	
+DECISION	wa-task-initiation-employment-et_scotland_multiple	{same=6}	
+DECISION	wa-task-types-employment-et_englandwales_multiple	{same=1}	
+DECISION	wa-task-completion-employment-et_englandwales_multiple	{same=2}	
+DECISION	wa-task-configuration-employment-et_scotland_multiple	{same but for a time's text=30}	
+DECISION	wa-task-completion-employment-et_scotland_multiple	{same=2}	
+DECISION	wa-task-cancellation-employment-et_scotland_multiple	{same=1}	
+DECISION	wa-task-cancellation-employment-et_englandwales_multiple	{same=1}	
+DECISION	wa-task-completion-employment-et_scotland	{same=20}	
+DECISION	wa-task-configuration-employment-et_scotland	{same but for a time's text=134, different=1}	NOT CONVERTED: decision 'ET Task configuration DMN', rule 57, output 2: calls 'month', no function of DMN, which gives null or an error here: the result differs if Camunda 7 has it, or your application, and may still agree if neither does
+DECISION	wa-task-permissions-employment-et_englandwales	{same=33}	
+DECISION	wa-task-initiation-employment-et_englandwales	{same=116}	
+DECISION	wa-task-types-employment-et_scotland	{same=1}	
+DECISION	wa-task-types-employment-et_englandwales	{same=1}	
+DECISION	wa-task-initiation-employment-et_scotland	{same=112}	
+DECISION	wa-task-permissions-employment-et_scotland	{same=33}	
+DECISION	wa-task-completion-employment-et_englandwales	{same=21}	
+DIFFERENT	wa-task-configuration-employment-et_englandwales	input {taskAttributes={taskType=DraftAndSignJudgment}, caseData={hearingDetailsCollection={hearingDetailsCollection=[{hearingDetailsDate=2024-01-01T12:00}]}, claimant=George Jetson}}, Camunda [{canReconfigure=true, name=caseName, value=George Jetson v Unknown}, {canReconfigure=true, name=region, value=1}, {canReconfigure=true, name=location, value=369230}, {canReconfigure=true, name=locationName, value=London Central}, {canReconfigure=false, name=caseManagementCategory, value=Employment}, {canReconfigure=true, name=nextHearingDate, value=}, {canReconfigure=true, name=workType, value=decision_making_work}, {canReconfigure=true, name=roleCategory, value=JUDICIAL}, {canReconfigure=true, name=description, value=[Draft and Sign Judgment/Order](/cases/case-details/${[CASE_REFERENCE]}/trigger/draftAndSignJudgement/draftAndSignJudgement1)}, {canReconfigure=false, name=majorPriority, value=5000}, {canReconfigure=false, name=minorPriority, value=500}, {canReconfigure=false, name=calculatedDates, value=nextHearingDate,dueDate,priorityDate}, {canReconfigure=false, name=dueDateTime, value=16:00}, {canReconfigure=false, name=dueDateOrigin, value=<now>}, {canReconfigure=false, name=dueDateOrigin, value=<now>}, {canReconfigure=false, name=dueDateIntervalDays, value=20}, {canReconfigure=true, name=dueDateSkipNonWorkingDays, value=false}, {canReconfigure=true, name=dueDateNonWorkingDaysOfWeek, value=false}, {canReconfigure=true, name=dueDateNonWorkingCalendar, value=https://www.gov.uk/bank-hol?
+DIFFERENT	wa-task-configuration-employment-et_scotland	input {taskAttributes={taskType=DraftAndSignJudgment}, caseData={hearingDetailsCollection={hearingDetailsCollection=[{hearingDetailsDate=2024-01-01T12:00}]}, claimant=George Jetson}}, Camunda [{canReconfigure=true, name=caseName, value=George Jetson v Unknown}, {canReconfigure=true, name=region, value=11}, {canReconfigure=true, name=location, value=368308}, {canReconfigure=true, name=locationName, value=Edinburgh}, {canReconfigure=false, name=caseManagementCategory, value=Employment}, {canReconfigure=true, name=nextHearingDate, value=}, {canReconfigure=true, name=workType, value=decision_making_work}, {canReconfigure=true, name=roleCategory, value=JUDICIAL}, {canReconfigure=true, name=description, value=[Draft and Sign Judgment/Order](/cases/case-details/${[CASE_REFERENCE]}/trigger/draftAndSignJudgement/draftAndSignJudgement1)}, {canReconfigure=false, name=majorPriority, value=5000}, {canReconfigure=false, name=minorPriority, value=500}, {canReconfigure=false, name=calculatedDates, value=nextHearingDate,dueDate,priorityDate}, {canReconfigure=false, name=dueDateOrigin, value=<now>}, {canReconfigure=false, name=dueDateTime, value=16:00}, {canReconfigure=false, name=dueDateOrigin, value=<now>}, {canReconfigure=false, name=dueDateIntervalDays, value=20}, {canReconfigure=true, name=dueDateSkipNonWorkingDays, value=false}, {canReconfigure=true, name=dueDateNonWorkingDaysOfWeek, value=false}, {canReconfigure=true, name=dueDateNonWorkingCalendar, value=https://www.gov.uk/bank-holiday?
+DECISION	wa-task-permissions-divorce-financialremedymvp2	{same=13}	
+DECISION	wa-task-initiation-divorce-financialremedymvp2	{same=46}	
+DECISION	wa-task-types-divorce-financialremedymvp2	{same=1}	
+DECISION	wa-task-completion-divorce-financialremedymvp2	{same=21}	
+DECISION	wa-task-allowed-days-divorce-financialremedymvp2	{same=1}	
+DECISION	wa-task-cancellation-divorce-financialremedymvp2	{same=2}	
+DECISION	wa-task-configuration-divorce-financialremedymvp2	{same but for a time's text=31}	
+DECISION	wa-task-configuration-publiclaw-care_supervision_epo	{file not evaluated by Praecepta=3}	NOT CONVERTED: decision 'Listing Action Type': calls 'is empty', no function of DMN, which gives null or an error here: the result differs if Camunda 7 has it, or your application, and may still agree if neither does
+DECISION	wa-task-completion-publiclaw-care_supervision_epo	{same=5}	
+DECISION	wa-task-initiation-publiclaw-care_supervision_epo	{same=14}	
+DECISION	wa-task-cancellation-publiclaw-care_supervision_epo	{same=5}	
+DECISION	wa-task-permissions-ia-asylum	{same=142}	
+DECISION	wa-task-cancellation-ia-bail	{same=13}	
+DECISION	wa-task-completion-ia-bail	{same=3}	
+DECISION	wa-task-initiation-ia-asylum	{same=237}	
+DECISION	wa-task-allowed-days-ia-asylum	{same=8}	
+DECISION	wa-task-completion-ia-asylum	{same=38}	
+DECISION	wa-task-initiation-ia-bail	{same=19}	
+DECISION	wa-task-permissions-ia-bail	{same=14}	
+DECISION	wa-task-types-ia-bail	{same=1}	
+DECISION	wa-task-types-ia-asylum	{same=1}	
+DECISION	wa-task-configuration-ia-bail	{same=27}	
+DECISION	wa-task-cancellation-ia-asylum	{same=29}	
+DECISION	wa-task-configuration-ia-asylum	{same=599}	
+DECISION	wa-task-permissions-privatelaw-privatelaw_exceptionrecord	{same=1}	
+DECISION	wa-task-permissions-privatelaw-prlapps	{same=86}	
+DECISION	wa-task-initiation-privatelaw-privatelaw_exceptionrecord	{same=1}	
+DECISION	wa-task-initiation-privatelaw-prlapps	{same=112}	
+DECISION	wa-task-completion-privatelaw-prlapps	{same=26}	
+DECISION	wa-task-configuration-privatelaw-privatelaw_exceptionrecord	{same=1}	
+DECISION	wa-task-types-privatelaw-privatelaw_exceptionrecord	{same=1}	
+DECISION	wa-task-types-privatelaw-prlapps	{same=1}	
+DECISION	wa-task-cancellation-privatelaw-prlapps	{same=28}	
+DECISION	wa-task-configuration-privatelaw-prlapps	{same=303}	
+DECISION	wa-task-completion-privatelaw-privatelaw_exceptionrecord	{same=1}	
+DECISION	wa-task-permissions-sscs-benefit	{same=63}	
+DECISION	wa-task-initiation-sscs-benefit	{same=116}	
+DECISION	sscs-task-initiation-date-calculation-defaults	{same=3}	
+DECISION	wa-task-allowed-days-sscs-benefit	{same=1}	
+DECISION	wa-task-completion-sscs-benefit	{same=32}	
+DECISION	wa-task-types-sscs-benefit	{same=1}	
+DECISION	wa-task-cancellation-sscs-benefit	{same=22}	
+DECISION	sscs-task-configuration-non-working-days	{same=4}	
+DECISION	wa-task-configuration-sscs-benefit	{same but for a time's text=68}	
+DECISION	wa-task-configuration-st_cic-criminalinjuriescompensation	{same=54}	
+DECISION	wa-task-completion-st_cic-criminalinjuriescompensation	{same=15}	
+DECISION	wa-task-types-st_cic-criminalinjuriescompensation	{same=1}	
+DECISION	wa-task-permissions-st_cic-criminalinjuriescompensation	{same=54}	
+DECISION	wa-task-initiation-st_cic-criminalinjuriescompensation	{same=51}	
+DECISION	wa-task-cancellation-st_cic-criminalinjuriescompensation	{same=5}	
+TOTAL	evaluations recorded	5115
+TOTAL	different inputs	4517
+TOTAL	same	3921
+TOTAL	same but for a time's text	591
+TOTAL	different	2
+TOTAL	value outside the input values	0
+TOTAL	other rejected input	0
+TOTAL	rejected by Camunda	0
+TOTAL	file not evaluated by Praecepta	3

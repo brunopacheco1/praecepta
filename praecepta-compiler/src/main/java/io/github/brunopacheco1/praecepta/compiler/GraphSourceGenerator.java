@@ -103,8 +103,25 @@ final class GraphSourceGenerator {
                             ? duration.toPeriod() : (java.time.Period) value;
                 }
 
-            ${build}${records}}
+            ${entries}${build}${records}}
             """;
+
+    /** What makes a map of a context of no declared entries, in a model that has one. */
+    private static final String ENTRIES = """
+                /** A context the graph gives, as a map of its entries by name; null for null. */
+                static java.util.${N}Map<java.lang.String, ${Object}> entries(${Object} value) {
+                    if (!(value instanceof java.util.Map<?, ?> context)) {
+                        return null;
+                    }
+                    var entries = new java.util.LinkedHashMap<java.lang.String, ${Object}>();
+                    context.forEach((name, entry) -> entries.put((java.lang.String) name, entry));
+                    return java.util.Collections.unmodifiableMap(entries);
+                }
+
+            """;
+
+    /** The Java functions that models may call, with a list of them ({@link ExternalFunctionSources}). */
+    private static final String FUNCTIONS = ExternalFunctionSources.CLASS_NAME + ".functions()";
 
     /** How the model class builds its graph: from its DMN resource alone. */
     private static final String BUILD = """
@@ -113,7 +130,7 @@ final class GraphSourceGenerator {
                         if (dmn == null) {
                             throw new java.lang.IllegalStateException("Missing resource " + RESOURCE + " next to " + ${Model}.class.getName());
                         }
-                        return ${Graph}.read(dmn);
+                        return ${Graph}.read(dmn${functions});
                     } catch (java.io.IOException e) {
                         throw new java.io.UncheckedIOException(e);
                     }
@@ -127,8 +144,8 @@ final class GraphSourceGenerator {
                     var imports = java.util.Map.of(${imports});
                     try (var dmn = open(RESOURCE)) {
                         var model = io.github.brunopacheco1.praecepta.engine.dmn.DmnReader.readModel(dmn,
-                                (namespace, location) -> imports.containsKey(namespace) ? open(imports.get(namespace)) : null);
-                        return ${Graph}.builder().model(model).build();
+                                (namespace, location) -> imports.containsKey(namespace) ? open(imports.get(namespace)) : null${functions});
+                        return ${Graph}.builder()${allowed}.model(model).build();
                     } catch (java.io.IOException e) {
                         throw new java.io.UncheckedIOException(e);
                     }
@@ -238,6 +255,8 @@ final class GraphSourceGenerator {
     private final String modelClass;
     /** Whether the generated files carry JSpecify's nullness annotations ({@link JavaOptions#nullMarked}). */
     private final boolean nullMarked;
+    /** Whether models may call listed Java functions, which the model class then gives its graph. */
+    private final boolean callsFunctions;
 
     /** @param options the package, the tool named in the files, the file header and the {@link JavaOptions} */
     GraphSourceGenerator(CompilerOptions options, GraphModel model) {
@@ -245,19 +264,22 @@ final class GraphSourceGenerator {
         this.generator = options.generator();
         this.fileHeader = Generator.headerLines(options.fileHeader(), options.setting("fileHeader"));
         this.nullMarked = options.javaOptions().nullMarked();
+        this.callsFunctions = options.externalFunctions() != null;
         this.model = model;
         this.modelClass = model.modelClass();
     }
 
     /** How the model class builds its graph, reading the resources of the models its model imports, if any. */
     private String build() {
+        var argument = callsFunctions ? ", " + FUNCTIONS : "";
         if (model.imports().isEmpty()) {
-            return fill(BUILD, Map.of(MODEL_SLOT, modelClass));
+            return fill(BUILD, Map.of(MODEL_SLOT, modelClass, "functions", argument));
         }
         var entries = new StringJoiner(", ");
         model.imports().forEach((namespace, resource) -> entries.add(SourceGenerator.stringLiteral(namespace) + ", "
                 + SourceGenerator.stringLiteral(resource)));
-        return fill(BUILD_WITH_IMPORTS, Map.of(MODEL_SLOT, modelClass, "imports", entries.toString()));
+        return fill(BUILD_WITH_IMPORTS, Map.of(MODEL_SLOT, modelClass, "imports", entries.toString(), "functions", argument,
+                "allowed", callsFunctions ? ".externalFunctions(" + FUNCTIONS + ")" : ""));
     }
 
     /** The generated sources by class name: the model class, then for each decision its input, output and class. */
@@ -289,6 +311,7 @@ final class GraphSourceGenerator {
                 "generator", SourceGenerator.javadoc(generator),
                 "source", SourceGenerator.javadoc(model.sourceFile()),
                 "resource", SourceGenerator.stringLiteral(modelClass + ".dmn"),
+                "entries", model.givesEntries() ? fill(ENTRIES, Map.of()) : "",
                 "build", build(),
                 "records", records.toString()));
     }
@@ -348,6 +371,7 @@ final class GraphSourceGenerator {
                 case AS_IS -> value;
                 case CAST -> "(" + javaType + ") " + value;
                 case PERIOD -> "%s.period(%s)".formatted(modelClass, value);
+                case ENTRIES -> "%s.entries(%s)".formatted(modelClass, value);
             };
             case GraphModel.ListOf(var element) -> "%s.list(%s, e%d -> %s)".formatted(modelClass, value, depth, fromValue(element, "e" + depth,
                     depth + 1));

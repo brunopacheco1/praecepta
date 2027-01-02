@@ -36,6 +36,7 @@ final class TableWriter {
 
     /** The prefix of the ids and item definition names of the table's inputs, followed by their number. */
     private static final String INPUT = "input_";
+    private static final String OUTPUT = "output_";
 
     private TableWriter() {
     }
@@ -78,7 +79,7 @@ final class TableWriter {
 
     /** An output, with its value list and its default value ({@code defaultOutputEntry}), if it has them, in that order. */
     private static void output(StringBuilder xml, int c, OutputColumn output, String prefix) {
-        xml.append("      <output").append(idAndName(prefix + "output_" + c, output.name())).append(output.typed() ? typed(output.type()) : "");
+        xml.append("      <output").append(idAndName(prefix + OUTPUT + c, output.name())).append(typed(output, c, prefix));
         if (output.values().isEmpty() && !output.hasDefault()) {
             xml.append("/>\n");
             return;
@@ -91,7 +92,9 @@ final class TableWriter {
             expression(xml, "outputValues", id(prefix + "output_values_" + c), values);
         }
         if (output.hasDefault()) {
-            var value = CellWriter.outputLiteral(output.defaultValue(), output.type(), "default output of '" + output.name() + "'");
+            var defaultValue = output.defaultValue();
+            var value = output.typed() || defaultValue == null
+                    ? CellWriter.outputLiteral(defaultValue, output.type(), "default output of '" + output.name() + "'") : defaultValue;
             expression(xml, "defaultOutputEntry", id(prefix + "output_default_" + c), value);
         }
         xml.append("      </output>\n");
@@ -168,8 +171,48 @@ final class TableWriter {
         }
     }
 
+    /** The item definitions of a table's columns of lists, and of its outputs of types no column type holds. */
+    static void itemDefinitions(StringBuilder xml, DecisionTable table, String prefix) {
+        listItemDefinitions(xml, table, prefix);
+        outputItemDefinitions(xml, table, prefix);
+    }
+
+    /** The item definitions of a table's outputs of types no column type holds, which their {@code typeRef}s then name. */
+    static void outputItemDefinitions(StringBuilder xml, DecisionTable table, String prefix) {
+        var outputs = table.outputs();
+        for (int c = 0; c < outputs.size(); c++) {
+            var type = outputs.get(c).valueType();
+            if (type instanceof FeelType.FunctionOf) {
+                TypeWriter.namedType(xml, outputTypeName(c, prefix), type);
+            } else if (type != null) {
+                TypeWriter.typeRef(xml, type, outputTypeName(c, prefix), "output '" + outputs.get(c).name() + "'");
+            }
+        }
+    }
+
+    /** The name of the item definition of the output at {@code c}. */
+    private static String outputTypeName(int c, String prefix) {
+        return prefix + OUTPUT + c + "_type";
+    }
+
+    /**
+     * The {@code typeRef} of an output: its column type, or the type of its values, else none; an output of no type that has
+     * output values or a default is of type {@code Any}, as one that declares none would read them as text.
+     */
+    private static String typed(OutputColumn output, int c, String prefix) {
+        if (output.typed()) {
+            return typed(output.type());
+        }
+        var type = output.valueType();
+        if (type == null) {
+            return output.values().isEmpty() && !output.hasDefault() ? "" : attribute(TYPE_REF, "Any");
+        }
+        var name = TypeWriter.typeName(type);
+        return attribute(TYPE_REF, name == null ? outputTypeName(c, prefix) : name);
+    }
+
     /** The item definitions of a table's columns of lists. */
-    static void listItemDefinitions(StringBuilder xml, DecisionTable table, String prefix) {
+    private static void listItemDefinitions(StringBuilder xml, DecisionTable table, String prefix) {
         var columns = table.inputs();
         for (int c = 0; c < columns.size(); c++) {
             if (table.listInputs().contains(columns.get(c).name())) {
@@ -210,7 +253,7 @@ final class TableWriter {
      */
     static String freePrefix(String base, Map<String, FeelType> named) {
         var prefix = base + "_";
-        for (int k = 1; startsAName(named, prefix + INPUT); k++) {
+        for (int k = 1; startsAName(named, prefix + INPUT) || startsAName(named, prefix + OUTPUT); k++) {
             prefix = base + "_" + k + "_";
         }
         return prefix;

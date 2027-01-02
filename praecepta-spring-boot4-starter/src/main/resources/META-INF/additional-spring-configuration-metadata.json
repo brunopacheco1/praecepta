@@ -17,7 +17,7 @@
         },
         {
           "value": "WARNING",
-          "description": "Warnings too (rules that can never be selected, gaps) stop startup."
+          "description": "Warnings too (rules that can never be selected, cells that match no value, gaps) stop startup."
         },
         {
           "value": "NONE",

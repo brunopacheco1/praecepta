@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" id="m" name="M"
+    namespace="https://example.com/m" expressionLanguage="https://www.omg.org/spec/DMN/20230324/FEEL/">
+  <itemDefinition name="tNumbers" isCollection="true"><typeRef>number</typeRef></itemDefinition>
+  <itemDefinition name="tOut">
+    <itemComponent name="a"><typeRef>tNumbers</typeRef></itemComponent>
+    <itemComponent name="b"><typeRef>context</typeRef></itemComponent>
+  </itemDefinition>
+  <inputData id="x" name="x"><variable name="x" typeRef="number"/></inputData>
+  <inputData id="c" name="c"><variable name="c" typeRef="context"/></inputData>
+  <inputData id="l" name="l"><variable name="l" typeRef="list"/></inputData>
+  <decision id="numbers" name="Numbers"><variable name="Numbers" typeRef="tNumbers"/>
+    <informationRequirement><requiredInput href="#x"/></informationRequirement>
+    <decisionTable>
+      <input label="X" camunda:inputVariable="x"><inputExpression typeRef="number"><text/></inputExpression></input>
+      <output name="o"><outputValues><text>1, 2, 9</text></outputValues><defaultOutputEntry><text>[9]</text></defaultOutputEntry></output>
+      <rule><inputEntry><text>1</text></inputEntry><outputEntry><text>[1, 2]</text></outputEntry></rule>
+      <rule><inputEntry><text>2</text></inputEntry><outputEntry><text>2</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="several" name="Several"><variable name="Several" typeRef="tOut"/>
+    <informationRequirement><requiredInput href="#x"/></informationRequirement>
+    <informationRequirement><requiredInput href="#c"/></informationRequirement>
+    <decisionTable hitPolicy="FIRST">
+      <input><inputExpression typeRef="number"><text>x</text></inputExpression></input>
+      <output name="a" typeRef="Any"/><output name="b"><defaultOutputEntry><text>{k: 1}</text></defaultOutputEntry></output>
+      <rule><inputEntry><text>1</text></inputEntry><outputEntry><text>x</text></outputEntry><outputEntry><text>c</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="any" name="Mixed"><variable name="Mixed"/>
+    <informationRequirement><requiredInput href="#x"/></informationRequirement>
+    <decisionTable hitPolicy="COLLECT">
+      <input><inputExpression typeRef="number"><text>x</text></inputExpression></input>
+      <output name="o" typeRef="Any"><outputValues><text>"p", "q"</text></outputValues><defaultOutputEntry><text>"q"</text></defaultOutputEntry></output>
+      <rule><inputEntry><text>1</text></inputEntry><outputEntry><text>["p"]</text></outputEntry></rule>
+      <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>10</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="f" name="F"><variable name="F" typeRef="function"/>
+    <informationRequirement><requiredInput href="#l"/></informationRequirement>
+    <literalExpression><text>function(p) count(l) + p</text></literalExpression>
+  </decision>
+</definitions>

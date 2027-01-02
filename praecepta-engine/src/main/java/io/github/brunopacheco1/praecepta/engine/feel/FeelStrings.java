@@ -6,6 +6,7 @@
 package io.github.brunopacheco1.praecepta.engine.feel;
 
 import java.util.function.Function;
+import java.util.regex.Pattern;
 
 /**
  * FEEL strings: their order, by character, and their escape sequences, read the same way in cells
@@ -19,6 +20,8 @@ import java.util.function.Function;
  * {@code "～"} (U+FF5E) by character, but before it by code unit.
  */
 public final class FeelStrings {
+
+    private static final Pattern UNSEEN = Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cs}]");
 
     private FeelStrings() {
     }
@@ -46,6 +49,15 @@ public final class FeelStrings {
             i += Character.charCount(x);
         }
         return Integer.compare(a.length() - i, b.length() - i);
+    }
+
+    /**
+     * A text with each character that a reader would not see, or that would start a line of its own in a log, as U+FFFD:
+     * control and format characters, line and paragraph separators, and half of a surrogate pair. So messages show what a
+     * model or an input gives.
+     */
+    public static String visible(String text) {
+        return UNSEEN.matcher(text).replaceAll("\uFFFD");
     }
 
     /**

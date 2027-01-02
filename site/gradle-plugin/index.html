@@ -152,6 +152,7 @@ praecepta {
             <tr><td><code>language</code></td><td>The language of the generated sources: <code>"JAVA"</code> (default) or <code>"KOTLIN"</code>, in any case. Kotlin sources go to <code>build/generated/sources/praecepta/kotlin/main</code> (see <a href="#kotlin">Kotlin</a>).</td></tr>
             <tr><td><code>java { nullMarked }</code></td><td>Java only. Put <a href="https://jspecify.dev">JSpecify</a>'s <code>@NullMarked</code> on the generated classes, and <code>@Nullable</code> on what may be missing (inputs, outputs, a decision's value), so that Kotlin sees <code>BigDecimal?</code> rather than <code>BigDecimal!</code>. False by default; when true, add <code>compileOnly("org.jspecify:jspecify:1.0.1")</code>, which the engine does not bring.</td></tr>
             <tr><td><code>kotlin { }</code></td><td>Kotlin only. No options yet: Kotlin's types say what may be null without annotations.</td></tr>
+            <tr><td><code>externalFunctions</code></td><td>The <a href="#functions">Java functions</a> that models may call, from 0.18.0. None by default. With it, <code>tables</code> may be empty.</td></tr>
             <tr><td><code>skip</code></td><td>Write nothing. Defaults to the Gradle property <code>praecepta.skip</code> (<code>-Ppraecepta.skip=true</code>).</td></tr>
             <tr><td><code>tables</code></td><td>The tables to compile, each registered under a name of its own (used in Gradle's messages).</td></tr>
           </tbody>
@@ -212,9 +213,33 @@ PraeceptaEngine&lt;DiscountInput, DiscountOutput&gt; engine = Discount.engine();
           decision with an input record of the input data it needs. The graph's cycles, missing requirements
           and type mismatches fail the build at <code>failOn</code>
           (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#decision-graphs-in-generated-code">details</a>).
-          The plugin finds imported models beside the file.</li>
-        <li>A file that defines an external function, which Praecepta does not evaluate, compiles its decision
-          table alone, and the task says so in one lifecycle line per file.</li>
+          The plugin finds imported models beside the file. A table that reads its model's input data in FEEL
+          (<code>customer.age &gt; 17</code>) compiles as a graph of that one decision.</li>
+        <li>A file that defines a function in Java or PMML compiles its decision table alone, and the task says so in
+          one lifecycle line per file. Java functions can be <a href="#functions">allowed by a list</a>.</li>
+      </ul>
+
+      <h3 id="functions">Java functions a model calls</h3>
+      <p>DMN lets a model name a Java method to call. From 0.18.0, Praecepta calls those you list, and no others. Without a list it
+        calls none.</p>
+      <figure class="code">
+        <figcaption>build.gradle.kts</figcaption>
+<pre><code>praecepta {
+    packageName = "com.acme.pricing"
+    externalFunctions = listOf("java.lang.Math.max(double,double)", "com.acme.Fraud.score(java.lang.String,int)")
+    tables { ... }
+}</code></pre>
+      </figure>
+      <ul class="plain">
+        <li>Each entry is one public static method, with its class and its parameter types in full. There is no wildcard.</li>
+        <li>The plugin generates <code>PraeceptaFunctions</code>, a class that calls each one. The generated classes of a model
+          use it.</li>
+        <li>Every Java compilation ends with a check, which fails the build for a method that does not exist as listed.</li>
+        <li>With a list, even an empty one (<code>emptyList()</code>), a file that defines a Java function is compiled as any
+          other. It may become a graph, with other classes, and a decision that needs a function that is not listed fails the build.</li>
+        <li>In Spring Boot and Micronaut, the application lists them too
+          (<a href="../spring-boot/#functions">Spring Boot</a>, <a href="../micronaut/#functions">Micronaut</a>).</li>
+        <li>The <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/GUIDE.md#java-functions-a-model-calls">user guide</a> has the rest: types, and nested classes, whose <code>$</code> needs a backslash here.</li>
       </ul>
     </section>
 
@@ -375,7 +400,8 @@ praecepta {
           which use the generated typed decisions.</li>
         <li>The same tables at runtime, without generated code, and the generated classes as beans: the
           <a href="../spring-boot/">Spring Boot</a>, <a href="../quarkus/">Quarkus</a> and
-          <a href="../micronaut/">Micronaut</a> guides. The <a href="../maven-plugin/">Maven plugin</a> guide.</li>
+          <a href="../micronaut/">Micronaut</a> guides. The <a href="../maven-plugin/">Maven plugin</a> guide.
+          <a href="../camunda7/">Files from Camunda 7</a>, to convert before you compile them.</li>
         <li><a href="https://github.com/brunopacheco1/praecepta/issues">Issues and questions</a> ·
           <a href="https://github.com/brunopacheco1/praecepta/blob/main/CHANGELOG.md">Changelog</a> ·
           Apache-2.0.</li>

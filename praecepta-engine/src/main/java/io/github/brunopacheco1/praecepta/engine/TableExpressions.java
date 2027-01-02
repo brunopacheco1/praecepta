@@ -134,7 +134,7 @@ final class TableExpressions {
      * @throws InvalidDecisionTableException if one is not FEEL, or uses what Praecepta does not evaluate
      */
     void outputs(Praeceptum rule, int ruleIndex, Map<String, ColumnType> outputTypes) {
-        rule.output().expressions().forEach((output, text) -> {
+        rule.output().expressions(outputTypes.keySet()).forEach((output, text) -> {
             var expression = parse(text, "Rule %s, output '%s'".formatted(rule.priority(), output));
             outputs.computeIfAbsent(ruleIndex, any -> new LinkedHashMap<>()).put(output, expression);
             note(expression.names(), outputTypes.getOrDefault(output, ColumnType.STRING));
@@ -170,6 +170,11 @@ final class TableExpressions {
     /** Whether the table has any part in the full FEEL language. */
     boolean isEmpty() {
         return cells.isEmpty() && columns.isEmpty() && outputs.isEmpty();
+    }
+
+    /** Whether some cell is in the full FEEL language. */
+    boolean hasCells() {
+        return !cells.isEmpty();
     }
 
     /** The rule's cells in the full FEEL language, by column; empty if it has none. */

@@ -1,0 +1,4 @@
+<definitions xmnamespace="n">
+  <itemDefinition><typeRef>string</typeRef></itemDefinition>
+  <decision id="d" name="d"><literalExpression><text>1+1</text></literalExpression></decision>
+</definitions>

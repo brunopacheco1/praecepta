@@ -230,9 +230,10 @@ class TypedColumnsTest {
             Assertions.assertThat(gap.example()).containsEntry("overtime", false).containsEntry("start", LocalTime.NOON);
         });
         // no time of day is before midnight
-        Assertions.assertThat(engine.validationReport().issues(Kind.UNREACHABLE_RULE))
+        Assertions.assertThat(engine.validationReport().issues(Kind.UNMATCHABLE_CELL))
                 .extracting(issue -> issue.ruleIds().getFirst())
                 .containsExactly(3);
+        Assertions.assertThat(engine.validationReport().issues(Kind.UNREACHABLE_RULE)).isEmpty();
     }
 
     /** A FIRST engine over shifts, bound with the boolean, time and date-time getters. */

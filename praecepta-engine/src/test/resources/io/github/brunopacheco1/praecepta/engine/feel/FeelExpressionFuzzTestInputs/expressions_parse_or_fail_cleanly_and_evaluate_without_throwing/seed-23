@@ -1,0 +1,1 @@
+{g: function(v) external {java: {class: "a.B", method signature: "g(java.lang.Object)"}}, r: [g(@"2027-01-31"), g(@"10:30:00.5Z"), g(@"2027-01-31T10:30:00@Europe/Paris"), g(@"-PT36H"), g({d: [@"P14M"]})]}.r

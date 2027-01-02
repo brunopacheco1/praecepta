@@ -27,13 +27,17 @@ final class TypeWriter {
     static final String ITEM_DEFINITION = "  <itemDefinition";
     static final String ITEM_DEFINITION_END = "  </itemDefinition>\n";
 
+    /** The type {@code list} names, which an item definition may name as its base, as it may a simple type. */
+    private static final FeelType ANY_LIST = new FeelType.ListOf(FeelType.ANY);
+    private static final String LIST = "list";
+
     private TypeWriter() {
     }
 
     /**
      * An item definition for a type the model names ({@link DecisionModel#types()}): a function type as a
-     * {@code functionItem}, whose parameters and output are of simple types or {@code Any}; any other type as
-     * {@link #itemDefinition} writes it. A range, or the type of null, has no item definition, and is not written.
+     * {@code functionItem}, whose parameters and output are of types DMN names ({@link #typeName(FeelType)}) or {@code Any};
+     * any other type as {@link #itemDefinition} writes it. A range, or the type of null, has no item definition, and is not written.
      */
     static void namedType(StringBuilder xml, String name, FeelType type) {
         switch (type) {
@@ -58,9 +62,23 @@ final class TypeWriter {
         }
     }
 
-    /** A simple type's name, or {@code Any} for any other type. */
+    /** The name of a type that has one, or {@code Any} for any other type. */
     private static String simpleTypeRef(FeelType type) {
-        return type instanceof FeelType.Simple(var simple) ? typeName(simple) : "Any";
+        var name = typeName(type);
+        if (name != null) {
+            return name;
+        }
+        return type.equals(ANY_LIST) ? LIST : "Any";
+    }
+
+    /** The name of a type DMN names without an item definition: a simple type, any context or any function; null for another. */
+    static @Nullable String typeName(FeelType type) {
+        return switch (type) {
+            case FeelType.Simple(var simple) -> typeName(simple);
+            case FeelType.AnyContext any -> "context";
+            case FeelType.AnyFunction any -> "function";
+            default -> null;
+        };
     }
 
     /** The attribute {@code typeRef="..."}, or nothing for a value of any type. */
@@ -74,7 +92,7 @@ final class TypeWriter {
      * a type the model names otherwise takes the next name that is free ({@code input_data_0_type_1}).
      */
     static @Nullable String elementTypeRef(StringBuilder xml, FeelType type, String name, Map<String, FeelType> named, String where) {
-        if (type instanceof FeelType.Simple || type instanceof FeelType.Any) {
+        if (typeName(type) != null || type instanceof FeelType.Any) {
             return typeRef(xml, type, name, where);
         }
         if (type.equals(named.get(name))) {
@@ -90,20 +108,18 @@ final class TypeWriter {
      * @param name the item definition's name, if it needs one
      */
     static @Nullable String typeRef(StringBuilder xml, FeelType type, String name, String where) {
-        return switch (type) {
-            case FeelType.Simple(var simple) -> typeName(simple);
-            case FeelType.Any any -> null;
-            default -> {
-                itemDefinition(xml, "itemDefinition", name, type, "  ", where);
-                yield name;
-            }
-        };
+        var builtIn = typeName(type);
+        if (builtIn != null || type instanceof FeelType.Any) {
+            return builtIn;
+        }
+        itemDefinition(xml, "itemDefinition", name, type, "  ", where);
+        return name;
     }
 
     /** An item definition, or a component of one, of a type: a collection of its element type, components for a context. */
     private static void itemDefinition(StringBuilder xml, String tag, String name, FeelType type, String indent, String where) {
         var body = type instanceof FeelType.ListOf(var element) ? element : type;
-        if (body instanceof FeelType.ListOf) {
+        if (body instanceof FeelType.ListOf && !body.equals(ANY_LIST)) {
             throw new InvalidDecisionTableException("The type of %s is a list of lists, which an item definition cannot hold".formatted(where));
         }
         xml.append(indent).append('<').append(tag).append(attribute("name", name));
@@ -112,10 +128,9 @@ final class TypeWriter {
         }
         xml.append(">\n");
         switch (body) {
-            case FeelType.Simple(var simple) -> xml.append(indent).append("  <typeRef>").append(typeName(simple)).append(TYPE_REF_END);
             case FeelType.Context(var components) -> components.forEach((component, componentType) ->
                     itemDefinition(xml, "itemComponent", component, componentType, indent + "  ", where));
-            default -> xml.append(indent).append("  <typeRef>Any</typeRef>\n");
+            default -> xml.append(indent).append("  <typeRef>").append(simpleTypeRef(body)).append(TYPE_REF_END);
         }
         xml.append(indent).append("</").append(tag).append(">\n");
     }

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A table that needs its model, as its FEEL reads a component, one that does not, and a Java function that neither calls -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="visit" name="Visit" namespace="https://example.com/visit">
+  <itemDefinition name="tGuest"><itemComponent name="age"><typeRef>number</typeRef></itemComponent></itemDefinition>
+  <businessKnowledgeModel id="larger" name="larger"><variable name="larger"/>
+    <encapsulatedLogic kind="Java"><formalParameter name="a" typeRef="number"/><formalParameter name="b" typeRef="number"/>
+      <context>
+        <contextEntry><variable name="class"/><literalExpression><text>"java.lang.Math"</text></literalExpression></contextEntry>
+        <contextEntry><variable name="method signature"/><literalExpression><text>"max(double,double)"</text></literalExpression></contextEntry>
+      </context>
+    </encapsulatedLogic>
+  </businessKnowledgeModel>
+  <inputData id="guest" name="guest"><variable name="guest" typeRef="tGuest"/></inputData>
+  <inputData id="seats" name="seats"><variable name="seats" typeRef="number"/></inputData>
+  <decision id="admission" name="Admission"><variable name="Admission" typeRef="string"/>
+    <informationRequirement><requiredInput href="#guest"/></informationRequirement>
+    <decisionTable hitPolicy="FIRST">
+      <input><inputExpression typeRef="boolean"><text>guest.age &gt; 17</text></inputExpression></input>
+      <output name="admission" typeRef="string"/>
+      <rule><inputEntry><text>true</text></inputEntry><outputEntry><text>"alone"</text></outputEntry></rule>
+      <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"accompanied"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="room" name="Room"><variable name="Room" typeRef="string"/>
+    <informationRequirement><requiredInput href="#seats"/></informationRequirement>
+    <decisionTable hitPolicy="FIRST">
+      <input><inputExpression typeRef="number"><text>seats</text></inputExpression></input>
+      <output name="room" typeRef="string"/>
+      <rule><inputEntry><text>&gt; 20</text></inputEntry><outputEntry><text>"hall"</text></outputEntry></rule>
+      <rule><inputEntry><text>-</text></inputEntry><outputEntry><text>"studio"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>

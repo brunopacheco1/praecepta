@@ -165,7 +165,7 @@ final class GraphTypes {
             if (untyped[0] >= 0) {
                 return untyped[0];
             }
-            type = declared instanceof FeelType.Any ? computed : declared;
+            type = declared instanceof FeelType.Any || declared instanceof FeelType.AnyFunction ? computed : declared;
         }
         types[slots.ofKnowledge(k)] = type;
         return -1;
@@ -347,8 +347,8 @@ final class GraphTypes {
     /**
      * The type of a decision table's value: its one output's, or a context of its outputs; a list of that under a hit
      * policy with several results and no aggregation; a number for COUNT (DMN 1.5, 10.3.2.10). An output that is not
-     * {@linkplain DecisionTable.OutputColumn#typed() typed} is of any type, each of its entries giving a value of its own
-     * (step 3c).
+     * {@linkplain DecisionTable.OutputColumn#typed() typed} is of the type its values are bound to, or of any type, each of
+     * its entries giving a value of its own (step 3c).
      */
     static FeelType tableType(DecisionTable table) {
         if (table.aggregation() == AggregationOperator.COUNT) {
@@ -366,7 +366,11 @@ final class GraphTypes {
     }
 
     private static FeelType outputType(DecisionTable.OutputColumn column) {
-        return column.typed() ? FeelType.of(column.type()) : FeelType.ANY;
+        if (column.typed()) {
+            return FeelType.of(column.type());
+        }
+        var values = column.valueType();
+        return values == null ? FeelType.ANY : values;
     }
 
     /** The type of a decision that cannot be ordered, so is not typed from what it reads: the type it declares, or its table's. */
@@ -463,10 +467,12 @@ final class GraphTypes {
         return declared;
     }
 
-    /** Whether a type is, or holds, any type, so that whether its values conform is known only from them. */
-    private static boolean holdsAny(FeelType type) {
+    /** Whether a type is, or holds, any type, context or function, so that whether its values conform is known only from them. */
+    static boolean holdsAny(FeelType type) {
         return switch (type) {
             case FeelType.Any any -> true;
+            case FeelType.AnyContext any -> true;
+            case FeelType.AnyFunction any -> true;
             case FeelType.ListOf(var element) -> holdsAny(element);
             case FeelType.RangeOf(var element) -> holdsAny(element);
             case FeelType.Context(var components) -> components.values().stream().anyMatch(GraphTypes::holdsAny);
@@ -478,8 +484,9 @@ final class GraphTypes {
 
     /**
      * Types a decision service as a function of its parameters' types, giving its one output decision's type, or a
-     * context of its output decisions' types, once those are typed; one whose variable declares a function type has that
-     * type. A decision that invokes it, typed before, reads it as its declared type.
+     * context of its output decisions' types, by the names its own model gives them, once those are typed; one whose
+     * variable declares a function type has that type. A decision that invokes it, typed before, reads it as its declared
+     * type.
      */
     private void typeService(int k) {
         var service = model.decisionServices().get(k);
@@ -503,8 +510,8 @@ final class GraphTypes {
             result = types[slots.ofDecision(outputs[0])];
         } else {
             var components = new LinkedHashMap<String, FeelType>();
-            for (int d : outputs) {
-                components.put(model.decisions().get(d).name(), types[slots.ofDecision(d)]);
+            for (int i = 0; i < outputs.length; i++) {
+                components.put(graph.serviceOutputNames.get(k).get(i), types[slots.ofDecision(outputs[i])]);
             }
             result = new FeelType.Context(components);
         }

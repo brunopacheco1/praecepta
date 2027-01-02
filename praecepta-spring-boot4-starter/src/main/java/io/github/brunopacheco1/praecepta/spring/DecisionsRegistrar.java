@@ -13,7 +13,9 @@ import java.util.function.Supplier;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.AutowireCandidateQualifier;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.RegisteredBean;
@@ -84,22 +86,29 @@ final class DecisionsRegistrar implements ImportBeanDefinitionRegistrar {
 
     private final Environment environment;
     private final ResourceLoader resourceLoader;
+    private final ConfigurableListableBeanFactory beanFactory;
 
-    DecisionsRegistrar(Environment environment, ResourceLoader resourceLoader) {
+    DecisionsRegistrar(Environment environment, ResourceLoader resourceLoader, BeanFactory beanFactory) {
         this.environment = environment;
         this.resourceLoader = resourceLoader;
+        // that of every application context; Spring passes it as a BeanFactory
+        this.beanFactory = (ConfigurableListableBeanFactory) beanFactory;
     }
 
     @Override
     public void registerBeanDefinitions(AnnotationMetadata metadata, BeanDefinitionRegistry registry) {
-        var decisions = load(environment, ResourcePatternUtils.getResourcePatternResolver(resourceLoader));
+        var functions = new ApplicationFunctions(beanFactory);
+        var decisions = load(environment, ResourcePatternUtils.getResourcePatternResolver(resourceLoader), functions);
 
-        var decisionsBean = new RootBeanDefinition(Decisions.class, () -> decisions);
+        var decisionsBean = new RootBeanDefinition(Decisions.class, () -> {
+            functions.checkUnchanged();
+            return decisions;
+        });
         decisionsBean.setLazyInit(false);
         decisionsBean.setAttribute(DECISION_ATTRIBUTE, "");
         registry.registerBeanDefinition(PraeceptaAutoConfiguration.DECISIONS_BEAN, decisionsBean);
 
-        // a decision table's engine; a literal expression of a decision model has none, and is evaluated through Decisions
+        // a decision table's engine; a literal expression, or a table only its model evaluates, has none: Decisions evaluates it
         for (var decision : decisions.all().stream().filter(decision -> decision.engine() != null).toList()) {
             var engineBean = new RootBeanDefinition(PraeceptaEngine.class);
             engineBean.setTargetType(ENGINE_TYPE);
@@ -166,7 +175,7 @@ final class DecisionsRegistrar implements ImportBeanDefinitionRegistrar {
     static Decisions decisions(RegisteredBean bean) {
         var factory = bean.getBeanFactory();
         var environment = factory.getBean(ConfigurableApplicationContext.ENVIRONMENT_BEAN_NAME, Environment.class);
-        return load(environment, new PathMatchingResourcePatternResolver(factory.getBeanClassLoader()));
+        return load(environment, new PathMatchingResourcePatternResolver(factory.getBeanClassLoader()), new ApplicationFunctions(factory));
     }
 
     /**
@@ -189,11 +198,12 @@ final class DecisionsRegistrar implements ImportBeanDefinitionRegistrar {
      * @throws DecisionsException listing every problem: a malformed setting, a location set explicitly that
      *                            finds nothing, and whatever {@link Decisions#load} rejects
      */
-    static Decisions load(Environment environment, ResourcePatternResolver resolver) {
+    static Decisions load(Environment environment, ResourcePatternResolver resolver, ApplicationFunctions functions) {
         var binder = Binder.get(environment);
         var properties = binder.bind(PraeceptaProperties.PREFIX, PraeceptaProperties.class).orElseGet(PraeceptaProperties::new);
         boolean explicit = binder.bind(PraeceptaProperties.PREFIX + ".locations", Bindable.listOf(String.class)).isBound();
-        return new DecisionsLoader(PraeceptaProperties.PREFIX, explicit ? properties.getLocations() : null, properties.getFailOn())
+        var loader = new DecisionsLoader(PraeceptaProperties.PREFIX, explicit ? properties.getLocations() : null, properties.getFailOn());
+        return functions.configure(loader, properties.getExternalFunctions(), environment)
                 .load(location -> find(location, resolver), new DecisionsLoader.Log() {
                     @Override
                     public void info(String message) {

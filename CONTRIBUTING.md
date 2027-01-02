@@ -114,6 +114,12 @@ them fails before the tests run:
   reports, or dismiss the alert with the reason.
 - **Package layers** of the engine: `LayeringTest` fails if `feel`, `beans` or `dmn` use the engine's
   root package, or if `feel` or `beans` use `dmn` or `exceptions`.
+- **No reflection, network, file or process access** in what runs in an application: `CodeRulesTest`, in the
+  engine's tests, has lists of what the code may use of the JDK, and fails the build of the module whose code uses
+  anything else. Where that is harmless, such as another stream that reads what it is given, add it to the lists.
+  A class that cannot do without something more gets an exemption in the test for just that, with its reason. The
+  parent POM's `code-rules` execution runs the test on each module whose POM sets `praecepta.code-rules.phase` to
+  `test`; a new module that runs in an application sets it too.
 
 Run `mvn validate` to check the style alone.
 
@@ -125,6 +131,9 @@ target), run:
 ```
 JAZZER_FUZZ=1 mvn -pl praecepta-engine test -Dtest=CellParserFuzzTest
 ```
+
+`Camunda7ConverterFuzzTest` of `praecepta-camunda7` does the same for the converter, which any file must convert once
+or reject; the weekly workflow runs it, ClusterFuzzLite does not.
 
 A crash saves its input under `src/test/resources/.../<Test>Inputs/<method>/crash-*`: fix the bug
 and commit that file, so it stays a regression test. The `Fuzzing` workflow does the same weekly.

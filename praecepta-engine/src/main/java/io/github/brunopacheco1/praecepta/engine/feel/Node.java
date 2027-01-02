@@ -12,6 +12,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
@@ -53,26 +55,56 @@ sealed interface Node {
     }
 
     /**
-     * The values of the constants in trees, in the order written, but null, found with a stack of their own: a
-     * constant of a function value (a built-in function) is no literal and is left out.
+     * The values of the constants in trees, in the order written, but null: a constant of a function value (a built-in
+     * function) is no literal and is left out.
      */
     static List<Object> literals(List<Node> roots) {
         var literals = new ArrayList<>();
+        inOrder(roots, node -> {
+            if (node instanceof Constant(var value) && value != null && !(value instanceof FeelFunction)) {
+                literals.add(value);
+            }
+        });
+        return List.copyOf(literals);
+    }
+
+    /** Visits every node of trees, in the order written, with a stack of its own. */
+    static void inOrder(List<Node> roots, Consumer<Node> visitor) {
         var pending = new java.util.ArrayDeque<Node>();
         for (int i = roots.size() - 1; i >= 0; i--) {
             pending.push(roots.get(i));
         }
         while (!pending.isEmpty()) {
             var node = pending.pop();
-            if (node instanceof Constant(var value) && value != null && !(value instanceof FeelFunction)) {
-                literals.add(value);
-            }
+            visitor.accept(node);
             var children = node.children();
             for (int i = children.size() - 1; i >= 0; i--) {
                 pending.push(children.get(i));
             }
         }
-        return List.copyOf(literals);
+    }
+
+    /**
+     * Adds the names a tree reads for more than their text: a value it only gives where {@code asText}, makes a string of
+     * ({@code string(amount)}) or tests for null says no more than the text written for it.
+     */
+    static void addNamesRead(Node node, boolean asText, Set<String> names) {
+        switch (node) {
+            case Name(var name) when !asText -> names.add(name);
+            case If(var condition, var then, var otherwise) -> {
+                addNamesRead(condition, false, names);
+                addNamesRead(then, asText, names);
+                addNamesRead(otherwise, asText, names);
+            }
+            case External external -> {
+                // it reads its definition's parameters only, which are no names from outside; an invocation reads its arguments
+            }
+            default -> { // nothing for a name read as text, which has no children
+                boolean text = node instanceof Invocation(Constant(BuiltInFunction function), var arguments, var named)
+                        && function.name().equals("string") || node instanceof Comparison && node.children().contains(new Constant(null));
+                node.children().forEach(child -> addNamesRead(child, text, names));
+            }
+        }
     }
 
     /**
@@ -104,11 +136,15 @@ sealed interface Node {
     }
 
     /** Whether two nodes of one kind hold the same values beside their children. */
+    @SuppressWarnings("java:S1479") // a case for each kind of node and no default, so that a new kind does not compile until it has one
     private static boolean sameAttributes(Node a, Node b) {
         return switch (a) {
             case Constant(var value) -> java.util.Objects.equals(value, ((Constant) b).value());
             case Invalid(var message) -> message.equals(((Invalid) b).message());
             case Unsupported(var what, var arguments) -> what.equals(((Unsupported) b).what());
+            case External(var className, var signature, var parameters, var listed) -> className.equals(((External) b).className())
+                    && signature.equals(((External) b).signature()) && parameters.equals(((External) b).parameters())
+                    && java.util.Objects.equals(listed, ((External) b).listed());
             case Name(var name) -> name.equals(((Name) b).name());
             case Arithmetic(var operator, var left, var right) -> operator == ((Arithmetic) b).operator();
             case Comparison(var operator, var left, var right) -> operator.equals(((Comparison) b).operator());
@@ -172,7 +208,8 @@ sealed interface Node {
     }
 
     /**
-     * What DMN 1.5 defines but Praecepta does not evaluate, such as an external function, which it rejects by design: its
+     * What DMN 1.5 defines but Praecepta does not evaluate, such as a function defined in PMML, or in Java where the
+     * application gives no list of Java functions, which it rejects by design: its
      * value is null, with an error; {@link FeelExpression#unsupported()} names it, so a decision that uses it is reported.
      *
      * @param what what it is
@@ -219,12 +256,13 @@ sealed interface Node {
                 return env.error(() -> "-%s: FEEL negates numbers and durations, not a %s"
                         .formatted(FeelValues.text(value), FeelValues.typeName(value)));
             }
-            return FeelArithmetic.negate(value);
+            var negated = FeelArithmetic.negate(value);
+            return negated != null ? negated : env.error(() -> "-(%s) has no value in FEEL".formatted(FeelValues.text(value)));
         }
 
         @Override
         public FeelType type(TypeEnv env) {
-            var type = operand.type(env);
+            var type = env.operand(operand.type(env));
             return switch (type) {
                 case FeelType.Any any -> type;
                 case FeelType.Null nothing -> type;
@@ -265,10 +303,13 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            var a = left.type(env);
-            var b = right.type(env);
+            var a = env.operand(left.type(env));
+            var b = env.operand(right.type(env));
             if (a instanceof FeelType.Null || b instanceof FeelType.Null) {
                 return env.alwaysNull("%s has a null operand".formatted(operator.symbol()));
+            }
+            if (operator == Operator.ADD) {
+                env.adds(a, b);
             }
             if (a instanceof FeelType.Simple(var x) && b instanceof FeelType.Simple(var y)) {
                 var type = FeelArithmetic.type(operator, x, y);
@@ -332,8 +373,11 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            left.type(env);
-            right.type(env);
+            if (operator.equals("=") || operator.equals("!=")) {
+                env.compares(left.type(env), right.type(env));
+            } else {
+                env.orders(left.type(env), right.type(env));
+            }
             return FeelType.of(ColumnType.BOOLEAN);
         }
 
@@ -360,8 +404,8 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            left.type(env);
-            right.type(env);
+            env.condition(left.type(env));
+            env.condition(right.type(env));
             return FeelType.of(ColumnType.BOOLEAN);
         }
 
@@ -421,7 +465,9 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            children().forEach(child -> child.type(env));
+            var tested = value.type(env);
+            env.orders(tested, low.type(env));
+            env.orders(tested, high.type(env));
             return FeelType.of(ColumnType.BOOLEAN);
         }
 
@@ -434,7 +480,9 @@ sealed interface Node {
     /**
      * A positive unary test (DMN 1.5, 7.3.2, 10.3.2.10 and Table 55), after {@code in} or in a decision table's cell:
      * <ul>
-     * <li>an expression that names {@code ?} holds when it is true with {@code ?} bound to the value (7.3.2(d));</li>
+     * <li>an expression that names {@code ?} holds when it is true with {@code ?} bound to the value (7.3.2(d)); not a
+     * comparison or an interval after {@code in}, whose endpoints read {@code ?} as the expression around them does
+     * (docs/DMN-CONFORMANCE.md, case 24);</li>
      * <li>a range written {@code [e2..e3]}, {@code (e2..e3)}... is Table 55's {@code e1 >= e2 and e1 <= e3} (or
      * {@code >} and {@code <} for an excluded endpoint), so false, not null, when one comparison is false and the
      * other null: {@code 15 in [null..10]} is false, {@code 5 in [null..10]} null, {@code 5 in [10..1]} false. In a
@@ -506,7 +554,7 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            value.type(env);
+            env.tests(env.operand(value.type(env)), tests);
             return FeelType.of(ColumnType.BOOLEAN);
         }
 
@@ -552,7 +600,7 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            condition.type(env);
+            env.condition(condition.type(env));
             return TypeEnv.join(then.type(env), otherwise.type(env));
         }
 
@@ -626,7 +674,7 @@ sealed interface Node {
 
     /**
      * A boxed context with a final result (DMN 1.5, 10.2.1): its entries are evaluated in order, each in the scope of
-     * those before it and of itself, as a context literal's are, and its value is the result's, evaluated in the scope
+     * those before it, as a context literal's are, and its value is the result's, evaluated in the scope
      * of them all.
      */
     record ContextResult(List<String> keys, List<Node> values, Node result) implements Node {
@@ -713,7 +761,8 @@ sealed interface Node {
         @Override
         public FeelType type(TypeEnv env) {
             var type = value.type(env);
-            return type instanceof FeelType.Null ? type : declared;
+            // a function of any kind says less of it than its own type
+            return type instanceof FeelType.Null || declared instanceof FeelType.AnyFunction && type.conformsTo(declared) ? type : declared;
         }
 
         @Override
@@ -908,11 +957,13 @@ sealed interface Node {
         @Override
         public FeelType type(TypeEnv env) {
             var type = target.type(env);
-            return switch (type) {
+            var component = switch (type) {
                 case FeelType.Any any -> type;
                 case FeelType.Null nothing -> type;
+                case FeelType.Simple text when text == FeelExpression.UNTYPED_TEXT -> type; // its components are given as text, too
                 case FeelType.ListOf(FeelType.Context(var components)) -> new FeelType.ListOf(components.getOrDefault(name, FeelType.ANY));
                 case FeelType.ListOf list -> new FeelType.ListOf(FeelType.ANY);
+                case FeelType.AnyContext any -> type == FeelExpression.TEXT_CONTEXT ? FeelExpression.UNTYPED_TEXT : FeelType.ANY;
                 case FeelType.Context(var components) -> components.containsKey(name) ? components.get(name)
                         : env.alwaysNull("a %s has no entry '%s'".formatted(type.feelName(), name));
                 default -> {
@@ -920,6 +971,7 @@ sealed interface Node {
                     yield property != null ? property : env.alwaysNull("a %s has no property '%s'".formatted(type.feelName(), name));
                 }
             };
+            return env.operand(type).equals(type) ? component : env.mayBeElement(component);
         }
 
         @Override
@@ -998,6 +1050,7 @@ sealed interface Node {
         @Override
         public FeelType type(TypeEnv env) {
             var type = target.type(env);
+            env.lists("a filter", type);
             var element = type instanceof FeelType.ListOf(var of) ? of : type;
             var scope = new LinkedHashMap<String, FeelType>();
             if (element instanceof FeelType.Context(var components)) {
@@ -1005,10 +1058,15 @@ sealed interface Node {
             }
             scope.putIfAbsent("item", element);
             var test = condition.type(env.with(scope));
+            env.selects(test);
             if (type instanceof FeelType.Any || type instanceof FeelType.Null) {
                 return type;
             }
-            return test.equals(FeelType.of(ColumnType.NUMBER)) ? element : new FeelType.ListOf(element);
+            if (test.equals(FeelType.of(ColumnType.NUMBER))) {
+                return element;
+            }
+            var list = new FeelType.ListOf(element);
+            return test instanceof FeelType.Any || !env.operand(type).equals(type) ? env.mayBeElement(list) : list;
         }
 
         @Override
@@ -1098,6 +1156,22 @@ sealed interface Node {
             return f instanceof BuiltInFunction builtIn ? builtIn.call(values, signature, env) : call(f, values, env);
         }
 
+        /** Records that an argument is of a type its parameter never takes, where the parameter's type is known. */
+        private void checkArgument(FeelType type, int i, FeelType given, TypeEnv env) {
+            if (callee instanceof Constant(BuiltInFunction function)) {
+                int position = names.isEmpty() ? i : function.parameters().indexOf(names.get(i));
+                boolean list = function.takesList(position, arguments.size());
+                var value = list && given instanceof FeelType.ListOf(var element) ? element : given;
+                boolean ofNone = value != given && function.worksOnNone();
+                env.takes(function.name(), function.taken(position, value), value, ofNone ? " (an empty list aside)" : "");
+                if (list) {
+                    env.lists(function.name(), given);
+                }
+            } else if (names.isEmpty() && type instanceof FeelType.FunctionOf(var parameters, var result) && i < parameters.size()) {
+                env.takes("the parameter %d of a function".formatted(i + 1), parameters.get(i), given, "");
+            }
+        }
+
         /** Invokes a function from an evaluation, which it counts against and reports its errors to. */
         static @Nullable Object call(FeelFunction function, List<@Nullable Object> arguments, Env env) {
             return switch (function) {
@@ -1109,7 +1183,13 @@ sealed interface Node {
         @Override
         public FeelType type(TypeEnv env) {
             var callee = this.callee.type(env);
-            arguments.forEach(argument -> argument.type(env));
+            var given = arguments.stream().map(argument -> argument.type(env)).toList();
+            for (int i = 0; i < given.size(); i++) {
+                checkArgument(callee, i, given.get(i), env);
+            }
+            if (this.callee instanceof Constant(BuiltInFunction function) && function.orders()) {
+                env.ranks(given.size() == 1 && given.getFirst() instanceof FeelType.ListOf(var element) ? List.of(element, element) : given);
+            }
             return switch (callee) {
                 case FeelType.FunctionOf(var parameters, var result) -> result;
                 case FeelType.Null nothing -> env.alwaysNull("null is not a function, and cannot be invoked");
@@ -1131,6 +1211,148 @@ sealed interface Node {
         }
     }
 
+    /**
+     * The body of a function that a model defines in Java (DMN 1.5, 10.3.2.13.3): invoking it calls the function of that
+     * name on the application's list, with the parameters' values. The names are the model's own text, which is only
+     * compared with the list, in {@link #of} and nowhere else; no class or method is ever looked up by them.
+     *
+     * @param className the class the model names
+     * @param signature the method signature the model gives
+     * @param listed    the function on the list; null where the list has none that the definition fits, and the value is
+     *                  null, with an error
+     */
+    record External(String className, String signature, List<String> parameters, ExternalFunctions.@Nullable Listed listed) implements Node {
+
+        private static final System.Logger LOG = System.getLogger(ExternalFunctions.class.getName());
+
+        /**
+         * The body of a function with these parameters whose Java function {@code mapping} names: a context literal with the
+         * entries {@code class} and {@code method signature}, each a string literal, and no other; null for anything else. A
+         * signature with another number of parameters than the definition's is a function that is not on the list.
+         */
+        static @Nullable External of(Node mapping, List<String> parameters, ExternalFunctions functions) {
+            if (!(mapping instanceof ContextLiteral(var keys, var values)) || keys.size() != 2) {
+                return null;
+            }
+            var className = text(keys.indexOf("class"), values);
+            var signature = text(keys.indexOf("method signature"), values);
+            if (className == null || signature == null) {
+                return null;
+            }
+            var listed = functions.find(className, signature);
+            boolean fits = listed != null && listed.name().parameterTypes().size() == parameters.size();
+            return new External(className, signature, List.copyOf(parameters), fits ? listed : null);
+        }
+
+        private static @Nullable String text(int at, List<Node> values) {
+            return at >= 0 && values.get(at) instanceof Constant(var value) && value instanceof String text ? text : null;
+        }
+
+        /** A function that is not on the list, as a model defines it: what tells one from another. */
+        record Unlisted(String className, String signature, int parameters) {
+
+            /** How much of a class name or a signature a message shows: all of any but one made to be long. */
+            private static final int SHOWN = 512;
+
+            /**
+             * That the function is not on the list, as every message says it: the same words for a function that nobody
+             * listed, one that does not exist, another spelling and another number of parameters, so that a model learns
+             * nothing of the application's classes.
+             */
+            @Override
+            public String toString() {
+                return "the Java function %s.%s with %d parameter(s), which the application has not listed"
+                        .formatted(FeelValues.printable(className, SHOWN), FeelValues.printable(signature, SHOWN), parameters);
+            }
+        }
+
+        /** The function, if it is not on the list. */
+        Optional<Unlisted> unlisted() {
+            return listed == null ? Optional.of(new Unlisted(className, signature, parameters.size())) : Optional.empty();
+        }
+
+        @Override
+        public @Nullable Object evaluate(Env env) {
+            var function = listed;
+            if (function == null) {
+                return env.error(() -> new Unlisted(className, signature, parameters.size()) + ": not called");
+            }
+            var types = function.name().parameterTypes();
+            var arguments = new @Nullable Object[types.size()];
+            for (int i = 0; i < arguments.length; i++) {
+                arguments[i] = ExternalValues.toJava(env.lookup(parameters.get(i)), types.get(i), env);
+                if (arguments[i] == ExternalValues.NOT_CONVERTED && (env.stopped() || ExternalFunctionName.isPrimitive(types.get(i)))) {
+                    return env.stopped() ? null : notTaken(function, i, "not called", env);
+                }
+            }
+            // "When a conversion is not possible, null is substituted" (10.3.2.13.3): known only here that there is a call
+            for (int i = 0; i < arguments.length; i++) {
+                if (arguments[i] == ExternalValues.NOT_CONVERTED) {
+                    arguments[i] = notTaken(function, i, "null is passed", env);
+                }
+            }
+            // an evaluation that the function starts counts against the limits of this one
+            return env.calling(function.name(), () -> call(function, arguments, env));
+        }
+
+        /** Reports an argument that does not convert, and gives null. */
+        private @Nullable Object notTaken(ExternalFunctions.Listed function, int parameter, String consequence, Env env) {
+            return env.error(() -> "parameter %d of the Java function %s does not take %s: %s".formatted(parameter + 1, function.name(),
+                    FeelValues.text(env.lookup(parameters.get(parameter))), consequence));
+        }
+
+        /**
+         * Calls the function and converts its result, as a list or map it returns is its own code too. What either throws
+         * gives null with an error that names the exception's class, and not its message, which may hold data. So does a
+         * {@link LinkageError}, as where the function's class is not there, and a {@link StackOverflowError}, which a model
+         * can cause by what it passes to a function that recurses, and after which the stack is free again. Any other
+         * {@link Error} reaches the caller.
+         */
+        @SuppressWarnings("java:S1181") // a function may throw a Throwable it does not declare, which must not leave the evaluation
+        private static @Nullable Object call(ExternalFunctions.Listed function, @Nullable Object[] arguments, Env env) {
+            try {
+                var value = ExternalValues.toFeel(function.call().invoke(arguments), env);
+                if (value != ExternalValues.NOT_CONVERTED) {
+                    return value;
+                }
+            } catch (Throwable e) {
+                if (e instanceof Error error && !(e instanceof LinkageError || e instanceof StackOverflowError)) {
+                    throw error;
+                }
+                if (e instanceof StackOverflowError) {
+                    env.beyondLimits(); // of the functions whose own rules called this one: what the stack holds is a limit they share
+                }
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                return env.error(() -> {
+                    var message = "the Java function %s threw %s".formatted(function.name(), e.getClass().getName());
+                    LOG.log(System.Logger.Level.DEBUG, () -> message + frames(e));
+                    return message;
+                });
+            }
+            return env.stopped() ? null : env.error(() -> "the Java function %s gave a value FEEL has no type for".formatted(function.name()));
+        }
+
+        private static String frames(Throwable thrown) {
+            var frames = new StringBuilder();
+            for (var frame : thrown.getStackTrace()) {
+                frames.append("\n\tat ").append(frame);
+            }
+            return frames.toString();
+        }
+
+        @Override
+        public FeelType type(TypeEnv env) {
+            return FeelType.ANY;
+        }
+
+        @Override
+        public int weight() {
+            return 2;
+        }
+    }
+
     // ---- iteration ---------------------------------------------------------------------------------
 
     /**
@@ -1146,8 +1368,11 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            var type = TypeEnv.join(from.type(env), to.type(env));
-            return new FeelType.ListOf(type);
+            var first = from.type(env);
+            var last = to.type(env);
+            env.counts(first);
+            env.counts(last);
+            return new FeelType.ListOf(TypeEnv.join(first, last));
         }
 
         @Override
@@ -1252,7 +1477,7 @@ sealed interface Node {
 
         @Override
         public FeelType type(TypeEnv env) {
-            condition.type(env.with(Iteration.types(variables, domains, env)));
+            env.condition(condition.type(env.with(Iteration.types(variables, domains, env))));
             return FeelType.of(ColumnType.BOOLEAN);
         }
 

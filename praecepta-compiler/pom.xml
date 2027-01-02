@@ -21,6 +21,10 @@
         Excel, CSV and DMN decision tables, validates them, converts them to DMN and generates typed
         input/output records and a decision class. Independent of any build tool.
     </description>
+    <properties>
+        <!-- the rules on what the code may use (the parent POM, CodeRulesTest) -->
+        <praecepta.code-rules.phase>test</praecepta.code-rules.phase>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>io.github.brunopacheco1</groupId>

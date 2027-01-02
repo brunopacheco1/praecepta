@@ -468,6 +468,13 @@ h3 { font-size: 1.02rem; letter-spacing: .03em; margin: 0 0 .45rem; }
 .numbers summary { cursor: pointer; color: var(--accent); font: 500 .85rem var(--display); letter-spacing: .08em; margin-bottom: 14px; }
 .data-table .num { text-align: right; white-space: nowrap; }
 .data-table th[scope="row"] { font: inherit; color: var(--text); white-space: nowrap; }
+@media (max-width: 560px) {
+  .settings th, .settings td { padding: 9px 6px; }
+  /* a long key breaks after a dot or a hyphen, so that its meaning has room; words: rows named by a sentence */
+  .settings td:first-child, .data-table.words th[scope="row"] { white-space: normal; }
+  .settings td:first-child code { overflow-wrap: normal; }
+}
+@media (min-width: 561px) { .settings wbr { display: none; } }
 @media (forced-colors: active) {
   .chart .line { stroke: CanvasText; }
   .chart .dot, .chart .bar, .key, .key::after { fill: CanvasText; background: CanvasText; }

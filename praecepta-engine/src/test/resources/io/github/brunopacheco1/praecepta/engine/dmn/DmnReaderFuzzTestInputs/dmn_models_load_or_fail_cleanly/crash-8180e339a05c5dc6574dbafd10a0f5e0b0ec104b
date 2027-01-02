@@ -1,0 +1,36 @@
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="m" name="M" namespace="https://example.com/m">
+  <inputData id="x" name=":x"><variable name="x" typeRef="number"/></inputData>
+  <businessKnowledgeModel id="f" name="f"><variable name="f"/>
+    <encapsulatedLogic kind="Java"><formalParameter name="c" typeRef="number"/><formalParameter name="b"/><formalParameter name="c"/>
+      <context>
+        <contextEntry><variable name="class"/><literalExpression><text>"a.(((((((((((((((((((((((((((((((((((((((((((((((((((((B"^</text></literalExpression></contextEntry>
+        <contextEntry><variable name="method signature"/>
+          <literalExpression><text>"f(int, java.lang.String, java.util.List)"</text></literalExpression></contextEntry>
+      </context>
+    </encapsulatedLogic>
+  </businessKnowledgeModel>
+  <businessKnowledgeModel id="g" name="g"><variable name="g"/>
+    <encapsulatedLogic><formalParameter name="a"/>
+      <literalExpression><text>function(b) external {java: {class: "a.B", method signature: "g(int)"}}</text></literalExpression>
+    </encapsulatedLogic>
+  </businessKnowledgeModel>
+  <decision id="d" name="D"><variable name="D"/>
+    <informationRequirement><requiredInput href="#x"/></informationRequirement>
+    <knowledgeRequirement><requiredKnowledge href="#f"/></knowledgeRequirement>
+    <literalExpression><text>f(x, "s", [x, 2])</text></literalExpression>
+  /</decision>
+  <decision id="t" name="T"><variable name="T" typeRef="number"/>
+    <informationRequirement><requiredInput hDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDref="#x"/></informationRequirement>
+    <knowledgeRequirement><requiredKnowledge href="#f"/></knowledgeRequirement>
+    <decisionTable><input><inputExpression typeRef="number"><text>x</text></inputExpression></input><output/>
+      <rule><inputEntry><text>&lt; f(5, null, null)</text></inputEntry><outputEntry><text>f(x, "a", null)</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="o" name="O"><variable name="O"/>
+    <context><contextEntry><variable name="h"/>
+      <functionDefinition khnd="Java"><formalParameter name="n"/>
+        <context><contextEntry><variable name="class" typeRef="string"/><literalExpression><text>"a.B"</text></literalExpression></contextEntry>
+          <contextEntry><variable name="method signature"/><literalExpression><text>"h()"</text></literalExpression></contextEntry></context>
+      </functionDefinition></contextEntry></context>
+  </decision>
+</definitions>

@@ -66,6 +66,11 @@ final class GraphNodes {
         ValidationReport report();
     }
 
+    /** The error of a decision whose value does not conform to the type it declares, and so is null. */
+    private static String notOfType(FeelType declared) {
+        return "its value is not a %s, the type its decision declares (DMN 1.5, 10.3.2.9.4)".formatted(declared.feelName());
+    }
+
     /** A value a reader reads from the slots: the value at a path in a requirement's value. */
     private static Function<@Nullable Object[], @Nullable Object> reader(Resolution resolution) {
         int slot = resolution.slot();
@@ -82,9 +87,29 @@ final class GraphNodes {
      * @param names      where each name it reads is, among the slots it is given (a name it cannot read is missing)
      * @param properties its columns that read a property of a date, time or duration
      * @param listed     the inputs its cells compare with whose values are lists, though the table reads single values
+     * @param inputTypes the types the input data declare, by slot, which come first and whose values are checked to be of
+     *                   their type: the one declared, or the one the tables that read an input data of no type read it with
      */
     record Reading(TableReads reads, Map<String, Resolution> names, Map<String, GraphAnalysis.PropertyColumn> properties,
-            Set<String> listed) {
+            Set<String> listed, List<FeelType> inputTypes) {
+
+        /** Whether a slot is an input data's. */
+        boolean isInput(Resolution resolution) {
+            return resolution.slot() < inputTypes.size();
+        }
+
+        /** The names whose values the model gives no type, though a table that reads one may give it its column's. */
+        Set<String> untyped() {
+            var untyped = new HashSet<String>();
+            names.forEach((name, resolution) -> {
+                var type = isInput(resolution) && resolution.path().length == 0 ? inputTypes.get(resolution.slot()) : resolution.type();
+                if (type == null || type instanceof FeelType.Any) {
+                    untyped.add(name);
+                }
+            });
+            untyped.removeAll(properties.keySet());
+            return untyped;
+        }
     }
 
     /** A decision table, evaluated by a {@link PraeceptaEngine} whose inputs are the graph's slots. */
@@ -108,7 +133,8 @@ final class GraphNodes {
          */
         TableNode(DecisionTable table, GraphAnalysis analysis, int d, FeelType declared, boolean log) {
             this(table, new Reading(analysis.tableReads[d], analysis.reads.get(d), analysis.propertyColumns.get(d),
-                    analysis.listedNamedInputs.get(d)), analysis.bindings[d], declared, analysis.model.types(), log);
+                    analysis.listedNamedInputs.get(d), analysis.model.inputData().stream().map(DecisionModel.InputData::type).toList()),
+                    analysis.bindings[d], declared, analysis.model.types(), log);
         }
 
         /**
@@ -139,9 +165,10 @@ final class GraphNodes {
                         .output(new TableOutputs(table.outputs()))
                         .types(types)
                         .parsed(reads.parsed())
+                        .untypedValues(reading.untyped())
                         .logValidationReport(log);
                 bindColumns(builder, reads, names, properties, lists);
-                bindExpressions(builder, reads, names);
+                bindExpressions(builder, reading);
                 engine = builder.build();
             } catch (RuntimeException e) {
                 throw new InvalidDecisionTableException("Decision '%s': %s".formatted(table.name(), e.getMessage()));
@@ -167,15 +194,15 @@ final class GraphNodes {
          * Binds what the table's FEEL reads: the names its cells, input expressions and output entries read beside its
          * columns, given as their values are. The columns its input expressions compute, the engine computes from them.
          */
-        private static void bindExpressions(PraeceptaEngine.Builder<@Nullable Object[], Object> builder, TableReads reads,
-                Map<String, Resolution> names) {
-            for (var name : reads.expressions()) {
-                var resolution = names.get(name);
+        private static void bindExpressions(PraeceptaEngine.Builder<@Nullable Object[], Object> builder, Reading reading) {
+            for (var name : reading.reads().expressions()) {
+                var resolution = reading.names().get(name);
                 if (resolution == null) {
-                    builder.expressionInput(name, FeelType.ANY, values -> null); // no requirement provides it: reported
+                    builder.expressionInput(name, FeelType.ANY, false, values -> null); // no requirement provides it: reported
                 } else {
                     var type = resolution.type();
-                    builder.expressionInput(name, type == null ? FeelType.ANY : type, reader(resolution));
+                    builder.expressionInput(name, type == null ? FeelType.ANY : type, reading.isInput(resolution),
+                            reader(resolution));
                 }
             }
         }
@@ -245,7 +272,10 @@ final class GraphNodes {
             if (!listResult) {
                 // one output at most, without the list around it (#208)
                 var result = engine.evaluateOne(values, errors, scratch);
-                return result == null ? null : GraphValues.bind(value(result), binding, declared);
+                if (result instanceof Incomparable(var error) && errors != null) {
+                    errors.accept(error);
+                }
+                return result == null ? null : bound(value(result), errors);
             }
             var results = engine.evaluate(values, errors, scratch);
             if (results.isEmpty()) {
@@ -256,18 +286,31 @@ final class GraphNodes {
                 // as 10.3.2.9.4 has it: to a decision typed by a list as a list of one (the DMN TCK's
                 // 0109-ruleOrder-hitpolicy), and to one of no declared type as it is (docs/DMN-CONFORMANCE.md, case 14)
                 var single = value(results.getFirst());
-                if (binding == GraphValues.Binding.NULL) {
-                    return null;
+                if (declared instanceof FeelType.Any) {
+                    return single;
                 }
-                return declared instanceof FeelType.Any ? single : GraphValues.conform(single, declared, 0);
+                var singleBinding = binding == GraphValues.Binding.NULL ? binding : GraphValues.Binding.CHECKED;
+                return checked(single, GraphValues.bind(single, singleBinding, declared), errors);
             }
             var list = new ArrayList<>(results.size());
             results.forEach(result -> list.add(value(result)));
-            return GraphValues.bind(Collections.unmodifiableList(list), binding, declared);
+            return bound(Collections.unmodifiableList(list), errors);
+        }
+
+        /** The table's value, bound to its decision, with an error where it is null only because it does not conform. */
+        private @Nullable Object bound(@Nullable Object value, @Nullable Consumer<String> errors) {
+            return checked(value, GraphValues.bind(value, binding, declared), errors);
+        }
+
+        private @Nullable Object checked(@Nullable Object value, @Nullable Object bound, @Nullable Consumer<String> errors) {
+            if (bound == null && value != null && errors != null) {
+                errors.accept(notOfType(declared));
+            }
+            return bound;
         }
 
         private static @Nullable Object value(Object result) {
-            return result instanceof Missing ? null : result;
+            return result instanceof Missing || result instanceof Incomparable ? null : result;
         }
 
         @Override
@@ -314,7 +357,8 @@ final class GraphNodes {
             keys = keyList.toArray(String[]::new);
             names = List.copyOf(reads.names());
             var declared = site.table().type();
-            node = new TableNode(table, new Reading(reads, resolutions, Map.of(), Set.of()), GraphValues.Binding.AS_IS, declared, site.types(), log);
+            node = new TableNode(table, new Reading(reads, resolutions, Map.of(), Set.of(), List.of()),
+                    GraphValues.Binding.AS_IS, declared, site.types(), log);
             type = declared instanceof FeelType.Any ? GraphTypes.tableType(table) : declared;
         }
 
@@ -346,18 +390,28 @@ final class GraphNodes {
     /** A null value, which an output strategy cannot return. */
     private enum Missing {
         /** A missing output: a {@code null} entry, an expression with a missing operand, or an aggregate of a missing output. */
-        NULL,
-        /** A MIN or MAX over values FEEL does not order (times in two zones), which is null (DMN 1.5, 10.3.2.16). */
-        INCOMPARABLE
+        NULL
+    }
+
+    /**
+     * A MIN or MAX over values FEEL does not order, such as a list, values of two types or times in two zones, which is null
+     * (DMN 1.5, 10.3.4.4 and 10.3.2.16).
+     *
+     * @param error what FEEL's own function says of them
+     */
+    private record Incomparable(String error) {
     }
 
     /**
      * A table's outputs as the decision's value: its one output's value, or a context of its outputs' values by name,
      * each of its output's type ({@link GraphValues#outputValue}). The aggregations combine the one output's values as
-     * the framework integrations' map-based engine does: SUM with FEEL's 34 digits, MIN and MAX in FEEL's order (null for
-     * values that do not compare), COUNT as a number.
+     * the framework integrations' map-based engine does: SUM with FEEL's 34 digits, MIN and MAX in FEEL's order (null, with an error,
+     * for values that do not compare), COUNT as a number.
      */
     private static final class TableOutputs implements ValueOutputs<Object> {
+        private static final FeelExpression MIN = FeelExpression.parse("min(a, b)", List.of("a", "b"));
+        private static final FeelExpression MAX = FeelExpression.parse("max(a, b)", List.of("a", "b"));
+
         private final List<OutputColumn> columns;
 
         TableOutputs(List<OutputColumn> columns) {
@@ -399,23 +453,29 @@ final class GraphNodes {
 
         @Override
         public Object min(Object a, Object b) {
-            return extreme(a, b, -1);
+            return extreme(a, b, MIN, 1);
         }
 
         @Override
         public Object max(Object a, Object b) {
-            return extreme(a, b, 1);
+            return extreme(a, b, MAX, -1);
         }
 
-        /** The smaller ({@code sign} -1) or larger (1) value; null, for good, once two values do not compare. */
-        private static Object extreme(Object a, Object b, int sign) {
-            if (a == Missing.INCOMPARABLE) {
+        /**
+         * The value that FEEL's function gives of two; null, for good, once two values do not compare.
+         *
+         * @param after the sign of comparing the other value with the one it gives
+         */
+        private static Object extreme(Object a, Object b, FeelExpression function, int after) {
+            if (a instanceof Incomparable) {
                 return a;
             }
-            if (!FeelTemporals.comparable(a, b)) {
-                return Missing.INCOMPARABLE;
+            boolean ordered = a instanceof Comparable && a.getClass() == b.getClass() && FeelTemporals.comparable(a, b);
+            var why = new ArrayList<String>();
+            if (!ordered && function.evaluate(Map.of("a", a, "b", b)::get, why::add) == null) {
+                return new Incomparable(String.join("; ", why));
             }
-            return Integer.signum(FeelTemporals.compare(a, b)) == -sign ? b : a;
+            return Integer.signum(FeelTemporals.compare(a, b)) == after ? b : a;
         }
 
         @Override
@@ -474,7 +534,7 @@ final class GraphNodes {
             var value = GraphValues.literalValue(expression.evaluate(inputs, errors));
             var bound = GraphValues.bind(value, binding, declared);
             if (bound == null && value != null && errors != null) {
-                errors.accept("its value is not a %s, the type its decision declares (DMN 1.5, 10.3.2.9.4)".formatted(declared.feelName()));
+                errors.accept(notOfType(declared));
             }
             return bound;
         }

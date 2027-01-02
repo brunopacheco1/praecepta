@@ -27,6 +27,7 @@ import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel.Decision;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel.DecisionService;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 
 /**
@@ -34,7 +35,8 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
  * with the names of its requirements in scope, and resolves each name the logic reads to the slot of the requirement
  * that provides it. It does so for the business knowledge models, then the decision services (which have no logic: it
  * works out what each evaluates), then the decisions. What is wrong is a {@link Kind#MISSING_REQUIREMENT}, or a
- * {@link Kind#INVALID_EXPRESSION} or {@link Kind#UNSUPPORTED_FEATURE} of the logic.
+ * {@link Kind#INVALID_EXPRESSION} or {@link Kind#UNSUPPORTED_FEATURE} of the logic; a Java function the logic defines that
+ * is not on the application's list, a {@link Kind#EXTERNAL_FUNCTION} or {@link Kind#UNUSED_EXTERNAL_FUNCTION}.
  */
 final class GraphRequirements {
 
@@ -47,19 +49,23 @@ final class GraphRequirements {
     private final boolean log;
     /** By element, the names its own model reads, each to its element's name in the graph ({@link ImportedModels}). */
     private final Map<String, Map<String, String>> aliases;
+    /** The Java functions the model's logic may call; null for no list. */
+    private final @Nullable ExternalFunctions functions;
 
-    GraphRequirements(GraphAnalysis graph, boolean log, Map<String, Map<String, String>> aliases) {
+    GraphRequirements(GraphAnalysis graph, boolean log, Map<String, Map<String, String>> aliases, @Nullable ExternalFunctions functions) {
         this.graph = graph;
         this.model = graph.model;
         this.slots = graph.slots;
         this.log = log;
         this.aliases = aliases;
+        this.functions = functions;
     }
 
     /** Checks every business knowledge model, then every decision service. */
     void checkInvocables() {
+        var needed = neededInvocables();
         for (int k = 0; k < slots.knowledgeCount; k++) {
-            resolveKnowledge(k);
+            resolveKnowledge(k, needed[k]);
         }
         for (int k = 0; k < slots.serviceCount; k++) {
             checkService(k);
@@ -80,8 +86,10 @@ final class GraphRequirements {
      * Checks a business knowledge model's knowledge requirements, composes its logic with their names in scope (its
      * parameters are its own), and resolves each name it reads among them: a name none of them provides is a missing
      * requirement, as a decision's is (DMN 1.5, 6.3.10: it reads its parameters and the knowledge it requires only).
+     *
+     * @param needed whether a decision requires it, directly or not
      */
-    private void resolveKnowledge(int k) {
+    private void resolveKnowledge(int k, boolean needed) {
         var knowledgeModel = model.knowledgeModels().get(k);
         var name = knowledgeModel.name();
         var valid = requiredKnowledge(k, knowledgeModel);
@@ -92,14 +100,18 @@ final class GraphRequirements {
         FeelExpression expression;
         try {
             var tables = graph.knowledgeTables.get(k);
-            expression = FeelExpression.compose(knowledgeModel.logic(), FeelExpression.closedScope(scope, model.types()),
-                    site -> embed(site, tables));
+            expression = FeelExpression.compose(knowledgeModel.logic(), scope(scope), site -> embed(site, tables));
         } catch (ExpressionSyntaxException e) {
             graph.reportKnowledge(k, Kind.INVALID_EXPRESSION, "business knowledge model '%s': %s".formatted(name, e.getMessage()));
             return;
         }
         graph.knowledgeExpressions[k] = expression;
         reportUses(expression, "business knowledge model", name, "6.3.10", (kind, detail) -> graph.reportKnowledge(k, kind, detail));
+        for (var function : expression.uncallableFunctions()) {
+            var detail = "business knowledge model '%s' defines %s".formatted(name, function);
+            graph.issue(needed ? Kind.EXTERNAL_FUNCTION : Kind.UNUSED_EXTERNAL_FUNCTION, needed ? detail : detail + "; no decision needs it");
+            graph.blockKnowledge(k, detail);
+        }
         var reads = graph.knowledgeReads.get(k);
         for (var read : expression.names()) {
             var required = DecisionModel.elementOf(read, scope::contains);
@@ -110,6 +122,27 @@ final class GraphRequirements {
                 reads.put(read, slots.of(global(name, required)));
             }
         }
+    }
+
+    /**
+     * By invocable, whether a decision requires it, directly or through the business knowledge models it requires. What a
+     * decision service evaluates are decisions, whose own requirements are among them.
+     */
+    private boolean[] neededInvocables() {
+        var needed = new boolean[slots.knowledgeCount + slots.serviceCount];
+        var pending = new ArrayDeque<String>();
+        model.decisions().forEach(decision -> pending.addAll(decision.requiredKnowledge()));
+        while (!pending.isEmpty()) {
+            var slot = slots.of(pending.pop());
+            if (slot != null && slots.isInvocable(slot) && !needed[slots.invocableAt(slot)]) {
+                int k = slots.invocableAt(slot);
+                needed[k] = true;
+                if (k < slots.knowledgeCount) {
+                    pending.addAll(model.knowledgeModels().get(k).requiredKnowledge());
+                }
+            }
+        }
+        return needed;
     }
 
     /** The invocables a business knowledge model requires that the model has, by name; the others are reported. */
@@ -151,6 +184,12 @@ final class GraphRequirements {
         }
         var outputs = decisionsAmong(service.outputDecisions());
         graph.serviceOutputs[k] = GraphAnalysis.ints(outputs);
+        var ownNames = graph.ownServices.get(k).outputDecisions();
+        for (int i = 0; i < ownNames.size(); i++) {
+            if (slots.isDecision(slots.of(service.outputDecisions().get(i)))) {
+                graph.serviceOutputNames.get(k).add(ownNames.get(i));
+            }
+        }
         graph.serviceDecisions[k] = evaluated(service, invocable, where, outputs);
     }
 
@@ -311,27 +350,36 @@ final class GraphRequirements {
     /**
      * Parses a decision's literal expression, or composes its boxed expression ({@link FeelExpression#compose}), with the
      * names of its requirements in scope (DMN 1.5, 7.3.4 and 10.3.2.11), and the types the model defines; reports what it
-     * uses that it cannot ({@link #reportUses}), and an expression that is not FEEL, or names a type that neither FEEL nor
-     * the model defines ({@link Kind#INVALID_EXPRESSION}).
+     * uses that it cannot ({@link #reportUses}), a Java function it defines that is not on the application's list
+     * ({@link Kind#EXTERNAL_FUNCTION}), and an expression that is not FEEL, or names a type that neither FEEL nor the model
+     * defines ({@link Kind#INVALID_EXPRESSION}).
      */
     private void parseExpression(int d, DecisionLogic logic, Set<String> scope) {
         var decision = model.decisions().get(d).name();
         try {
             var tables = graph.embeddedTables.get(d);
-            graph.expressions[d] = FeelExpression.compose(logic, FeelExpression.closedScope(scope, model.types()), site -> embed(site, tables));
+            graph.expressions[d] = FeelExpression.compose(logic, scope(scope), site -> embed(site, tables));
         } catch (ExpressionSyntaxException e) {
             graph.report(d, Kind.INVALID_EXPRESSION, "decision '%s': %s".formatted(decision, e.getMessage()));
             return;
         }
         reportUses(graph.expressions[d], "decision", decision, "7.3.4", (kind, detail) -> graph.report(d, kind, detail));
+        graph.expressions[d].uncallableFunctions()
+                .forEach(function -> graph.report(d, Kind.EXTERNAL_FUNCTION, "decision '%s' defines %s".formatted(decision, function)));
     }
 
     // ---- what decisions and business knowledge models share -----------------------------------------
 
+    /** Where an element's logic is parsed: the names it may read, the types the model defines and the Java functions it may call. */
+    private FeelExpression.Scope scope(Set<String> names) {
+        return FeelExpression.closedScope(names, model.types()).externalFunctions(functions);
+    }
+
     /**
      * Reports what an element's logic uses that it cannot: an element of the model it invokes but does not require, a
      * requirement missing (a function nothing in the model names is no issue: it is null when invoked, with an error,
-     * and its type always null), and what Praecepta does not evaluate (an external function).
+     * and its type always null), and what Praecepta does not evaluate (an external function, but for one in Java where the
+     * application has a list).
      *
      * @param kind    the kind of element, as messages name it
      * @param section the section of DMN 1.5 that says what the element may read

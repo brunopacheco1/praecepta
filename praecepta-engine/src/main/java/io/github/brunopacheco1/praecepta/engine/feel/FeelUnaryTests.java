@@ -6,7 +6,9 @@
 package io.github.brunopacheco1.praecepta.engine.feel;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -44,8 +46,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>The limits of {@link FeelExpression} apply to each application of the tests, which is an evaluation of its own:
  * the tests nest as deeply as an expression may, and one application takes at most a million steps; beyond them, the
- * tests are not satisfied. The tests may invoke FEEL's built-in functions; Praecepta does not evaluate external
- * functions, by design: {@link #unsupported()} names one a test defines. Immutable and thread-safe.
+ * tests are not satisfied. The tests may invoke FEEL's built-in functions and the functions among the values they are
+ * given; Praecepta does not evaluate an external function that a test defines itself, by design, whatever Java functions
+ * the scope has: {@link #unsupported()} names it. Immutable and thread-safe.
  */
 public final class FeelUnaryTests {
 
@@ -168,6 +171,64 @@ public final class FeelUnaryTests {
             at = target;
         }
         return at instanceof Node.Name(var name) ? name + text : "(" + text;
+    }
+
+    /**
+     * Why no value of a type satisfies the tests, where the types alone show it: in a column of strings, a test that does
+     * not name {@code ?} but gives a boolean ({@code kind = "A"}), one that gives a number ({@code count(items)}), a list or
+     * a range of numbers, or one that compares {@code ?} with a number. It claims only what is sure: where the type of a
+     * part is not known, a value may satisfy the tests. A missing value is left aside, and may still satisfy them:
+     * {@code kind < 5} is null for a {@code kind} that is a string, and so equals a missing value.
+     *
+     * @param value the type of the values tested, {@code ?}
+     * @param names the type of each name the tests read, whose every value is of it, or null; null for a name of a type that
+     *              is not known
+     * @return the reason, a clause about the tests such as {@code it gives a number, which FEEL compares with no string (DMN
+     *         1.5, 7.3.2)}; null if a value of the type may satisfy them
+     */
+    public @Nullable String mismatch(FeelType value, Function<String, @Nullable FeelType> names) {
+        return new CellTypes(Objects.requireNonNull(value, "value"), Objects.requireNonNull(names, "names")).mismatch(tests, negated);
+    }
+
+    /**
+     * Why parts of the tests are null for every value of these types, as {@link FeelExpression#nullParts} says it.
+     *
+     * @param value the type of the values tested, {@code ?}
+     * @param names the type of each name the tests read; null for a name of unknown type
+     */
+    public List<String> nullParts(FeelType value, Function<String, @Nullable FeelType> names) {
+        return FeelExpression.nullParts(tests.stream().map(Node.Test::expression).toList(), Map.of("?", value), names);
+    }
+
+    /**
+     * Why parts of the tests never work on values of these types, as {@link FeelExpression#misreadParts} says it.
+     *
+     * @param value the type of the values tested, {@code ?}
+     * @param names the type of each name the tests read; null for a name of unknown type
+     */
+    public List<String> misreadParts(FeelType value, Function<String, @Nullable FeelType> names) {
+        return FeelExpression.misreadParts(tests.stream().map(Node.Test::expression).toList(), Map.of("?", value), names);
+    }
+
+    /**
+     * Why the tests do not work on values of these types, as {@link FeelExpression#mismatches} says it.
+     *
+     * @param value the type of the values tested, {@code ?}
+     * @param names the type of each name the tests read; null for a name of unknown type
+     */
+    public List<String> mismatches(FeelType value, Function<String, @Nullable FeelType> names) {
+        return FeelExpression.mismatches(tests.stream().map(Node.Test::expression).toList(), Map.of("?", value), names);
+    }
+
+    /** The names the tests read for more than their text, as {@link FeelExpression#namesRead} gives them. */
+    public Set<String> namesRead() {
+        return FeelExpression.namesRead(tests.stream().map(Node.Test::expression).toList(), false, names);
+    }
+
+    /** Whether the tests read more of the value tested, {@code ?}, than its text: {@code ? = null} does not. */
+    public boolean readsValue() {
+        return tests.stream().anyMatch(test -> !test.questionMark()
+                || FeelExpression.namesRead(List.of(test.expression()), false, List.of("?")).contains("?"));
     }
 
     /**

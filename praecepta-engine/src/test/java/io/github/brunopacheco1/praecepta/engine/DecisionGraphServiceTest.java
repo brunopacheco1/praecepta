@@ -21,7 +21,8 @@ class DecisionGraphServiceTest {
     private static final List<DecisionLogic.Parameter> PRICE = List.of(new DecisionLogic.Parameter("Price", FeelType.of(ColumnType.NUMBER)));
 
     private static DecisionGraph.Service service(String name, int output, String blocked) {
-        return new DecisionGraph.Service(name, new int[] {0}, PRICE, new int[] {1, 2}, new int[] {output}, FeelType.ANY, FeelType.ANY, blocked);
+        return new DecisionGraph.Service(name, new int[] {0}, PRICE, new int[] {1, 2}, new int[] {output}, List.of("Net"),
+                FeelType.ANY, FeelType.ANY, blocked);
     }
 
     @Test

@@ -48,13 +48,15 @@ public record YearsAndMonths(long months) implements Comparable<YearsAndMonths> 
     /** The ISO text FEEL writes: {@code P1Y2M}, {@code -P3M}, {@code P0M}. */
     @Override
     public String toString() {
-        long total = Math.abs(months);
+        // of the parts, as the least number of months has no absolute value
+        long years = Math.abs(months / 12);
+        long rest = Math.abs(months % 12);
         var text = new StringBuilder(months < 0 ? "-P" : "P");
-        if (total >= 12) {
-            text.append(total / 12).append('Y');
+        if (years != 0) {
+            text.append(years).append('Y');
         }
-        if (total % 12 != 0 || total < 12) {
-            text.append(total % 12).append('M');
+        if (rest != 0 || years == 0) {
+            text.append(rest).append('M');
         }
         return text.toString();
     }

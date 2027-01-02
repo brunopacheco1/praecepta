@@ -42,10 +42,26 @@ Three more tests use the kit's models outside the run:
 - **Passed**: Praecepta gives the expected result, or reports an error where the kit expects one.
 - **Failed**: Praecepta gives another result, or does not evaluate the node. JUnit reports the check as skipped,
   with what differed.
-- **Not supported**: the DMN reader rejects the node's model because it uses what Praecepta rejects by design, an
-  external function (Java, PMML): Praecepta runs no code from outside the model
-  ([known deviations](../docs/DMN-CONFORMANCE.md#known-deviations)). JUnit reports the check as skipped, with the
-  reader's message. The 18 nodes of `0076-feel-external-java` are the only ones.
+- **Not supported**: the DMN reader rejects the node's model because it uses what Praecepta rejects by design, a
+  function in PMML ([known deviations](../docs/DMN-CONFORMANCE.md#known-deviations)). JUnit reports the check as
+  skipped, with the reader's message. The kit has no such model.
+
+### Java functions
+
+Only the Java functions on the list an application gives run: an empty list allows none, there is no wildcard, and
+without a list a model that defines one is rejected. The run is an application that gives a list
+(`GraphEvaluator.KIT_FUNCTIONS`): the 12 functions of `java.lang` that `0076-feel-external-java` calls, which are four
+overloads of `Math.max`, `Math.cos`, `valueOf` of `Byte`, `Short`, `Integer`, `Float`, `Double` and `String`, and
+`String.format`. The other 149 models define none.
+
+- All 18 nodes of that model pass. Three of them define a function that does not exist, and the kit expects an error:
+  the function is not on the list, so Praecepta reports an ERROR that names it (`EXTERNAL_FUNCTION`) and does not
+  evaluate the decision. Such a decision counts as an error, only where the kit expects one.
+- Without a list the 18 nodes are not supported, and every other result is the same: 3,518 of 3,545 nodes pass
+  (`PraeceptaTckTest`).
+- The list is for the kit alone. An application should list functions written for its decisions, not general tools:
+  `String.format` with a large width takes much memory before its result can be counted
+  ([guide](../docs/GUIDE.md#java-functions-a-model-calls)).
 
 ### How a node is evaluated
 
@@ -77,9 +93,10 @@ Three more tests use the kit's models outside the run:
 - Lists compare in order. The list of a COLLECT table compares in any order. An empty list and null match each
   other.
 - DMN reports an error as a null result, which the kit flags `errorResult`. Such a node passes when evaluation
-  throws `HitPolicyViolationException` or `InvalidInputException`, or when the value is null and FEEL reported an
-  error (DMN 1.5, 10.3.2.15). It fails when evaluation gives a value. A node that is not flagged fails when
-  evaluation throws.
+  throws `HitPolicyViolationException` or `InvalidInputException`, when the value is null and FEEL reported an
+  error (DMN 1.5, 10.3.2.15), or when the decision defines a [Java function](#java-functions) that is not on the
+  list, so that Praecepta does not evaluate it. It fails when evaluation gives a value. A node that is not flagged
+  fails when evaluation throws.
 
 ## The baseline
 
@@ -152,7 +169,8 @@ line per test case:
 - `SUCCESS`: every result node of the test case passes.
 - `ERROR`: at least one fails. The message names each failing node, with what the kit expects and what Praecepta
   gives.
-- `IGNORED`: none fails and at least one is not supported. The message is the reason.
+- `IGNORED`: none fails and at least one is not supported. The message is the reason. No test case is since Java
+  functions are supported.
 
 The site keeps one version per vendor: a submission replaces the folder of the last one, in a new pull request to
 `dmn-tck/tck`. Submit a release when its results differ from the ones on the site: a release that passes or fails

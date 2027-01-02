@@ -27,6 +27,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -42,6 +43,7 @@ import io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationExc
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 import io.github.brunopacheco1.praecepta.engine.feel.ExpressionSyntaxException;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelFunction;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
@@ -85,7 +87,8 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
  * a string into a number column ({@link ValidationReport.Kind#TYPE_MISMATCH}), and a business knowledge model that reads
  * a name that is neither its parameter nor one it requires, are ERRORs of
  * {@link #validationReport()}, and so is logic Praecepta does not evaluate
- * ({@link ValidationReport.Kind#UNSUPPORTED_FEATURE}). Such a decision, and every decision that requires it, cannot be
+ * ({@link ValidationReport.Kind#UNSUPPORTED_FEATURE}) and a Java function that is not on the application's list
+ * ({@link ValidationReport.Kind#EXTERNAL_FUNCTION}). Such a decision, and every decision that requires it, cannot be
  * evaluated; the others can. A decision whose value DMN 1.5 defines as null whatever its inputs (operands FEEL's
  * arithmetic does not combine, a value that does not conform to the declared type) is a WARNING
  * ({@link ValidationReport.Kind#ALWAYS_NULL}), and is evaluated. Each decision table keeps its own analysis
@@ -104,9 +107,19 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
  * from outside). A graph is immutable and thread-safe.
  *
  * <p>A model that imports others is read with them ({@link DmnReader#readModel(InputStream, DmnReader.ImportResolver)})
- * and evaluated as one graph; {@link #read} reads a model alone, and rejects one that imports another. Praecepta does
- * not evaluate external functions (Java or PMML), by design, as it runs no code from outside the model: a model that
- * defines one is rejected when it is read.
+ * and evaluated as one graph; {@link #read} reads a model alone, and rejects one that imports another.
+ *
+ * <p><b>External functions.</b> A model may define a function in Java, which an application lets it call by listing it
+ * ({@link ExternalFunctions}) for the reader and the graph. Only the functions on the list run; nothing is found by the
+ * names a model gives. An application that gives no list runs no code from outside the model: a model that defines a
+ * function in Java is rejected when it is read, as is, with a list too, one that defines a function in PMML.
+ *
+ * <pre>{@code
+ * var functions = ExternalFunctions.builder()
+ *         .add("java.lang.Math.max(double,double)", a -> Math.max((double) a[0], (double) a[1]))
+ *         .build();
+ * var graph = DecisionGraph.read(dmn, functions);
+ * }</pre>
  */
 public final class DecisionGraph {
 
@@ -169,13 +182,14 @@ public final class DecisionGraph {
     /** The validation report of the decision tables within each business knowledge model's logic, by its name. */
     private final Map<String, ValidationReport> knowledgeReports;
 
-    private DecisionGraph(DecisionModel original, @Nullable Severity failOn, boolean log) {
+    private DecisionGraph(DecisionModel original, @Nullable Severity failOn, boolean log, @Nullable ExternalFunctions functions,
+            boolean fromText) {
         // 1. the model as one with the models it imports, and its analysis: slots, resolved names, types and issues
         this.original = original;
         var flat = ImportedModels.flatten(original);
         this.model = flat.model();
         this.importedPrefixes = flat.byModel();
-        var analysis = new GraphAnalysis(model, log, flat.aliases());
+        var analysis = new GraphAnalysis(flat, log, functions);
         var slots = analysis.slots;
         slotCount = slots.count();
         blocked = analysis.blocked;
@@ -225,7 +239,7 @@ public final class DecisionGraph {
         }
 
         // 6. the validation report
-        report = new ValidationReport(analysis.issues());
+        report = new ValidationReport(Stream.concat(analysis.issues().stream(), MisreadFeel.find(analysis, fromText).stream()).toList());
         if (log && !report.isEmpty()) {
             LOG.log(Level.WARNING, "Decision model ''{0}'' has {1} validation issue(s):\n{2}", model.name(), report.issues().size(), report);
         }
@@ -278,11 +292,11 @@ public final class DecisionGraph {
         };
     }
 
-    /** A decision service of the model, as its analysis works it out. */
+    /** A decision service of the model, as its analysis works it out, its parameters and outputs named as its own model names them. */
     private Service service(GraphAnalysis analysis, int k) {
         var service = model.decisionServices().get(k);
         var parameterSlots = analysis.serviceParameters[k];
-        var names = service.parameters();
+        var names = analysis.ownServices.get(k).parameters();
         var declared = new ArrayList<DecisionLogic.Parameter>();
         for (int i = 0; i < names.size(); i++) {
             int slot = parameterSlots[i];
@@ -293,7 +307,8 @@ public final class DecisionGraph {
         var type = analysis.types[analysis.slots.ofService(k)];
         var result = type instanceof FeelType.FunctionOf(var parameters, var output) ? output : FeelType.ANY;
         var declaredResult = service.type() instanceof FeelType.FunctionOf(var parameters, var output) ? output : FeelType.ANY;
-        return new Service(service.name(), parameterSlots, List.copyOf(declared), decisions, analysis.serviceOutputs[k], result, declaredResult,
+        return new Service(service.name(), parameterSlots, List.copyOf(declared), decisions, analysis.serviceOutputs[k],
+                List.copyOf(analysis.serviceOutputNames.get(k)), result, declaredResult,
                 analysis.knowledgeBlocked[analysis.slots.knowledgeCount + k]);
     }
 
@@ -356,7 +371,33 @@ public final class DecisionGraph {
      *                                       has a decision table that cannot be built into an engine
      */
     public static DecisionGraph read(InputStream dmn) {
-        return builder().model(DmnReader.readModel(dmn)).build();
+        return read(dmn, null);
+    }
+
+    /**
+     * Reads a decision model and builds its graph, as {@link #read(InputStream)} does, for an application that lists the
+     * Java functions its models may call (DMN 1.5, 10.3.2.13.3). Only the functions on the list run: an empty list allows
+     * none, and a decision that needs a function that is not on it cannot be evaluated
+     * ({@link ValidationReport.Kind#EXTERNAL_FUNCTION}). None runs while the model is read or its graph is built.
+     *
+     * @param functions the Java functions the model may call; null for no list, which rejects a model that defines one
+     * @throws InvalidDecisionTableException if the model cannot be read, uses what Praecepta does not evaluate or read, or
+     *                                       has a decision table that cannot be built into an engine
+     */
+    public static DecisionGraph read(InputStream dmn, @Nullable ExternalFunctions functions) {
+        return builder().externalFunctions(functions).model(DmnReader.readModel(dmn, null, functions)).build();
+    }
+
+    /**
+     * The issues that the graph of a model would have of FEEL that does not work on what it reads, where its input data are given as
+     * text ({@link Builder#inputDataFromText}): {@link ValidationReport.Kind#NEEDS_MODEL} and {@link ValidationReport.Kind#NEVER_WORKS}.
+     * The graph is analysed and not built, which takes a small part of the time. A decision that cannot be evaluated has none here.
+     *
+     * @throws IllegalArgumentException      as {@link Builder#build}
+     * @throws InvalidDecisionTableException as {@link Builder#build}
+     */
+    public static List<ValidationReport.Issue> misreadText(DecisionModel model) {
+        return MisreadFeel.find(new GraphAnalysis(ImportedModels.flatten(model), false, null), true);
     }
 
     /** Starts assembling a graph in code, or from a {@link DecisionModel}. */
@@ -376,8 +417,9 @@ public final class DecisionGraph {
      *                                       decision it requires, has an ERROR
      *                                       ({@link ValidationReport.Kind#MISSING_REQUIREMENT},
      *                                       {@link ValidationReport.Kind#DECISION_CYCLE},
-     *                                       {@link ValidationReport.Kind#TYPE_MISMATCH} or
-     *                                       {@link ValidationReport.Kind#UNSUPPORTED_FEATURE}), which the message names
+     *                                       {@link ValidationReport.Kind#TYPE_MISMATCH},
+     *                                       {@link ValidationReport.Kind#UNSUPPORTED_FEATURE} or
+     *                                       {@link ValidationReport.Kind#EXTERNAL_FUNCTION}), which the message names
      * @throws InvalidInputException         if an input data's value is not one of its type, or a decision table
      *                                       rejects a value (one outside its column's input values)
      * @throws HitPolicyViolationException   if a decision table's hit policy is violated (UNIQUE, ANY)
@@ -460,14 +502,20 @@ public final class DecisionGraph {
 
     /**
      * Invokes a business knowledge model (DMN 1.5, 6.3.10) from outside the model, as a decision that requires it
-     * invokes it by parameter name: a parameter the map does not hold is null. The values are FEEL's ({@link FeelType}),
-     * a {@link Number} taken as the {@code BigDecimal} of its value, each bound to its parameter's type as an invocation
-     * binds it (10.3.2.9.4), and the value to the type its function gives.
+     * invokes it by parameter name: a parameter the map does not hold is null. The values may have every form
+     * {@link #evaluate(String, Map)} takes for input data: an {@code Integer}, also within a list or a context, text for
+     * a simple type, a context without some of the entries its type declares, which are then null. Each is then bound to
+     * its parameter's type as an invocation binds it (10.3.2.9.4): a single value to a list of one, a list of one to its
+     * element; one that does not conform makes the value null, with an error. The value is bound to the type the function
+     * gives.
      *
      * @return its value, and the errors FEEL reported, under its name
      * @throws NoSuchElementException        if the graph has no business knowledge model of that name
      * @throws InvalidDecisionTableException if it cannot be evaluated: its logic is not FEEL Praecepta evaluates, or it
      *                                       invokes what the model does not have
+     * @throws InvalidInputException         if FEEL has no such value as an argument: a number that is not finite, or
+     *                                       lists and contexts nested more than 64 levels deep; or if a decision table
+     *                                       rejects a value
      */
     public Outcome invokeKnowledgeModel(String knowledgeModel, Map<String, ?> arguments) {
         int k = knowledgeModels().indexOf(Objects.requireNonNull(knowledgeModel, "knowledgeModel"));
@@ -479,8 +527,7 @@ public final class DecisionGraph {
             throw new InvalidDecisionTableException("Business knowledge model '%s' cannot be evaluated: %s".formatted(knowledgeModel,
                     Objects.requireNonNullElse(knowledgeBlocked[k], "its logic is not a function")));
         }
-        var values = new ArrayList<@Nullable Object>();
-        function.parameters().forEach(parameter -> values.add(arguments.get(parameter)));
+        var values = arguments(model.knowledgeModels().get(k).logic().parameters(), arguments);
         var messages = new ArrayList<String>();
         var value = function.invoke(values, messages::add);
         return new Outcome(value, messages.isEmpty() ? Map.of() : Map.of(knowledgeModel, messages));
@@ -494,17 +541,23 @@ public final class DecisionGraph {
     /**
      * Invokes a decision service (DMN 1.5, 6.3.9) from outside the model, as a decision that requires it invokes it:
      * evaluates its output decisions, and the decisions they require, from the values of its parameters, its input data
-     * and input decisions, by name; a parameter the map does not hold is null. The values are FEEL's ({@link FeelType}),
-     * a {@link Number} taken as the {@code BigDecimal} of its value, each bound to its parameter's type as an invocation
-     * binds it (10.3.2.9.4): a single value to a list of one, a list of one to its element; one that does not conform
-     * makes every output null, with an error. The input decisions are not evaluated, and the model's other decisions
-     * take no part.
+     * and input decisions, by name; a parameter the map does not hold is null. A service of an imported model is named as
+     * the graph names it ({@link #decisionServices}), and its parameters and outputs as the service's own model names them:
+     * {@code evaluateService("Lib.Twice", Map.of("x", 3))} gives {@code {twice=6}}. The values may have every form
+     * {@link #evaluate(String, Map)} takes for input data: an {@code Integer}, also within a list or a context, text for
+     * a simple type, a context without some of the entries its type declares, which are then null. Each is then bound to
+     * its parameter's type as an invocation binds it (10.3.2.9.4): a single value to a list of one, a list of one to its
+     * element; one that does not conform makes every output null, with an error. The input decisions are not evaluated,
+     * and the model's other decisions take no part.
      *
      * @return each output decision's value, by name, in the service's order, and the errors FEEL reported, under the
      *         service's name
      * @throws NoSuchElementException        if the graph has no decision service of that name
      * @throws InvalidDecisionTableException if the service cannot be evaluated: it evaluates a decision that cannot be,
      *                                       or refers to what the model does not have
+     * @throws InvalidInputException         if FEEL has no such value as an argument: a number that is not finite, or
+     *                                       lists and contexts nested more than 64 levels deep; or if a decision table
+     *                                       rejects a value
      */
     public Outcome evaluateService(String service, Map<String, ?> arguments) {
         var index = serviceIndexes.get(Objects.requireNonNull(service, "service"));
@@ -516,18 +569,25 @@ public final class DecisionGraph {
         if (target.blocked() != null) {
             throw new InvalidDecisionTableException("Decision service '%s' cannot be evaluated: %s".formatted(service, target.blocked()));
         }
-        var values = new ArrayList<@Nullable Object>();
-        target.declared().forEach(parameter -> values.add(arguments.get(parameter.name())));
+        var values = arguments(target.declared(), arguments);
         var messages = new ArrayList<String>();
         var function = (FeelFunction) Objects.requireNonNull(knowledge[model.knowledgeModels().size() + index],
                 "a decision service that is not blocked has its function");
         var value = function.invoke(values, messages::add);
         var outputs = new LinkedHashMap<String, Object>();
-        for (int d : target.outputs()) {
-            var name = model.decisions().get(d).name();
+        for (var name : target.outputNames()) {
             outputs.put(name, target.outputs().length == 1 ? value : component(value, name));
         }
         return new Outcome(Collections.unmodifiableMap(outputs), messages.isEmpty() ? Map.of() : Map.of(service, messages));
+    }
+
+    /** The arguments of a function invoked from outside the model, in its parameters' order, each as a value of its parameter's type. */
+    private static List<@Nullable Object> arguments(List<DecisionLogic.Parameter> parameters, Map<String, ?> given) {
+        var values = new ArrayList<@Nullable Object>(parameters.size());
+        for (var parameter : parameters) {
+            values.add(GraphValues.argument(given.get(parameter.name()), parameter.type(), parameter.name()));
+        }
+        return values;
     }
 
     /** A component of a context by name; null if the value is no context. */
@@ -629,8 +689,9 @@ public final class DecisionGraph {
     }
 
     /**
-     * The graph's validation report: missing requirements, cycles, type mismatches and what Praecepta does not evaluate,
-     * all ERRORs, and decisions whose value is always null, WARNINGs, each naming its decision. Each decision table's
+     * The graph's validation report: missing requirements, cycles, type mismatches, what Praecepta does not evaluate and
+     * Java functions a decision needs that are not on the application's list, all ERRORs, and decisions whose value is
+     * always null and such functions that no decision needs, WARNINGs, each naming its element. Each decision table's
      * own analysis is in {@link #validationReport(String)}.
      */
     public ValidationReport validationReport() {
@@ -775,30 +836,32 @@ public final class DecisionGraph {
      *
      * @param parameters     the slots of its parameters, its input data then its input decisions; -1 for one the model
      *                       does not have
-     * @param declared       its parameters' names and types
+     * @param declared       its parameters' names, as its own model names them, and types
      * @param decisions      the indexes of the decisions it evaluates, each after those it requires
      * @param outputs        the indexes of its output decisions
+     * @param outputNames    the output decisions' names, as its own model names them
      * @param result         the type of its value, as the analysis works it out
      * @param declaredResult the type its variable declares for its value, to which the value is bound; any type for none
      * @param blocked        why it cannot be evaluated, or null if it can
      */
     record Service(String name, int[] parameters, List<DecisionLogic.Parameter> declared, int[] decisions, int[] outputs,
-            FeelType result, FeelType declaredResult, @Nullable String blocked) {
+            List<String> outputNames, FeelType result, FeelType declaredResult, @Nullable String blocked) {
 
         @Override
         public boolean equals(Object other) {
             return other instanceof Service(var otherName, var otherParameters, var otherDeclared, var otherDecisions, var otherOutputs,
-                    var otherResult, var otherDeclaredResult, var otherBlocked)
+                    var otherOutputNames, var otherResult, var otherDeclaredResult, var otherBlocked)
                     && name.equals(otherName) && Arrays.equals(parameters, otherParameters) && declared.equals(otherDeclared)
                     && Arrays.equals(decisions, otherDecisions) && Arrays.equals(outputs, otherOutputs)
+                    && outputNames.equals(otherOutputNames)
                     && Objects.equals(result, otherResult) && Objects.equals(declaredResult, otherDeclaredResult)
                     && Objects.equals(blocked, otherBlocked);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(name, Arrays.hashCode(parameters), declared, Arrays.hashCode(decisions), Arrays.hashCode(outputs), result,
-                    declaredResult, blocked);
+            return Objects.hash(name, Arrays.hashCode(parameters), declared, Arrays.hashCode(decisions), Arrays.hashCode(outputs),
+                    outputNames, result, declaredResult, blocked);
         }
 
         @Override
@@ -859,15 +922,15 @@ public final class DecisionGraph {
             }
         }
 
-        /** A decision service's value: its one output decision's, or a context of its output decisions' by name. */
+        /** A decision service's value: its one output decision's, or a context of its output decisions' by their names in its own model. */
         private @Nullable Object result(@Nullable Object[] values) {
             Object value;
             if (service.outputs().length == 1) {
                 value = values[inputNames.length + service.outputs()[0]];
             } else {
                 var context = new LinkedHashMap<String, Object>();
-                for (int d : service.outputs()) {
-                    context.put(model.decisions().get(d).name(), values[inputNames.length + d]);
+                for (int i = 0; i < service.outputs().length; i++) {
+                    context.put(service.outputNames().get(i), values[inputNames.length + service.outputs()[i]]);
                 }
                 value = Collections.unmodifiableMap(context);
             }
@@ -898,6 +961,8 @@ public final class DecisionGraph {
         private final Map<String, FeelType> types = new LinkedHashMap<>();
         private @Nullable Severity failOn;
         private boolean log = true;
+        private @Nullable ExternalFunctions functions;
+        private boolean fromText;
 
         private Builder() {
         }
@@ -1018,6 +1083,29 @@ public final class DecisionGraph {
         }
 
         /**
+         * The Java functions the model's logic may call (DMN 1.5, 10.3.2.13.3), the same that the model was read with
+         * ({@link DmnReader#readModel(InputStream, DmnReader.ImportResolver, ExternalFunctions)}). Only those on the list
+         * run, and an empty list allows none: a decision that needs another cannot be evaluated
+         * ({@link ValidationReport.Kind#EXTERNAL_FUNCTION}). Without a list, or with null, no Java function is evaluated
+         * ({@link ValidationReport.Kind#UNSUPPORTED_FEATURE}).
+         */
+        public Builder externalFunctions(@Nullable ExternalFunctions functions) {
+            this.functions = functions;
+            return this;
+        }
+
+        /**
+         * Whether the graph's input data will be given as text, as the framework integrations give them; false by default. The
+         * graph reads text with the type an input data declares. Of one that declares none, the text is a string to FEEL, and
+         * the validation report then says which decisions would read that wrongly
+         * ({@link ValidationReport.Kind#NEEDS_MODEL}). Evaluation does not change.
+         */
+        public Builder inputDataFromText(boolean fromText) {
+            this.fromText = fromText;
+            return this;
+        }
+
+        /**
          * Whether {@link #build()} logs the graph's validation report, and each table its own, as {@link PraeceptaEngine}
          * does ({@link PraeceptaEngine.Builder#logValidationReport}); true by default.
          */
@@ -1030,8 +1118,9 @@ public final class DecisionGraph {
          * Works out the requirements left to work out, checks the model and builds each decision's logic.
          *
          * @throws IllegalArgumentException      if two input data or decisions have the same name
-         * @throws InvalidDecisionTableException if a decision table cannot be built into an engine, or the validation
-         *                                       report has issues at the {@link #failOn} severity
+         * @throws InvalidDecisionTableException if a decision table cannot be built into an engine, an import brings
+         *                                       together two elements of one name, or the validation report has issues at
+         *                                       the {@link #failOn} severity
          */
         public DecisionGraph build() {
             var inputNames = inputData.stream().map(InputData::name).collect(Collectors.toSet());
@@ -1043,7 +1132,7 @@ public final class DecisionGraph {
                     .map(decision -> inferred.contains(decision.name()) ? withRequirements(decision, names, decisionNames, scope, types) : decision)
                     .toList();
             return new DecisionGraph(new DecisionModel(name, inputData, resolved, knowledgeModels, decisionServices, types, namespace, imports),
-                    failOn, log);
+                    failOn, log, functions, fromText);
         }
 
         /**

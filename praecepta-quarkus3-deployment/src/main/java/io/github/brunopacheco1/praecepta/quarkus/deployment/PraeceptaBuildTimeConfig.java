@@ -45,6 +45,15 @@ public interface PraeceptaBuildTimeConfig {
     String failOn();
 
     /**
+     * The Java functions that models may call, each a public static method with its parameter types, such as
+     * {@code java.lang.Math.max(double,double)}. Only these can run: an empty list allows none, there is no wildcard, and
+     * without this setting there is no list. The build finds each method, writes a direct call to it into the application, and
+     * fails if it cannot. With a list, even an empty one, a decision that needs a Java function that is not on it is an
+     * {@code ERROR}. Only the application's own configuration may set the list: the build fails if a dependency's does.
+     */
+    Optional<List<String>> externalFunctions();
+
+    /**
      * Excel and CSV tables to compile at build time, by a key of your choice, with the settings of the
      * Maven plugin's {@code <table>} in kebab-case. The decision is named after the file (without its
      * extension), as the build plugins name it. A DMN file may be given here too, to pick one of its

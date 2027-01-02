@@ -22,7 +22,7 @@ class TypeRefConflictsTckTest {
 
     @Test
     void no_model_of_the_kit_declares_logic_of_another_type_than_its_decision() {
-        var graphs = new GraphEvaluator();
+        var graphs = new GraphEvaluator(GraphEvaluator.KIT_FUNCTIONS);
         var models = VendoredKit.load().values().stream().flatMap(List::stream).map(TckSuite.Check::model).distinct().toList();
 
         var conflicts = models.stream().flatMap(model -> graphs.validationReports(model).stream())

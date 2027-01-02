@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="definitions_Main" name="Main" namespace="https://example.com/main">
+  <import name="people" namespace="https://example.com/people" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
+  <import name="labels" namespace="https://example.com/labels" importType="https://www.omg.org/spec/DMN/20230324/MODEL/"/>
+  <itemDefinition name="input_data_0_type">
+    <itemComponent name="name">
+      <typeRef>string</typeRef>
+    </itemComponent>
+    <itemComponent name="age">
+      <typeRef>number</typeRef>
+    </itemComponent>
+  </itemDefinition>
+  <inputData id="input_data_0" name="Guest">
+    <variable id="input_data_0_variable" name="Guest" typeRef="input_data_0_type"/>
+  </inputData>
+  <decision id="decision_0" name="Welcome">
+    <variable id="decision_0_variable" name="Welcome" typeRef="string"/>
+    <informationRequirement id="decision_0_requirement_0"><requiredDecision href="https://example.com/labels#decision_0"/></informationRequirement>
+    <informationRequirement id="decision_0_requirement_1"><requiredInput href="#input_data_0"/></informationRequirement>
+    <knowledgeRequirement id="decision_0_requirement_2"><requiredKnowledge href="https://example.com/people#knowledge_model_0"/></knowledgeRequirement>
+    <literalExpression id="decision_0_literal"><text>people.Greet(Guest) + "; host: " + labels.Label</text></literalExpression>
+  </decision>
+</definitions>

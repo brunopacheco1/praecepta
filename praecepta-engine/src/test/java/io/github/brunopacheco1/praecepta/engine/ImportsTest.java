@@ -10,11 +10,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
@@ -135,6 +138,38 @@ class ImportsTest {
         assertThat(model.decision("D").orElseThrow().requiredInputs()).containsExactly("X");
     }
 
+    private static final String IMPORTING = """
+            <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="x" name="X" namespace="https://example.com/x">
+              <import name="p" namespace="https://example.com/p" importType="%s"/>
+              <decision id="d" name="D"><informationRequirement><requiredDecision href="https://example.com/p#a"/></informationRequirement>
+                <literalExpression><text>p.A + 1</text></literalExpression></decision>
+            </definitions>""";
+
+    /** The names older versions of DMN, and files that drop a slash, give the type of an import of a model. */
+    @ParameterizedTest
+    @ValueSource(strings = {"http://www.omg.org/spec/DMN1-2Alpha/20160929/MODEL", "http://www.omg.org/spec/DMN1-2Alpha/20160929/MODEL/",
+        "http://www.omg.org/spec/DMN/20151101/dmn.xsd", "http://www.omg.org/spec/DMN/20180521/MODEL",
+        "https://www.omg.org/spec/DMN/20191111/MODEL", "https://www.omg.org/spec/DMN/20240513/MODEL/", "urn:x/DMN/1/MODEL/"})
+    void an_import_of_a_model_is_known_by_each_of_its_types(String importType) {
+        var imported = """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="p" name="P" namespace="https://example.com/p">
+                  <decision id="a" name="A"><literalExpression><text>1</text></literalExpression></decision>
+                </definitions>""";
+
+        var model = DmnReader.readModel(stream(IMPORTING.formatted(importType)), (namespace, location) -> stream(imported));
+
+        assertThat(DecisionGraph.builder().model(model).build().evaluate("D", Map.of())).isEqualTo(new BigDecimal(2));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://www.dmg.org/PMML-4_2", "http://www.w3.org/2001/XMLSchema", "https://www.omg.org/spec/DMN/20230324/FEEL",
+        "https://www.omg.org/spec/DMN/20230324/DMNDI/", "http://www.omg.org/spec/DMN/20151101/other.xsd", "https://example.com/MODEL", ""})
+    void an_import_of_anything_else_is_rejected(String importType) {
+        var dmn = stream(IMPORTING.formatted(importType));
+        assertThatThrownBy(() -> DmnReader.readModel(dmn, (namespace, location) -> null)).isInstanceOf(UnsupportedFeatureException.class)
+                .hasMessage("DMN model imports 'p' of type '%s', which Praecepta does not read: it imports DMN models".formatted(importType));
+    }
+
     @Test
     void a_model_imported_twice_under_two_names_is_one_model_whose_elements_either_name_reads() {
         // an href names the namespace, not the import: the requirement is under the first import's name, and FEEL reads both
@@ -249,6 +284,115 @@ class ImportsTest {
         assertThat(graph.evaluate("Total", Map.of())).isEqualTo(new java.math.BigDecimal("21"));
         assertThat(graph.type("Double")).as("a type of the model that imports it").isEqualTo(FeelType.of(ColumnType.NUMBER));
         assertThat(graph.model().imports()).extracting(DecisionModel.Import::name).containsExactly("");
+    }
+
+    /** A model of one input data {@code x} and one decision {@code V} that doubles it, and the imports given. */
+    private static String doubling(String name, String input, String imports) {
+        return """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="%1$s" name="%1$s" namespace="https://example.com/%1$s">
+                  %3$s
+                  <inputData id="x" name="%2$s"><variable name="%2$s" typeRef="number"/></inputData>
+                  <decision id="v" name="V of %1$s"><informationRequirement><requiredInput href="#x"/></informationRequirement>
+                    <literalExpression><text>%2$s * 2</text></literalExpression></decision>
+                </definitions>""".formatted(name, input, imports);
+    }
+
+    private static String importOf(String importName, String model) {
+        return "<import name=\"%s\" namespace=\"https://example.com/%s\" %s/>".formatted(importName, model, IMPORT);
+    }
+
+    private static DecisionGraph.Builder graphOf(String root, Map<String, String> models) {
+        DmnReader.ImportResolver resolver = (namespace, location) -> stream(models.get(namespace.substring(namespace.lastIndexOf('/') + 1)));
+        return DecisionGraph.builder().model(DmnReader.readModel(stream(root), resolver)).logValidationReport(false);
+    }
+
+    /** An import without a name brings the imported elements in by their own names, which must differ from the model's. */
+    @Test
+    void two_elements_of_one_name_through_an_import_without_a_name_are_rejected_naming_both_models() {
+        var clash = graphOf(doubling("main", "amount", importOf("", "lib")), Map.of("lib", doubling("lib", "amount", "")));
+
+        assertThatThrownBy(clash::build).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessage("'amount' names two elements once the models are imported: one of the decision model 'main' "
+                        + "(https://example.com/main) and one of the decision model 'lib' (https://example.com/lib). Their names must differ "
+                        + "(DMN 1.5, 6.3.7 and 6.3.11): give the import another name");
+
+        var named = graphOf(doubling("main", "amount", importOf("lib", "lib")), Map.of("lib", doubling("lib", "amount", ""))).build();
+        assertThat(named.evaluate("lib.V of lib", Map.of("amount", 1, "lib.amount", 2))).isEqualTo(new java.math.BigDecimal("4"));
+    }
+
+    @Test
+    void two_elements_of_one_name_through_two_imports_without_a_name_are_rejected() {
+        var clash = graphOf(doubling("main", "other", importOf("", "one") + importOf("", "two")),
+                Map.of("one", doubling("one", "amount", ""), "two", doubling("two", "amount", "")));
+
+        assertThatThrownBy(clash::build).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessageContaining("'amount' names two elements").hasMessageContaining("one of the decision model 'one'")
+                .hasMessageContaining("and one of the decision model 'two'");
+    }
+
+    /**
+     * The clash is in the model between, whichever import the root reaches the library by first: read through the other
+     * order, the middle model's requirement of the library's element would read its own element of that name.
+     */
+    @Test
+    void a_clash_in_an_imported_model_is_rejected_whatever_the_order_of_the_imports() {
+        var models = Map.of("lib", doubling("lib", "amount", ""), "middle", doubling("middle", "amount", importOf("", "lib")));
+        for (var imports : java.util.List.of(importOf("m", "middle") + importOf("l", "lib"), importOf("l", "lib") + importOf("m", "middle"))) {
+            var clash = graphOf(doubling("main", "other", imports), models);
+
+            assertThatThrownBy(clash::build).as(imports).isInstanceOf(InvalidDecisionTableException.class)
+                    .hasMessageContaining("'amount' names two elements").hasMessageContaining("one of the decision model 'middle'")
+                    .hasMessageContaining("and one of the decision model 'lib'");
+        }
+    }
+
+    /**
+     * Nothing reads the library's element the middle model hides, but which of the two the name means is not said: the
+     * model is rejected (the upgrade note of 0.18.0), and loads once the import has a name.
+     */
+    @Test
+    void a_clash_in_an_imported_model_is_rejected_though_nothing_reads_the_hidden_element() {
+        var lib = doubling("lib", "x", "");
+        var root = """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="main" name="main" namespace="https://example.com/main">
+                  %s%s
+                  <decision id="r" name="R">
+                    <informationRequirement><requiredDecision href="https://example.com/middle#v"/></informationRequirement>
+                    <literalExpression><text>m.V of middle</text></literalExpression></decision>
+                </definitions>""".formatted(importOf("l", "lib"), importOf("m", "middle"));
+
+        assertThatThrownBy(graphOf(root, Map.of("lib", lib, "middle", doubling("middle", "x", importOf("", "lib"))))::build)
+                .isInstanceOf(InvalidDecisionTableException.class).hasMessageContaining("'x' names two elements");
+        var named = graphOf(root, Map.of("lib", lib, "middle", doubling("middle", "x", importOf("inner", "lib")))).build();
+        assertThat(named.evaluate("R", Map.of("m.x", 3))).isEqualTo(new java.math.BigDecimal("6"));
+    }
+
+    /** The namespaces a file imports are read from its import elements, whether or not the model can be read. */
+    @Test
+    void the_namespaces_a_model_imports_are_those_of_its_import_elements() {
+        var model = doubling("main", "amount", importOf("gone", "gone") + importOf("", "lib") + importOf("again", "lib")
+                + "<import name=\"s\" namespace=\" urn:s \" importType=\"http://www.w3.org/2001/XMLSchema\"/>"
+                + "<decision id=\"e\" name=\"e\"><literalExpression><text>not ( FEEL</text></literalExpression></decision>");
+
+        assertThat(DmnReader.importedNamespaces(stream(model))).containsExactly("https://example.com/gone", "https://example.com/lib", "urn:s");
+        assertThat(DmnReader.importedNamespaces(stream(doubling("lib", "amount", "")))).isEmpty();
+        var text = stream("no model");
+        assertThatThrownBy(() -> DmnReader.importedNamespaces(text)).isInstanceOf(InvalidDecisionTableException.class);
+    }
+
+    /** Names with dots may meet too: the element {@code lib.amount} of a model, and {@code amount} of one it imports as {@code lib}. */
+    @Test
+    void an_element_named_as_an_imported_one_with_its_imports_name_is_rejected() {
+        var lib = Map.of("lib", doubling("lib", "amount", ""), "middle", doubling("middle", "other", importOf("lib", "lib")));
+        var own = graphOf(doubling("main", "lib.amount", importOf("lib", "lib")), lib);
+        var further = graphOf(doubling("main", "m.lib.amount", importOf("m", "middle")), lib);
+
+        assertThatThrownBy(own::build).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessageContaining("'lib.amount' names two elements").hasMessageContaining("one of the decision model 'main'")
+                .hasMessageContaining("and one of the decision model 'lib'");
+        assertThatThrownBy(further::build).isInstanceOf(InvalidDecisionTableException.class)
+                .hasMessageContaining("'m.lib.amount' names two elements").hasMessageContaining("one of the decision model 'main'")
+                .hasMessageContaining("and one of the decision model 'lib'");
     }
 
     @Test

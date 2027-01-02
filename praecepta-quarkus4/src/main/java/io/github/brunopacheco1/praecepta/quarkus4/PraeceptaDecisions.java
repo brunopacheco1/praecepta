@@ -14,6 +14,7 @@ import java.util.Map;
 
 import io.github.brunopacheco1.praecepta.engine.TypedDecision;
 import io.github.brunopacheco1.praecepta.engine.TypedDecisions;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
 import io.github.brunopacheco1.praecepta.integration.TableSource;
 
@@ -44,6 +45,11 @@ public final class PraeceptaDecisions {
      *                                                                          the build step rules out
      */
     public static Decisions load(List<String> locations, List<String> resources) {
+        return load(locations, resources, null);
+    }
+
+    /** The same, with a list of the Java functions that models may call; null for no list. */
+    static Decisions load(List<String> locations, List<String> resources, ExternalFunctions functions) {
         var loader = Thread.currentThread().getContextClassLoader();
         var sources = new ArrayList<TableSource>(locations.size());
         for (int i = 0; i < locations.size(); i++) {
@@ -57,7 +63,7 @@ public final class PraeceptaDecisions {
             }));
         }
         // the build step logged the validation issues: the engines do not log them again at startup
-        return Decisions.load(sources, null, false);
+        return Decisions.load(sources, null, false, functions);
     }
 
     /** The typed decisions the build plugins compiled, by name, as the build step found them (#191). */

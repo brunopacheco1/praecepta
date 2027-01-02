@@ -11,7 +11,7 @@ import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.TYPE_REF;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.child;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.children;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.descendants;
-import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.nonBlankText;
+import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.feelText;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.variableTypeRef;
 
 import java.util.ArrayList;
@@ -32,7 +32,6 @@ import org.w3c.dom.Element;
 import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.beans.DecisionModel;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
-import io.github.brunopacheco1.praecepta.engine.feel.FeelExpression;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
 /**
@@ -55,7 +54,7 @@ final class ItemDefinitions {
     private final Element root;
     /** The names of the model's input data and decisions, found once for all its tables; null until asked for. */
     private @Nullable Set<String> elementNames;
-    private FeelExpression.@Nullable Scope expressionScope;
+    private @Nullable Set<String> readableNames;
     private @Nullable ModelTypes modelTypes;
     /** Every type the item definitions define ({@link #all}), read once. */
     private @Nullable Map<String, FeelType> all;
@@ -71,6 +70,11 @@ final class ItemDefinitions {
     /** Adds the item definitions of the models the model imports, by import name, which a {@code typeRef} may then name. */
     void importTypes(Map<String, ItemDefinitions> byImportName) {
         imported.putAll(byImportName);
+    }
+
+    /** The definitions as a table read alone has them: without those of the models the model imports. */
+    ItemDefinitions withoutImports() {
+        return imported.isEmpty() ? this : new ItemDefinitions(root);
     }
 
     /** The names of the model's input data and decisions, which its expressions may read, found once. */
@@ -90,12 +94,29 @@ final class ItemDefinitions {
         return elementNames;
     }
 
-    /** Those names in scope, for an input expression, indexed once. */
-    FeelExpression.Scope expressionScope() {
-        if (expressionScope == null) {
-            expressionScope = FeelExpression.scope(elementNames(), Map.of());
+    /** The {@link #elementNames}, and those of the models the model imports, each qualified by its import's name ({@code Lib.x}). */
+    Set<String> readableNames() {
+        if (imported.isEmpty()) {
+            return elementNames();
         }
-        return expressionScope;
+        if (readableNames == null) {
+            var names = new LinkedHashSet<>(elementNames());
+            imported.forEach((name, types) -> types.elementNames().forEach(element -> names.add(prefix(name) + element)));
+            readableNames = names;
+        }
+        return readableNames;
+    }
+
+    /** What an import's name qualifies the names of the imported model with: {@code Lib.}, or nothing where it has none. */
+    private static String prefix(String importName) {
+        return importName.isEmpty() ? "" : importName + ".";
+    }
+
+    /** The declared type of an imported model's element, by its qualified name ({@link #readableNames}); null if there is none. */
+    @Nullable FeelType importedType(String name) {
+        return imported.entrySet().stream().filter(entry -> name.startsWith(prefix(entry.getKey())))
+                .map(entry -> entry.getValue().modelTypes().type(name.substring(prefix(entry.getKey()).length())))
+                .filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     /** The declared types of the model's input data and decisions ({@link ModelTypes#of}), read once. */
@@ -126,7 +147,7 @@ final class ItemDefinitions {
             if (!seen.add(name)) {
                 throw new InvalidDecisionTableException("%s: item definition '%s' is defined in terms of itself".formatted(where, name));
             }
-            var allowed = nonBlankText(definition, "allowedValues");
+            var allowed = feelText(definition, "allowedValues", "allowed values are", where + ", type '" + name + "'");
             if (Boolean.parseBoolean(definition.getAttribute("isCollection").strip())) {
                 checkCollection(name, list, allowed != null || allowedValues != null, where);
                 list = true;
@@ -173,12 +194,41 @@ final class ItemDefinitions {
     }
 
     /**
-     * The type of an input data or a decision ({@link FeelType}): a built-in type, {@code Any}, or an item definition,
+     * The type of an input data or a decision ({@link FeelType}): a built-in type, {@code Any}, a {@code context},
+     * {@code list} or {@code function} of no declared parts ({@link #openType}), or an item definition,
      * which may be a collection, have components, or both, nested up to {@value DmnReader#MAX_TYPE_DEPTH} levels; any type if
      * {@code typeRef} is blank. An item definition's allowed values are not part of the type.
      */
     FeelType feelType(String typeRef, String where) {
         return typeRef.isBlank() ? FeelType.ANY : typeOf(typeRef, where, 0, new HashSet<>());
+    }
+
+    /**
+     * The type an output clause of a table of the model declares: a simple type as a column's ({@link #resolve}), any other
+     * as {@link #feelType} reads it.
+     *
+     * @throws InvalidDecisionTableException if it names no type, or a list whose definition constrains it as a whole
+     */
+    FeelType clauseType(String typeRef, String where) {
+        InvalidDecisionTableException rejected = null;
+        try {
+            var column = resolve(typeRef, where);
+            if (!column.list()) {
+                return FeelType.of(column.columnType());
+            }
+        } catch (InvalidDecisionTableException e) {
+            rejected = e;
+        }
+        FeelType type;
+        try {
+            type = feelType(typeRef, where);
+        } catch (InvalidDecisionTableException e) {
+            throw rejected == null ? e : rejected;
+        }
+        if (rejected != null && (type instanceof FeelType.Simple || type instanceof FeelType.ListOf(FeelType.Simple element))) {
+            throw rejected;
+        }
+        return type;
     }
 
     /**
@@ -244,11 +294,15 @@ final class ItemDefinitions {
         var definition = byName.get(name);
         if (definition == null) {
             for (var entry : imported.entrySet()) {
-                var prefix = entry.getKey().isEmpty() ? "" : entry.getKey() + ".";
+                var prefix = prefix(entry.getKey());
                 var rest = typeRef.strip();
                 if (rest.startsWith(prefix) && entry.getValue().byName.containsKey(rest.substring(prefix.length()))) {
                     return entry.getValue().feelType(rest.substring(prefix.length()), where);
                 }
+            }
+            var open = openType(typeRef);
+            if (open != null) {
+                return open;
             }
             throw new InvalidDecisionTableException("%s: type '%s' is not a built-in type or an item definition of the model"
                     .formatted(where, typeRef));
@@ -361,6 +415,19 @@ final class ItemDefinitions {
             case "yearmonthduration", "years and months duration" -> ColumnType.YEAR_MONTH_DURATION;
             default -> null;
         });
+    }
+
+    /**
+     * FEEL's {@code context}, {@code list} and {@code function} without the types of what they hold, in FEEL's own spelling
+     * alone, with or without a namespace prefix; null for any other name (docs/DMN-CONFORMANCE.md, case 44).
+     */
+    private static @Nullable FeelType openType(String typeRef) {
+        return switch (localName(typeRef)) {
+            case "context" -> FeelType.ANY_CONTEXT;
+            case "list" -> new FeelType.ListOf(FeelType.ANY);
+            case "function" -> FeelType.ANY_FUNCTION;
+            default -> null;
+        };
     }
 
     /** A type name without its namespace prefix ({@code feel:string} is {@code string}). */

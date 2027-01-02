@@ -1,0 +1,25 @@
+HMCTS
+  files: 87
+  files read as tables, as published: 60
+  files read as a graph, as published: 0
+  files evaluated, adapted: 85
+  rules: 3918
+  rules that fired: 3268
+  cases: 7932
+  same: 6517
+  same but for a time's text: 806
+  different: 12
+  value outside the input values: 549
+  other rejected input: 6
+  rejected by Camunda: 42
+Philadelphia
+  models: 40
+  requests: 211
+  expected results: 237
+  expected results met by Drools: 237
+  models read by Praecepta, as published: 6
+  expected results met by Praecepta, as published: 0
+  models read by Praecepta, adapted: 39
+  expected results met by Praecepta, adapted: 147
+  models read by Praecepta, adapted, missing entries given as null: 39
+  expected results met by Praecepta, adapted, missing entries given as null: 151

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="quote" name="Quote" namespace="https://example.com/quote">
+  <inputData id="amount" name="Amount"><variable name="Amount" typeRef="number"/></inputData>
+  <decision id="total" name="Total"><variable name="Total" typeRef="number"/>
+    <informationRequirement><requiredInput href="#amount"/></informationRequirement>
+    <literalExpression><text>{larger: function(a, b) external {java: {class: "java.lang.Math", method signature: "max(double, double)"}},
+      result: larger(Amount, 10)}.result</text></literalExpression>
+  </decision>
+  <decision id="tier" name="Tier"><variable name="Tier" typeRef="string"/>
+    <informationRequirement><requiredInput href="#amount"/></informationRequirement>
+    <decisionTable hitPolicy="UNIQUE">
+      <input><inputExpression typeRef="number"><text>Amount</text></inputExpression></input>
+      <output name="tier" typeRef="string"/>
+      <rule><inputEntry><text>&lt; 100</text></inputEntry><outputEntry><text>"small"</text></outputEntry></rule>
+      <rule><inputEntry><text>&gt;= 100</text></inputEntry><outputEntry><text>"large"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>

@@ -56,9 +56,10 @@ final class TckResults {
                 A *result node* is one expected result in a TCK test file: a decision, a decision service or a business
                 knowledge model evaluated with one test case's inputs. It *passes* when Praecepta gives the expected
                 result, or reports an error where the kit expects one. It *fails* when Praecepta gives another result.
-                It is *not supported* when its model uses what Praecepta rejects by design: an external function
-                ([known deviations](../docs/DMN-CONFORMANCE.md#known-deviations)). Result nodes that a test file has
-                commented out are not counted.
+                It is *not supported* when its model uses what Praecepta rejects by design: a function in PMML
+                ([known deviations](../docs/DMN-CONFORMANCE.md#known-deviations)). Praecepta calls only the Java functions
+                an application lists, and this run lists the ones `0076-feel-external-java` calls
+                ([README](README.md#java-functions)). Result nodes that a test file has commented out are not counted.
                 """.formatted(VendoredKit.TCK_COMMIT.substring(0, 7), VendoredKit.TCK_COMMIT, number(passed), number(results.size()),
                 percent(passed, results.size()), number(count(results, Status.FAILED)), number(count(results, Status.UNSUPPORTED))));
     }

@@ -141,7 +141,8 @@ final class TckExport {
         values.put("product.name", "Praecepta");
         values.put("product.url", "https://bruno.pacheco.lu/praecepta/");
         values.put("product.version", version);
-        values.put("product.comment", "A DMN 1.5 engine for Java. It rejects external functions (Java, PMML) by design.");
+        values.put("product.comment", "A DMN 1.5 engine for Java. It calls only the Java functions an application lists, as this run lists "
+                + "those of 0076-feel-external-java, and rejects functions in PMML.");
         values.put("last.update", date.toString());
         values.put("instructions.url", "https://github.com/brunopacheco1/praecepta/blob/main/praecepta-tck/README.md");
         var text = new StringBuilder();

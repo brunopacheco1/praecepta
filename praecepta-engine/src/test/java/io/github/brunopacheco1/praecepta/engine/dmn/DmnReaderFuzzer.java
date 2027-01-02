@@ -18,6 +18,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.jspecify.annotations.Nullable;
 
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 
@@ -26,6 +29,9 @@ import io.github.brunopacheco1.praecepta.engine.beans.ColumnType;
 import io.github.brunopacheco1.praecepta.engine.exceptions.HitPolicyViolationException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
+import io.github.brunopacheco1.praecepta.engine.exceptions.UnsupportedFeatureException;
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
+import io.github.brunopacheco1.praecepta.engine.feel.FeelExpressionFuzzer;
 import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
 
 /**
@@ -37,6 +43,10 @@ import io.github.brunopacheco1.praecepta.engine.feel.FeelType;
  * as an evaluation may: a decision that cannot be evaluated, an input value not of its type or one a table rejects, a
  * hit policy violated), and, written back as DMN, read back into a model that writes the same DMN. The values are
  * derived from the model's types, so the seeds, which are DMN files, keep their meaning.
+ *
+ * <p>A model that is rejected for what Praecepta does not evaluate, such as a function in Java, is read again with lists of
+ * Java functions, which must not change what else holds: the empty one, and one of a single function, which fails the run if
+ * it is called with values of other types than its parameters', or while the model is read or its graph built.
  *
  * <p>A plain Jazzer fuzz target, so that both {@link DmnReaderFuzzTest} (JUnit, in every build) and
  * ClusterFuzzLite (see {@code .clusterfuzzlite/build.sh}) run it.
@@ -55,26 +65,47 @@ public final class DmnReaderFuzzer {
             // the expected outcome for anything that is not a supported DMN decision table
         }
         try {
-            var model = DmnReader.readModel(new ByteArrayInputStream(bytes));
-            var graph = DecisionGraph.builder().model(model).logValidationReport(false).build();
-            var typed = new HashMap<String, Object>();
-            var mistyped = new HashMap<String, Object>();
-            graph.inputData().forEach((name, type) -> {
-                typed.put(name, value(type, 0));
-                mistyped.put(name, type instanceof FeelType.Simple(var simple) && simple != ColumnType.STRING ? "x" : List.of("x", 1));
-            });
-            for (var decision : graph.decisions()) {
-                evaluate(graph, decision, Map.of());
-                evaluate(graph, decision, typed);
-                evaluate(graph, decision, mistyped);
-            }
-            var written = DmnWriter.write(model);
-            var read = DmnReader.readModel(new ByteArrayInputStream(written.getBytes(StandardCharsets.UTF_8)));
-            if (!DmnWriter.write(read).equals(written)) {
-                throw new IllegalStateException("a model written as DMN and read back writes otherwise:\n" + written);
+            model(bytes, null, new AtomicBoolean());
+        } catch (UnsupportedFeatureException rejected) {
+            var evaluating = new AtomicBoolean();
+            for (var functions : List.of(ExternalFunctions.builder().build(), FeelExpressionFuzzer.checkedFunctions(evaluating::get))) {
+                evaluating.set(false);
+                withList(bytes, functions, evaluating);
             }
         } catch (InvalidDecisionTableException rejected) {
             // a model Praecepta does not support, or one with a requirement DMN cannot write
+        }
+    }
+
+    private static void withList(byte[] bytes, ExternalFunctions functions, AtomicBoolean evaluating) {
+        try {
+            model(bytes, functions, evaluating);
+        } catch (InvalidDecisionTableException rejected) {
+            // as without a list
+        }
+    }
+
+    /** Reads a model, evaluates its decisions, and writes it and reads it back; {@code evaluating} is set while it evaluates. */
+    private static void model(byte[] bytes, @Nullable ExternalFunctions functions, AtomicBoolean evaluating) {
+        var model = DmnReader.readModel(new ByteArrayInputStream(bytes), null, functions);
+        var graph = DecisionGraph.builder().externalFunctions(functions).model(model).logValidationReport(false).build();
+        var typed = new HashMap<String, Object>();
+        var mistyped = new HashMap<String, Object>();
+        graph.inputData().forEach((name, type) -> {
+            typed.put(name, value(type, 0));
+            mistyped.put(name, type instanceof FeelType.Simple(var simple) && simple != ColumnType.STRING ? "x" : List.of("x", 1));
+        });
+        evaluating.set(true);
+        for (var decision : graph.decisions()) {
+            evaluate(graph, decision, Map.of());
+            evaluate(graph, decision, typed);
+            evaluate(graph, decision, mistyped);
+        }
+        evaluating.set(false);
+        var written = DmnWriter.write(model);
+        var read = DmnReader.readModel(new ByteArrayInputStream(written.getBytes(StandardCharsets.UTF_8)), null, functions);
+        if (!DmnWriter.write(read).equals(written)) {
+            throw new IllegalStateException("a model written as DMN and read back writes otherwise:\n" + written);
         }
     }
 

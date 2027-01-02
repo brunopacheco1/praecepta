@@ -15,6 +15,7 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -684,6 +685,44 @@ class CellParserTest {
     })
     void feel_names_allow_single_spaces_between_words(String text, boolean name) {
         Assertions.assertThat(CellParser.isName(text)).as(text).isEqualTo(name);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            // the first name is declared, and FEEL reads more than a name or a path
+            "a or b                       | false",
+            "a.b or c                     | false",
+            "a.b and a.c in d             | false",
+            "a.b between 1 and 5          | false",
+            "true and a                   | false",
+            // the whole is a name or a path in scope
+            "a in b                       | true",
+            "a in b.c                     | true",
+            "a                            | true",
+            "a.b c                        | true",
+            // the first name is not declared
+            "c or a                       | true",
+            "true or false                | true",
+            // not FEEL with these names in scope, and the first one declared, or not
+            "c or                         | true",
+            "a or                         | false",
+            "a.in b                       | false",
+            "a between b                  | false",
+            "a b                          | false",
+            // no name whatever is in scope
+            "a * 2                        | false",
+    })
+    void words_with_a_keyword_are_an_expression_where_the_first_name_is_declared(String text, boolean name) {
+        var scope = FeelExpression.scope(List.of("a", "a in b"), Map.of());
+
+        Assertions.assertThat(CellParser.isName(text, scope, List.of("a", "a in b")::contains)).as(text).isEqualTo(name);
+    }
+
+    @Test
+    void words_that_nest_too_deeply_for_feel_are_no_name_where_a_name_is_declared() {
+        var scope = FeelExpression.scope(List.of("a"), Map.of());
+
+        Assertions.assertThat(CellParser.isName("a" + " or a".repeat(1_000), scope, "a"::equals)).isFalse();
     }
 
     @Test

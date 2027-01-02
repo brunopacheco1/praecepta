@@ -31,7 +31,9 @@ import io.github.brunopacheco1.praecepta.engine.dmn.DmnWriter;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidDecisionTableException;
 import io.github.brunopacheco1.praecepta.engine.exceptions.InvalidInputException;
 import io.github.brunopacheco1.praecepta.integration.Decisions;
+import io.github.brunopacheco1.praecepta.integration.DecisionsException;
 import io.github.brunopacheco1.praecepta.integration.TableLocations;
+import io.github.brunopacheco1.praecepta.integration.TableSource;
 import io.github.brunopacheco1.praecepta.loader.csv.CsvLoader;
 import it.nativeapp.generated.Band;
 import it.nativeapp.generated.BandInput;
@@ -41,8 +43,11 @@ import it.nativeapp.generated.Fees;
 import it.nativeapp.generated.FeesInput;
 import it.nativeapp.generated.MonthlyLimit;
 import it.nativeapp.generated.MonthlyLimitInput;
+import it.nativeapp.generated.PraeceptaFunctions;
 import it.nativeapp.generated.RiskCategory;
 import it.nativeapp.generated.RiskCategoryInput;
+import it.nativeapp.generated.Score;
+import it.nativeapp.generated.ScoreInput;
 import it.nativeapp.generated.Shipping;
 import it.nativeapp.generated.ShippingInput;
 import it.nativeapp.generated.Summary;
@@ -77,6 +82,7 @@ public final class NativeApp {
         dmnReadAtRuntime();
         csvLoadedAtRuntime();
         integrationDefaultLocation();
+        javaFunctions();
         xmlErrors();
         System.out.printf("%d checks passed, %d failed%n", passed, failures.size());
         return List.copyOf(failures);
@@ -196,6 +202,34 @@ public final class NativeApp {
         check("Eligibility adult", () -> decisions.evaluate("Eligibility", Map.of("age", "30")), List.of(Map.of("group", "adult")));
         check("Eligibility gap reported", () -> decisions.get("Eligibility").report().issues().getFirst().kind().name(), "GAP");
         check("Risk Points sum", () -> decisions.evaluate("Risk Points", Map.of("score", "600")), List.of(Map.of("points", "11.5")));
+    }
+
+    /**
+     * Java functions (#250), all of them called by the generated PraeceptaFunctions: Score, generated from rules/risk.dmn,
+     * and the decisions of tables/functions.dmn, read with Decisions. Root needs a function that is not on the list.
+     */
+    private void javaFunctions() {
+        check("Score, a function of the application", () -> Score.evaluate(new ScoreInput("ES", new BigDecimal(3))).intValueExact(), 30);
+        check("Score, a function of the JDK", () -> Score.evaluate(new ScoreInput("PT", new BigDecimal(3))).intValueExact(), 5);
+
+        var sources = List.of(TableSource.of(Objects.requireNonNull(NativeApp.class.getResource("/tables/functions.dmn"), "tables/functions.dmn")));
+        var functions = PraeceptaFunctions.functions();
+        check("An unlisted function fails loading", () -> refused(() -> Decisions.load(sources, Severity.ERROR, true, functions)), true);
+        var decisions = Decisions.load(sources, null, true, functions);
+        check("Next Day, a date and an array of durations", () -> decisions.evaluate("Next Day", Map.of("Day", "2025-01-30")),
+                List.of(Map.of("Next Day", "2025-02-28")));
+        check("Root, an unlisted function", () -> refused(() -> decisions.evaluate("Root", Map.of("Amount", "9"))), true);
+    }
+
+    /** Whether the action fails with a message that names the function that is not on the list. */
+    private static boolean refused(Supplier<?> action) {
+        try {
+            action.get();
+            return false;
+        } catch (DecisionsException | InvalidDecisionTableException e) {
+            System.out.println("  (" + e.getMessage() + ")");
+            return e.getMessage().contains("java.lang.Math.sqrt(double)");
+        }
     }
 
     /** The JDK's XML parser in DmnReader: its error messages, and a DOCTYPE refused. */

@@ -8,13 +8,11 @@ package io.github.brunopacheco1.praecepta.engine.dmn;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.AGGREGATION;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.COUNT;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.DECISION;
-import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.DECISION_TABLE;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.DEFAULT_OUTPUT_ENTRY;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.INPUT_DATA;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.LABEL;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.OUTPUT_ENTRY;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.TYPE_REF;
-import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.child;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.children;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.descendants;
 import static io.github.brunopacheco1.praecepta.engine.dmn.DmnXml.nameOr;
@@ -30,6 +28,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Element;
@@ -105,20 +104,39 @@ final class ModelTypes {
      */
     Optional<Type> columnType(String column) {
         var element = DecisionModel.elementOf(column, types::containsKey);
-        if (element == null) {
-            return Optional.empty();
-        }
-        var type = types.get(element);
-        if (element.length() < column.length()) {
-            for (var component : column.substring(element.length() + 1).split("\\.")) {
-                type = type == null ? null : type.component(component);
-            }
+        var type = element == null ? null : types.get(element);
+        if (element != null && element.length() < column.length()) {
+            type = typeAt(type, column.substring(element.length() + 1), false);
         }
         return switch (type) {
             case FeelType.Simple(var simple) -> Optional.of(new Type(simple, null, false));
             case FeelType.ListOf(FeelType.Simple(var simple)) -> Optional.of(new Type(simple, null, true));
             case null, default -> Optional.empty();
         };
+    }
+
+    /** The declared type of an input data, a decision or a name a boxed expression binds; null if none of that name is known. */
+    @Nullable FeelType type(String name) {
+        return types.get(name);
+    }
+
+    /** Whether a path reads components that the type declares, all along it; not some that a value of any type may have. */
+    static boolean declaresPath(@Nullable FeelType type, String path) {
+        return typeAt(type, path, true) != null;
+    }
+
+    /**
+     * The type of what a path reads in a value of the type; null if nothing is known of it.
+     *
+     * @param declared whether to take only components that the types declare
+     */
+    static @Nullable FeelType typeAt(@Nullable FeelType type, String path, boolean declared) {
+        var at = type;
+        for (var component : path.split("\\.")) {
+            var holder = at instanceof FeelType.ListOf(var item) ? item : at;
+            at = at == null || declared && !(holder instanceof FeelType.Context) ? null : at.component(component);
+        }
+        return at;
     }
 
     /**
@@ -139,25 +157,156 @@ final class ModelTypes {
     }
 
     /**
-     * The type of an output that declares none ({@link #declaredOutputType}), else that of its literal entries
-     * ({@link #literalType}), else the one type its entries give, as FEEL types them ({@link #entriesType}): empty
-     * where they give several, or one Praecepta's columns do not hold (a list, a context), as each entry then gives a
-     * value of its own type (DMN 1.5, 10.3.2.10, step 3c). A COUNT's output, which says nothing of its value, is
-     * then a string.
+     * The type of an output.
      *
-     * @param index the output's position among the table's outputs
+     * @param type  its column type: its own if it is {@code typed}, else that of its list's elements, or null for one that
+     *              its output values may give
+     * @param typed whether a column type holds its values
+     * @param value the type its values are bound to where no column type holds them, null for none
      */
-    Optional<ColumnType> untypedOutputType(Element decision, Element output, int index, Entries entries, ItemDefinitions items,
-            String where) {
-        var declared = declaredOutputType(decision, output, items, where).or(() -> literalType(entries.rules(), index, output));
-        if (declared.isPresent()) {
-            return declared;
+    record OutputType(@Nullable ColumnType type, boolean typed, @Nullable FeelType value) {
+
+        static OutputType typed(ColumnType type) {
+            return new OutputType(type, true, null);
         }
-        var table = tableOf(decision);
-        if (COUNT.equalsIgnoreCase(table.getAttribute(AGGREGATION).strip())) {
-            return Optional.of(ColumnType.STRING);
+
+        /** One that holds values of a type no column type holds: a list, whose elements may be of one, a context... */
+        static OutputType of(FeelType value) {
+            return new OutputType(elementOf(value), false, value);
         }
-        return entriesType(entries, index, output);
+
+        /** One whose entries each give a value of their own type. */
+        static final OutputType UNTYPED = new OutputType(null, false, null);
+
+        /** The type of a list's elements where a column type holds it. */
+        private static @Nullable ColumnType elementOf(FeelType type) {
+            return type instanceof FeelType.ListOf(FeelType.Simple(var simple)) ? simple : null;
+        }
+    }
+
+    /**
+     * An output clause of a table of the model.
+     *
+     * @param decision the decision whose variable types the table's value, or what holds the table in a boxed expression
+     * @param index    its position among the table's outputs
+     * @param several  whether the table has several outputs, whose values are the components of its own
+     * @param ranked   whether the table's hit policy ranks the output by its output values
+     * @param one      whether the table gives one rule's output: a single-hit policy, or an aggregation
+     */
+    record Output(Element decision, Element table, Element clause, int index, boolean several, boolean ranked, boolean one) {
+
+        boolean aggregated() {
+            return !table.getAttribute(AGGREGATION).isBlank();
+        }
+
+        boolean counted() {
+            return COUNT.equalsIgnoreCase(table.getAttribute(AGGREGATION).strip());
+        }
+    }
+
+    /**
+     * The type of an output: the one its clause declares, else the one its decision gives it ({@link #decisionType}), else
+     * that of its literal entries ({@link #literalType}), else the one type its entries give, as FEEL types them
+     * ({@link #entriesType}). Where they give several, or one Praecepta's columns do not hold (a list, a context), each
+     * entry gives a value of its own type (DMN 1.5, 10.3.2.10, step 3c). A clause of type {@code Any} says nothing of
+     * them and is read as one that declares none, but that its entries are never text because of its default or its output
+     * values. A COUNT's output, which says nothing of its value, is a string.
+     *
+     * @param where the output, as errors name it
+     */
+    OutputType outputType(Output output, Entries entries, ItemDefinitions items, String where) {
+        var typeRef = output.clause().getAttribute(TYPE_REF);
+        var declared = typeRef.isBlank() ? FeelType.ANY : items.clauseType(typeRef, where);
+        if (declared instanceof FeelType.Simple(var simple)) {
+            return OutputType.typed(simple);
+        }
+        if (!(declared instanceof FeelType.Any)) {
+            return OutputType.of(declared);
+        }
+        var given = output.counted() && !output.several() ? null : decisionType(output, items);
+        if (given instanceof FeelType.Simple(var simple)) {
+            return OutputType.typed(simple);
+        }
+        var texts = entryTexts(entries.rules(), output.index(), output.clause());
+        var byDecision = given == null || given instanceof FeelType.Any ? null : typeWithin(given, output, texts, entries);
+        if (byDecision != null) {
+            return byDecision;
+        }
+        var shared = literalType(texts).or(() -> output.counted() ? Optional.of(ColumnType.STRING) : entriesType(texts, entries));
+        if (shared.isPresent()) {
+            return OutputType.typed(shared.get());
+        }
+        return typeRef.isBlank() && isKeptAsText(output, texts, entries) ? OutputType.typed(ColumnType.STRING) : OutputType.UNTYPED;
+    }
+
+    /** Whether the entries of an output whose clause declares no type are text because of its default or its output values. */
+    private boolean isKeptAsText(Output output, List<@Nullable String> texts, Entries entries) {
+        return (hasText(output.clause(), "outputValues") || hasText(output.clause(), DEFAULT_OUTPUT_ENTRY))
+                && (output.ranked() || output.aggregated() || types(texts, entries).allMatch(ModelTypes::isSingle));
+    }
+
+    private static boolean hasText(Element clause, String child) {
+        return nonBlankText(clause, child) != null;
+    }
+
+    /**
+     * The type of an output that declares none, as its decision gives it: for a single output, the type of the decision's
+     * variable, or of its elements where the table gives several results, or combines them; for several, the type of the
+     * variable's component of the output's name, or of its elements' component. Null where the decision gives it none
+     * Praecepta can hold.
+     */
+    private static @Nullable FeelType decisionType(Output output, ItemDefinitions items) {
+        // the decision's variable types the table's value (DMN 1.5, 10.3.2.9.4); the table's own typeRef only where the
+        // variable declares none, as 7.3.1 requires them to be the same
+        var typeRef = variableTypeRef(output.decision());
+        if (typeRef.isBlank()) {
+            typeRef = output.table().getAttribute(TYPE_REF);
+        }
+        FeelType declared;
+        try {
+            declared = items.feelType(typeRef, "");
+        } catch (InvalidDecisionTableException e) {
+            return null;
+        }
+        if (output.several()) {
+            return (declared instanceof FeelType.ListOf(var element) ? element : declared).component(nameOr(output.clause(), LABEL));
+        }
+        boolean oneRules = output.one() && !output.aggregated();
+        return !oneRules && declared instanceof FeelType.ListOf(FeelType.Simple single) ? single : declared;
+    }
+
+    /**
+     * The type of an output whose decision gives it {@code value}, a type no column type holds: that type, which each
+     * entry's value is bound to, but where its entries are single values that the decision's own binding takes as they are:
+     * <ol>
+     * <li>those of a table's one output that is a list, each bound to the decision as a list of one, are typed by the
+     * list's elements;</li>
+     * <li>those of a table with several results, the list of which is bound to the decision as a whole, or that combines
+     * them, by what the entries give: null here;</li>
+     * <li>those of one simple type, where the output is no list of a simple type, by that type: the decision's value does
+     * not conform to its own type, or is a list of them.</li>
+     * </ol>
+     */
+    private @Nullable OutputType typeWithin(FeelType value, Output output, List<@Nullable String> texts, Entries entries) {
+        var element = OutputType.elementOf(value);
+        if ((!output.several() || output.ranked()) && element != null && types(texts, entries).allMatch(FeelType.Simple.class::isInstance)) {
+            return OutputType.typed(element);
+        }
+        if (!output.several() && (!output.one() || output.aggregated())) {
+            return null;
+        }
+        if (element == null && !(output.several() && value instanceof FeelType.ListOf)) {
+            var shared = literalType(texts).or(() -> entriesType(texts, entries));
+            if (shared.isPresent()) {
+                return OutputType.typed(shared.get());
+            }
+        }
+        return OutputType.of(value);
+    }
+
+    /** Whether values of a type may be single ones, as a column holds them: of a simple type, or of any. */
+    private static boolean isSingle(FeelType type) {
+        return type instanceof FeelType.Simple || type instanceof FeelType.Any;
     }
 
     /**
@@ -165,15 +314,14 @@ final class ModelTypes {
      * inputs and of the model's input data and decisions ({@code a + 1} is a number where {@code a} is one); empty
      * where they give several, or another type, or one that only their values tell.
      */
-    private Optional<ColumnType> entriesType(Entries entries, int index, Element output) {
-        var found = new HashSet<FeelType>();
-        for (var text : entryTexts(entries.rules(), index, output)) {
-            var type = text == null ? null : entryType(text.strip(), entries);
-            if (type != null) {
-                found.add(type);
-            }
-        }
-        return found.size() == 1 && found.iterator().next() instanceof FeelType.Simple(var simple) ? Optional.of(simple) : Optional.empty();
+    private Optional<ColumnType> entriesType(List<@Nullable String> texts, Entries entries) {
+        var found = types(texts, entries).distinct().toList();
+        return found.size() == 1 && found.getFirst() instanceof FeelType.Simple(var simple) ? Optional.of(simple) : Optional.empty();
+    }
+
+    /** The type each entry gives ({@link #entryType}), but for those that say nothing of it. */
+    private Stream<FeelType> types(List<@Nullable String> texts, Entries entries) {
+        return texts.stream().filter(Objects::nonNull).map(text -> entryType(text.strip(), entries)).filter(Objects::nonNull);
     }
 
     /**
@@ -213,49 +361,14 @@ final class ModelTypes {
     }
 
     /**
-     * The type of an output that declares none, as the decision's variable declares it: for a single output, the
-     * variable's type, or the type of its elements (whatever the hit policy: the table's value is bound to the
-     * variable, a single result to a list as a list of one); for several, the type of the variable's component of the
-     * output's name. Empty where it declares none Praecepta can hold, and for COUNT, whose outputs say nothing of its
-     * value.
-     */
-    private Optional<ColumnType> declaredOutputType(Element decision, Element output, ItemDefinitions items, String where) {
-        var table = tableOf(decision);
-        boolean single = children(table, "output").size() == 1;
-        if (!output.getAttribute(TYPE_REF).isBlank() || single && COUNT.equalsIgnoreCase(table.getAttribute(AGGREGATION).strip())) {
-            return Optional.empty();
-        }
-        // the decision's variable types the table's value (DMN 1.5, 10.3.2.9.4); the table's own typeRef only where the
-        // variable declares none, as 7.3.1 requires them to be the same
-        var typeRef = variableTypeRef(decision);
-        if (typeRef.isBlank()) {
-            typeRef = table.getAttribute(TYPE_REF);
-        }
-        FeelType declared;
-        try {
-            declared = items.feelType(typeRef, where);
-        } catch (InvalidDecisionTableException e) {
-            return Optional.empty();
-        }
-        var type = single ? declared : declared.component(nameOr(output, LABEL));
-        return switch (type) {
-            case FeelType.Simple(var simple) -> Optional.of(simple);
-            case FeelType.ListOf(FeelType.Simple(var simple)) -> Optional.of(simple);
-            case null, default -> Optional.empty();
-        };
-    }
-
-    /**
      * The type of an output from its entries, for a table of a model whose output declares no type: the type of its
      * literal output entries and default, when all of them that are not {@code null} are literals of one type (a quoted
      * string, or an unquoted number, boolean, date, time or date and time, as FEEL reads {@code 10} as the number 10);
      * empty when one names an input or computes a value, or they differ.
-     *
-     * @param index the output's position among the table's outputs
      */
-    private static Optional<ColumnType> literalType(List<Element> rules, int index, Element output) {
+    private static Optional<ColumnType> literalType(List<@Nullable String> texts) {
         var found = new HashSet<ColumnType>();
-        for (var text : entryTexts(rules, index, output)) {
+        for (var text : texts) {
             if (text == null) {
                 return Optional.empty();
             }
@@ -270,10 +383,5 @@ final class ModelTypes {
             found.add(type.get());
         }
         return found.size() == 1 ? Optional.of(found.iterator().next()) : Optional.empty();
-    }
-
-    /** The decision table of a decision whose outputs are typed, which it has. */
-    private static Element tableOf(Element decision) {
-        return Objects.requireNonNull(child(decision, DECISION_TABLE), "a decision with outputs has a decision table");
     }
 }

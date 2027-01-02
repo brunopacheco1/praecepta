@@ -8,6 +8,9 @@
         "pattern": "\\Qtables/discount.csv\\E"
       },
       {
+        "pattern": "\\Qtables/functions.dmn\\E"
+      },
+      {
         "pattern": "java.logging:\\Qsun/util/logging/resources/logging.properties\\E"
       },
       {

@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.brunopacheco1.praecepta.engine.feel.ExternalFunctions;
 import io.github.brunopacheco1.praecepta.tck.PraeceptaTck.TestCaseResult;
 import io.github.brunopacheco1.praecepta.tck.PraeceptaTck.Verdict;
 import io.github.brunopacheco1.praecepta.tck.TckRunner.Result;
@@ -38,14 +39,54 @@ class PraeceptaTckTest {
         assertThat(results.getFirst().message()).startsWith("FAILURE: ").doesNotContain("\"");
     }
 
-    @Test
-    void a_model_with_an_external_function_is_ignored_with_the_reason() {
-        var results = new PraeceptaTck().run(testFile("compliance-level-3/0076-feel-external-java", "0076-feel-external-java-test-01.xml"));
+    private static final String JAVA_FUNCTIONS = "compliance-level-3/0076-feel-external-java";
 
-        assertThat(results).isNotEmpty().allSatisfy(result -> {
+    @Test
+    void without_a_list_a_model_with_a_java_function_is_ignored_with_the_reason() {
+        var results = new PraeceptaTck(null).run(testFile(JAVA_FUNCTIONS, "0076-feel-external-java-test-01.xml"));
+
+        assertThat(results).hasSize(18).allSatisfy(result -> {
             assertThat(result.verdict()).isEqualTo(Verdict.IGNORED);
             assertThat(result.message()).isNotBlank();
         });
+    }
+
+    @Test
+    void the_kits_model_of_java_functions_passes_with_the_functions_it_calls_on_the_list() {
+        var results = new PraeceptaTck().run(testFile(JAVA_FUNCTIONS, "0076-feel-external-java-test-01.xml"));
+
+        assertThat(results).hasSize(18).allSatisfy(result -> assertThat(result.verdict()).isEqualTo(Verdict.SUCCESS));
+    }
+
+    /** With an empty list no function runs: the test cases that pass are those the kit expects an error of. */
+    @Test
+    void with_an_empty_list_no_java_function_is_called() {
+        var results = new PraeceptaTck(ExternalFunctions.builder().build()).run(testFile(JAVA_FUNCTIONS, "0076-feel-external-java-test-01.xml"));
+
+        assertThat(results).filteredOn(result -> result.verdict() == Verdict.SUCCESS).extracting(TestCaseResult::id)
+                .containsExactly("incorrect_001", "incorrect_002", "incorrect_003", "literal_007_a");
+        assertThat(results).filteredOn(result -> result.verdict() != Verdict.SUCCESS).hasSize(14)
+                .allSatisfy(result -> assertThat(result.message()).contains("which the application has not listed"));
+    }
+
+    /** Without a list, the results of every other model of the kit are the same, and 3,518 result nodes pass, as before. */
+    @Test
+    void without_a_list_the_rest_of_the_kit_scores_the_same() {
+        var listed = new TckRunner();
+        var none = new TckRunner(null);
+        int passed = 0;
+        for (var model : VendoredKit.load().entrySet()) {
+            for (var check : model.getValue()) {
+                var outcome = none.run(check);
+                passed += outcome.status() == TckRunner.Status.PASSED ? 1 : 0;
+                if (model.getKey().equals(JAVA_FUNCTIONS)) {
+                    assertThat(outcome.status()).as(check.key()).isEqualTo(TckRunner.Status.UNSUPPORTED);
+                } else {
+                    assertThat(outcome).as(check.key()).isEqualTo(listed.run(check));
+                }
+            }
+        }
+        assertThat(passed).isEqualTo(3_518);
     }
 
     @Test

@@ -54,7 +54,8 @@ final class GraphValues {
      * as a decision table's map-based inputs are ({@code 42}, {@code 2025-01-31}); blank text, and null, are missing.
      * A value of {@link FeelType#ANY any type} is passed on as it is, a number as a {@code BigDecimal}, a
      * {@code Collection} as an unmodifiable {@code List} and a {@code Map} as an unmodifiable {@code Map}, in which each
-     * element and component is passed on the same way, up to {@value #MAX_DEPTH} levels deep.
+     * element and component is passed on the same way, up to {@value #MAX_DEPTH} levels deep, and so is a context of
+     * {@link FeelType#ANY_CONTEXT any entries}.
      *
      * @throws InvalidInputException if the value is not one of the type
      */
@@ -67,10 +68,88 @@ final class GraphValues {
             case FeelType.ListOf(var element) -> list(raw, element, name);
             case FeelType.Context(var components) -> context(raw, components, name);
             case FeelType.Any any -> anyValue(raw, name, 0);
+            case FeelType.AnyContext any when raw instanceof Map<?, ?> -> anyValue(raw, name, 0);
+            case FeelType.AnyContext any -> throw new InvalidInputException(name, raw, "is not a context (a map of its entries)");
             case FeelType.RangeOf range when raw instanceof FeelRange -> raw;
             case FeelType.FunctionOf function when raw instanceof FeelFunction -> raw;
+            case FeelType.AnyFunction function when raw instanceof FeelFunction -> raw;
             default -> throw new InvalidInputException(name, raw, "is not a " + type.feelName());
         };
+    }
+
+    /**
+     * An argument given from Java to a decision service or a business knowledge model: a value of its parameter's type in
+     * every form {@link #normalise} takes for input data, and, as FEEL binds an argument (DMN 1.5, 10.3.2.9.4), a single
+     * value for a list, as a list of one, and a list of one for a single value, as its element. A value that is none of
+     * these is passed on as one of any type, its numbers as {@code BigDecimal}s, and the invocation binds it, or is null
+     * with an error. An invocation within a model takes its arguments as they are: they are FEEL's values already.
+     *
+     * @throws InvalidInputException if FEEL has no such value: a number that is not finite, or lists and contexts nested
+     *                               more than {@value #MAX_DEPTH} levels deep
+     */
+    static @Nullable Object argument(@Nullable Object given, FeelType type, String name) {
+        var raw = printedNumbers(given, 0);
+        if (raw == null) {
+            return null;
+        }
+        try {
+            if (type instanceof FeelType.ListOf(var element) && !(raw instanceof Collection<?>)) {
+                var single = normalise(raw, element, name);
+                return single == null ? null : List.of(single);
+            }
+            return normalise(type instanceof FeelType.ListOf || type instanceof FeelType.Any ? raw : elementOfOne(raw), type, name);
+        } catch (InvalidInputException notOfTheType) {
+            return anyValue(raw, name, 0);
+        }
+    }
+
+    /**
+     * A value whose numbers of a type {@link #number} would take through a double (a {@code Float}, an {@code AtomicLong})
+     * are the numbers they print as: FEEL binds {@code 0.1f} as 0.1, not as 0.10000000149011612. What nests deeper than
+     * {@link #MAX_DEPTH} is left as it is, to be rejected.
+     */
+    private static @Nullable Object printedNumbers(@Nullable Object raw, int depth) {
+        return switch (raw) {
+            case null -> null;
+            case Number number -> printed(number);
+            case Collection<?> collection when depth <= MAX_DEPTH -> {
+                var values = new ArrayList<@Nullable Object>(collection.size());
+                collection.forEach(item -> values.add(printedNumbers(item, depth + 1)));
+                yield values;
+            }
+            case Map<?, ?> map when depth <= MAX_DEPTH -> {
+                var values = new LinkedHashMap<@Nullable Object, @Nullable Object>();
+                map.forEach((key, value) -> values.put(key, printedNumbers(value, depth + 1)));
+                yield values;
+            }
+            default -> raw;
+        };
+    }
+
+    private static Number printed(Number number) {
+        return switch (number) {
+            case BigDecimal decimal -> decimal;
+            case BigInteger integer -> integer;
+            case Integer integer -> integer;
+            case Long integer -> integer;
+            case Double decimal -> decimal;
+            default -> {
+                try {
+                    yield new BigDecimal(number.toString());
+                } catch (NumberFormatException notPrintedAsANumber) {
+                    yield number;
+                }
+            }
+        };
+    }
+
+    /** The element of a collection of one; any other value, and a collection of one null, as it is. */
+    private static Object elementOfOne(Object raw) {
+        if (raw instanceof Collection<?> collection && collection.size() == 1) {
+            var element = collection.iterator().next();
+            return element == null ? raw : element;
+        }
+        return raw;
     }
 
     /** The deepest lists and contexts a value of any type may nest: {@code DmnReader.MAX_TYPE_DEPTH}, with room. */
@@ -304,7 +383,7 @@ final class GraphValues {
         }
         return switch (declared) {
             case FeelType.Simple(var type) -> {
-                var single = value instanceof List<?> list && list.size() == 1 ? list.getFirst() : value;
+                var single = singleValue(value);
                 if (single != null && isValueOf(single, type)) {
                     yield single;
                 }
@@ -317,8 +396,16 @@ final class GraphValues {
                 }
                 yield list.stream().allMatch(item -> conformsOrNull(item, element, depth + 1)) ? list : null;
             }
-            default -> conforms(value, declared, depth) ? value : null;
+            default -> {
+                var single = singleValue(value);
+                yield single != null && conforms(single, declared, depth) ? single : null;
+            }
         };
+    }
+
+    /** The element of a list of one, which is a single value to a type that is no list; any other value as it is. */
+    private static @Nullable Object singleValue(Object value) {
+        return value instanceof List<?> list && list.size() == 1 ? list.getFirst() : value;
     }
 
     /** Whether a value is null, which conforms to every type, or conforms to the type ({@link #conforms}). */
@@ -338,6 +425,8 @@ final class GraphValues {
             case FeelType.Context(var components) -> value instanceof Map<?, ?> context
                     && components.entrySet().stream().allMatch(component -> context.containsKey(component.getKey())
                             && conformsOrNull(context.get(component.getKey()), component.getValue(), depth + 1));
+            case FeelType.AnyContext any -> value instanceof Map<?, ?>;
+            case FeelType.AnyFunction any -> value instanceof FeelFunction;
             default -> true;
         };
     }

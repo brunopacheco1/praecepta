@@ -47,6 +47,8 @@ final class StringFunctions {
      * second.
      */
     private static final int READS_PER_STEP = 100;
+    /** How {@link Pattern#compile(String, int)} describes an expression for which it catches a {@link StackOverflowError}. */
+    private static final String STACK_OVERFLOW = "Stack overflow";
 
     private StringFunctions() {
     }
@@ -73,7 +75,7 @@ final class StringFunctions {
             return at < 0 ? "" : text.substring(at + match.length());
         }, STRING, MATCH));
         add.accept(BuiltInFunction.of("replace", STRING_TYPE, optional(3, 1),
-                (List<@Nullable Object> arguments, Env env) -> matching(() -> replace(arguments, env)),
+                (List<@Nullable Object> arguments, Env env) -> matching(env, () -> replace(arguments, env)),
                 INPUT, PATTERN, "replacement", FLAGS));
         add.accept(BuiltInFunction.of("contains", BOOLEAN, fixed(2),
                 (arguments, env) -> string(arguments.get(0), STRING).contains(string(arguments.get(1), MATCH)), STRING, MATCH));
@@ -83,11 +85,11 @@ final class StringFunctions {
                 (arguments, env) -> string(arguments.get(0), STRING).endsWith(string(arguments.get(1), MATCH)), STRING, MATCH));
         add.accept(BuiltInFunction.of("matches", BOOLEAN, optional(2, 1), (arguments, env) -> {
             var input = string(arguments.get(0), INPUT);
-            var pattern = pattern(string(arguments.get(1), PATTERN), flags(arguments, 2));
-            return matching(() -> matcher(pattern, input, env).find());
+            var pattern = pattern(string(arguments.get(1), PATTERN), flags(arguments, 2), env);
+            return matching(env, () -> matcher(pattern, input, env).find());
         }, INPUT, PATTERN, FLAGS));
         add.accept(BuiltInFunction.of("split", FeelType.listOf(ColumnType.STRING), fixed(2),
-                (List<@Nullable Object> arguments, Env env) -> matching(() -> split(arguments, env)),
+                (List<@Nullable Object> arguments, Env env) -> matching(env, () -> split(arguments, env)),
                 STRING, DELIMITER));
         add.accept(BuiltInFunction.of("string join", STRING_TYPE, optional(1, 1), StringFunctions::join, "list", DELIMITER));
     }
@@ -122,7 +124,7 @@ final class StringFunctions {
     private static @Nullable Object replace(List<@Nullable Object> arguments, Env env) {
         var input = string(arguments.get(0), INPUT);
         var flags = flags(arguments, 3);
-        var pattern = pattern(string(arguments.get(1), PATTERN), flags);
+        var pattern = pattern(string(arguments.get(1), PATTERN), flags, env);
         var replacement = string(arguments.get(2), "replacement");
         if (matcher(pattern, "", env).matches()) {
             throw invalid("takes a pattern that does not match the empty string, not \"%s\"".formatted(pattern.pattern()));
@@ -165,7 +167,7 @@ final class StringFunctions {
 
     private static @Nullable Object split(List<@Nullable Object> arguments, Env env) {
         var text = string(arguments.get(0), STRING);
-        var pattern = pattern(string(arguments.get(1), DELIMITER), "");
+        var pattern = pattern(string(arguments.get(1), DELIMITER), "", env);
         if (matcher(pattern, "", env).matches()) {
             throw invalid("takes a delimiter that does not match the empty string, not \"%s\"".formatted(pattern.pattern()));
         }
@@ -218,8 +220,11 @@ final class StringFunctions {
         return flags;
     }
 
-    /** An XPath regular expression (XQuery 1.0 and XPath 2.0 Functions and Operators, 7.6.1) and its flags, as Java's. */
-    static Pattern pattern(String regex, String flags) {
+    /**
+     * An XPath regular expression (XQuery 1.0 and XPath 2.0 Functions and Operators, 7.6.1) and its flags, as Java's. One
+     * whose groups nest deeper than the thread's stack is none to Java, and so a limit, as in {@link #matching}.
+     */
+    private static Pattern pattern(String regex, String flags, Env env) {
         int javaFlags = Pattern.UNICODE_CASE;
         String source = regex;
         if (flags.indexOf('q') >= 0) {
@@ -243,6 +248,9 @@ final class StringFunctions {
             }
             return pattern;
         } catch (IllegalArgumentException e) {
+            if (e instanceof PatternSyntaxException syntax && syntax.getDescription().startsWith(STACK_OVERFLOW)) {
+                env.beyondLimits();
+            }
             throw invalid("takes a regular expression, not \"%s\": %s".formatted(regex, description(e)));
         }
     }
@@ -313,12 +321,15 @@ final class StringFunctions {
 
     /**
      * Runs a match, which Java's regular expressions make by recursion: an alternation repeated over a long text,
-     * {@code (a|b)*} over a hundred thousand characters, overflows the thread's stack, and gives null, with an error.
+     * {@code (a|b)*} over a hundred thousand characters, overflows the thread's stack, and gives null, with an error. How
+     * long a text fits depends on what the evaluations around this one have left of the stack, so that is a limit which a
+     * Java function's own rules share with the evaluation that calls it ({@link Env#calling}).
      */
-    static <T> T matching(java.util.function.Supplier<T> match) {
+    private static <T> T matching(Env env, java.util.function.Supplier<T> match) {
         try {
             return match.get();
         } catch (StackOverflowError e) {
+            env.beyondLimits();
             throw invalid("takes a regular expression that matches the text without nesting deeper than the thread's stack");
         }
     }
