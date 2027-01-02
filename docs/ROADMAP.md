@@ -65,9 +65,9 @@ The architecture test that enforces "no reflection, network, file or process acc
 done, for the next release.
 
 ### 1.4: what a model may reach
-Each in the narrowest form the threat review allows. Java functions, which the application lists and adds in code, never
-found by reflection, are done in the engine, for the next release ([#250](https://github.com/brunopacheco1/praecepta/issues/250)). To come are the setting for that list in
-the build plugins, and then in the framework integrations ([#260](https://github.com/brunopacheco1/praecepta/issues/260)). The resolver is told the import's type, so existing resolvers
+Each in the narrowest form the threat review allows. Java functions, which the application lists and which are never found
+by reflection, are done for the next release, in the engine ([#250](https://github.com/brunopacheco1/praecepta/issues/250)), the build plugins and the framework
+integrations ([#260](https://github.com/brunopacheco1/praecepta/issues/260)). To come: the resolver is told the import's type, so existing resolvers
 never serve new kinds of documents ([#259](https://github.com/brunopacheco1/praecepta/issues/259)). Imported values, as text taken from a DMN model the resolver
 returns ([#245](https://github.com/brunopacheco1/praecepta/issues/245)). XML Schema imports, as a small subset
 read by Praecepta's own reader ([#246](https://github.com/brunopacheco1/praecepta/issues/246)).

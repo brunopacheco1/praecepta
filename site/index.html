@@ -135,17 +135,26 @@ engine.validationReport();  // overlaps, unreachable rules, gaps</code></pre>
         <article>
           <h3>Decision requirement graphs</h3>
           <p>Decisions that require other decisions and input data, each a table, a literal expression or a
-            boxed expression, with the business knowledge models they invoke, in the full FEEL language except
-            external functions, such
+            boxed expression, with the business knowledge models they invoke, in the full FEEL language, such
             as <code>if Score &gt; 700 then Limit / 12 else 0</code>, evaluated in dependency order, with cycles,
             missing requirements and type mismatches reported when the graph is built.</p>
         </article>
         <article>
           <h3>DMN in, DMN out</h3>
-          <p>Reads DMN 1.1 to 1.5, including files from Camunda Modeler, with input expressions and output
-            entries in the full FEEL language except external functions, as in <code>(price - discount) * 1.2</code> or
+          <p>Reads DMN 1.1 to 1.5 (files written for Camunda 7 may need a <a href="camunda7/">conversion</a>), with input expressions and output
+            entries in the full FEEL language, as in <code>(price - discount) * 1.2</code> or
             <code>if score &gt; 700 then "A" else "B"</code>, and writes DMN 1.3
             that Camunda and Drools evaluate the same way.</p>
+        </article>
+        <article>
+          <h3>Files from Camunda 7</h3>
+          <p>Camunda 7 evaluates files that DMN does not allow. <code>praecepta-camunda7</code>, from 0.18.0, converts such a
+            file once, and lists every change (<a href="camunda7/">guide</a>).</p>
+        </article>
+        <article>
+          <h3>Java functions you list</h3>
+          <p>DMN lets a model name a Java method to call. From 0.18.0, Praecepta calls only the methods your application
+            lists, and none without a list (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/GUIDE.md#java-functions-a-model-calls">guide</a>).</p>
         </article>
         <article>
           <h3>Maven and Gradle plugins</h3>
@@ -240,6 +249,7 @@ engine.validationReport();  // overlaps, unreachable rules, gaps</code></pre>
             <li>Another framework, or none: <code>praecepta-integration</code>
               (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/INTEGRATIONS.md#without-a-framework">guide</a>)</li>
           </ul>
+          <p>If your DMN files were written for Camunda 7, convert them first (<a href="camunda7/">guide</a>).</p>
           <figure class="code">
 <pre><code>PraeceptaEngine&lt;Map&lt;String, String&gt;, Map&lt;String, String&gt;&gt; discount; // injected
 discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</code></pre>
@@ -308,12 +318,13 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
           in CSV; Praecepta reads them.</li>
         <li><strong>A decision server.</strong> It serves no API of its own. The framework modules make the
           decisions beans of your application, with a read-only report endpoint at most.</li>
-        <li><strong>A runner of external functions.</strong> DMN lets a model call Java or PMML; Praecepta runs no
-          code from outside the model, by design. If you need them, use Camunda or Drools.</li>
-        <li><strong>Formally DMN 1.5 conformant.</strong> It passes 3,518 of the 3,545 checks of the
-          <a href="https://github.com/brunopacheco1/praecepta/blob/main/praecepta-tck/RESULTS.md">DMN conformance kit</a>,
-          and is <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/DMN-CONFORMANCE.md#conformance-claim">based
-          on DMN 1.5</a>: it does not implement external functions, imported values and imports of anything but DMN
+        <li><strong>A runner of any code a model names.</strong> DMN lets a model call Java or PMML. Praecepta calls only the
+          Java functions your application lists, from 0.18.0, and no PMML. 0.17.0 and earlier call none. If your models need PMML, use
+          another engine.</li>
+        <li><strong>Formally DMN 1.5 conformant.</strong> It passes 3,536 of the 3,545 checks of the
+          <a href="https://github.com/brunopacheco1/praecepta/blob/main/praecepta-tck/RESULTS.md">DMN conformance kit</a> with the
+          kit's own Java functions listed, and 3,518 without a list. It is <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/DMN-CONFORMANCE.md#conformance-claim">based
+          on DMN 1.5</a>: it does not implement functions in PMML, imported values and imports of anything but DMN
           models, so it claims no conformance level.</li>
       </ul>
     </section>
@@ -324,7 +335,10 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
         <div>
           <h3>What you can expect</h3>
           <ul class="plain">
-            <li><strong>Nothing reaches outside:</strong> no network, no processes, no cryptography, no stored data.</li>
+            <li><strong>Nothing reaches outside:</strong> no network, no processes, no cryptography, no stored data. Java functions
+              that you list are your code, and do what it does.</li>
+            <li><strong>A model does not choose which code runs:</strong> Java functions are allowed by a list, and there is none
+              by default.</li>
             <li><strong>Untrusted DMN is safe to read:</strong> DTDs and external entities are disabled (no XXE), and a
               file nested deeper than 100 levels is refused.</li>
             <li><strong>Bad input fails cleanly,</strong> with an error naming the decision, rule and column.</li>
@@ -348,9 +362,9 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
           </ul>
         </div>
       </div>
-      <p class="more"><strong>Rejected until they are safe:</strong> external Java functions, PMML, imported values
-        and XML Schema imports, which let a model reach outside itself. Other engines suffered remote code execution
-        and request forgery through them. Every known risk, its status and its planned fix is listed in
+      <p class="more"><strong>Rejected until they are safe:</strong> PMML, imported values
+        and XML Schema imports, which let a model reach outside itself. Java functions are allowed only by your list. Other engines
+        suffered remote code execution and request forgery through such features. Every known risk, its status and its planned fix is listed in
         <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/SECURITY-ASSURANCE.md#threats-and-risks">threats and risks</a>.</p>
       <p class="more">The threat model, trust boundaries and evidence are in the
         <a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/SECURITY-ASSURANCE.md">security assurance case</a>. To report a
@@ -496,13 +510,14 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
         <li>
           <h3>Today</h3>
           <ul class="plain">
-            <li>All of DMN 1.5 but external functions, which Praecepta rejects by design, imported values and imports
-              of anything but DMN models</li>
-            <li>3,518 of the 3,545 result nodes of the DMN conformance kit pass; the 18 it does not evaluate
-              are all external functions
+            <li>All of DMN 1.5 but functions in PMML, imported values and imports of anything but DMN models. Java functions
+              only as your application lists them (from 0.18.0)</li>
+            <li>3,536 of the 3,545 checks of the DMN conformance kit pass with the kit's own Java functions listed, and 3,518
+              without a list
               (<a href="https://github.com/brunopacheco1/praecepta/blob/main/praecepta-tck/RESULTS.md">results</a>)</li>
             <li>Modules for Spring Boot 4, Micronaut 4 and 5, and Quarkus 3 and 4, each named after the framework
               major it supports</li>
+            <li>A converter for DMN files written for Camunda 7, from 0.18.0 (<a href="camunda7/">guide</a>)</li>
             <li>Kotlin: a null-safe API, Kotlin code from the build plugins, and a Kotlin DSL</li>
             <li>Tens to thousands of times faster than Camunda 8 and Drools on decision tables
               (<a href="performance/">performance report</a>)</li>
@@ -524,7 +539,7 @@ discount.evaluate(Map.of("country", "PT", "age", "30"));   // [{tier=gold}]</cod
           <ul class="plain">
             <li>1.1 and 1.2: a simpler CI, and benchmarks on Linux</li>
             <li>1.3: hardening (<a href="https://github.com/brunopacheco1/praecepta/blob/main/docs/SECURITY-ASSURANCE.md#threats-and-risks">threats and risks</a>)</li>
-            <li>1.4: imported values, external Java functions and XML Schema imports, in safe forms</li>
+            <li>1.4: imported values and XML Schema imports, in safe forms</li>
             <li>1.5: whether to support PMML (<a href="https://github.com/brunopacheco1/praecepta/issues/254">#254</a>)</li>
           </ul>
         </li>

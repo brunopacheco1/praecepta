@@ -132,7 +132,9 @@ every release waits for a click.
    so that the API compatibility check compares the next release's API with it, and remove `japicmp.skip`
    from the POM of each module that release published for the first time (`praecepta-kotlin` after 0.15.0, `praecepta-tck` after 0.16.0,
    `praecepta-camunda7` after the first release that has it),
-   which skips the check until the baseline has the module.
+   which skips the check until the baseline has the module. Where `praecepta-benchmarks/real-files/pom.xml` names the
+   released version's `-SNAPSHOT`, name the release, and drop what its README and the website's `real-files` and `camunda7`
+   pages say of a version not released yet.
 
 ## Checking a release
 - Signatures: download a jar and its `.asc`, then `gpg --verify praecepta-engine-X.Y.Z.jar.asc`.

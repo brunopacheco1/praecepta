@@ -17,15 +17,17 @@ import java.util.TreeMap;
 final class Values {
 
     private static final String DATE = "\\d{4}-\\d\\d-\\d\\d";
-    private static final String NOW = DATE + "T\\d\\d:\\d\\d:\\d\\d\\.\\d+(Z|[+-]\\d\\d:\\d\\d)?(\\[[^]]+]|@[\\w/]+)?";
+    private static final String NOW = DATE + "T\\d\\d:\\d\\d:\\d\\d((\\.\\d+)?(Z|[+-]\\d\\d:\\d\\d)?(@[\\w/]+|\\[[^]]+])"
+            + "|\\.\\d+(Z|[+-]\\d\\d:\\d\\d)?)";
 
     private Values() {
     }
 
     /**
-     * Numbers by value, everything else as text. A context has no entry for a null: Camunda leaves an output without a
-     * value out, Praecepta gives it as null. A date and time with a fraction of a second is the time of evaluation,
-     * which no two evaluations share.
+     * Numbers and booleans as they are, by value, everything else as text. A context has no entry for a null: Camunda
+     * leaves an output without a value out, Praecepta gives it as null. A date and time with a fraction of a second is the
+     * time of evaluation, which no two evaluations share, and so is one in a zone, whose fraction may be zero and so not
+     * written.
      */
     static Object comparable(Object value) {
         return switch (value) {
@@ -44,7 +46,8 @@ final class Values {
                 list.forEach(element -> elements.add(comparable(element)));
                 yield elements;
             }
-            case Number number -> new BigDecimal(number.toString()).stripTrailingZeros().toPlainString();
+            case Number number -> new BigDecimal(number.toString()).stripTrailingZeros();
+            case Boolean bool -> bool;
             default -> value.toString().replaceAll(NOW, "<now>");
         };
     }
@@ -59,9 +62,8 @@ final class Values {
                 yield entries;
             }
             case List<?> list -> list.stream().map(Values::withSeconds).toList();
-            // the time of evaluation, when its fraction of a second is zero and so not written
-            default -> comparable.toString().replaceAll("^((?:" + DATE + "T)?\\d\\d:\\d\\d)$", "$1:00")
-                    .replaceAll("^" + DATE + "T\\d\\d:\\d\\d:\\d\\d@Etc/UTC$", "<now>");
+            case String text -> text.replaceAll("^((?:" + DATE + "T)?\\d\\d:\\d\\d)$", "$1:00");
+            default -> comparable;
         };
     }
 
@@ -78,7 +80,8 @@ final class Values {
                 yield entries;
             }
             case List<?> list -> list.stream().map(element -> withoutMinutesOf(day, element)).toList();
-            case Object text -> text.toString().replaceAll("^" + day + "T\\d\\d:\\d\\d:\\d\\d$", "<now>");
+            case String text -> text.replaceAll("^" + day + "T\\d\\d:\\d\\d:\\d\\d$", "<now>");
+            case Object other -> other;
         };
     }
 }

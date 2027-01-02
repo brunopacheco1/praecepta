@@ -7,7 +7,7 @@
 #
 #     praecepta-benchmarks/real-files/run.sh [results directory]
 #
-# PRAECEPTA=0.18.0-SNAPSHOT runs another version, such as one installed locally. JOBS limits how many of HMCTS's
+# PRAECEPTA=<version> runs another version than the one pom.xml names. JOBS limits how many of HMCTS's
 # repositories are compared at once (4).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -42,4 +42,6 @@ done
 awk -F'\t' '$1 == "TOTAL" { order[$2] = order[$2] ? order[$2] : ++n; sum[$2] += $3 }
   END { for (k in order) name[order[k]] = k; print "HMCTS"; for (i = 1; i <= n; i++) printf "  %s: %d\n", name[i], sum[name[i]] }' \
   "$results/hmcts.txt" | tee "$results/summary.txt"
+awk -F'\t' '$1 == "NEEDS" { sum[$2] += $3 } END { for (k in sum) printf "%d\t%s\n", sum[k], k }' "$results/hmcts.txt" | sort -rn \
+  | awk -F'\t' 'BEGIN { print "What the converter changed, and in how many of the files" } { printf "  %s: %d\n", $2, $1 }' | tee -a "$results/summary.txt"
 awk -F'\t' 'BEGIN { print "Philadelphia" } $1 == "TOTAL" { printf "  %s: %s\n", $2, $3 }' "$results/philadelphia.txt" | tee -a "$results/summary.txt"

@@ -27,11 +27,10 @@ import org.w3c.dom.Element;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import io.github.brunopacheco1.praecepta.engine.DecisionGraph;
 
 /**
  * Gives Praecepta the inputs of HMCTS's own tests, which {@code record-hmcts.sh} recorded with their results on Camunda 7.
- * Praecepta reads each file with the {@link Adaptations} it needs, as in {@link CourtTables}.
+ * Praecepta reads each file as {@code praecepta-camunda7} converts it, as in {@link CourtTables}.
  *
  * <p>Some results depend on the day ({@code today()}): replay a recording on the day it was made, or set the clock to it.
  */
@@ -40,8 +39,8 @@ public final class CourtRecordings {
     private static final List<String> OUTCOMES = List.of("same", "same but for a time's text", Comparison.DIFFERENT,
             "value outside the input values", "other rejected input", "rejected by Camunda", "file not evaluated by Praecepta");
 
-    /** A decision table of a file, ready to evaluate; no graph if Praecepta does not evaluate the file. */
-    private record Table(Path file, DecisionGraph graph, Element decision, String problem) {
+    /** A decision table of a file, ready to evaluate. */
+    private record Table(Converted file, Element decision) {
     }
 
     private final Map<String, Integer> totals = new LinkedHashMap<>();
@@ -76,16 +75,9 @@ public final class CourtRecordings {
         var tables = new HashMap<String, Table>();
         for (var file : files) {
             var document = Dmn.parse(file);
-            DecisionGraph graph = null;
-            String problem = null;
-            try {
-                graph = new Adaptations(document).graph();
-            } catch (RuntimeException e) {
-                problem = CourtTables.oneLine(e.getMessage());
-            }
+            var converted = Converted.of(file);
             for (var decision : Dmn.all(document, "decision")) {
-                // after the adaptations, which may have renamed it
-                tables.put(decision.getAttribute("id"), new Table(file, graph, decision, problem));
+                tables.put(decision.getAttribute("id"), new Table(converted, decision));
             }
         }
         return tables;
@@ -94,6 +86,9 @@ public final class CourtRecordings {
     private void replay(Map<String, Table> tables, Path recording) throws Exception {
         var json = new ObjectMapper();
         var recorded = LocalDate.ofInstant(Files.getLastModifiedTime(recording).toInstant(), ZoneId.systemDefault());
+        if (!recorded.equals(LocalDate.now())) {
+            System.err.printf("%s was recorded on %s: results that depend on the day differ%n", recording.getFileName(), recorded);
+        }
         var seen = new HashSet<String>();
         var outcomes = new LinkedHashMap<String, Map<String, Integer>>();
         var differences = new LinkedHashMap<String, String>();
@@ -113,7 +108,8 @@ public final class CourtRecordings {
         }
         outcomes.forEach((id, counts) -> {
             var table = tables.get(id);
-            System.out.printf("DECISION\t%s\t%s\t%s%n", id, counts, table == null || table.problem() == null ? "" : table.problem());
+            System.out.printf("DECISION\t%s\t%s\t%s%n", id, counts,
+                    table == null || table.file().complete() ? "" : CourtTables.oneLine(table.file().notConverted().getFirst()));
         });
         differences.forEach((id, difference) -> System.out.printf("DIFFERENT\t%s\t%s%n", id, difference));
     }
@@ -122,7 +118,7 @@ public final class CourtRecordings {
         if (evaluation.containsKey("error")) {
             return "rejected by Camunda";
         }
-        if (table == null || table.graph() == null) {
+        if (table == null || !table.file().evaluates(table.decision())) {
             return "file not evaluated by Praecepta";
         }
         var outputs = children(children(table.decision(), "decisionTable").getFirst(), "output").stream()
@@ -130,7 +126,7 @@ public final class CourtRecordings {
         var input = new LinkedHashMap<String, Object>();
         ((Map<?, ?>) evaluation.get("input")).forEach((name, value) -> input.put(String.valueOf(name), value(value)));
         var expected = Values.comparable(value(evaluation.get("result")));
-        var comparison = Comparison.of(expected, table.graph(), table.decision().getAttribute("name"), input, outputs);
+        var comparison = Comparison.of(expected, table.file().graph(), Converted.name(table.decision()), input, outputs);
         if (comparison.outcome().equals(Comparison.DIFFERENT)
                 && Values.withoutMinutesOf(recorded, expected).equals(Values.withoutMinutesOf(LocalDate.now(), comparison.given()))) {
             return "same but for a time's text";
